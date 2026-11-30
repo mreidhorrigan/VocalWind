@@ -13,6 +13,9 @@
 use super::tract::*;
 use crate::geometry::{p2, P2};
 
+// (The growth curves and 2.4's offsets combining them, acoustics/tract.json "growth".)
+include!(concat!(env!("OUT_DIR"), "/tract-v24-anatomy.rs"));
+
 pub const LIP_WIDTH: usize = 0;
 pub const MANDIBLE_HEIGHT: usize = 1;
 pub const LOWER_MOLARS_HEIGHT: usize = 2;
@@ -172,58 +175,61 @@ pub const MONTHS_A_YEAR: i32 = 12;
 pub fn from_age(age_month: i32, male: bool) -> [f64; NUM_ANATOMY_PARAMS] {
     let age_month = age_month.max(MONTHS_A_YEAR);
     let t = age_month as f64 / MONTHS_A_YEAR as f64;
-    let sigmoids = |a: f64, b: f64, c: f64, d: f64, e: f64, f: f64| a / (1.0 + (b - c * c * t).exp()) + d / (1.0 + (e - f * f * t).exp());
+    let sigmoids = |k: &[f64; 6]| k[0] / (1.0 + (k[1] - k[2] * k[2] * t).exp()) + k[3] / (1.0 + (k[4] - k[5] * k[5] * t).exp());
+    let line = |k: &[f64; 2]| k[0] + k[1] * t;
+    let decay = |k: &[f64; 3]| k[0] + k[1] * (k[2] * t).exp();
     // (The angle of the Frankfort horizontal to the body of the jaw.)
-    let angfhj = 26.856 + -0.170 * t;
+    let angfhj = line(&GROWTH_ANGFHJ);
     // (The posterior pharynx wall's angle to the perpendicular of the Frankfort horizontal.)
-    let (a, b) = match (age_month < 30, male) {
-        (true, true) => (4.88, 1.467),
-        (true, false) => (13.037, 1.305),
-        (false, true) => (-2.086, 0.545),
-        (false, false) => (4.383, 0.203),
-    };
-    let angfhv = a + b * t;
+    let angfhv = line(match (age_month < GROWTH_ANGFHV_YOUNG_MONTHS as i32, male) {
+        (true, true) => &GROWTH_ANGFHV_YOUNG_MALE,
+        (true, false) => &GROWTH_ANGFHV_YOUNG_FEMALE,
+        (false, true) => &GROWTH_ANGFHV_MALE,
+        (false, false) => &GROWTH_ANGFHV_FEMALE,
+    });
     // (The palatal line's angle to the body of the jaw.)
-    let angpj = 27.85 + -0.401 * t;
+    let angpj = line(&GROWTH_ANGPJ);
     // (The anterior to the posterior nasal spine.)
-    let anspns = if male { sigmoids(49.152, -0.889, 0.512, 6.002, 10.395, 0.920) } else { sigmoids(44.414, -1.210, 0.699, 7.807, 5.218, 0.727) } / 10.0;
+    let anspns = sigmoids(if male { &GROWTH_ANSPNS_MALE } else { &GROWTH_ANSPNS_FEMALE }) / 10.0;
     // (The atlas's anterior tubercle to the pterygomaxillary fissure.)
-    let atlptm = if male { 27.043 + 0.213 * t } else { 27.727 + 0.094 * t } / 10.0;
+    let atlptm = line(if male { &GROWTH_ATLPTM_MALE } else { &GROWTH_ATLPTM_FEMALE }) / 10.0;
     // (The hyoid's lower border to the glottis, along the epiglottis.)
-    let hyglott = if male { 8.351 + -4.020 * (-1.316 * t).exp() + 2.756 * (0.083 * t).exp() } else { 11.143 + 0.298 * t - (1.4 + -1.235 * t).exp() } / 10.0;
+    let (m, f) = (GROWTH_HYGLOTT_MALE, GROWTH_HYGLOTT_FEMALE);
+    let hyglott = if male { m[0] + m[1] * (m[2] * t).exp() + m[3] * (m[4] * t).exp() } else { f[0] + f[1] * t - (f[2] + f[3] * t).exp() } / 10.0;
     // (The vocal cords' length.)
-    let lenvc = if male { sigmoids(7.618, -0.311, 1.14, 11.05, 13.003, 0.939) } else { 5.997 + 0.39 * t - (0.804 + -2.435 * t).exp() } / 10.0;
+    let f = GROWTH_LENVC_FEMALE;
+    let lenvc = if male { sigmoids(&GROWTH_LENVC_MALE) } else { f[0] + f[1] * t - (f[2] + f[3] * t).exp() } / 10.0;
     // (The soft tissue's thickness over the maxilla below the anterior nasal spine.)
-    let lips = if male { 27.439 + -17.612 * (-0.030 * t).exp() } else { 22.07 + -13.41 * (-0.041 * t).exp() } / 10.0;
+    let lips = decay(if male { &GROWTH_LIPS_MALE } else { &GROWTH_LIPS_FEMALE }) / 10.0;
     // (The palate's height; its width between the molars.)
-    let palhit = (17.813 + -8.859 * (-0.077 * t).exp()) / 10.0;
-    let palwi = if male { 35.471 + -8.472 * (-0.098 * t).exp() } else { 32.709 + -7.378 * (-0.174 * t).exp() } / 10.0;
+    let palhit = decay(&GROWTH_PALHIT) / 10.0;
+    let palwi = decay(if male { &GROWTH_PALWI_MALE } else { &GROWTH_PALWI_FEMALE }) / 10.0;
     // (The sella-nasion line to the hyoid's middle, and to the posterior nasal spine.)
-    let snhy = if male { sigmoids(62.731, -0.526, 1.103, 82.559, 2.655, 0.423) } else { sigmoids(64.002, -0.621, 1.143, 38.254, 3.06, 0.597) } / 10.0;
-    let snpns = if male { sigmoids(42.342, 0.169, 0.372, 6.91, 1.154, 1.748) } else { sigmoids(22.865, -0.507, 1.326, 21.141, 1.35, 0.519) } / 10.0;
+    let snhy = sigmoids(if male { &GROWTH_SNHY_MALE } else { &GROWTH_SNHY_FEMALE }) / 10.0;
+    let snpns = sigmoids(if male { &GROWTH_SNPNS_MALE } else { &GROWTH_SNPNS_FEMALE }) / 10.0;
     // (The mandibular symphysis's height.)
-    let symph = sigmoids(23.411, -1.310, -0.626, 4.481, 23.061, 1.369) / 10.0;
-    let thihy = (5.633 + 0.185 * t) / 10.0;
+    let symph = sigmoids(&GROWTH_SYMPH) / 10.0;
+    let thihy = line(&GROWTH_THIHY) / 10.0;
     let mut x = [0.0; NUM_ANATOMY_PARAMS];
-    x[LIP_WIDTH] = lips - 0.5;
+    x[LIP_WIDTH] = lips - GROWTH_LIP_WIDTH_LESS_CM;
     // (Less the upper incisor's width.)
-    x[HARD_PALATE_LENGTH] = anspns - 1.0;
-    x[SOFT_PALATE_LENGTH] = atlptm - 0.2;
+    x[HARD_PALATE_LENGTH] = anspns - GROWTH_UPPER_INCISOR_CM;
+    x[SOFT_PALATE_LENGTH] = atlptm - GROWTH_SOFT_PALATE_LESS_CM;
     // (The 8 degrees between the maxillary alveolar margin and the palatal line.)
-    x[ORAL_PHARYNGEAL_ANGLE] = -(angfhv + angfhj - angpj + 90.0) + 8.0;
-    if x[ORAL_PHARYNGEAL_ANGLE] > -90.0 {
-        x[ORAL_PHARYNGEAL_ANGLE] = -90.0;
+    x[ORAL_PHARYNGEAL_ANGLE] = -(angfhv + angfhj - angpj + 90.0) + GROWTH_ALVEOLAR_PALATAL_DEG;
+    if x[ORAL_PHARYNGEAL_ANGLE] > GROWTH_ORAL_PHARYNGEAL_MOST_DEG {
+        x[ORAL_PHARYNGEAL_ANGLE] = GROWTH_ORAL_PHARYNGEAL_MOST_DEG;
     }
-    x[PHARYNX_LENGTH] = snhy - snpns - 0.5 * thihy - 0.2;
-    x[LARYNX_LENGTH] = hyglott * (120.0 * std::f64::consts::PI / 180.0).sin() + thihy + 0.1;
+    x[PHARYNX_LENGTH] = snhy - snpns - 0.5 * thihy - GROWTH_PHARYNX_LESS_CM;
+    x[LARYNX_LENGTH] = hyglott * (GROWTH_LARYNX_ANGLE_DEG * std::f64::consts::PI / 180.0).sin() + thihy + GROWTH_LARYNX_MORE_CM;
     x[VOCAL_FOLD_LENGTH] = lenvc;
     x[LARYNX_WIDTH] = x[SOFT_PALATE_LENGTH];
     x[PALATE_HEIGHT] = palhit;
     // (The teeth's height, Goldstein 1980, p. 167.)
-    let teeth = if age_month < 7 * 12 { 0.3 } else { 0.5 };
+    let teeth = GROWTH_TEETH_CM[if age_month < GROWTH_ADULT_TEETH_YEARS as i32 * MONTHS_A_YEAR { 0 } else { 1 }];
     x[UPPER_MOLARS_HEIGHT] = teeth;
     x[LOWER_MOLARS_HEIGHT] = teeth;
-    x[MANDIBLE_HEIGHT] = symph * (70.0 * std::f64::consts::PI / 180.0).sin() - 1.0;
+    x[MANDIBLE_HEIGHT] = symph * (GROWTH_SYMPHYSIS_ANGLE_DEG * std::f64::consts::PI / 180.0).sin() - GROWTH_MANDIBLE_LESS_CM;
     x[PALATE_DEPTH] = palwi;
     x
 }

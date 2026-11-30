@@ -21,6 +21,9 @@ use crate::glottis::Parameter;
 use crate::iir::{ChebyshevSections, IirFilter};
 use crate::xml::Node;
 
+// (2.4's tables and constants, acoustics/tract.json "glottis2025".)
+include!(concat!(env!("OUT_DIR"), "/tract-v24-glottis.rs"));
+
 pub const FREQUENCY: usize = 0;
 pub const PRESSURE: usize = 1;
 pub const LOWER_END_X: usize = 2;
@@ -160,6 +163,11 @@ fn param(name: &str, min: f64, max: f64, neutral: f64) -> Parameter {
     Parameter { name: name.into(), min, max, neutral, x: neutral }
 }
 
+// (A parameter from its least, most and neutral values as acoustics/tract.json gives them.)
+fn ranged(name: &str, r: [f64; 3]) -> Parameter {
+    param(name, r[0], r[1], r[2])
+}
+
 /// The band-limited jitter's gain: jitter is the spread of the difference between consecutive periods, which follows
 /// the difference between the phase's wander over consecutive cycles. Through a first-order low-pass cut at 1/T, white
 /// noise's integral over a cycle keeps 1 - (1 - e^-2pi)/2pi of its variance, and two consecutive cycles' integrals share
@@ -169,13 +177,10 @@ fn param(name: &str, min: f64, max: f64, neutral: f64) -> Parameter {
 const JITTER_GAIN: f64 = 1.145_667;
 
 /// The folds' length in 32nds, along which their area is summed.
-const NUM_SAMPLES: i32 = 32;
 
 /// The pulse's two exponential approaches (calc_geometry, 2.4's): the level an edge's displacement is drawn toward once
 /// at its closing level, below it by this share of its swing, and how far the pulse shape moves an approach's start
 /// (the closing one earlier where it is below 0, the opening one later where above), at most this share of a cycle.
-const APPROACH_DEPTH: f64 = 0.2;
-const APPROACH_SPAN: f64 = 0.10;
 
 /// The share of a cycle an edge of the laid folds stands at or below its closing level -- shut at the front -- that
 /// level `u` times its swing and its pulse shape `ps`: calc_geometry's own edge in its swing's units, a cosine held at
@@ -299,7 +304,7 @@ pub struct Glottis2025 {
     supraglottal_pressure_sections: ChebyshevSections,
     rand_state: u64,
     /// sin(t pi) at t = k/32 (k 0 to 32), as calcGeometry takes it at each, made once: the same numbers.
-    sines: [f64; NUM_SAMPLES as usize + 1],
+    sines: [f64; NUM_SAMPLES + 1],
     /// How softly its folds meet (cm; 0: 2.4's own, each point of a fold's edge cut off at the midline the instant it
     /// touches). 2.4 sums the folds' gap along their length with every point's width held at nothing once it would
     /// cross the midline: a corner in the glottis's area at each point's contact and parting, 64 a cycle, which ring the
@@ -362,18 +367,18 @@ impl Default for Glottis2025 {
 impl Glottis2025 {
     pub fn new() -> Glottis2025 {
         let control = vec![
-            param("f0", 40.0, 600.0, 120.0),
-            param("Subglottal pressure", 0.0, 16000.0, 8000.0),
-            param("Lower displacement", -0.05, 0.3, 0.02),
-            param("Upper displacement", -0.05, 0.3, 0.02),
-            param("Chink area", -0.25, 0.25, 0.03),
-            param("Phase lag", 0.0, 3.1415, 1.22),
-            param("Relative amplitude", -1.0, 1.0, 1.0),
-            param("Pulse shape", -1.0, 1.0, 0.0),
-            param("Flutter", 0.0, 100.0, 25.0),
-            param("Register", 0.0, 1.0, 0.0),
+            ranged("f0", F0_RANGE),
+            ranged("Subglottal pressure", PRESSURE_RANGE),
+            ranged("Lower displacement", LOWER_DISPLACEMENT_RANGE),
+            ranged("Upper displacement", UPPER_DISPLACEMENT_RANGE),
+            ranged("Chink area", CHINK_AREA_RANGE),
+            ranged("Phase lag", PHASE_LAG_RANGE),
+            ranged("Relative amplitude", RELATIVE_AMPLITUDE_RANGE),
+            ranged("Pulse shape", PULSE_SHAPE_RANGE),
+            ranged("Flutter", FLUTTER_RANGE),
+            ranged("Register", REGISTER_RANGE),
         ];
-        let statics = vec![param("Rest thickness", 0.2, 1.0, 0.45), param("Rest length", 0.5, 2.0, 1.6), param("Rest f0", 50.0, 400.0, 120.0), param("Chink length", 0.1, 0.5, 0.4), param("Jitter", 0.0, 100.0, 10.0)];
+        let statics = vec![ranged("Rest thickness", REST_THICKNESS_RANGE), ranged("Rest length", REST_LENGTH_RANGE), ranged("Rest f0", REST_F0_RANGE), ranged("Chink length", CHINK_LENGTH_RANGE), ranged("Jitter", JITTER_RANGE)];
         let shapes = vec![("default".to_string(), control.iter().map(|p| p.neutral).collect())];
         let mut g = Glottis2025 {
             control,
@@ -507,9 +512,9 @@ impl Glottis2025 {
     }
 
     pub fn reset_motion(&mut self) {
-        self.supraglottal_pressure_filter.create_chebyshev(25.0 / self.rate_hz, false, 4);
+        self.supraglottal_pressure_filter.create_chebyshev(SUPRAGLOTTAL_CUTOFF_HZ / self.rate_hz, false, SUPRAGLOTTAL_POLES);
         self.supraglottal_pressure_filter.reset_buffers(0.0);
-        self.supraglottal_pressure_sections = ChebyshevSections::lowpass(25.0 / self.rate_hz, 4);
+        self.supraglottal_pressure_sections = ChebyshevSections::lowpass(SUPRAGLOTTAL_CUTOFF_HZ / self.rate_hz, SUPRAGLOTTAL_POLES);
         self.time_s = 0.0;
         self.phase = 0.0;
         self.jitter_rate = 0.0;
@@ -551,7 +556,7 @@ impl Glottis2025 {
             if g.apart() {
                 self.open_steps.1 += 1;
             }
-            let chink_length = self.statics[CHINK_LENGTH].x.max(0.000001);
+            let chink_length = self.statics[CHINK_LENGTH].x.max(LEAST_CHINK_LENGTH_CM);
             self.derived = Derived {
                 length: g.cord_length,
                 thickness: g.lengths[0] + g.lengths[1],
@@ -604,11 +609,12 @@ impl Glottis2025 {
         if trans < 0.0 {
             trans = 0.0;
         }
-        let mut amplitude = 0.0007 * (s(REST_LENGTH) / 1.6) * trans.sqrt();
-        if trans < 1000.0 {
+        let mut amplitude = AMPLITUDE_CM_PER_ROOT_DPA * (s(REST_LENGTH) / AMPLITUDE_REST_LENGTH_CM) * trans.sqrt();
+        let [onset, full] = AMPLITUDE_ONSET_DPA;
+        if trans < onset {
             amplitude = 0.0;
-        } else if trans < 2000.0 {
-            amplitude *= (trans - 1000.0) / 1000.0;
+        } else if trans < full {
+            amplitude *= (trans - onset) / (full - onset);
         }
         let mut rel_amp = c(RELATIVE_AMPLITUDE);
         if rel_amp < 0.0 {
@@ -707,8 +713,8 @@ impl Glottis2025 {
                 if self.contact_cm > 0.0 {
                     // (soft contact: within thirty of its lengths of touching; beyond, itself or nothing)
                     let u = x / self.contact_cm;
-                    if u < 30.0 {
-                        x = if u > -30.0 { self.contact_cm * u.exp().ln_1p() } else { 0.0 };
+                    if u < SOFT_CONTACT_REACH {
+                        x = if u > -SOFT_CONTACT_REACH { self.contact_cm * u.exp().ln_1p() } else { 0.0 };
                     }
                 } else if x < 0.0 {
                     x = 0.0;
@@ -722,8 +728,8 @@ impl Glottis2025 {
             self.open_steps.1 += 1;
         }
         let mut chink_length = s(CHINK_LENGTH);
-        if chink_length < 0.000001 {
-            chink_length = 0.000001;
+        if chink_length < LEAST_CHINK_LENGTH_CM {
+            chink_length = LEAST_CHINK_LENGTH_CM;
         }
         let h = thickness * 0.5;
         self.derived = Derived { length, thickness, amplitude, lower_cord_x: displacement[0], upper_cord_x: displacement[1], lower_area: area[0], upper_area: area[1], chink_width: chink_area / chink_length, sections: [h, h], contact_cm2: 0.0 };
@@ -740,11 +746,11 @@ impl Glottis2025 {
         let own = !self.mended && self.rate_hz == AUDIO_SAMPLING_RATE_HZ as f64;
         let mut supraglottal = if own { self.supraglottal_pressure_filter.output_sample(pressure_dpa[3]) } else { self.supraglottal_pressure_sections.output_sample(pressure_dpa[3]) };
         let mut f0 = self.control[FREQUENCY].x;
-        if supraglottal > 40000.0 {
-            supraglottal = 40000.0;
+        if supraglottal > SUPRAGLOTTAL_BOUND_DPA {
+            supraglottal = SUPRAGLOTTAL_BOUND_DPA;
         }
-        if supraglottal < -40000.0 {
-            supraglottal = -40000.0;
+        if supraglottal < -SUPRAGLOTTAL_BOUND_DPA {
+            supraglottal = -SUPRAGLOTTAL_BOUND_DPA;
         }
         self.supraglottal_pressure_dpa = supraglottal;
         let flutter_percent = self.control[FLUTTER].x;
@@ -799,7 +805,7 @@ impl Glottis2025 {
         Self::restrict(&mut self.statics);
         let own = !self.mended && self.rate_hz == AUDIO_SAMPLING_RATE_HZ as f64;
         let supraglottal = if own { self.supraglottal_pressure_filter.output_sample(supraglottal_dpa) } else { self.supraglottal_pressure_sections.output_sample(supraglottal_dpa) };
-        self.supraglottal_pressure_dpa = supraglottal.clamp(-40000.0, 40000.0);
+        self.supraglottal_pressure_dpa = supraglottal.clamp(-SUPRAGLOTTAL_BOUND_DPA, SUPRAGLOTTAL_BOUND_DPA);
         let (f0, flutter_percent) = (self.control[FREQUENCY].x, self.control[FLUTTER].x);
         let rest = [self.control[LOWER_END_X].x, self.control[UPPER_END_X].x];
         let chink_area = self.control[CHINK_AREA].x;
@@ -813,7 +819,7 @@ impl Glottis2025 {
         if g.apart() {
             self.open_steps.1 += 1;
         }
-        let chink_length = self.statics[CHINK_LENGTH].x.max(0.000001);
+        let chink_length = self.statics[CHINK_LENGTH].x.max(LEAST_CHINK_LENGTH_CM);
         self.derived = Derived {
             length: g.cord_length,
             thickness: g.lengths[0] + g.lengths[1],

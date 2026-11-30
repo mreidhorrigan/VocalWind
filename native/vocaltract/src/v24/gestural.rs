@@ -15,15 +15,10 @@ use crate::v24::constants::AUDIO_SAMPLING_RATE_HZ;
 use crate::v24::glottis::{Glottis2025, FREQUENCY, PRESSURE};
 use crate::v24::tract::*;
 
-pub const DEFAULT_TIME_CONSTANT_S: f64 = 0.010;
-pub const VELIC_OPENING_TIME_CONSTANT_S: f64 = 0.012;
-pub const VELIC_CLOSING_TIME_CONSTANT_S: f64 = 0.010;
-pub const CURVE_SAMPLING_RATE: i32 = 400;
-pub const MAX_CURVE_SAMPLES: usize = CURVE_SAMPLING_RATE as usize * 60;
-pub const MIN_GESTURE_DURATION_S: f64 = 1.0 / 1000.0;
-pub const MAX_GESTURE_DURATION_S: f64 = 3600000.0 / 1000.0;
-/// The synthesizer's chunk: the curves are read every 120 samples (2.5 ms).
-pub const NUM_CHUNK_SAMPLES: usize = 120;
+// (2.4's time constants, its curves' rate and bounds, its synthesizer's chunk, its tiers' ranges and its test score: acoustics/tract.json
+// "gesturalCurves" and "gestural".)
+include!(concat!(env!("OUT_DIR"), "/tract-v24-gestural.rs"));
+pub const MAX_CURVE_SAMPLES: usize = CURVE_SAMPLING_RATE as usize * MAX_CURVE_SECONDS;
 const MAX_SLICES: usize = 1024;
 
 /// The parameter curves at 400 Hz: the tract's 19 and the glottis's (F0 in Hz).
@@ -45,6 +40,10 @@ impl Default for GesturalScore {
 
 fn sequence(abbr: &'static str, unit: &'static str, min: f64, max: f64, min_slope: f64, max_slope: f64, min_tau: f64, max_tau: f64, nominal: bool) -> GestureSequence {
     GestureSequence { abbr, unit, min_value: min, max_value: max, min_slope, max_slope, min_tau_s: min_tau, max_tau_s: max_tau, nominal, gestures: Vec::new() }
+}
+
+fn tier(abbr: &'static str, unit: &'static str, r: [f64; 6], nominal: bool) -> GestureSequence {
+    sequence(abbr, unit, r[0], r[1], r[2], r[3], r[4], r[5], nominal)
 }
 
 fn gesture(duration_s: f64, d_val: f64, s_val: &str, tau_s: f64) -> Gesture {
@@ -144,14 +143,14 @@ impl GesturalScore {
     pub fn new() -> GesturalScore {
         GesturalScore {
             seq: vec![
-                sequence("vowel-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.008, 0.020, true),
-                sequence("lip-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.005, 0.04, true),
-                sequence("tongue-tip-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.005, 0.04, true),
-                sequence("tongue-body-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.005, 0.04, true),
-                sequence("velic-gestures", "cm^2", -0.1, 1.5, 0.0, 0.0, 0.005, 0.04, false),
-                sequence("glottal-shape-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.01, 0.04, true),
-                sequence("f0-gestures", "st", 48.0, 108.0, -200.0, 200.0, 0.005, 0.04, false),
-                sequence("lung-pressure-gestures", "dPa", 0.0, 16000.0, 0.0, 0.0, 0.005, 0.04, false),
+                tier("vowel-gestures", "", VOWEL_TIER, true),
+                tier("lip-gestures", "", LIP_TIER, true),
+                tier("tongue-tip-gestures", "", TONGUE_TIP_TIER, true),
+                tier("tongue-body-gestures", "", TONGUE_BODY_TIER, true),
+                tier("velic-gestures", "cm^2", VELIC_TIER, false),
+                tier("glottal-shape-gestures", "", GLOTTAL_SHAPE_TIER, true),
+                tier("f0-gestures", "st", F0_TIER, false),
+                tier("lung-pressure-gestures", "dPa", LUNG_PRESSURE_TIER, false),
             ],
         }
     }
@@ -159,14 +158,14 @@ impl GesturalScore {
     /// The score 2.4 makes before it reads one (initTestScore): /a/ for 0.6 s, modal, F0 80, 83 and 78 st, 800 Pa.
     pub fn test() -> GesturalScore {
         let mut s = GesturalScore::new();
-        s.seq[VOWEL].gestures.push(gesture(0.6, 0.0, "a", DEFAULT_TIME_CONSTANT_S));
-        for (d, v) in [(0.01, 80.0), (0.3, 83.0), (0.3, 78.0)] {
-            s.seq[F0].gestures.push(gesture(d, v, "", 0.03));
+        s.seq[VOWEL].gestures.push(gesture(TEST_VOWEL_S, 0.0, "a", DEFAULT_TIME_CONSTANT_S));
+        for dv in TEST_F0.chunks_exact(2) {
+            s.seq[F0].gestures.push(gesture(dv[0], dv[1], "", TEST_F0_TAU_S));
         }
-        for (d, v) in [(0.01, 0.0), (0.5, 8000.0), (0.1, 0.0)] {
-            s.seq[LUNG_PRESSURE].gestures.push(gesture(d, v, "", 0.005));
+        for dv in TEST_LUNG.chunks_exact(2) {
+            s.seq[LUNG_PRESSURE].gestures.push(gesture(dv[0], dv[1], "", TEST_LUNG_TAU_S));
         }
-        s.seq[GLOTTAL_SHAPE].gestures.push(gesture(0.6, 0.0, "modal", DEFAULT_TIME_CONSTANT_S));
+        s.seq[GLOTTAL_SHAPE].gestures.push(gesture(TEST_VOWEL_S, 0.0, "modal", DEFAULT_TIME_CONSTANT_S));
         s
     }
 
@@ -322,7 +321,7 @@ impl GesturalScore {
     /// samples about it, the same numbers; past the score's end the neutral values calcCurves leaves there. For the
     /// rules' searches (src/v24/segments.rs).
     pub(crate) fn tract_params_at(&self, vt: &VocalTract, pos_s: f64) -> [f64; NUM_PARAMS] {
-        let mut final_index = ((self.duration_s() + 0.010) * CURVE_SAMPLING_RATE as f64) as usize;
+        let mut final_index = ((self.duration_s() + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         if final_index >= MAX_CURVE_SAMPLES {
             final_index = MAX_CURVE_SAMPLES - 1;
         }
@@ -373,7 +372,7 @@ impl GesturalScore {
     /// targets 1 where they are that shape and 0 elsewhere, approached as its controls are (calcCurves) -- each control's
     /// share that is that shape's (the fold law, crate::fold_law: the modal shape's).
     pub fn glottal_shape_weight(&self, name: &str) -> Vec<f64> {
-        let mut final_index = ((self.duration_s() + 0.010) * CURVE_SAMPLING_RATE as f64) as usize;
+        let mut final_index = ((self.duration_s() + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         if final_index >= MAX_CURVE_SAMPLES {
             final_index = MAX_CURVE_SAMPLES - 1;
         }
@@ -386,7 +385,7 @@ impl GesturalScore {
 
     /// The parameter curves at 400 Hz, 60 s long (calcCurves).
     pub fn curves(&self, vt: &VocalTract, glottis: &Glottis2025) -> Curves {
-        let mut final_index = ((self.duration_s() + 0.010) * CURVE_SAMPLING_RATE as f64) as usize;
+        let mut final_index = ((self.duration_s() + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         if final_index >= MAX_CURVE_SAMPLES {
             final_index = MAX_CURVE_SAMPLES - 1;
         }
@@ -527,8 +526,8 @@ pub fn time_to_step_response_value_s(norm: f64, tau_s: f64) -> f64 {
     let c2 = (-c0 * a2 - c1 * a * 2.0) / 2.0;
     let c3 = (-c0 * a3 - c1 * a2 * 3.0 - c2 * a * 6.0) / 6.0;
     let c4 = (-c0 * a4 - c1 * a3 * 4.0 - c2 * a2 * 12.0 - c3 * a * 24.0) / 24.0;
-    let step = 0.05 * tau_s;
-    let max_steps = (12.0 * tau_s / step) as i32;
+    let step = RESPONSE_STEP_TAU * tau_s;
+    let max_steps = (RESPONSE_SPAN_TAU * tau_s / step) as i32;
     let mut t_s = 0.0;
     for i in 0..=max_steps {
         t_s = i as f64 * step;

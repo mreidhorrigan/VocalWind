@@ -21,7 +21,7 @@ use super::tube::{Tube, FIRST_PHARYNX_SECTION, FIRST_TRACHEA_SECTION, LAST_TRACH
 use crate::iir::IirFilter;
 use crate::tally::{self, Bracket, Piece};
 
-pub const NUM_CHUNK_SAMPLES: usize = 120;
+pub use super::gestural::NUM_CHUNK_SAMPLES;
 const TDS_BUFFER_LENGTH: usize = 32768;
 const TDS_BUFFER_MASK: i32 = 32767;
 const FINE_BUFFER_LENGTH: usize = 4096;

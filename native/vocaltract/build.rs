@@ -10,7 +10,7 @@ fn tract_constants() {
     let text = std::fs::read_to_string("acoustics/tract.json").expect("acoustics/tract.json");
     let tract: serde_json::Value = serde_json::from_str(&text).expect("acoustics/tract.json: JSON");
     let mut files: std::collections::BTreeMap<String, String> = Default::default();
-    // A `value` is an f64, or a usize where its `type` says so; `values`, an array of f64.
+    // A `value` is an f64, or a usize or an i32 where its `type` says so; `values`, an array of f64.
     fn literal(path: &str, value: &serde_json::Value) -> String {
         let mut literal = value.as_number().unwrap_or_else(|| panic!("acoustics/tract.json {path}: its value a number")).to_string();
         if !literal.contains(['.', 'e', 'E']) {
@@ -24,6 +24,7 @@ fn tract_constants() {
             let unit = map.get("unit").and_then(|u| u.as_str()).unwrap_or("");
             let (kind, literal) = match (map.get("value"), map.get("values"), map.get("type").and_then(|t| t.as_str())) {
                 (Some(value), None, Some("usize")) => ("usize".to_string(), value.as_u64().unwrap_or_else(|| panic!("acoustics/tract.json {path}: its value a whole number")).to_string()),
+                (Some(value), None, Some("i32")) => ("i32".to_string(), value.as_i64().unwrap_or_else(|| panic!("acoustics/tract.json {path}: its value a whole number")).to_string()),
                 (Some(value), None, None) => ("f64".to_string(), literal(path, value)),
                 (None, Some(values), None) => {
                     let values = values.as_array().unwrap_or_else(|| panic!("acoustics/tract.json {path}: its values an array"));

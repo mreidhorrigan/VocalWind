@@ -12,6 +12,9 @@ use crate::v24::tube::Articulator;
 use crate::xml::Node;
 use std::f64::consts::PI;
 
+// (VocalTractLab's geometry's own constants, acoustics/tract.json "geometry".)
+include!(concat!(env!("OUT_DIR"), "/tract-v24-tract.rs"));
+
 pub const NUM_EPIGLOTTIS_RIBS: usize = 4;
 pub const NUM_EPIGLOTTIS_POINTS: usize = 5;
 pub const NUM_UVULA_RIBS: usize = 4;
@@ -369,7 +372,7 @@ impl VocalTract {
             scratch_cuts: Vec::with_capacity(crate::v24::sections::MAX_CUTS),
         };
         for s in vt.surface[TONGUE].coord.iter_mut() {
-            *s = p3(-0.31, -1.02, 0.0);
+            *s = p3(TONGUE_START_CM[0], TONGUE_START_CM[1], 0.0);
         }
         vt.read_anatomy(node.child("anatomy").ok_or("no <anatomy>")?)?;
         let shapes = node.child("shapes").ok_or("no <shapes>")?;
@@ -655,7 +658,7 @@ impl VocalTract {
                 l[4].x = l[3].x;
             }
         }
-        let w = [1.0, 0.7, 1.0];
+        let w = LARYNX_WEIGHTS;
         let a = &self.anatomy;
         for k in 0..2 {
             let l = if k == 0 { a.larynx_narrow_points } else { a.larynx_wide_points };
@@ -686,7 +689,7 @@ impl VocalTract {
             }
             xl[3] = l[6].x + (l[7].x - l[6].x) * (l[1].y - l[6].y) / d;
             xr[3] = l[1].x;
-            xm[3] = 0.2 * xl[3] + 0.8 * xr[3];
+            xm[3] = LARYNX_MIDDLE_SHARES[0] * xl[3] + LARYNX_MIDDLE_SHARES[1] * xr[3];
             zm[3] = -0.5 * a.pharynx_lower_depth_cm;
             y[4] = l[0].y;
             xl[4] = l[7].x;
@@ -766,7 +769,7 @@ impl VocalTract {
                 tbw[i * 3 + 2] = 0.0;
             }
         }
-        let t = 0.8;
+        let t = TEETH_LAST_RIB_SHARE;
         th[0] = th[1] - GROOVE_DEPTH;
         ttw[0] = 0.0;
         tbw[0] = 0.0;
@@ -818,7 +821,7 @@ impl VocalTract {
             let height_cm = a.jaw_height_cm[i];
             let angle_deg = a.jaw_angle_deg[i].clamp(MIN_ANGLE_DEG, MAX_ANGLE_DEG);
             // (The most posterior jaw ribs a little oblique.)
-            let delta = (a.jaw_points[8].x - a.jaw_points[0].x) * 1.0 / 4.5;
+            let delta = (a.jaw_points[8].x - a.jaw_points[0].x) * 1.0 / JAW_OBLIQUE_PARTS;
             let bottom_x = if c0.x - a.jaw_points[0].x < delta { a.jaw_points[0].x + delta } else { c0.x };
             let mut c1 = p3(bottom_x, -height_cm, c0.z + height_cm / (angle_deg * PI / 180.0).tan());
             if c1.z > 0.0 {
@@ -882,9 +885,9 @@ impl VocalTract {
         }
         let palate_length = a.palate_points[8].x - a.palate_points[0].x;
         let palate_depth = -2.0 * a.palate_points[0].z;
-        let lip_protrusion = 1.0 * palate_length / 4.5;
-        let lip_front_min_z = -1.0 * palate_depth / 4.6;
-        let lip_front_max_z = -0.4 * palate_depth / 4.6;
+        let lip_protrusion = 1.0 * palate_length / LIP_PROTRUSION_PARTS;
+        let lip_front_min_z = LIP_FRONT_Z[0] * palate_depth / LIP_FRONT_PARTS;
+        let lip_front_max_z = LIP_FRONT_Z[1] * palate_depth / LIP_FRONT_PARTS;
         let max_lip_corner_x = self.upper_gums_outer_edge[8].x + lip_protrusion;
         wide.push(p3(max_lip_corner_x, 0.0, lip_front_min_z));
         narrow.push(p3(max_lip_corner_x, 0.0, lip_front_max_z));
@@ -897,11 +900,11 @@ impl VocalTract {
         let a = self.anatomy.clone();
         let source_z = -0.5 * a.pharynx_upper_depth_cm;
         let mut t = a.palate_angle_deg[0];
-        if t <= 0.00001 {
-            t = 0.00001;
+        if t <= PALATE_ANGLE_BOUNDS_DEG[0] {
+            t = PALATE_ANGLE_BOUNDS_DEG[0];
         }
-        if t > 89.99999 {
-            t = 89.99999;
+        if t > PALATE_ANGLE_BOUNDS_DEG[1] {
+            t = PALATE_ANGLE_BOUNDS_DEG[1];
         }
         let target_z = a.palate_points[0].z + a.palate_height_cm[1] / (t * PI / 180.0).tan();
         let posterior = p3(self.pharynx_back_x(a.pharynx_top_rib_y_cm) + a.pharynx_back_width_cm, a.pharynx_top_rib_y_cm, -0.5 * a.pharynx_upper_depth_cm);
@@ -1010,8 +1013,8 @@ impl VocalTract {
         let q = self.surface[WIDE_LARYNX_FRONT].get(NUM_LARYNX_RIBS - 1, NUM_LOWER_COVER_POINTS - 1);
         let x_offset = self.pharynx_back_x(self.param[HY].limited_x);
         let mut t = q.x - p.x;
-        if t.abs() < 0.000001 {
-            t = 0.000001;
+        if t.abs() < GEOMETRY_EPSILON {
+            t = GEOMETRY_EPSILON;
         }
         let max_hx = (vertex.x - x_offset - p.x) / t;
         if self.param[HX].x > max_hx {
@@ -1073,12 +1076,12 @@ impl VocalTract {
         let last_velum_rib = rib - 1;
         for i in 0..NUM_JAW_RIBS {
             // (The posterior hard palate's heights drawn toward the most anterior velum rib, up to 1.2 cm.)
-            let factor = a.palate_points[i].x / 1.2;
+            let factor = a.palate_points[i].x / VELUM_DRAW_CM;
             for k in 0..NUM_UPPER_COVER_POINTS {
                 let q = self.surface[PALATE].get(i, k);
                 let v = if factor < 1.0 {
                     let p = self.surface[UPPER_COVER].get(last_velum_rib, k);
-                    p3(q.x, (1.0 - factor) * p.y + factor * q.y, if q.x < 0.01 { p.z } else { q.z })
+                    p3(q.x, (1.0 - factor) * p.y + factor * q.y, if q.x < VELUM_DEPTH_FROM_CM { p.z } else { q.z })
                 } else {
                     q
                 };
@@ -1112,7 +1115,7 @@ impl VocalTract {
             self.lower_gums_outer_edge[i] = rotate_jaw(&a, jx, cosinus, sinus, self.lower_gums_outer_edge_orig[i]);
             self.lower_gums_inner_edge[i] = rotate_jaw(&a, jx, cosinus, sinus, self.lower_gums_inner_edge_orig[i]);
         }
-        let weight = [1.0, 0.71, 1.0];
+        let weight = THROAT_WEIGHTS;
         let r = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS - 1, NUM_LOWER_COVER_POINTS - 1);
         let mut curve = BezierCurve3D::new();
         for i in 0..NUM_THROAT_RIBS {
@@ -1215,8 +1218,8 @@ impl VocalTract {
         for i in 1..10 {
             let mut p = self.surface[TONGUE].get(i, NUM_TONGUE_POINTS / 2) - anchor;
             if p.y < a.epiglottis_height_cm {
-                if p.y < 0.01 {
-                    p.y = 0.01;
+                if p.y < TONGUE_LEAST_HEIGHT_CM {
+                    p.y = TONGUE_LEAST_HEIGHT_CM;
                 }
                 let angle_rad = p.y.atan2(p.x);
                 if angle_rad > min_angle_rad {
@@ -1277,13 +1280,13 @@ impl VocalTract {
         let onset = if t > t0 { self.lip_corner_path.point(t0) } else { corner };
         let t0p = self.upper_gums_outer_edge[8];
         let t1p = self.lower_gums_outer_edge[8];
-        const X_OFFSET: f64 = 0.1;
-        let y_offset = 0.35 - t * 0.3;
-        const L_MAX: f64 = 1.0;
-        const L_MIN: f64 = 0.3;
+        const X_OFFSET: f64 = LIP_CORNER_OFFSET_CM;
+        let y_offset = LIP_CORNER_CLOSURE_CM[0] - t * LIP_CORNER_CLOSURE_CM[1];
+        const L_MAX: f64 = LIP_CORNER_LENGTHS_CM[0];
+        const L_MIN: f64 = LIP_CORNER_LENGTHS_CM[1];
         let t = (self.param[LP].x - self.param[LP].min) / (self.param[LP].max - self.param[LP].min);
         let l = (1.0 - t) * L_MAX + t * L_MIN;
-        let mut f0 = p3(corner.x + l + 0.3, 0.0, 0.0);
+        let mut f0 = p3(corner.x + l + LIP_CORNER_FRONT_CM, 0.0, 0.0);
         let mut f1 = p3(corner.x + l, 0.0, 0.0);
         if f0.x < t0p.x + X_OFFSET {
             f0.x = t0p.x + X_OFFSET;
@@ -1291,7 +1294,7 @@ impl VocalTract {
         if f1.x < t1p.x + X_OFFSET {
             f1.x = t1p.x + X_OFFSET;
         }
-        const MIN_T: f64 = -0.05;
+        const MIN_T: f64 = LIP_LEAST_OPENING;
         let t = (self.param[LP].x - self.param[LP].min) / (self.param[LP].max - self.param[LP].min);
         let y_close = 0.5 * (t0p.y + t1p.y) + (1.0 - t) * y_offset;
         let mut t = 0.5 * self.param[LD].x;
@@ -1389,9 +1392,9 @@ impl VocalTract {
 
     fn calc_lips(&mut self) {
         const EPSILON: f64 = 0.000001;
-        let mut lip_radius = self.anatomy.lips_width_cm - 0.4;
-        if lip_radius < 0.4 {
-            lip_radius = 0.4;
+        let mut lip_radius = self.anatomy.lips_width_cm - LIP_RADIUS_CM[0];
+        if lip_radius < LIP_RADIUS_CM[1] {
+            lip_radius = LIP_RADIUS_CM[1];
         }
         let (onset, corner, f0, f1, _y_close) = self.important_lip_points();
         let mut upper_path = Vec::new();
@@ -1438,7 +1441,7 @@ impl VocalTract {
                 let t = i as f64 / (num_ribs - 1) as f64;
                 let p1 = path.point(t);
                 // The inner lip points.
-                let t = 0.7;
+                let t = INNER_LIP_SHARE;
                 let mut q = p1;
                 q.y = p0.y;
                 q = (1.0 - t) * q + t * p1;

@@ -5,6 +5,11 @@
 // parameters read from a speaker file (speaker.rs), each clamped to its range before it is used, as the C++ clamps it.
 use crate::constants::{PI, SAMPLING_RATE};
 use crate::iir::IirFilter;
+use crate::v24::glottis::{LEAST_CHINK_LENGTH_CM, SUPRAGLOTTAL_BOUND_DPA, SUPRAGLOTTAL_CUTOFF_HZ, SUPRAGLOTTAL_POLES};
+use crate::v24::masses::{FLUTTER_HZ, FLUTTER_MEASURE, PERCENT};
+
+// (2.3's tables and constants, acoustics/tract.json "geometricGlottis".)
+include!(concat!(env!("OUT_DIR"), "/tract-glottis.rs"));
 
 pub const FREQUENCY: usize = 0;
 pub const PRESSURE: usize = 1;
@@ -37,6 +42,11 @@ pub struct Parameter {
 
 fn param(name: &str, min: f64, max: f64, neutral: f64) -> Parameter {
     Parameter { name: name.into(), min, max, neutral, x: neutral }
+}
+
+// (A parameter from its least, most and neutral values as acoustics/tract.json gives them.)
+fn ranged(name: &str, r: [f64; 3]) -> Parameter {
+    param(name, r[0], r[1], r[2])
 }
 
 /// What the folds' motion gives at an instant: the GeometricGlottis's derived parameters.
@@ -77,19 +87,19 @@ impl Default for GeometricGlottis {
 impl GeometricGlottis {
     pub fn new() -> GeometricGlottis {
         let control = vec![
-            param("F0", 40.0, 600.0, 120.0),
-            param("PR", 0.0, 20000.0, 8000.0),
-            param("XB", -0.05, 0.3, 0.01),
-            param("XT", -0.05, 0.3, 0.02),
-            param("CA", -0.25, 0.25, 0.05),
-            param("PL", 0.0, 3.1415, 1.22),
-            param("RA", -1.0, 1.0, 1.0),
-            param("DP", 0.0, 1.0, 0.05),
-            param("PS", -0.5, 0.5, 0.0),
-            param("FL", 0.0, 100.0, 25.0),
-            param("AS", -40.0, 0.0, -10.0),
+            ranged("F0", F0_RANGE),
+            ranged("PR", PRESSURE_RANGE),
+            ranged("XB", LOWER_DISPLACEMENT_RANGE),
+            ranged("XT", UPPER_DISPLACEMENT_RANGE),
+            ranged("CA", CHINK_AREA_RANGE),
+            ranged("PL", PHASE_LAG_RANGE),
+            ranged("RA", RELATIVE_AMPLITUDE_RANGE),
+            ranged("DP", DOUBLE_PULSING_RANGE),
+            ranged("PS", PULSE_SKEWNESS_RANGE),
+            ranged("FL", FLUTTER_RANGE),
+            ranged("AS", ASPIRATION_STRENGTH_RANGE),
         ];
-        let statics = vec![param("RT", 0.3, 1.0, 0.45), param("RL", 0.5, 2.0, 1.6), param("RF0", 50.0, 400.0, 120.0), param("CL", 0.1, 0.5, 0.4)];
+        let statics = vec![ranged("RT", REST_THICKNESS_RANGE), ranged("RL", REST_LENGTH_RANGE), ranged("RF0", REST_F0_RANGE), ranged("CL", CHINK_LENGTH_RANGE)];
         let shapes = vec![("default".to_string(), control.iter().map(|p| p.neutral).collect())];
         let mut g = GeometricGlottis {
             control,
@@ -112,7 +122,7 @@ impl GeometricGlottis {
     }
 
     pub fn reset_motion(&mut self) {
-        self.supraglottal_pressure_filter.create_chebyshev(25.0 / SAMPLING_RATE as f64, false, 4);
+        self.supraglottal_pressure_filter.create_chebyshev(SUPRAGLOTTAL_CUTOFF_HZ / SAMPLING_RATE as f64, false, SUPRAGLOTTAL_POLES);
         self.supraglottal_pressure_filter.reset_buffers(0.0);
         self.time_s = 0.0;
         self.phase = 0.0;
@@ -153,7 +163,7 @@ impl GeometricGlottis {
             3.0 * PI + (1.0 - skewness) * PI / 2.0,
             4.0 * PI,
         ];
-        let beta = [0.0, 0.5 * PI, 1.5 * PI, 2.5 * PI, 3.5 * PI, 4.0 * PI];
+        let beta = WARP_PI.map(|b| b * PI);
         let mut warped = orig;
         for k in 0..2 {
             for i in 0..5 {
@@ -171,7 +181,7 @@ impl GeometricGlottis {
         if trans_pressure < 0.0 {
             trans_pressure = 0.0;
         }
-        let mut amplitude = 0.0011 * trans_pressure.sqrt();
+        let mut amplitude = AMPLITUDE_CM_PER_ROOT_DPA * trans_pressure.sqrt();
         amplitude *= s(REST_LENGTH) / length;
         let mut rel_amp = c(RELATIVE_AMPLITUDE);
         if rel_amp < 0.0 {
@@ -181,7 +191,7 @@ impl GeometricGlottis {
         let double_pulsing = c(DOUBLE_PULSING);
         let mut displacement = [0.0; 2];
         for i in 0..2 {
-            displacement[i] = if warped[i] <= 1.5 * PI || warped[i] >= 3.5 * PI {
+            displacement[i] = if warped[i] <= beta[2] || warped[i] >= beta[4] {
                 amplitude * warped[i].sin()
             } else {
                 -amplitude + amplitude * (warped[i].sin() + 1.0) * (1.0 - 0.5 * double_pulsing)
@@ -209,8 +219,8 @@ impl GeometricGlottis {
             }
         }
         let mut chink_length = s(CHINK_LENGTH);
-        if chink_length < 0.000001 {
-            chink_length = 0.000001;
+        if chink_length < LEAST_CHINK_LENGTH_CM {
+            chink_length = LEAST_CHINK_LENGTH_CM;
         }
         self.derived = Derived {
             length,
@@ -228,16 +238,16 @@ impl GeometricGlottis {
     pub fn inc_time(&mut self, dt: f64, pressure_dpa: &[f64; 4]) {
         let mut supraglottal = self.supraglottal_pressure_filter.output_sample(pressure_dpa[3]);
         let mut f0 = self.control[FREQUENCY].x;
-        if supraglottal > 40000.0 {
-            supraglottal = 40000.0;
+        if supraglottal > SUPRAGLOTTAL_BOUND_DPA {
+            supraglottal = SUPRAGLOTTAL_BOUND_DPA;
         }
-        if supraglottal < -40000.0 {
-            supraglottal = -40000.0;
+        if supraglottal < -SUPRAGLOTTAL_BOUND_DPA {
+            supraglottal = -SUPRAGLOTTAL_BOUND_DPA;
         }
         self.supraglottal_pressure_dpa = supraglottal;
         let flutter_percent = self.control[FLUTTER].x;
         let t = self.time_s;
-        f0 += (flutter_percent / 50.0) * (f0 / 100.0) * ((2.0 * PI * 12.7 * t).sin() + (2.0 * PI * 7.1 * t).sin() + (2.0 * PI * 4.7 * t).sin());
+        f0 += (flutter_percent / FLUTTER_MEASURE) * (f0 / PERCENT) * ((2.0 * PI * FLUTTER_HZ[0] * t).sin() + (2.0 * PI * FLUTTER_HZ[1] * t).sin() + (2.0 * PI * FLUTTER_HZ[2] * t).sin());
         self.phase += f0 * dt * 2.0 * PI;
         self.time_s += dt;
     }

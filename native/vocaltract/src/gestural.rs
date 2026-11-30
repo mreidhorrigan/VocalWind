@@ -11,12 +11,10 @@ use crate::tract::*;
 use crate::xml;
 
 pub const REFERENCE_FREQUENCY: f64 = 1.0;
-pub const DEFAULT_TIME_CONSTANT_S: f64 = 0.012;
-pub const TARGET_VELIC_OPENING: f64 = 0.5;
-pub const CURVE_SAMPLING_RATE: i32 = 400;
-pub const MAX_CURVE_SAMPLES: usize = CURVE_SAMPLING_RATE as usize * 60;
-pub const MIN_GESTURE_DURATION_S: f64 = 0.001;
-pub const MAX_GESTURE_DURATION_S: f64 = 3600.0;
+// (2.3's time constant, the velum's target, its curves' rate and bounds, its synthesizer's frame and its tiers' ranges:
+// acoustics/tract.json "gesturalCurves" and "gestural23".)
+include!(concat!(env!("OUT_DIR"), "/tract-gestural.rs"));
+pub const MAX_CURVE_SAMPLES: usize = CURVE_SAMPLING_RATE as usize * MAX_CURVE_SECONDS;
 const MAX_SLICES: usize = 1024;
 
 pub const VOWEL: usize = 0;
@@ -144,6 +142,10 @@ fn sequence(abbr: &'static str, unit: &'static str, min: f64, max: f64, min_slop
     GestureSequence { abbr, unit, min_value: min, max_value: max, min_slope, max_slope, min_tau_s: min_tau, max_tau_s: max_tau, nominal, gestures: Vec::new() }
 }
 
+fn tier(abbr: &'static str, unit: &'static str, r: [f64; 6], nominal: bool) -> GestureSequence {
+    sequence(abbr, unit, r[0], r[1], r[2], r[3], r[4], r[5], nominal)
+}
+
 pub fn f0_st(hz: f64) -> f64 {
     let hz = if hz < 1.0 { 1.0 } else { hz };
     12.0 * (hz / REFERENCE_FREQUENCY).ln() / 2f64.ln()
@@ -158,14 +160,14 @@ impl GesturalScore {
     pub fn new() -> GesturalScore {
         GesturalScore {
             seq: vec![
-                sequence("vowel-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.005, 0.04, true),
-                sequence("lip-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.005, 0.04, true),
-                sequence("tongue-tip-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.005, 0.04, true),
-                sequence("tongue-body-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.005, 0.04, true),
-                sequence("velic-gestures", "", -0.1, 1.0, 0.0, 0.0, 0.01, 0.04, false),
-                sequence("glottal-shape-gestures", "", 0.0, 0.0, 0.0, 0.0, 0.01, 0.04, true),
-                sequence("f0-gestures", "st", 48.0, 108.0, -80.0, 80.0, 0.005, 0.04, false),
-                sequence("lung-pressure-gestures", "dPa", 0.0, 16000.0, 0.0, 0.0, 0.005, 0.04, false),
+                tier("vowel-gestures", "", VOWEL_TIER, true),
+                tier("lip-gestures", "", LIP_TIER, true),
+                tier("tongue-tip-gestures", "", TONGUE_TIP_TIER, true),
+                tier("tongue-body-gestures", "", TONGUE_BODY_TIER, true),
+                tier("velic-gestures", "", VELIC_TIER, false),
+                tier("glottal-shape-gestures", "", GLOTTAL_SHAPE_TIER, true),
+                tier("f0-gestures", "st", F0_TIER, false),
+                tier("lung-pressure-gestures", "dPa", LUNG_PRESSURE_TIER, false),
             ],
         }
     }
@@ -427,7 +429,7 @@ impl GesturalScore {
     /// own where longer.
     pub fn curves(&self, vt: &VocalTract, glottis_shapes: &[(String, Vec<f64>)], glottis_neutral: &[f64]) -> Curves {
         let duration = self.duration_s();
-        let final_index = ((duration + 0.010) * CURVE_SAMPLING_RATE as f64) as usize;
+        let final_index = ((duration + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         let len = MAX_CURVE_SAMPLES.max(final_index + 2);
         let mut tract: Vec<Vec<f64>> = (0..NUM_PARAMS).map(|i| vec![vt.param[i].neutral; len]).collect();
         let mut glottis: Vec<Vec<f64>> = (0..NUM_CONTROL_PARAMS).map(|i| vec![if i == FREQUENCY { f0_st(glottis_neutral[i]) } else { glottis_neutral[i] }; len]).collect();
@@ -448,7 +450,7 @@ impl GesturalScore {
     /// The tract's parameters at t as the curves give them (calcCurves then getParams), only the two samples about t
     /// computed: the same numbers. For the searches that place closing and velic gestures (segments.rs).
     pub fn tract_params_at(&self, vt: &VocalTract, t: f64) -> [f64; NUM_PARAMS] {
-        let final_index = ((self.duration_s() + 0.010) * CURVE_SAMPLING_RATE as f64) as usize;
+        let final_index = ((self.duration_s() + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         let len = MAX_CURVE_SAMPLES.max(final_index + 2);
         let period = 1.0 / CURVE_SAMPLING_RATE as f64;
         let mut index = (t * CURVE_SAMPLING_RATE as f64) as i64;
@@ -490,8 +492,8 @@ impl GesturalScore {
     pub fn frames(&self, vt: &VocalTract, glottis_shapes: &[(String, Vec<f64>)], glottis_neutral: &[f64]) -> Vec<(Vec<f64>, Vec<f64>)> {
         let curves = self.curves(vt, glottis_shapes, glottis_neutral);
         let length_pt = (self.duration_s() * crate::constants::SAMPLING_RATE as f64) as i64;
-        let chunks = (length_pt / 110) as usize + 1;
-        (0..=chunks).map(|i| params_at(&curves, i as f64 * 110.0 / crate::constants::SAMPLING_RATE as f64)).collect()
+        let chunks = (length_pt / NUM_CHUNK_SAMPLES as i64) as usize + 1;
+        (0..=chunks).map(|i| params_at(&curves, i as f64 * NUM_CHUNK_SAMPLES as f64 / crate::constants::SAMPLING_RATE as f64)).collect()
     }
 
     /// The tract's half of `frames`, every `every`th frame: the same numbers, its curves computed only as far as the
@@ -517,15 +519,15 @@ impl GesturalScore {
     /// Where every `every`th of `frames` reads the curves, as params_at finds it.
     pub fn reads(&self, every: usize) -> Reads {
         let duration = self.duration_s();
-        let final_index = ((duration + 0.010) * CURVE_SAMPLING_RATE as f64) as usize;
+        let final_index = ((duration + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         let len = MAX_CURVE_SAMPLES.max(final_index + 2);
         let length_pt = (duration * crate::constants::SAMPLING_RATE as f64) as i64;
-        let chunks = (length_pt / 110) as usize + 1;
+        let chunks = (length_pt / NUM_CHUNK_SAMPLES as i64) as usize + 1;
         let period = 1.0 / CURVE_SAMPLING_RATE as f64;
         let at = (0..=chunks)
             .step_by(every.max(1))
             .map(|f| {
-                let pos_s = f as f64 * 110.0 / crate::constants::SAMPLING_RATE as f64;
+                let pos_s = f as f64 * NUM_CHUNK_SAMPLES as f64 / crate::constants::SAMPLING_RATE as f64;
                 let mut index = (pos_s * CURVE_SAMPLING_RATE as f64) as i64;
                 let n = len as i64;
                 let mut s = (pos_s - index as f64 * period) / period;
