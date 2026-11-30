@@ -1,0 +1,114 @@
+{
+ "about": "VocalTractLab 2.4's rules for making a gestural score of a segment sequence (GesturalScore::createFromSegmentSequence and createPitchGestures; src/v24/segments.rs), their numbers as 2.4 writes them. Times in seconds, pressures in deca-pascals (VocalTractLab's unit), `_taus` in time constants (the tier's own, or the rule's). The phones' own numbers are in languages/phones.json, each phone's `rules` \"2.4\". The glottis's shape throughout (`phonation`) and the vowel tier's beneath (`neutral_vowel`).",
+ "phonation": "modal",
+ "neutral_vowel": "@",
+ "min_gesture_s": 0.001,
+ "start_end_pause_s": 0.1,
+ "lungs": {
+  "about": "800 Pa over each run of phones between pauses, rising before its first phone by its kind and falling so that it reaches the target as its last phone ends.",
+  "pressure_dpa": 8000.0,
+  "onset_tau_s": 0.010,
+  "offset_tau_s": 0.020,
+  "lead_taus_glottal_fricative": 4.0,
+  "lead_taus_voiceless_plosive_from_middle": 10.0,
+  "lead_taus_fricative": 6.0,
+  "lead_taus_other": 4.0,
+  "end_dpa_fricative": 1000.0,
+  "end_dpa_plosive": 1500.0,
+  "end_dpa_other": 2000.0
+ },
+ "vowels": {
+  "about": "A vowel's gesture timed from the previous vowel and what lies between (Birkholz's regressions on the previous vowel's length and the consonants'): its movement from t1 = previous end - a + b (consonants) - c (previous), to t2 = begin + d - e (consonants), bounded.",
+  "lead_taus_first": 10.0,
+  "around_taus_after_vowel": 5.0,
+  "onset_a_s": 0.035,
+  "onset_b": 0.208,
+  "onset_c": 0.441,
+  "target_d_s": 0.076,
+  "target_e": 0.462,
+  "onset_earliest_before_previous_end_s": 0.050,
+  "onset_after_fraction_of_previous": 0.5,
+  "target_latest_after_begin_s": 0.010,
+  "longest_movement_s": 0.200,
+  "tau_fraction_of_movement": 0.1
+ },
+ "diphthongs": {
+  "about": "A diphthong's two gestures: the transition between them (a + b times its length) about its middle.",
+  "transition_a_s": 0.080,
+  "transition_b": 0.317,
+  "lead_taus": 10.0,
+  "first_alternative_after_begin_s": 0.010,
+  "onset_before_previous_end_s": 0.020,
+  "longest_movement_s": 0.200,
+  "tau_fraction_of_movement": 0.1
+ },
+ "fricatives": {
+  "about": "A fricative's oral gesture and its glottis's, each a transition of ten time constants about its bounds.",
+  "transition_taus": 10.0,
+  "oral_lead_s": 0.010,
+  "oral_held_before_plosive_elsewhere_s": 0.040,
+  "glottis_held_before_voiceless_plosive_s": 0.040
+ },
+ "glottal": {
+  "about": "/h/'s and the glottal stop's glottal gestures, early by this.",
+  "lead_s": 0.060
+ },
+ "lateral": {
+  "transition_s": 0.080,
+  "tau_fraction_of_transition": 0.1
+ },
+ "plosives": {
+  "about": "A plosive's closure from its segment's start to its end less its voice onset time, its glottis's gesture about it.",
+  "short_release_vot_s": 0.005,
+  "short_release_offset_tau_s": 0.006,
+  "min_closure_s": 0.010,
+  "glottis_lead_s": 0.025,
+  "glottis_end_before_end_s": 0.065,
+  "glottis_min_s": 0.020,
+  "voiced_glottis_end_before_end_s": 0.080,
+  "glottis_shortened_before_voiced_fricative_s": 0.020,
+  "released_glottis_end_before_end_s": 0.080,
+  "lateral_release_glottis_end_before_end_s": 0.055,
+  "min_glottal_gesture_s": 0.010
+ },
+ "nasals": {
+  "about": "A nasal's velic opening, by its extension beyond the segment (languages/phones.json), or as its neighbours ask.",
+  "velic_lead_after_plosive_s": 0.020,
+  "velic_beside_fricative_s": 0.005,
+  "velic_beside_lateral_s": 0.005
+ },
+ "closing": {
+  "about": "The search placing a closing gesture (addClosingGesture, hasVocalTactClosure): its bounds moved a curve sample (1/400 s) at a time; closed where a section is narrower than this many times the tube's least area at the tier's articulator, the tongue tip's the tongue's last `tongue_tip_region_cm`.",
+  "min_closure_s": 0.010,
+  "start_before_closure_s": 0.010,
+  "earliest_start_s": 0.010,
+  "longest_gesture_s": 2.0,
+  "shortest_gesture_s": 0.010,
+  "release_tau_step_s": 0.0005,
+  "release_tau_least_s": 0.005,
+  "return_taus": 10.0,
+  "closed_area_factor": 2.0,
+  "tongue_tip_region_cm": 2.2
+ },
+ "velic": {
+  "about": "The search placing a velic opening gesture (addVelicOpeningGesture, hasVelicOpening): open where the port is this wide.",
+  "min_opening_s": 0.020,
+  "end_after_opening_s": 0.100,
+  "min_gesture_s": 0.001,
+  "longest_gesture_s": 5.0,
+  "earliest_start_s": 0.010,
+  "fallback_lead_s": 0.030,
+  "first_end_after_start_s": 0.010,
+  "open_cm2": 0.01,
+  "return_taus": 10.0
+ },
+ "pitch": {
+  "about": "The F0 tier from the segments' f0_20%_Hz, f0_50%_Hz and f0_80%_Hz (createPitchGestures); a glottal stop's middle falling by its length at this rate, to the floor at least.",
+  "least_f0_hz": 1.0,
+  "glottal_stop_dip_st_per_s": 100.0,
+  "glottal_stop_floor_st": 50.0,
+  "tau_s": 0.005,
+  "first_node_lead_s": 0.010,
+  "least_interval_s": 0.000001
+ }
+}

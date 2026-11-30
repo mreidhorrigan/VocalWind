@@ -1,0 +1,1008 @@
+{
+ "about": "The phones VocalWind's segment rules make (src/segments.rs, VocalTractLab 2.3's; src/v24/segments.rs, 2.4's), each defined once: its name in the segment files (VocalTractLab's German SAMPA, X-SAMPA beyond it), the IPA sounds it is (the shared table every language looks a sound up in after its own, languages/ipa.json), its kind, and what the rules make of it -- a vowel's shape, a diphthong's two, a consonant's manner, articulator, voicing, oral and glottal shapes, and where a rule set has its own numbers for it, those under `rules`. A phone refers to the speaker's shapes by name; a phone learned from one language is any language's that has its sound (the owner, 15 November 2026: \"sounds learned from one language should be usable wherever those sounds also appear from other languages\"). A speaker with no shape of a phone's sound says it by its language's nearest (languages/ipa.json). `kind`: vowel, diphthong, glide (an approximant made as a vowel is, a gesture to its own shape) or consonant. `manner`: plosive, fricative, affricate, nasal, lateral, glottal-stop, glottal-fricative. `articulator`: lips, tongue-tip, tongue-body, glottis (the closing gesture's tier). `alveolar`: made postalveolar in a cluster with a phone that `makes_postalveolar` (its `closure_postalveolar`, `oral_postalveolar`). `released_into`: phones a plosive is released into at its segment's end (homorganic nasals and laterals); `lateral_release`: its glottis's gesture shortened before a lateral. Rule sets' own numbers: 2.3's voice onset times (Klatt 1975) and its lungs' fall before a final plosive; 2.4's onset-time regressions on the segment's length (vot = a x^2 + b x, x the length up to `vot_limit_s`), its time constants, its nasals' velic targets and extensions, and the fricatives a plosive is released into briefly (`short_release_before`).",
+ "sources": {
+  "vocaltractlab-german": "VocalTractLab 2.3's and 2.4's German (Sampa.cpp, GesturalScore::createFromSegmentSequence), on JD3, JD2, M01 and W02",
+  "speech2vocaltract": "Learned from R. Picinini Méxas, Y. Chu & U. Park's speech2vocaltract corpus (Dataset of Speech-To-Vocal Tract, Zenodo, doi:10.5281/zenodo.15510640, CC BY 4.0; its paper doi:10.1186/s13636-025-00438-x): its speaker's shape of the sound recovered from its frames (languages/speech2vocaltract-speaker.json, JD3's anatomy) and carried to 2.4's speakers by their area functions (languages/speech2vocaltract-JD2.json); research/VOCALWIND_LANGUAGES.md. A speaker with no shape of it says the sound by its language's nearest (languages/ipa.json).",
+  "espy-wilson-2000": "Measured by MRI: the area function of an American English speaker's syllabic /r/ (A. Alwan, S. Narayanan & K. Haker 1997, JASA 101(2) 1078-1089, doi:10.1121/1.417972), as C. Y. Espy-Wilson, S. E. Boyce, M. Jackson, S. Narayanan & A. Alwan 2000 plot it with its sublingual space (\"Acoustic modeling of American English /r/\", JASA 108(1) 343-356, doi:10.1121/1.429469, Fig. 4 and Table I), read from the figure (tools/digitize_line_plot.py) and carried to 2.4's speakers by vtl-carry-area (languages/espy-wilson-2000-<speaker>.json); research/VOCALWIND_LANGUAGES.md, \"Rhotic vowels\". [ɝ] and [ɚ] one shape until the vowel space sings them (languages/vowel-space.json `anchors.rhotic`). A speaker with no shape of it says the sound by its language's nearest (languages/ipa.json).",
+  "vowel-space": "Made on each speaker from its own vowels (src/vowel_space.rs; languages/vowel-space.json): a body made to sing a language that has the sound makes it where the language's measured speakers put it among their own vowels (src/blend.rs; languages/vowel-places.json), and a body some of whose speakers have it makes it for the others where its sound puts it among theirs. A speaker with no shape of it says the sound by its language's nearest (languages/ipa.json)."
+ },
+ "phones": {
+  "a:": {
+   "ipa": [
+    "aː"
+   ],
+   "kind": "vowel",
+   "shape": "a",
+   "source": "vocaltractlab-german"
+  },
+  "e:": {
+   "ipa": [
+    "eː"
+   ],
+   "kind": "vowel",
+   "shape": "e",
+   "source": "vocaltractlab-german"
+  },
+  "i:": {
+   "ipa": [
+    "iː"
+   ],
+   "kind": "vowel",
+   "shape": "i",
+   "source": "vocaltractlab-german"
+  },
+  "o:": {
+   "ipa": [
+    "oː"
+   ],
+   "kind": "vowel",
+   "shape": "o",
+   "source": "vocaltractlab-german"
+  },
+  "u:": {
+   "ipa": [
+    "uː"
+   ],
+   "kind": "vowel",
+   "shape": "u",
+   "source": "vocaltractlab-german"
+  },
+  "E:": {
+   "ipa": [
+    "ɛː"
+   ],
+   "kind": "vowel",
+   "shape": "E:",
+   "source": "vocaltractlab-german"
+  },
+  "2:": {
+   "ipa": [
+    "øː"
+   ],
+   "kind": "vowel",
+   "shape": "2",
+   "source": "vocaltractlab-german"
+  },
+  "y:": {
+   "ipa": [
+    "yː"
+   ],
+   "kind": "vowel",
+   "shape": "y",
+   "source": "vocaltractlab-german"
+  },
+  "a": {
+   "ipa": [
+    "a"
+   ],
+   "kind": "vowel",
+   "shape": "a",
+   "source": "vocaltractlab-german"
+  },
+  "e": {
+   "ipa": [
+    "e"
+   ],
+   "kind": "vowel",
+   "shape": "e",
+   "source": "vocaltractlab-german"
+  },
+  "i": {
+   "ipa": [
+    "i"
+   ],
+   "kind": "vowel",
+   "shape": "i",
+   "source": "vocaltractlab-german"
+  },
+  "o": {
+   "ipa": [
+    "o"
+   ],
+   "kind": "vowel",
+   "shape": "o",
+   "source": "vocaltractlab-german"
+  },
+  "u": {
+   "ipa": [
+    "u"
+   ],
+   "kind": "vowel",
+   "shape": "u",
+   "source": "vocaltractlab-german"
+  },
+  "E": {
+   "ipa": [
+    "ɛ"
+   ],
+   "kind": "vowel",
+   "shape": "E",
+   "source": "vocaltractlab-german"
+  },
+  "2": {
+   "ipa": [
+    "ø"
+   ],
+   "kind": "vowel",
+   "shape": "2",
+   "source": "vocaltractlab-german"
+  },
+  "y": {
+   "ipa": [
+    "y"
+   ],
+   "kind": "vowel",
+   "shape": "y",
+   "source": "vocaltractlab-german"
+  },
+  "I": {
+   "ipa": [
+    "ɪ"
+   ],
+   "kind": "vowel",
+   "shape": "I",
+   "source": "vocaltractlab-german"
+  },
+  "O": {
+   "ipa": [
+    "ɔ"
+   ],
+   "kind": "vowel",
+   "shape": "O",
+   "source": "vocaltractlab-german"
+  },
+  "U": {
+   "ipa": [
+    "ʊ"
+   ],
+   "kind": "vowel",
+   "shape": "U",
+   "source": "vocaltractlab-german"
+  },
+  "9": {
+   "ipa": [
+    "œ"
+   ],
+   "kind": "vowel",
+   "shape": "9",
+   "source": "vocaltractlab-german"
+  },
+  "Y": {
+   "ipa": [
+    "ʏ"
+   ],
+   "kind": "vowel",
+   "shape": "Y",
+   "source": "vocaltractlab-german"
+  },
+  "@": {
+   "ipa": [
+    "ə"
+   ],
+   "kind": "vowel",
+   "shape": "@",
+   "source": "vocaltractlab-german"
+  },
+  "6": {
+   "ipa": [
+    "ɐ"
+   ],
+   "kind": "vowel",
+   "shape": "6_low",
+   "source": "vocaltractlab-german"
+  },
+  "aI": {
+   "ipa": [
+    "aɪ"
+   ],
+   "kind": "diphthong",
+   "shapes": [
+    "a",
+    "e"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "aU": {
+   "ipa": [
+    "aʊ"
+   ],
+   "kind": "diphthong",
+   "shapes": [
+    "a",
+    "o"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "OY": {
+   "ipa": [
+    "ɔʏ",
+    "ɔø"
+   ],
+   "kind": "diphthong",
+   "shapes": [
+    "O",
+    "e"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "i:6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "i",
+    "6_mid"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "i6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "i",
+    "6_mid"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "I6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "I",
+    "6_mid"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "y:6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "y",
+    "6_mid"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "y6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "y",
+    "6_mid"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "Y6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "Y",
+    "6_mid"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "e:6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "e",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "e6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "e",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "E6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "E",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "E:6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "E:",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "2:6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "2",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "26": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "2",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "96": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "9",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "a:6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "a",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "a6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "a",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "u:6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "u",
+    "6_mid"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "u6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "u",
+    "6_mid"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "U6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "U",
+    "6_mid"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "o:6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "o",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "o6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "o",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "O6": {
+   "ipa": [],
+   "kind": "diphthong",
+   "shapes": [
+    "O",
+    "6_low"
+   ],
+   "source": "vocaltractlab-german"
+  },
+  "?": {
+   "ipa": [
+    "ʔ"
+   ],
+   "kind": "consonant",
+   "manner": "glottal-stop",
+   "articulator": "glottis",
+   "voiced": false,
+   "glottal": "stop",
+   "source": "vocaltractlab-german"
+  },
+  "p": {
+   "ipa": [
+    "p"
+   ],
+   "kind": "consonant",
+   "manner": "plosive",
+   "articulator": "lips",
+   "voiced": false,
+   "closure": "ll-labial-closure",
+   "glottal": "voiceless-plosive",
+   "released_into": [
+    "m"
+   ],
+   "lateral_release": true,
+   "rules": {
+    "2.3": {
+     "vot_s": 0.047,
+     "vot_before_fricative_s": 0.01,
+     "lungs_fall_before_end_s": 0.09
+    },
+    "2.4": {
+     "vot_regression": [
+      1.577,
+      0.215
+     ],
+     "vot_limit_s": 0.15,
+     "onset_tau_s": 0.008,
+     "offset_tau_s": 0.014,
+     "short_release_before": [
+      "f",
+      "v"
+     ]
+    }
+   },
+   "source": "vocaltractlab-german"
+  },
+  "b": {
+   "ipa": [
+    "b"
+   ],
+   "kind": "consonant",
+   "manner": "plosive",
+   "articulator": "lips",
+   "voiced": true,
+   "closure": "ll-labial-closure",
+   "glottal": "voiced-plosive",
+   "released_into": [
+    "m"
+   ],
+   "lateral_release": true,
+   "rules": {
+    "2.3": {
+     "vot_s": 0.011
+    },
+    "2.4": {
+     "glottal": "modal",
+     "vot_s": 0.0,
+     "onset_tau_s": 0.01,
+     "offset_tau_s": 0.006,
+     "short_release_before": [
+      "f",
+      "v"
+     ]
+    }
+   },
+   "source": "vocaltractlab-german"
+  },
+  "t": {
+   "ipa": [
+    "t"
+   ],
+   "kind": "consonant",
+   "manner": "plosive",
+   "articulator": "tongue-tip",
+   "voiced": false,
+   "alveolar": true,
+   "closure": "tt-alveolar-closure",
+   "closure_postalveolar": "tt-postalveolar-closure",
+   "glottal": "voiceless-plosive",
+   "released_into": [
+    "n",
+    "l"
+   ],
+   "rules": {
+    "2.3": {
+     "vot_s": 0.05,
+     "vot_before_fricative_s": 0.015,
+     "lungs_fall_before_end_s": 0.07
+    },
+    "2.4": {
+     "vot_regression": [
+      1.641,
+      0.343
+     ],
+     "vot_limit_s": 0.15,
+     "onset_tau_s": 0.008,
+     "offset_tau_s": 0.014,
+     "short_release_before": [
+      "s",
+      "z",
+      "S",
+      "Z",
+      "C",
+      "j"
+     ]
+    }
+   },
+   "source": "vocaltractlab-german"
+  },
+  "d": {
+   "ipa": [
+    "d"
+   ],
+   "kind": "consonant",
+   "manner": "plosive",
+   "articulator": "tongue-tip",
+   "voiced": true,
+   "alveolar": true,
+   "closure": "tt-alveolar-closure",
+   "closure_postalveolar": "tt-postalveolar-closure",
+   "glottal": "voiced-plosive",
+   "released_into": [
+    "n",
+    "l"
+   ],
+   "rules": {
+    "2.3": {
+     "vot_s": 0.017
+    },
+    "2.4": {
+     "vot_regression": [
+      -2.43,
+      0.483
+     ],
+     "vot_limit_s": 0.1,
+     "onset_tau_s": 0.01,
+     "offset_tau_s": 0.006,
+     "short_release_before": [
+      "s",
+      "z",
+      "S",
+      "Z",
+      "C",
+      "j"
+     ]
+    }
+   },
+   "source": "vocaltractlab-german"
+  },
+  "k": {
+   "ipa": [
+    "k"
+   ],
+   "kind": "consonant",
+   "manner": "plosive",
+   "articulator": "tongue-body",
+   "voiced": false,
+   "closure": "tb-velar-closure",
+   "glottal": "voiceless-plosive",
+   "released_into": [
+    "N"
+   ],
+   "lateral_release": true,
+   "rules": {
+    "2.3": {
+     "vot_s": 0.07,
+     "vot_before_fricative_s": 0.02,
+     "lungs_fall_before_end_s": 0.09
+    },
+    "2.4": {
+     "vot_regression": [
+      1.338,
+      0.387
+     ],
+     "vot_limit_s": 0.15,
+     "onset_tau_s": 0.008,
+     "offset_tau_s": 0.014,
+     "short_release_before": [
+      "x",
+      "r",
+      "R",
+      "C",
+      "j"
+     ]
+    }
+   },
+   "source": "vocaltractlab-german"
+  },
+  "g": {
+   "ipa": [
+    "ɡ",
+    "g"
+   ],
+   "kind": "consonant",
+   "manner": "plosive",
+   "articulator": "tongue-body",
+   "voiced": true,
+   "closure": "tb-velar-closure",
+   "glottal": "voiced-plosive",
+   "released_into": [
+    "N"
+   ],
+   "lateral_release": true,
+   "rules": {
+    "2.3": {
+     "vot_s": 0.027
+    },
+    "2.4": {
+     "vot_regression": [
+      -1.867,
+      0.507
+     ],
+     "vot_limit_s": 0.1,
+     "onset_tau_s": 0.01,
+     "offset_tau_s": 0.006,
+     "short_release_before": [
+      "x",
+      "r",
+      "R",
+      "C",
+      "j"
+     ]
+    }
+   },
+   "source": "vocaltractlab-german"
+  },
+  "f": {
+   "ipa": [
+    "f"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "lips",
+   "voiced": false,
+   "oral": "ll-dental-fricative",
+   "glottal": "voiceless-fricative",
+   "source": "vocaltractlab-german"
+  },
+  "v": {
+   "ipa": [
+    "v"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "lips",
+   "voiced": true,
+   "oral": "ll-dental-fricative",
+   "glottal": "voiced-fricative",
+   "source": "vocaltractlab-german"
+  },
+  "T": {
+   "ipa": [
+    "θ"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-tip",
+   "voiced": false,
+   "oral": "tt-dental-fricative",
+   "glottal": "voiceless-fricative",
+   "source": "vocaltractlab-german"
+  },
+  "D": {
+   "ipa": [
+    "ð"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-tip",
+   "voiced": true,
+   "oral": "tt-dental-fricative",
+   "glottal": "voiced-fricative",
+   "source": "vocaltractlab-german"
+  },
+  "s": {
+   "ipa": [
+    "s"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-tip",
+   "voiced": false,
+   "oral": "tt-alveolar-fricative",
+   "glottal": "voiceless-fricative",
+   "alveolar": true,
+   "source": "vocaltractlab-german"
+  },
+  "z": {
+   "ipa": [
+    "z"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-tip",
+   "voiced": true,
+   "oral": "tt-alveolar-fricative",
+   "glottal": "voiced-fricative",
+   "alveolar": true,
+   "source": "vocaltractlab-german"
+  },
+  "S": {
+   "ipa": [
+    "ʃ"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-tip",
+   "voiced": false,
+   "oral": "tt-postalveolar-fricative",
+   "glottal": "voiceless-fricative",
+   "makes_postalveolar": true,
+   "source": "vocaltractlab-german"
+  },
+  "Z": {
+   "ipa": [
+    "ʒ"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-tip",
+   "voiced": true,
+   "oral": "tt-postalveolar-fricative",
+   "glottal": "voiced-fricative",
+   "makes_postalveolar": true,
+   "source": "vocaltractlab-german"
+  },
+  "C": {
+   "ipa": [
+    "ç"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-body",
+   "voiced": false,
+   "oral": "tb-palatal-fricative",
+   "glottal": "voiceless-fricative",
+   "source": "vocaltractlab-german"
+  },
+  "j": {
+   "ipa": [
+    "j"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-body",
+   "voiced": true,
+   "oral": "tb-palatal-fricative",
+   "glottal": "modal",
+   "source": "vocaltractlab-german"
+  },
+  "x": {
+   "ipa": [
+    "x"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-body",
+   "voiced": false,
+   "oral": "tb-uvular-fricative",
+   "glottal": "voiceless-fricative",
+   "source": "vocaltractlab-german"
+  },
+  "r": {
+   "ipa": [
+    "r"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-body",
+   "voiced": true,
+   "oral": "tb-uvular-fricative",
+   "glottal": "voiced-fricative",
+   "source": "vocaltractlab-german"
+  },
+  "R": {
+   "ipa": [
+    "ʁ",
+    "ʀ"
+   ],
+   "kind": "consonant",
+   "manner": "fricative",
+   "articulator": "tongue-body",
+   "voiced": true,
+   "oral": "tb-uvular-fricative",
+   "glottal": "voiced-fricative",
+   "source": "vocaltractlab-german"
+  },
+  "h": {
+   "ipa": [
+    "h"
+   ],
+   "kind": "consonant",
+   "manner": "glottal-fricative",
+   "articulator": "glottis",
+   "voiced": false,
+   "glottal": "h",
+   "source": "vocaltractlab-german"
+  },
+  "pf": {
+   "ipa": [
+    "pf"
+   ],
+   "kind": "consonant",
+   "manner": "affricate",
+   "articulator": "lips",
+   "voiced": false,
+   "parts": [
+    "p",
+    "f"
+   ],
+   "plosive_share": 0.4,
+   "source": "vocaltractlab-german"
+  },
+  "ts": {
+   "ipa": [
+    "ts"
+   ],
+   "kind": "consonant",
+   "manner": "affricate",
+   "articulator": "tongue-tip",
+   "voiced": false,
+   "parts": [
+    "t",
+    "s"
+   ],
+   "plosive_share": 0.33,
+   "source": "vocaltractlab-german"
+  },
+  "tS": {
+   "ipa": [
+    "tʃ"
+   ],
+   "kind": "consonant",
+   "manner": "affricate",
+   "articulator": "tongue-tip",
+   "voiced": false,
+   "parts": [
+    "t",
+    "S"
+   ],
+   "plosive_share": 0.33,
+   "source": "vocaltractlab-german"
+  },
+  "dZ": {
+   "ipa": [
+    "dʒ"
+   ],
+   "kind": "consonant",
+   "manner": "affricate",
+   "articulator": "tongue-tip",
+   "voiced": true,
+   "parts": [
+    "d",
+    "Z"
+   ],
+   "plosive_share": 0.4,
+   "source": "vocaltractlab-german"
+  },
+  "m": {
+   "ipa": [
+    "m"
+   ],
+   "kind": "consonant",
+   "manner": "nasal",
+   "articulator": "lips",
+   "voiced": true,
+   "closure": "ll-labial-closure",
+   "rules": {
+    "2.4": {
+     "velic_target": 0.3,
+     "onset_tau_s": 0.012,
+     "offset_tau_s": 0.012,
+     "velic_extension_s": 0.02
+    }
+   },
+   "source": "vocaltractlab-german"
+  },
+  "n": {
+   "ipa": [
+    "n"
+   ],
+   "kind": "consonant",
+   "manner": "nasal",
+   "articulator": "tongue-tip",
+   "voiced": true,
+   "alveolar": true,
+   "closure": "tt-alveolar-closure",
+   "closure_postalveolar": "tt-postalveolar-closure",
+   "rules": {
+    "2.4": {
+     "velic_target": 0.2,
+     "onset_tau_s": 0.012,
+     "offset_tau_s": 0.012,
+     "velic_extension_s": 0.03
+    }
+   },
+   "source": "vocaltractlab-german"
+  },
+  "N": {
+   "ipa": [
+    "ŋ"
+   ],
+   "kind": "consonant",
+   "manner": "nasal",
+   "articulator": "tongue-body",
+   "voiced": true,
+   "closure": "tb-velar-closure",
+   "rules": {
+    "2.4": {
+     "velic_target": 0.3,
+     "onset_tau_s": 0.012,
+     "offset_tau_s": 0.012,
+     "velic_extension_s": 0.01
+    }
+   },
+   "source": "vocaltractlab-german"
+  },
+  "l": {
+   "ipa": [
+    "l"
+   ],
+   "kind": "consonant",
+   "manner": "lateral",
+   "articulator": "tongue-tip",
+   "voiced": true,
+   "alveolar": true,
+   "oral": "tt-alveolar-lateral",
+   "oral_postalveolar": "tt-postalveolar-lateral",
+   "source": "vocaltractlab-german"
+  },
+  "A": {
+   "ipa": [
+    "ɑ"
+   ],
+   "kind": "vowel",
+   "shape": "A",
+   "source": "speech2vocaltract"
+  },
+  "V": {
+   "ipa": [
+    "ʌ"
+   ],
+   "kind": "vowel",
+   "shape": "V",
+   "source": "speech2vocaltract"
+  },
+  "M": {
+   "ipa": [
+    "ɯ"
+   ],
+   "kind": "vowel",
+   "shape": "M",
+   "source": "speech2vocaltract"
+  },
+  "w": {
+   "ipa": [
+    "w"
+   ],
+   "kind": "glide",
+   "shape": "w",
+   "source": "speech2vocaltract"
+  },
+  "3`": {
+   "ipa": [
+    "ɝ",
+    "ɚ"
+   ],
+   "kind": "vowel",
+   "shape": "3`",
+   "source": "espy-wilson-2000"
+  },
+  "{": {
+   "ipa": [
+    "æ"
+   ],
+   "kind": "vowel",
+   "shape": "{",
+   "source": "vowel-space"
+  }
+ }
+}

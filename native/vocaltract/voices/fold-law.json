@@ -1,0 +1,739 @@
+{
+ "about": "The fold law (design C of .claude/handoffs/trunk-vocalwind.md, approved by the owner on 16 November 2026: \"Yes, proceed with design C\"): each speaker's modal shape in its Geometric glottis 2025 -- its relative amplitude, phase lag and pulse shape -- at four pitches (MIDI) and five lung pressures over the threshold at each (its highest held to the singer's loudest at that pitch), as the fold fit found them on VocalWind so that the voice's level rises 8.5 dB a doubling of the pressure over threshold, its open quotient and its alpha as measured singers' (native/vocaltract/fold-fit.mjs, its header every source). src/fold_law.rs reads it between the points straight along each pitch's pressures, in the log of the pressure over threshold, then between the pitches (the relative amplitude in dB, as the fit moved it), held at the nearest beyond them, the speakers' weighed by a body's blend; the threshold voices/measured-singing.json's. `within`: whether the point met all three targets (1 dB, 0.025, 1.5 dB); the rest are the nearest the glottis's ranges allow (relative amplitude to 1, phase lag from 0, pulse shape -1 to 1: Geometric glottis 2025's own, not widened without a measurement). `own`: the speaker's modal shape, which sings where the law is not asked. `leftOut`: the points whose fitted shape does not sound at its pitch (within 50 cents), which the law does not read.",
+ "fitted": "the fold fits of 16 November 2026 (claude-scratch/fold-fit/: 20261116T010140, 20261116T222435; written here by native/vocaltract/fold-law.mjs)",
+ "controls": [
+  "relative_amplitude",
+  "phase_lag",
+  "pulse_shape"
+ ],
+ "speakers": {
+  "JD2": {
+   "voice": "men",
+   "own": [
+    1,
+    1.222044,
+    0.5
+   ],
+   "pitches": [
+    {
+     "midi": 45,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      9
+     ],
+     "shapes": [
+      [
+       0.369051,
+       1.728265,
+       0.018872
+      ],
+      [
+       0.363702,
+       0.722798,
+       0.020309
+      ],
+      [
+       0.611636,
+       1.014006,
+       1
+      ],
+      [
+       0.876337,
+       0.664336,
+       0.72107
+      ],
+      [
+       1,
+       1.080358,
+       0.932137
+      ]
+     ],
+     "within": [
+      false,
+      false,
+      false,
+      true,
+      false
+     ]
+    },
+    {
+     "midi": 52,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      7.632361
+     ],
+     "shapes": [
+      [
+       0.329357,
+       1.741324,
+       -0.789878
+      ],
+      [
+       0.453688,
+       0.533771,
+       1
+      ],
+      [
+       0.740186,
+       0.637705,
+       1
+      ],
+      [
+       1,
+       0.876916,
+       1
+      ],
+      [
+       1,
+       0.868326,
+       0.873786
+      ]
+     ],
+     "within": [
+      false,
+      true,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "midi": 59,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      7.479923
+     ],
+     "shapes": [
+      [
+       0.265651,
+       1.516425,
+       0.2
+      ],
+      [
+       0.302535,
+       1.491222,
+       1
+      ],
+      [
+       0.561391,
+       0.733204,
+       1
+      ],
+      [
+       1,
+       0.875449,
+       1
+      ],
+      [
+       1,
+       0.962287,
+       1
+      ]
+     ],
+     "within": [
+      false,
+      false,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "midi": 66,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      8.018981
+     ],
+     "shapes": [
+      [
+       0.198578,
+       0.613045,
+       0.803502
+      ],
+      [
+       0.210271,
+       0.417358,
+       0.216214
+      ],
+      [
+       0.424298,
+       0,
+       0.62506
+      ],
+      [
+       0.907369,
+       0.730027,
+       1
+      ],
+      [
+       1,
+       0.550081,
+       0.704151
+      ]
+     ],
+     "within": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ]
+    }
+   ],
+   "leftOut": []
+  },
+  "M01": {
+   "voice": "men",
+   "own": [
+    1,
+    1.222044,
+    0.502
+   ],
+   "pitches": [
+    {
+     "midi": 45,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      9
+     ],
+     "shapes": [
+      [
+       0.533024,
+       1.624644,
+       -0.011729
+      ],
+      [
+       0.550887,
+       1.382438,
+       0.674423
+      ],
+      [
+       0.664876,
+       1.640627,
+       1
+      ],
+      [
+       0.925304,
+       1.08045,
+       0.94802
+      ],
+      [
+       1,
+       0.892891,
+       0.563643
+      ]
+     ],
+     "within": [
+      false,
+      false,
+      false,
+      true,
+      false
+     ]
+    },
+    {
+     "midi": 52,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      7.632361
+     ],
+     "shapes": [
+      [
+       0.451538,
+       3.034763,
+       0.2
+      ],
+      [
+       0.523516,
+       1.902209,
+       1
+      ],
+      [
+       0.791575,
+       0.62468,
+       0.790308
+      ],
+      [
+       1,
+       1.143436,
+       1
+      ],
+      [
+       1,
+       1.26488,
+       1
+      ]
+     ],
+     "within": [
+      false,
+      true,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "midi": 59,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      7.479923
+     ],
+     "shapes": [
+      [
+       0.415284,
+       2.893566,
+       -0.60931
+      ],
+      [
+       0.411995,
+       1.182079,
+       1
+      ],
+      [
+       0.602526,
+       0.937342,
+       1
+      ],
+      [
+       0.962223,
+       1.047482,
+       1
+      ],
+      [
+       1,
+       1.013486,
+       0.918163
+      ]
+     ],
+     "within": [
+      false,
+      true,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "midi": 66,
+     "overThreshold": [
+      2,
+      3,
+      5,
+      8.018981
+     ],
+     "shapes": [
+      [
+       0.302802,
+       2.107755,
+       1
+      ],
+      [
+       0.3827,
+       1.248718,
+       1
+      ],
+      [
+       0.767584,
+       0.984605,
+       1
+      ],
+      [
+       1,
+       0.845504,
+       0.871535
+      ]
+     ],
+     "within": [
+      false,
+      false,
+      false,
+      false
+     ]
+    }
+   ],
+   "leftOut": [
+    {
+     "midi": 66,
+     "overThreshold": 1.5,
+     "shape": [
+      0.280267,
+      2.853115,
+      -0.055666
+     ],
+     "soundedHz": 740.73,
+     "askedHz": 369.99
+    }
+   ]
+  },
+  "W02": {
+   "voice": "women",
+   "own": [
+    1,
+    0.524631,
+    -0.2
+   ],
+   "pitches": [
+    {
+     "midi": 52,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      9
+     ],
+     "shapes": [
+      [
+       0.615059,
+       1.071561,
+       -0.2
+      ],
+      [
+       0.546697,
+       1.238916,
+       -0.284735
+      ],
+      [
+       0.646477,
+       0.313418,
+       1
+      ],
+      [
+       0.790885,
+       0,
+       0.662834
+      ],
+      [
+       0.984353,
+       0,
+       0.839328
+      ]
+     ],
+     "within": [
+      false,
+      false,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "midi": 57,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      8.765856
+     ],
+     "shapes": [
+      [
+       0.28766,
+       0.5669,
+       1
+      ],
+      [
+       0.537237,
+       0.544459,
+       -1
+      ],
+      [
+       0.687082,
+       0,
+       -0.646472
+      ],
+      [
+       1,
+       0.066164,
+       -0.983134
+      ],
+      [
+       1,
+       0,
+       -0.74461
+      ]
+     ],
+     "within": [
+      false,
+      true,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "midi": 62,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      5.916342
+     ],
+     "shapes": [
+      [
+       0.504779,
+       0.355444,
+       -0.493065
+      ],
+      [
+       0.535508,
+       0,
+       0.196359
+      ],
+      [
+       0.828486,
+       0,
+       -0.628153
+      ],
+      [
+       1,
+       0,
+       -0.839822
+      ],
+      [
+       1,
+       0,
+       -0.874097
+      ]
+     ],
+     "within": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    {
+     "midi": 67,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      7.563004
+     ],
+     "shapes": [
+      [
+       0.331511,
+       0.611292,
+       -1
+      ],
+      [
+       0.404185,
+       0.286584,
+       -0.736205
+      ],
+      [
+       1,
+       0,
+       -1
+      ],
+      [
+       0.962058,
+       0,
+       1
+      ],
+      [
+       1,
+       0,
+       1
+      ]
+     ],
+     "within": [
+      false,
+      true,
+      false,
+      false,
+      false
+     ]
+    },
+    {
+     "midi": 72,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      9
+     ],
+     "shapes": [
+      [
+       0.320373,
+       1.006527,
+       -0.869018
+      ],
+      [
+       0.413572,
+       0.868831,
+       -1
+      ],
+      [
+       0.431108,
+       0.516269,
+       -1
+      ],
+      [
+       0.643947,
+       0.153499,
+       -1
+      ],
+      [
+       0.543032,
+       0.063888,
+       1
+      ]
+     ],
+     "within": [
+      false,
+      false,
+      false,
+      false,
+      true
+     ]
+    },
+    {
+     "midi": 76,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      5,
+      6.605952
+     ],
+     "shapes": [
+      [
+       0.12401,
+       0.455989,
+       -0.866126
+      ],
+      [
+       0.265792,
+       0.980308,
+       -1
+      ],
+      [
+       0.290475,
+       0.599923,
+       -1
+      ],
+      [
+       0.584309,
+       0.176772,
+       -1
+      ],
+      [
+       0.908121,
+       0,
+       -0.956158
+      ]
+     ],
+     "within": [
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    {
+     "midi": 79,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      4.904314
+     ],
+     "shapes": [
+      [
+       0.263349,
+       0.969729,
+       -0.226684
+      ],
+      [
+       0.273943,
+       0.309706,
+       1
+      ],
+      [
+       0.56563,
+       0,
+       -1
+      ],
+      [
+       1,
+       0.524631,
+       -0.2
+      ]
+     ],
+     "within": [
+      false,
+      true,
+      false,
+      false
+     ]
+    },
+    {
+     "midi": 83,
+     "overThreshold": [
+      1.5,
+      2,
+      3,
+      3.233748
+     ],
+     "shapes": [
+      [
+       0.405085,
+       0.153758,
+       -1
+      ],
+      [
+       1,
+       0.524631,
+       -0.2
+      ],
+      [
+       1,
+       0.524631,
+       -0.2
+      ],
+      [
+       1,
+       0.524631,
+       -0.2
+      ]
+     ],
+     "within": [
+      false,
+      false,
+      false,
+      false
+     ]
+    }
+   ],
+   "leftOut": []
+  }
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "about": "The vowel space (src/vowel_space.rs; research/VOCALWIND_LANGUAGES.md, design 4; the owner, 15 November 2026): every IPA vowel at its place on the IPA chart -- its row, close (0) to open (6), its column, front (0) to back (2), its rounding, unrounded (0) or rounded (1), and its rhoticity, none (0) or r-coloured (1) (the owner, 15 November 2026: \"if this means the space needs extension or the addition of a dimension, extend it\") -- each diacritic a displacement of it. A speaker's shape at a place is made from its own vowels (`anchors`) at theirs, the tongue's parameters by row and column, the lips' by row and rounding, as VocalTractLab's own subspace factors them (P. Birkholz 2013, PLoS ONE 8(4) e60603, doi:10.1371/journal.pone.0060603, eqs. 3-7).",
+ "chart": {
+  "about": "The chart's trapezoid, in its own units: the back edge upright at `back_x`, the front edge from `front_x_close` at the close row (0) to `front_x_open` at the open row (`open_row`), a row `row_height` high; a column's place between the edges in proportion. As the IPA's chart is drawn, its close row twice its open row's width and half again its height (Handbook of the IPA, 1999).",
+  "open_row": 6,
+  "row_height": 0.5,
+  "back_x": 4.0,
+  "front_x_close": 0.0,
+  "front_x_open": 2.0
+ },
+ "vowels": {
+  "about": "Each vowel letter's row, column and rounding (the IPA's chart, 2020).",
+  "i": [0, 0, 0], "y": [0, 0, 1], "ɨ": [0, 1, 0], "ʉ": [0, 1, 1], "ɯ": [0, 2, 0], "u": [0, 2, 1],
+  "ɪ": [1, 0.5, 0], "ʏ": [1, 0.5, 1], "ʊ": [1, 1.5, 1],
+  "e": [2, 0, 0], "ø": [2, 0, 1], "ɘ": [2, 1, 0], "ɵ": [2, 1, 1], "ɤ": [2, 2, 0], "o": [2, 2, 1],
+  "ə": [3, 1, 0],
+  "ɛ": [4, 0, 0], "œ": [4, 0, 1], "ɜ": [4, 1, 0], "ɞ": [4, 1, 1], "ʌ": [4, 2, 0], "ɔ": [4, 2, 1],
+  "æ": [5, 0, 0], "ɐ": [5, 1, 0],
+  "a": [6, 0, 0], "ɶ": [6, 0, 1], "ɑ": [6, 2, 0], "ɒ": [6, 2, 1]
+ },
+ "diacritics": {
+  "about": "What a mark does to its vowel's place: `row` and `column` added (half a row raised or lowered, half a column advanced or retracted), `rounding` added (more or less rounded, held within unrounded and rounded), `rhotic` added (the rhotic hook: r-coloured, [ɚ] [ə˞]), `toward` a place by a `share` of the way (centralized: to the central column; mid-centralized: halfway to [ə]). Both the combining marks and their spacing forms.",
+  "̝": {"row": -0.5}, "˔": {"row": -0.5},
+  "̞": {"row": 0.5}, "˕": {"row": 0.5},
+  "̟": {"column": -0.5}, "˖": {"column": -0.5},
+  "̠": {"column": 0.5}, "˗": {"column": 0.5},
+  "̈": {"toward": "central", "share": 1.0},
+  "̽": {"toward": "ə", "share": 0.5},
+  "̹": {"rounding": 0.5},
+  "̜": {"rounding": -0.5},
+  "˞": {"rhotic": 1.0}
+ },
+ "precomposed": {
+  "about": "Letters written with a mark in one character, read as the letter and its combining mark (the r-coloured [ɚ] and [ɝ] as [ə] and [ɜ] with the rhotic hook).",
+  "ä": "ä", "ë": "ë", "ï": "ï", "ö": "ö", "ü": "ü", "ÿ": "ÿ",
+  "ã": "ã", "ẽ": "ẽ", "ĩ": "ĩ", "õ": "õ", "ũ": "ũ", "ỹ": "ỹ",
+  "ɚ": "ə˞", "ɝ": "ɜ˞"
+ },
+ "ignored": {
+  "about": "Marks that leave a vowel's place where it is (its length, a tone, nasality, which its velum makes), read and passed over.",
+  "marks": "ːˑ̤̰̥̬̩̯̘̙̆̃ˈˌ˥˦˧˨˩"
+ },
+ "anchors": {
+  "about": "A speaker's own vowels that the space is made from: the inventory's vowels (languages/phones.json) from these sources, each shape at its phone's IPA's place, or (`placed`: \"sound\") where its sound puts it: its first two resonances on the engine, in Bark (H. Traunmüller 1990, JASA 88(1) 97-100, doi:10.1121/1.399849), charted as Ladefoged charts vowels, F1 down and F2 - F1 across (P. Ladefoged & K. Johnson, A Course in Phonetics), by the map that puts the speaker's `corners` (vowels of its own, by their letters) at their places on the chart (the owner, 15 November 2026: \"Proceed according to your recommendation\"; research/VOCALWIND_LANGUAGES.md, design 4). Several shapes at one place their mean. `places`: a shape set at a place of its own, where neither puts it right (none yet).",
+  "sources": ["vocaltractlab-german"],
+  "placed": "sound",
+  "corners": ["i", "u", "ä"],
+  "places": {
+   "about": "A shape at another place than its phone's IPA's: German's long /a/ open and central, as it is (T. Rathcke & C. Mooshammer 2022, \"Grandpa or opera?\", JIPA 52(1) 33-58, doi:10.1017/S0025100320000110: \"German /a/ is a central vowel, though traditionally represented by the front vowel IPA symbol\"), so that the corner it fixes is [ä], not [a].",
+   "a": [6, 1, 0]
+  },
+  "rhotic": {
+   "about": "The shape a speaker's r-colouring is measured from (a vowel shape of its own, languages/phones.json): its displacement from the speaker's space at its own place -- where its sound puts it, as the anchors are placed, its rounding its IPA's -- is r-colouring, added to a place by its rhoticity. A speaker without it sings an r-coloured vowel as the vowel it colours, and says so.",
+   "shape": "3`"
+  },
+  "extension": {
+   "about": "Beyond a speaker's own vowels (the owner, 15 November 2026, of the design: \"Yes, proceed with the designs\"): clear speakers move their vowels outward, their corners too (more extreme tongue and jaw), which a space ending at its own vowels cannot. Each vertex of the hull of a speaker's vowels is pushed out from the hull's centre, its parameters with it (the centre's shape, at the vertex's rounding, plus the push times the vertex's shape less the centre's, held within the parameters' ranges), as far as the most measured clarity spreads a language's vowels (languages/vowel-places.json `clarity`: the square root of one plus the most's increase in area); and only as far as its shape, sounded on the speaker's own engine, lies beyond the vertex where its sound puts it (the anchors' map), tried at `steps` even shares of the push, the farthest first, none where no share does. A place between a hull edge and its two pushed vertices is made between their shapes; a place within the hull as before; a place beyond the pushed vertices at their nearest.",
+   "steps": 4
+  }
+ },
+ "heard": {
+  "about": "A vowel made from a speaker's space brought to sound where the speaker's own map puts its place (src/vowel_space.rs Sounded::heard; the owner, 16 November 2026, of design 1: \"Yes, proceed\"): the space, interpolated between the speaker's vowels, makes between them a shape that sounds some 130 to 190 cents from its place, so the place it is read at is moved, step by step, until the shape made there sounds -- its first two resonances on the speaker's own engine -- within `cents` of those the map puts at the place, in at most `steps` steps. Each step Newton's, its direction from the sounds of two moves of the reading `probe` long (chart units: a row is 0.5) across and down the chart, taken whole or halved, at most `halvings` times, until it sounds nearer. Where no reading of the space sounds there (a sound its vowels do not make between them, or beyond them), the shape read is moved itself, its lips and velum held, by the least squares that tune a carried shape (languages/carry.json `tune`), in at most `tune_steps` steps, each parameter's whole range moved weighing `cents_per_range` (two resonances leave the shape's fifteen other parameters free: so light a weight takes, of the shapes that sound there, the nearest, where the carried shape's heavier weight would hold it some cents short). Within a cent, as the instruments are tuned.",
+  "cents": 1,
+  "steps": 8,
+  "probe": 0.001,
+  "halvings": 4,
+  "tune_steps": 12,
+  "cents_per_range": 10
+ }
+}

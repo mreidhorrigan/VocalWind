@@ -1,0 +1,217 @@
+{
+ "about": "A body's tract's first resonance read while its folds move, on the engine itself (native/vocaltract/phonating-resonance.mjs; research/VOCALWIND_DEEPER_MODELS.md, 1.6, \"Checked\"): the masses' pitch is pinned under the vowel's first resonance and leaps over it far more than people's, and what sets the leap on the engine is how damped that resonance is (research/RESEARCH_BACKLOG.md, \"The folds moved by the air pinned under a resonance\"). People's was measured through the lips, glottis shut and phonating: N. Hanna, J. Smith & J. Wolfe 2016, \"Frequencies, bandwidths and magnitudes of vocal tract and surrounding tissue resonances, measured through the lips during phonation\", JASA 139(5), 2924-2936, doi:10.1121/1.4948754, Table II (`people`), ten subjects sustaining the neutral vowel of Australian English (\"heard\") in low-pitched, modal phonation, as they speak. On the engine, the same held vowel is sung twice from the same beginning, once with a small known flow put in at the pharynx's first node (vtl-stream probe=, src/v24/passive.rs Probe) and once without, its breath's noise off in both so that they differ by the probe's answer alone; that answer, over the probe's tones, is the network's transfer to the sound as the folds move, its first resonance fitted there. Beside it the resonance with the glottis shut, as the engine's network in frequency finds it (vtl-stream `resonance`), and the same probe read with the folds at rest, no air through them (`rest`), which checks the probe's reading against the network's.",
+ "probe": {
+  "about": "The flow put in (cm^3/s): tones every `spacingHz` from `lowHz` to `highHz`, their whole's root mean square `rms`. The band holds a man's and a woman's first resonance with room either side for the fit; the spacing gives a resonance some 40 Hz wide (the engine's, glottis shut) some 20 tones within its half-power band, and the probe's period, 1/spacing, divides the sample rate so that each tone falls on a bin of a window of whole periods; the root mean square some hundredth of a phonation's glottal flow (100 to 300 cm^3/s from cycle to cycle), so that what it does to the folds' motion is small.",
+  "lowHz": 150,
+  "highHz": 1600,
+  "spacingHz": 2,
+  "rms": 2
+ },
+ "read": {
+  "about": "What is read of each sung pair: from `settleS` after the vowel begins, `periods` of the probe's period (1/spacing) -- the window, the vowel held `tailS` past it -- the two sounds' difference over the probe's tones, at each tone that lies further than `clearHz` from every harmonic of the folds' pitch (where the two phonations, which part a little in phase as the probe moves the folds, differ by more than the probe's answer). The first resonance is fitted to that transfer's magnitude, a resonance's 1/((F^2 - f^2)^2 + (f B)^2) times a power of the frequency for the radiation and the other resonances' skirts, over `span` of its width either side of the peak nearest the vowel's first resonance as the network finds it with the glottis shut (within `near` of it, a share). The shut pair sung with no air, the folds pressed together by `shutGap` (cm, added to their rest along the phrase: vtl-stream's sing gap=) and the chink behind them shut by `shutChink` (cm2, added to the fold law's own along the phrase, the sum floored at none: vtl-stream's sing chink=, src/v24/glottis.rs) -- for the law keeps a chink open with no air, which left the pair's glottis open by 8.9 mm2 at 111 Hz, and its first resonance raised by the subglottal system, until 26 November 2026 (GLOTTIS=1 reads the pair's glottis). The note's other timings are the held notes' (voices/singing.json closeVowels.held); `pullS` how much is pulled at a time. `below` how many of the subglottal system's resonances are read beside the first, on the same network with the glottis shut (vtl-stream `resonance ... below=`), as people's were measured: those that, where a pitch or its harmonic crosses them, may break a phonation (Wade, Hanna, Smith & Wolfe 2017, `people`).",
+  "settleS": 0.5,
+  "periods": 4,
+  "clearHz": 8,
+  "span": 3,
+  "pullS": 0.05,
+  "tailS": 0.1,
+  "near": 0.3,
+  "shutGap": -0.05,
+  "shutChink": -1,
+  "window": {
+   "about": "The window the difference is read through: F. J. Harris's four-term Blackman-Harris (1978, \"On the use of windows for harmonic analysis with the discrete Fourier transform\", Proc. IEEE 66(1), 51-83, doi:10.1109/PROC.1978.10837), its sidelobes 92 dB down, taken over the whole window (its periodic form; `coefficients` each term's, signed as the sum of cosines has them: the k-th times the cosine of k turns over the window), whose transform is naught at every whole bin from `lobe` on: the window `periods` long, each of the probe's tones lies `periods` bins from the next, so that no tone is read in another's bin while `periods` is not under `lobe`, and the two phonations' parting at the voice's harmonics, some 40 dB over the probe's answer there, reaches no tone beyond a few hertz of them. Without it (a window of equal weights) that parting's sidelobes, 1/(pi T df), drowned the answer near the resonance (the first rehearsal, 20 November 2026: its fit 4.6 dB from the tones where the shut pair's was 0.05).",
+   "coefficients": [
+    0.35875,
+    -0.48829,
+    0.14128,
+    -0.01168
+   ],
+   "lobe": 4
+  },
+  "below": 3,
+  "second": {
+   "about": "The network's second resonance, where BELOW=1 SECOND=1 ask it (the register's falls read on the tract as the network lays it: research/VOCALWIND_DEEPER_MODELS.md 1.12, *The register's resonances read while the folds move*): the vowel's response on a grid every `gridHz` from past the first's skirt (its frequency and its width) to `toHz`, the lowest peak there the guess its pole is found from as the first's is (vtl-stream `response`, `resonance near=`) -- the grid and its top the engine's own for the first (src/stream.rs first_resonance).",
+   "gridHz": 10,
+   "toHz": 2500
+  },
+  "ratio": {
+   "about": "The moving pair's first two resonances read against the shut pair's (26 November 2026; research/VOCALWIND_DEEPER_MODELS.md 1.12, *The open vowel's first resonance while phonating*): the moving transfer over the shut one, at the moving pair's clear tones over the probe's whole band, fitted in log as the shut pair's two resonances -- its first fitted as above, its second from its strongest tone past the first's skirt -- each moved to a frequency and width of its own, times a gain, by the same simplex from widths `widen` times the shut ones, its first steps `steps` (the gain's natural log, then each resonance's frequency and width as logs), and again from its answer by `again`. What the two pairs share -- the probe's way in, the radiation, the other resonances' skirts -- divides out, and what the folds' motion does to the two resonances is fitted alone: a first resonance so damped that its peak no longer stands clear of its neighbours' skirts is read too wide by the fit of the moving transfer alone (JD2's [ɑ] at 111 Hz 199.8 Hz wide by it, 143.6 by the ratio; M01's 282.6 and 112.1), and the ratio's reading moved under 3 Hz between bands of 150 to 1600 Hz and 300 to 1600.",
+   "widen": [3, 2],
+   "steps": [0.3, 0.03, 0.4, 0.03, 0.4],
+   "again": [0.1, 0.01, 0.2, 0.01, 0.2]
+  }
+ },
+ "cases": {
+  "about": "Each case a body (2.4's speakers as their files have them, or a voice type at the middle of its type: quantiles 0.5), a language and vowel, a pitch (Hz) and a lung pressure (dPa). The neutral vowel at a speaking pitch, as Hanna, Smith & Wolfe's subjects, and at twice the pressure; the vowels the sweeps found pinned (research/VOCALWIND_DEEPER_MODELS.md, 1.6, \"Why\"), each a sixth or so under its first resonance: told above it (the tenor's [i] 300 Hz, the soprano's 400; 20 November 2026) the folds sang at the resonance itself (261 and 348 Hz, the resonance 262 and 359), its middle then under their harmonic and not to be read; and the bass's [a], loud, at 200 Hz and just under its leap (236 Hz going up). The register's cases (24 November 2026; research/VOCALWIND_DEEPER_MODELS.md 1.12, *The register's resonances read while the folds move*), named BODY-VOWEL-HZ-DPA: the men the second mechanism's law was fitted on, on the three vowels whose resonances seven operatic men's were measured to lower from M1 to M2 (voices/measured-singing.json `register.tract`: hard, heard and hoard, the engine's [a], [9] and [O]), near D4 and F4 in their overlap, each pitch a whole hertz midway between two of the probe's tones (run with PERIODS=8), sung on the laid folds (FOLDS=laid) at a register of 0 and of 1 (WAY=\"sing.register=0:1\") with the second resonance read (SECOND=1). The open vowel at a speaking pitch (26 November 2026; the same section): JD2's and M01's [a] and [9] at 111 Hz and 8,000 dPa, as Pham Thi Ngoc & Badin's French [a] and Hanna, Smith & Wolfe's \"heard\" were read while phonating, so that the width the folds add to a vowel's first resonance is read where theirs was, its harmonics dense and none standing on the resonance (run with PERIODS=8); and the two bodies' English [æ] (`ae`), a front open vowel with a wider pharynx than their [ɑː]'s, so that the widening is read across the pharynx's width (German [aː] and French [a] are both bodies' [ɑː] shape).",
+  "JD2-neutral": {
+   "body": "JD2",
+   "language": "en",
+   "vowel": "ə",
+   "hz": 110,
+   "dpa": 8000
+  },
+  "W02-neutral": {
+   "body": "W02",
+   "language": "en",
+   "vowel": "ə",
+   "hz": 220,
+   "dpa": 8000
+  },
+  "JD2-neutral-loud": {
+   "body": "JD2",
+   "language": "en",
+   "vowel": "ə",
+   "hz": 110,
+   "dpa": 16000
+  },
+  "tenor-i": {
+   "body": "tenor",
+   "language": "la",
+   "vowel": "i",
+   "hz": 220,
+   "dpa": 8000
+  },
+  "soprano-i": {
+   "body": "soprano",
+   "language": "la",
+   "vowel": "i",
+   "hz": 300,
+   "dpa": 11314
+  },
+  "bass-a": {
+   "body": "bass",
+   "language": "la",
+   "vowel": "a",
+   "hz": 200,
+   "dpa": 16000
+  },
+  "bass-a-leap": {
+   "body": "bass",
+   "language": "la",
+   "vowel": "a",
+   "hz": 230,
+   "dpa": 16000
+  },
+  "JD2-a-293-8000": {"body": "JD2", "language": "en", "vowel": "ɑː", "hz": 293, "dpa": 8000},
+  "JD2-a-293-16000": {"body": "JD2", "language": "en", "vowel": "ɑː", "hz": 293, "dpa": 16000},
+  "JD2-a-349-16000": {"body": "JD2", "language": "en", "vowel": "ɑː", "hz": 349, "dpa": 16000},
+  "JD2-9-293-8000": {"body": "JD2", "language": "en", "vowel": "ɜː", "hz": 293, "dpa": 8000},
+  "JD2-9-293-16000": {"body": "JD2", "language": "en", "vowel": "ɜː", "hz": 293, "dpa": 16000},
+  "JD2-9-349-16000": {"body": "JD2", "language": "en", "vowel": "ɜː", "hz": 349, "dpa": 16000},
+  "JD2-O-293-8000": {"body": "JD2", "language": "en", "vowel": "ɔː", "hz": 293, "dpa": 8000},
+  "JD2-O-293-16000": {"body": "JD2", "language": "en", "vowel": "ɔː", "hz": 293, "dpa": 16000},
+  "JD2-O-349-16000": {"body": "JD2", "language": "en", "vowel": "ɔː", "hz": 349, "dpa": 16000},
+  "M01-a-293-8000": {"body": "M01", "language": "en", "vowel": "ɑː", "hz": 293, "dpa": 8000},
+  "M01-a-293-16000": {"body": "M01", "language": "en", "vowel": "ɑː", "hz": 293, "dpa": 16000},
+  "M01-a-349-16000": {"body": "M01", "language": "en", "vowel": "ɑː", "hz": 349, "dpa": 16000},
+  "M01-9-293-8000": {"body": "M01", "language": "en", "vowel": "ɜː", "hz": 293, "dpa": 8000},
+  "M01-9-293-16000": {"body": "M01", "language": "en", "vowel": "ɜː", "hz": 293, "dpa": 16000},
+  "M01-9-349-16000": {"body": "M01", "language": "en", "vowel": "ɜː", "hz": 349, "dpa": 16000},
+  "M01-O-293-8000": {"body": "M01", "language": "en", "vowel": "ɔː", "hz": 293, "dpa": 8000},
+  "M01-O-293-16000": {"body": "M01", "language": "en", "vowel": "ɔː", "hz": 293, "dpa": 16000},
+  "M01-O-349-16000": {"body": "M01", "language": "en", "vowel": "ɔː", "hz": 349, "dpa": 16000},
+  "JD2-a-111-8000": {"body": "JD2", "language": "en", "vowel": "ɑː", "hz": 111, "dpa": 8000},
+  "JD2-9-111-8000": {"body": "JD2", "language": "en", "vowel": "ɜː", "hz": 111, "dpa": 8000},
+  "M01-a-111-8000": {"body": "M01", "language": "en", "vowel": "ɑː", "hz": 111, "dpa": 8000},
+  "M01-9-111-8000": {"body": "M01", "language": "en", "vowel": "ɜː", "hz": 111, "dpa": 8000},
+  "JD2-ae-111-8000": {"body": "JD2", "language": "en", "vowel": "æ", "hz": 111, "dpa": 8000},
+  "M01-ae-111-8000": {"body": "M01", "language": "en", "vowel": "æ", "hz": 111, "dpa": 8000}
+ },
+ "people": {
+  "about": "Hanna, Smith & Wolfe 2016, Table II: the first resonance's frequency and bandwidth (Hz, mean and standard deviation), glottis closed and phonating, men (seven) and women (three); the bandwidth's change with phonation significant for the men (p < 0.01), not for the women. Their model system's first resonance widened 15% with the glottis open and 35% with 6 L/s through it, less than the men's.",
+  "men": {
+   "closed": {
+    "hz": [
+     585,
+     70
+    ],
+    "bandwidth": [
+     45,
+     5
+    ]
+   },
+   "phonating": {
+    "hz": [
+     570,
+     55
+    ],
+    "bandwidth": [
+     85,
+     30
+    ]
+   }
+  },
+  "women": {
+   "closed": {
+    "hz": [
+     860,
+     65
+    ],
+    "bandwidth": [
+     70,
+     25
+    ]
+   },
+   "phonating": {
+    "hz": [
+     800,
+     65
+    ],
+    "bandwidth": [
+     75,
+     30
+    ]
+   }
+  }
+ },
+ "below": {
+  "about": "People's subglottal resonances (Hz, mean and standard deviation) beside the engine's (read.below). Young adults', 25 men and 25 women speaking American English, by accelerometer on the neck: S. M. Lulich, J. R. Morton, H. Arsikere, M. S. Sommers, G. K. F. Leung & A. Alwan 2012, \"Subglottal resonances of adult male and female native speakers of American English\", JASA 132(4), 2592-2602, doi:10.1121/1.4748582, as S. M. Lulich 2025 gives them (\"Subglottal resonances in older adults\", Beszedtudomany -- Speech Science 2025/1, 12-36, doi:10.15775/Besztud.2025.1.12-36). Eight sopranos' first two, by the impedance through the lips: L. Wade, N. Hanna, J. Smith & J. Wolfe 2017, \"The role of vocal tract and subglottal resonances in producing vocal instabilities\", JASA 141(3), 1546-1559, doi:10.1121/1.4976954, III A (\"similar for all subjects\"); their glides broke rarely near the first (IV), where laboratory models of the larynx do (Z. Zhang, J. Neubauer & D. A. Berry 2006, \"The influence of subglottal acoustics on laboratory models of phonation\", JASA 120(3), 1558-1569, doi:10.1121/1.2225682). Their widths are not among them (Wade et al. give some 75 Hz for women's first after N. Hanna's thesis, 2014, UNSW and Universite de Grenoble, tel-01174056, not yet read: research/SOURCES_TO_FETCH.md); `widths` has those measured before, `peaks` how strong the impedance's maxima were measured.",
+  "widths": {
+   "about": "The subglottal resonances' frequencies and half-power widths (Hz) as four studies measured them, as S. F. Austin & I. R. Titze 1997 tabulate them (\"The effect of subglottal resonance upon vocal fold vibration\", J. Voice 11(4), 391-402, doi:10.1016/S0892-1997(97)80034-3, Table 1, which prints Ishizaka et al.'s year 1967; research-downloads/voice/austin-titze-1997-subglottal-resonance): J. van den Berg 1960; K. Ishizaka, M. Matsudaira & T. Kaneko 1976 (\"Input acoustic-impedance measurement of the subglottal system\", JASA 60(1), 190-197, doi:10.1121/1.381064), through laryngectomised men's tracheostomas; L. Boves 1984; B. Cranen & L. Boves 1987. A width a study did not give, null.",
+   "columns": ["measured by", "resonances", "widths"],
+   "rows": [
+    ["van den Berg 1960", [300, 870, 1427], [120, 150, null]],
+    ["Ishizaka et al. 1976", [640, 1400, 2100], [155, 140, null]],
+    ["Boves 1984", [475, 1175, 1945], [275, 330, 340]],
+    ["Cranen & Boves 1987", [510, 1355, 2290], [104, 154, 358]]
+   ]
+  },
+  "peaks": {
+   "about": "The subglottal input impedance's maxima as Ishizaka et al. 1976 measured them through laryngectomised men's tracheostomas, 2.5 to 5 MPa s m^-3, as N. Hanna, J. Smith & J. Wolfe 2018 give them (\"How the acoustic resonances of the subglottal tract affect the impedance spectrum measured through the lips\", JASA 143(5), 2639-2650, doi:10.1121/1.5033330; research-downloads/voice/hanna-subglottal).",
+   "unit": "dyn s/cm^5 (dPa s/cm^3)",
+   "values": [25, 50]
+  },
+  "men": [
+   [
+    554,
+    42
+   ],
+   [
+    1327,
+    77
+   ],
+   [
+    2179,
+    126
+   ]
+  ],
+  "women": [
+   [
+    660,
+    47
+   ],
+   [
+    1513,
+    69
+   ],
+   [
+    2426,
+    101
+   ]
+  ],
+  "sopranos": [
+   630,
+   1635
+  ]
+ }
+}

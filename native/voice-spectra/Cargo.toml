@@ -1,0 +1,26 @@
+# A voice's tract in frequency, for comparing voices (docs/VOICE_EFFECTS.md): VocalWind's own network
+# (native/vocaltract, src/v24/passive/frequency.rs) answering at each frequency, under changes of the tract's anatomy and
+# length -- the physical side of what the voice's effects do to its formants. Read as a library: nothing in
+# native/vocaltract is changed for it. Built by scripts/voice-spectra.mjs, its build tree in the user's cache (as
+# scripts/build-world-voice.mjs keeps its own), and for a page by scripts/build-voice-fx-page.mjs.
+[package]
+name = "musebots_voice_spectra"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+# The library the command line and a page call (src/lib.rs); a cdylib for wasm32-unknown-unknown (src/wasm.rs).
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "voice-spectra"
+path = "src/main.rs"
+
+[dependencies]
+musebots_vocaltract = { path = "../vocaltract" }
+
+[profile.release]
+codegen-units = 1
+panic = "abort"

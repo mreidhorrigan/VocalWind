@@ -1,0 +1,58 @@
+{
+  "about": "IPA into the phones VocalTractLab's speakers have shapes for (its German SAMPA: JD3, 2.4's JD2, M01, W02), read by src/phones.rs for the reader (ssml.rs) and the live voice (vtl-stream's sing). The marks in `dropped` (stress, (non)syllabic, ties) are taken out first; a phone with one of the `vowel_letters` is a syllable's nucleus to the reader's intonation; a phone is then looked up in its language's `own`, then among the phones every language shares (languages/phones.json, each phone's `ipa`), then in its language's `nearest`, then in the shared `nearest`. `own`: a language's phone of a sound where it is not the shared one. `nearest`: the nearest of the speaker's for a sound it has no phone of, or for a phone learned from another language (languages/phones.json, source speech2vocaltract) where the speaker has no shape of it (designed: the speakers' shapes are German's), said in the warnings. A sound in neither is a pause, said too.",
+  "dropped": ["\u02c8", "\u02cc", "\u0329", "\u032f", "\u0361", "\u035c"],
+  "vowel_letters": "aeiouyɑɐɒæɔəɘɚɛɜɞɤɨɪʉʊʌʏøœɶɯɵ",
+  "nearest": {
+    "ɑ": "a", "ɑː": "a:", "ɔɪ": "OY", "ɜ": "6", "ɚ": "6", "ɝ": "6", "ɜː": "9", "ʌ": "a", "ɯ": "u", "æ": "E",
+    "ɒ": "O", "ɔː": "O", "eɪ": "e:", "oʊ": "o:", "əʊ": "o:", "ɪə": "I6", "ɪɹ": "I6", "ʊə": "U6",
+    "ʊɹ": "U6", "eə": "E6", "ɛə": "E6", "ɛɹ": "E6", "eɹ": "E6", "ɑːɹ": "a:6", "ɑɹ": "a:6", "aɹ": "a:6",
+    "ɔːɹ": "o:6", "ɔɹ": "o:6", "oːɹ": "o:6", "oɹ": "o:6", "ɜːɹ": "6", "χ": "x", "ɫ": "l", "ɾ": "d",
+    "ɹ": "R", "w": "u"
+  },
+  "languages": {
+    "de": {
+      "about": "German (eSpeak NG's de): it writes its long /a:/ as [ɑ ɑː], a final -er as [ɜ] and /r/ as a tap [ɾ]; elsewhere a tap is a short /d/ and [ɑ] the nearest /a/.",
+      "own": {
+        "ɑ": "a", "ɑː": "a:", "ɜ": "6", "ɾ": "r"
+      }
+    },
+    "en": {
+      "about": "English (eSpeak NG's en-us and en): its phones as the speech2vocaltract corpus's authors made them where theirs are the speaker's (languages/speech2vocaltract.json, english's authors_ipa: [ɹ ɾ] as /r/, [ɚ] /@/, a diphthong or an r-coloured vowel two phones sharing its time); where their engine made a pause ([ᵻ], [ɑː ɔː ɜː], [æ]), the nearest of the speaker's. Their table had no /h/: kept here.",
+      "own": {
+        "eɪ": "e I", "oʊ": "o U", "ɔɪ": "O I", "əl": "@ l", "iə": "i @", "aɪə": "aI @"
+      },
+      "nearest": {
+        "ɹ": "r", "ɾ": "r", "ɚ": "@", "ᵻ": "I", "ɑːɹ": "a: r", "ɔːɹ": "O r", "oːɹ": "o: r", "ɛɹ": "E r", "ʊɹ": "U r",
+        "ɪɹ": "I r", "aɪɚ": "aI @", "ɑ̃": "a"
+      }
+    },
+    "pt": {
+      "about": "Portuguese (eSpeak NG's pt-br and pt): as the corpus's authors made it where theirs are the speaker's (portuguese's authors_ipa: [ɾ] /r/, a diphthong two phones sharing its time); the nasal vowels the oral ones nearest, [ɲ ʎ] a nasal or lateral and /j/ (the authors' /J L/ were pauses in their engine). Their table had no /h/: kept here.",
+      "own": {
+        "eɪ": "e I", "eʊ": "e U", "oɪ": "o I", "iʊ": "i U", "ɛʊ": "E U", "uɪ": "u I", "ɔɪ": "O I", "ɛɪ": "E I"
+      },
+      "nearest": {
+        "ɾ": "r", "ɐ̃": "6", "ẽ": "e", "ĩ": "i", "õ": "o", "ũ": "u", "ɐ̃ʊ̃": "6 U", "ɲ": "n j", "ʎ": "l j", "ɨ": "@"
+      }
+    },
+    "pt-br": {
+      "about": "Brazilian Portuguese: eSpeak NG 1.52's pt-br writes an unstressed final -a [æ] and -e [y], said [ɐ] and [ɪ] (the authors made their [æ] a pause and kept [y] as /y/).",
+      "own": {
+        "æ": "6", "y": "I"
+      }
+    },
+    "ko": {
+      "about": "Korean (eSpeak NG's ko, which writes its own marks for the stops: [q] a syllable's final velar, [p- t- k- q- s- d-] the tense, [ph th kh] the aspirated): until the laryngeal series is made (research/VOCALWIND_LANGUAGES.md), each the nearest of the speaker's plosives; its [ɐ] the speaker's /a/ (its /6/, German's vocalic r, is not Korean's open vowel); its [ɯ ʌ] the authors' /M V/, learned from the corpus (languages/phones.json), sung as /u O/ by a speaker with no shape of them. Its tap [ɾ] the speaker's /l/, the alveolar lateral, as the authors' engine made it (the corpus's frames: languages/speech2vocaltract.json, korean's made_as), not its uvular /r/. The authors' table could not be recovered: eSpeak 1.52's Korean is not the one they used.",
+      "own": {"ɐ": "a"},
+      "nearest": {
+        "ɯ": "u", "ʌ": "O", "ɾ": "l", "q": "g", "q-": "k", "k-": "k", "kh": "k", "p-": "p", "ph": "p", "t-": "t",
+        "th": "t", "d-": "d", "s-": "s", "tɕ": "tS", "dʑ": "dZ"
+      }
+    },
+    "la": {
+      "about": "Ecclesiastical Latin as public/shared/vocal/latin.js reads it from its spelling (the Liber Usualis's: e and o open, c and g soft before a front vowel, gn [ɲ], z [dz]): its diphthong [au] the speaker's own /aU/, [ɛu] and [ui] two phones sharing its time, [dz] two; [ɲ] as Portuguese's, and [ɾ], where a reader writes it, the speaker's /r/.",
+      "own": {"au": "aU", "ɛu": "E U", "ui": "u i", "dz": "d z"},
+      "nearest": {"ɲ": "n j", "ɾ": "r"}
+    }
+  }
+}

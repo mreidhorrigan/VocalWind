@@ -1,0 +1,740 @@
+{
+ "about": "Trained singers' sung vowels and sibilants measured: VocalSet's twenty singers (nine women F1 to F9, eleven men M1 to M11) in the subset a Hugging Face repository keeps (zhu3000/squillo-vocal-quality, its vocalset/ folder: each singer's vibrato scale, passaggio exercise and \"Caro mio ben\"; 16-bit mono 44.1 kHz), fetched 17 November 2026 into research-downloads/voice/vocalset-subset-squillo on the trunk. Aggregates only. `women` and `men`: from each singer's scale, cut into sung pieces of 0.45 to 0.8 s and read by the order analysis of research/voice-listening/held-notes.mjs (steady-notes.mjs) -- `bands_db` each band's whole power (its harmonics and what lies between them together: on a moving pitch the two are not told apart above some 2 kHz) against the whole note, the median over the singers' own medians, `bands_range_db` the least and most singer; `envelope_db` the strongest harmonic in each 250 Hz from 2 to 6 kHz; `alpha` the level from 1 to 5 kHz less that from 50 Hz to 1 kHz. `sibilants`: from each singer's \"Caro mio ben\", by the sound alone (research/voice-listening/sibilants.mjs: a frame a sibilant's where its energy from 4 to 16 kHz stands over that from 50 Hz to 4 kHz, a vowel's where it stands 15 dB under) -- the sibilants' level against the vowels', their share of the sounding time, and the band from 8 to 16 kHz in the vowels against the vowels' level. The vowel of the scales and their dynamic are not said in the subset; its files are cut and levelled by its makers ('excerpted and standardized'), which moves no figure here (each is a ratio within one file). One instance of each singer, a close microphone: singers of a type, not its mean.",
+ "source": "J. Wilkins, P. Seetharaman, A. Wahl & B. Pardo 2018, \"VocalSet: A Singing Voice Dataset\", ISMIR 2018, doi:10.5281/zenodo.1193957 (CC BY 4.0); its subset from huggingface.co/datasets/zhu3000/squillo-vocal-quality (Zenodo answers this network's scripts 403: research/SOURCES_TO_FETCH.md)",
+ "measured": "2026-11-17, claude-scratch/gaps-voice/write-singers.mjs (research/voice-listening/steady-notes.mjs, sibilants.mjs)",
+ "bands_hz": [
+  [
+   50,
+   1000
+  ],
+  [
+   1000,
+   2000
+  ],
+  [
+   2000,
+   4000
+  ],
+  [
+   4000,
+   5000
+  ],
+  [
+   5000,
+   8000
+  ],
+  [
+   8000,
+   16000
+  ]
+ ],
+ "envelope_hz": {
+  "from": 2000,
+  "cell": 250,
+  "cells": 16
+ },
+ "women": {
+  "singers": 9,
+  "pieces": 72,
+  "alpha": -6.2,
+  "bands_db": [
+   -0.7,
+   -13.7,
+   -11.1,
+   -30.7,
+   -36.5,
+   -39.1
+  ],
+  "bands_range_db": [
+   [
+    -2.1,
+    0
+   ],
+   [
+    -27.6,
+    -4.6
+   ],
+   [
+    -25.8,
+    -6.3
+   ],
+   [
+    -39.4,
+    -17.9
+   ],
+   [
+    -39.3,
+    -25.8
+   ],
+   [
+    -43.8,
+    -26
+   ]
+  ],
+  "envelope_db": [
+   -34.1,
+   -35.3,
+   -25.8,
+   -25.7,
+   -20.8,
+   -21.4,
+   -22,
+   -25.8,
+   -32,
+   -42.2,
+   -48.5,
+   -51.3,
+   -51.1,
+   -54,
+   -52,
+   -57.7
+  ],
+  "sibilants": {
+   "singers": 9,
+   "against_vowels_db": -17.6,
+   "against_vowels_range_db": [
+    -20.3,
+    -12.8
+   ],
+   "share_of_time": 2,
+   "top_in_vowels_db": -39.1,
+   "top_in_vowels_range_db": [
+    -44.6,
+    -31.6
+   ]
+  },
+  "each": [
+   {
+    "singer": "F1",
+    "pieces": 7,
+    "alpha": -4.4,
+    "bands": [
+     -1.3,
+     -16.2,
+     -6.3,
+     -25.1,
+     -35,
+     -39.1
+    ],
+    "envelope": [
+     -10.9,
+     -12.8,
+     -20.5,
+     -15.8,
+     -17.9,
+     -20.3,
+     -22,
+     -25.8,
+     -25.8,
+     -34.5,
+     -48.7,
+     -52.3,
+     -60.8,
+     -66.2,
+     -61.9,
+     -57.7
+    ]
+   },
+   {
+    "singer": "F2",
+    "pieces": 12,
+    "alpha": -7.3,
+    "bands": [
+     -0.6,
+     -9.4,
+     -20.1,
+     -33.6,
+     -38.4,
+     -33.9
+    ],
+    "envelope": [
+     -36.4,
+     -38.9,
+     -40.6,
+     -29.8,
+     -25.4,
+     -24.4,
+     -22.7,
+     -32,
+     -34.9,
+     -45.2,
+     -48.5,
+     -52.7,
+     -51.1,
+     -55.7,
+     -49.6,
+     -49.2
+    ]
+   },
+   {
+    "singer": "F3",
+    "pieces": 10,
+    "alpha": -6.2,
+    "bands": [
+     -0.7,
+     -9.1,
+     -9.7,
+     -37.9,
+     -31,
+     -40
+    ],
+    "envelope": [
+     -34.1,
+     -35.6,
+     -13.8,
+     -18.2,
+     -20.4,
+     -18.8,
+     -24,
+     -39,
+     -39,
+     -50.9,
+     -70,
+     -58.6,
+     -62.5,
+     -61,
+     -61.6,
+     -71
+    ]
+   },
+   {
+    "singer": "F4",
+    "pieces": 7,
+    "alpha": -10.2,
+    "bands": [
+     -0.4,
+     -21.9,
+     -11.1,
+     -30.7,
+     -39.3,
+     -43.8
+    ],
+    "envelope": [
+     -16.3,
+     -14.4,
+     -19.9,
+     -28.2,
+     -28.8,
+     -25.2,
+     -20.4,
+     -27.4,
+     -32,
+     -49.3,
+     -54.5,
+     -51.3,
+     -58.8,
+     -54,
+     -46.1,
+     -52
+    ]
+   },
+   {
+    "singer": "F5",
+    "pieces": 5,
+    "alpha": -2.2,
+    "bands": [
+     -2.1,
+     -4.6,
+     -16.4,
+     -21.7,
+     -37.2,
+     -34.3
+    ],
+    "envelope": [
+     -34.3,
+     -38.2,
+     -36.3,
+     -29.2,
+     -20.8,
+     -18.8,
+     -20,
+     -22.1,
+     -28,
+     -23.9,
+     -29.9,
+     -26.2,
+     -37.4,
+     -51.3,
+     -53.5,
+     -58.1
+    ]
+   },
+   {
+    "singer": "F6",
+    "pieces": 8,
+    "alpha": -6,
+    "bands": [
+     -1,
+     -13.7,
+     -8.4,
+     -17.9,
+     -36.8,
+     -34.4
+    ],
+    "envelope": [
+     -10.7,
+     -20.3,
+     -19.6,
+     -14.5,
+     -17.3,
+     -27.1,
+     -29,
+     -23.6,
+     -24.1,
+     -25.3,
+     -30.3,
+     -35.5,
+     -35.6,
+     -49.8,
+     -47.7,
+     -58.2
+    ]
+   },
+   {
+    "singer": "F7",
+    "pieces": 7,
+    "alpha": -21.4,
+    "bands": [
+     0,
+     -27.6,
+     -25.8,
+     -39.4,
+     -36.5,
+     -41.5
+    ],
+    "envelope": [
+     -46.9,
+     -47.4,
+     -41.5,
+     -38.5,
+     -33.8,
+     -34.7,
+     -25.5,
+     -33.8,
+     -39.6,
+     -43.2,
+     -57,
+     -53.6,
+     -57.8,
+     -62,
+     -64.3,
+     -58.7
+    ]
+   },
+   {
+    "singer": "F8",
+    "pieces": 4,
+    "alpha": -4,
+    "bands": [
+     -1.3,
+     -11,
+     -7,
+     -21.7,
+     -25.8,
+     -26
+    ],
+    "envelope": [
+     -30.2,
+     -28.7,
+     -26.2,
+     -12.5,
+     -14.5,
+     -17.8,
+     -12.1,
+     -16.1,
+     -23.1,
+     -29.1,
+     -38.1,
+     -47.2,
+     -42.6,
+     -37.4,
+     -40.2,
+     -39
+    ]
+   },
+   {
+    "singer": "F9",
+    "pieces": 12,
+    "alpha": -11.8,
+    "bands": [
+     -0.2,
+     -19.9,
+     -16.6,
+     -31.9,
+     -32.4,
+     -39.6
+    ],
+    "envelope": [
+     -42.2,
+     -35.3,
+     -25.8,
+     -25.7,
+     -25.8,
+     -21.4,
+     -21.1,
+     -23,
+     -34.2,
+     -42.2,
+     -48.5,
+     -50.1,
+     -47.3,
+     -53,
+     -52,
+     -41.5
+    ]
+   }
+  ]
+ },
+ "men": {
+  "singers": 9,
+  "pieces": 55,
+  "alpha": -8.1,
+  "bands_db": [
+   -0.5,
+   -18.5,
+   -12.3,
+   -45.9,
+   -35.4,
+   -41
+  ],
+  "bands_range_db": [
+   [
+    -4,
+    0
+   ],
+   [
+    -33.2,
+    -2.3
+   ],
+   [
+    -25.2,
+    -3.3
+   ],
+   [
+    -53.6,
+    -32.5
+   ],
+   [
+    -47,
+    -28.5
+   ],
+   [
+    -48.5,
+    -38.9
+   ]
+  ],
+  "envelope_db": [
+   -33.4,
+   -36.1,
+   -24,
+   -23.9,
+   -30.1,
+   -32.9,
+   -41.5,
+   -47.1,
+   -54.2,
+   -57.9,
+   -52.4,
+   -53.2,
+   -53.7,
+   -56,
+   -53.8,
+   -52.9
+  ],
+  "sibilants": {
+   "singers": 11,
+   "against_vowels_db": -14.3,
+   "against_vowels_range_db": [
+    -22.7,
+    -13
+   ],
+   "share_of_time": 1.4,
+   "top_in_vowels_db": -39.2,
+   "top_in_vowels_range_db": [
+    -47.1,
+    -34
+   ]
+  },
+  "each": [
+   {
+    "singer": "M11",
+    "pieces": 4,
+    "alpha": -2,
+    "bands": [
+     -1.8,
+     -5,
+     -9.5,
+     -32.5,
+     -35.1,
+     -39.4
+    ],
+    "envelope": [
+     -39.4,
+     -36.1,
+     -27.3,
+     -16.7,
+     -16,
+     -16.7,
+     -29.5,
+     -34,
+     -38.5,
+     -42.4,
+     -46.1,
+     -49.3,
+     -58.4,
+     -56,
+     -48.4,
+     -50.4
+    ]
+   },
+   {
+    "singer": "M2",
+    "pieces": 7,
+    "alpha": -9.1,
+    "bands": [
+     -0.5,
+     -23.1,
+     -9.7,
+     -53.6,
+     -41.2,
+     -42.2
+    ],
+    "envelope": [
+     -27.4,
+     -17.2,
+     -17.4,
+     -21.5,
+     -30.1,
+     -39.4,
+     -45.1,
+     -56.8,
+     -66.2,
+     -69.3,
+     -71.2,
+     -69,
+     -70.7,
+     -74.5,
+     -72.1,
+     -68.5
+    ]
+   },
+   {
+    "singer": "M3",
+    "pieces": 4,
+    "alpha": -8.1,
+    "bands": [
+     -0.5,
+     -19.7,
+     -9.2,
+     -34.9,
+     -31.9,
+     -40.8
+    ],
+    "envelope": [
+     -38.8,
+     -36.3,
+     -24,
+     -21.6,
+     -14.5,
+     -16.3,
+     -21.6,
+     -39.6,
+     -47.9,
+     -49.8,
+     -41.7,
+     -39.4,
+     -41,
+     -45.7,
+     -46.7,
+     -47.2
+    ]
+   },
+   {
+    "singer": "M4",
+    "pieces": 7,
+    "alpha": -11.9,
+    "bands": [
+     -0.2,
+     -25.3,
+     -12.3,
+     -36.6,
+     -32,
+     -38.9
+    ],
+    "envelope": [
+     -33.4,
+     -25.4,
+     -20.8,
+     -26,
+     -36,
+     -52.3,
+     -49.6,
+     -53.5,
+     -54.2,
+     -60.8,
+     -52.4,
+     -47.1,
+     -52.2,
+     -61.8,
+     -64.2,
+     -59.7
+    ]
+   },
+   {
+    "singer": "M5",
+    "pieces": 10,
+    "alpha": -12.6,
+    "bands": [
+     -0.1,
+     -18.5,
+     -15.9,
+     -52.3,
+     -35.8,
+     -39.7
+    ],
+    "envelope": [
+     -19,
+     -40.6,
+     -44.1,
+     -41.6,
+     -36.1,
+     -39.5,
+     -52.8,
+     -57.4,
+     -63.4,
+     -66.1,
+     -62.7,
+     -62.2,
+     -52.8,
+     -53.8,
+     -45.9,
+     -49.7
+    ]
+   },
+   {
+    "singer": "M6",
+    "pieces": 14,
+    "alpha": -21.7,
+    "bands": [
+     0,
+     -33.2,
+     -21.9,
+     -45.9,
+     -47,
+     -48.5
+    ],
+    "envelope": [
+     -51.3,
+     -37.7,
+     -38.2,
+     -42,
+     -37.2,
+     -32.9,
+     -31.7,
+     -40.8,
+     -52,
+     -57.9,
+     -70.1,
+     -76.5,
+     -76.9,
+     -77.3,
+     -76.8,
+     -70.7
+    ]
+   },
+   {
+    "singer": "M7",
+    "pieces": 2,
+    "alpha": -7.7,
+    "bands": [
+     -0.3,
+     -9.4,
+     -15.4,
+     -37,
+     -35.4,
+     -41
+    ],
+    "envelope": [
+     -31.7,
+     -27.4,
+     -23.1,
+     -23.9,
+     -22.9,
+     -32.3,
+     -41.5,
+     -47.1,
+     -43.5,
+     -52,
+     -49.6,
+     -46.2,
+     -49.9,
+     -57.5,
+     -55.8,
+     -53.7
+    ]
+   },
+   {
+    "singer": "M8",
+    "pieces": 2,
+    "alpha": 5.2,
+    "bands": [
+     -2.6,
+     -5.2,
+     -3.3,
+     -46.2,
+     -28.5,
+     -42.7
+    ],
+    "envelope": [
+     -8.8,
+     -10.9,
+     -8.1,
+     -11.1,
+     -17,
+     -32.8,
+     -38.3,
+     -38.9,
+     -55.6,
+     -54.2,
+     -48.8,
+     -57.7,
+     -59.9,
+     -50.9,
+     -50.1,
+     -51
+    ]
+   },
+   {
+    "singer": "M9",
+    "pieces": 5,
+    "alpha": 1.7,
+    "bands": [
+     -4,
+     -2.3,
+     -25.2,
+     -49.6,
+     -37.4,
+     -45
+    ],
+    "envelope": [
+     -47.1,
+     -39.1,
+     -34.7,
+     -36.1,
+     -38.4,
+     -35.1,
+     -45.3,
+     -57.4,
+     -58.3,
+     -68.1,
+     -58.3,
+     -53.2,
+     -53.7,
+     -42.4,
+     -53.8,
+     -52.9
+    ]
+   }
+  ]
+ }
+}

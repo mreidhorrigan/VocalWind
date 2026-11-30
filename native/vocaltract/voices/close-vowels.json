@@ -1,0 +1,2912 @@
+{
+ "about": "The share by which a singer opens a sung close vowel toward the next more open one of its language's chain (voices/singing.json `openToPitch.chains`), a sex, a language and a vowel: `shares`. Found by native/vocaltract/close-vowels.mjs (its design the owner's yes of 17 November 2026: research/VOCALWIND_FITS.md, Next, 2, \"Its first step\"): each share sung on the engine as it plays, at the pitch recorded singers of that sex sang the vowel and at the mark's held pressure, its first harmonics read beside theirs (voices/measured-long-tones.json `first_harmonics_db`, their straight tone, dB against the whole note), the nearest kept, of shares as near (within `with.nearDb` dB of it) the least. `read`: for each, the recorded harmonics, the distance at each share with the bodies taken together (`distance_by_share_db`: the root of the mean square over the harmonics counted), what the engine's network in frequency foretold in its place (`foretold_distance_by_share_db`, from the vowel as sung at share 0 and what the network's transfer moved; it was the design's first basis, and lay too far from the sung to stand on: each body's `network_from_sung_by_share_db`), and each body's harmonics as the singer sings the vowel now and at the kept share, with the phone sung (a woman's opened by what her pitch asks where that is more). The singer reads `shares` where its switch `close-vowels` is on (sing-score.mjs): a close vowel is opened by its share, or by what a woman's pitch asks where that is more (design H2). A woman's are read at the one pitch the recorded women sang (about C5): what she does lower is not measured here.",
+ "source": "J. Wilkins, P. Seetharaman, A. Wahl & B. Pardo 2018, \"VocalSet: A Singing Voice Dataset\", ISMIR 2018, doi:10.5281/zenodo.1193957 (CC BY 4.0): VocalSet.zip as Zenodo publishes it (md5 c44f60d34b8724b9a6f6d15e0a3158a9), the owner's download of 17 November 2026",
+ "measured": "2026-11-18, native/vocaltract/close-vowels.mjs",
+ "with": {
+  "vowels": [
+   "i",
+   "u"
+  ],
+  "bodies": {
+   "women": [
+    "soprano",
+    "alto"
+   ],
+   "men": [
+    "tenor",
+    "bass"
+   ]
+  },
+  "quantiles": [
+   0.5,
+   0.5
+  ],
+  "steps": 10,
+  "harmonics": 4,
+  "nearDb": 0.5,
+  "way": "straight",
+  "mark": "mf",
+  "seconds": 1.6,
+  "switches": {
+   "tissue": "speaker",
+   "fossa": "measured",
+   "foldLaw": true,
+   "sungFolds": false,
+   "openVowels": true
+  },
+  "held": {
+   "lead": 0.5,
+   "pause": 0.2,
+   "rise": 0.15,
+   "fall": 0.1,
+   "ring": 0.6,
+   "skip": 0.3,
+   "short": 0.1,
+   "f0Every": 0.01
+  }
+ },
+ "shares": {
+  "women": {
+   "la": {
+    "i": 0,
+    "u": 0
+   },
+   "default": {
+    "i": 0,
+    "u": 0
+   }
+  },
+  "men": {
+   "la": {
+    "i": 0.4,
+    "u": 0.2
+   },
+   "default": {
+    "i": 0.7,
+    "u": 0.5
+   }
+  }
+ },
+ "read": [
+  {
+   "sex": "women",
+   "vowel": "i",
+   "language": "la",
+   "toward": "ɛ",
+   "hz": 534,
+   "way": "straight",
+   "singers": 9,
+   "recorded": [
+    -0.2,
+    -19.7,
+    -25.6,
+    -31.2
+   ],
+   "share": 0,
+   "distance_by_share_db": [
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33
+   ],
+   "foretold_distance_by_share_db": [
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33
+   ],
+   "bodies": [
+    {
+     "type": "soprano",
+     "speakers": {
+      "W02": 1
+     },
+     "pressure_dpa": 20840,
+     "as_she_sings_it_now": {
+      "phone": "ɛ:a:0.1047",
+      "first": [
+       -0.1,
+       -23.8,
+       -21.6,
+       -30.1
+      ],
+      "from_recorded_db": 2.92
+     },
+     "at_the_share": {
+      "phone": "ɛ:a:0.1047",
+      "first": [
+       -0.1,
+       -23.8,
+       -21.6,
+       -30.1
+      ],
+      "from_recorded_db": 2.92
+     },
+     "own_share": 0,
+     "distance_by_share_db": [
+      2.92,
+      2.92,
+      2.92,
+      2.92,
+      2.92,
+      2.92,
+      2.92,
+      2.92,
+      2.92,
+      2.92,
+      2.92
+     ],
+     "sung_by_share": [
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1047",
+       "first": [
+        -0.1,
+        -23.8,
+        -21.6,
+        -30.1
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "alto",
+     "speakers": {
+      "W02": 1
+     },
+     "pressure_dpa": 20840,
+     "as_she_sings_it_now": {
+      "phone": "ɛ:a:0.1217",
+      "first": [
+       -0.1,
+       -22.5,
+       -19.6,
+       -27.9
+      ],
+      "from_recorded_db": 3.7
+     },
+     "at_the_share": {
+      "phone": "ɛ:a:0.1217",
+      "first": [
+       -0.1,
+       -22.5,
+       -19.6,
+       -27.9
+      ],
+      "from_recorded_db": 3.7
+     },
+     "own_share": 0,
+     "distance_by_share_db": [
+      3.7,
+      3.7,
+      3.7,
+      3.7,
+      3.7,
+      3.7,
+      3.7,
+      3.7,
+      3.7,
+      3.7,
+      3.7
+     ],
+     "sung_by_share": [
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      },
+      {
+       "phone": "ɛ:a:0.1217",
+       "first": [
+        -0.1,
+        -22.5,
+        -19.6,
+        -27.9
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "sex": "women",
+   "vowel": "u",
+   "language": "la",
+   "toward": "ɔ",
+   "hz": 534.4,
+   "way": "straight",
+   "singers": 9,
+   "recorded": [
+    -0.3,
+    -13.2,
+    -28.8,
+    -43.3
+   ],
+   "share": 0,
+   "distance_by_share_db": [
+    3.07,
+    3.07,
+    3.07,
+    3.07,
+    3.07,
+    3.07,
+    3.01,
+    3.22,
+    3.98,
+    5.36,
+    7.5
+   ],
+   "foretold_distance_by_share_db": [
+    3.07,
+    3.07,
+    3.07,
+    3.07,
+    3.07,
+    3.07,
+    3.13,
+    2.96,
+    3.55,
+    5.54,
+    9.52
+   ],
+   "bodies": [
+    {
+     "type": "soprano",
+     "speakers": {
+      "W02": 1
+     },
+     "pressure_dpa": 20852,
+     "as_she_sings_it_now": {
+      "phone": "u:ɔ:0.5904",
+      "first": [
+       -0.2,
+       -14.6,
+       -31.4,
+       -50.6
+      ],
+      "from_recorded_db": 3.94
+     },
+     "at_the_share": {
+      "phone": "u:ɔ:0.5904",
+      "first": [
+       -0.2,
+       -14.6,
+       -31.4,
+       -50.6
+      ],
+      "from_recorded_db": 3.94
+     },
+     "own_share": 0,
+     "distance_by_share_db": [
+      3.94,
+      3.94,
+      3.94,
+      3.94,
+      3.94,
+      3.94,
+      3.89,
+      4.13,
+      4.99,
+      6.53,
+      8.63
+     ],
+     "sung_by_share": [
+      {
+       "phone": "u:ɔ:0.5904",
+       "first": [
+        -0.2,
+        -14.6,
+        -31.4,
+        -50.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5904",
+       "first": [
+        -0.2,
+        -14.6,
+        -31.4,
+        -50.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5904",
+       "first": [
+        -0.2,
+        -14.6,
+        -31.4,
+        -50.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5904",
+       "first": [
+        -0.2,
+        -14.6,
+        -31.4,
+        -50.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5904",
+       "first": [
+        -0.2,
+        -14.6,
+        -31.4,
+        -50.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5904",
+       "first": [
+        -0.2,
+        -14.6,
+        -31.4,
+        -50.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.6000",
+       "first": [
+        -0.2,
+        -14.6,
+        -31.4,
+        -50.5
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.7000",
+       "first": [
+        -0.1,
+        -15.2,
+        -32.1,
+        -50.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.8000",
+       "first": [
+        -0.1,
+        -16.7,
+        -33.1,
+        -51.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.9000",
+       "first": [
+        -0.1,
+        -18.8,
+        -34.9,
+        -53.4
+       ]
+      },
+      {
+       "phone": "ɔ",
+       "first": [
+        0,
+        -21.3,
+        -37.8,
+        -55.6
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.18,
+      0.87,
+      1.71,
+      2.32,
+      3.51
+     ]
+    },
+    {
+     "type": "alto",
+     "speakers": {
+      "W02": 1
+     },
+     "pressure_dpa": 20852,
+     "as_she_sings_it_now": {
+      "phone": "u:ɔ:0.5838",
+      "first": [
+       -0.2,
+       -13.5,
+       -30.2,
+       -46.7
+      ],
+      "from_recorded_db": 1.85
+     },
+     "at_the_share": {
+      "phone": "u:ɔ:0.5838",
+      "first": [
+       -0.2,
+       -13.5,
+       -30.2,
+       -46.7
+      ],
+      "from_recorded_db": 1.85
+     },
+     "own_share": 0,
+     "distance_by_share_db": [
+      1.85,
+      1.85,
+      1.85,
+      1.85,
+      1.85,
+      1.85,
+      1.73,
+      1.9,
+      2.6,
+      3.85,
+      6.16
+     ],
+     "sung_by_share": [
+      {
+       "phone": "u:ɔ:0.5838",
+       "first": [
+        -0.2,
+        -13.5,
+        -30.2,
+        -46.7
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5838",
+       "first": [
+        -0.2,
+        -13.5,
+        -30.2,
+        -46.7
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5838",
+       "first": [
+        -0.2,
+        -13.5,
+        -30.2,
+        -46.7
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5838",
+       "first": [
+        -0.2,
+        -13.5,
+        -30.2,
+        -46.7
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5838",
+       "first": [
+        -0.2,
+        -13.5,
+        -30.2,
+        -46.7
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5838",
+       "first": [
+        -0.2,
+        -13.5,
+        -30.2,
+        -46.7
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.6000",
+       "first": [
+        -0.2,
+        -13.4,
+        -30.3,
+        -46.4
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.7000",
+       "first": [
+        -0.2,
+        -14,
+        -30.7,
+        -46.5
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.8000",
+       "first": [
+        -0.1,
+        -15.1,
+        -31.5,
+        -47.3
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.9000",
+       "first": [
+        -0.1,
+        -16.8,
+        -32.8,
+        -48.8
+       ]
+      },
+      {
+       "phone": "ɔ",
+       "first": [
+        -0.1,
+        -19.5,
+        -35.6,
+        -51.4
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0.21,
+      0.86,
+      1.72,
+      2.23,
+      3.33
+     ]
+    }
+   ]
+  },
+  {
+   "sex": "women",
+   "vowel": "i",
+   "language": "default",
+   "toward": "e",
+   "hz": 534,
+   "way": "straight",
+   "singers": 9,
+   "recorded": [
+    -0.2,
+    -19.7,
+    -25.6,
+    -31.2
+   ],
+   "share": 0,
+   "distance_by_share_db": [
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33
+   ],
+   "foretold_distance_by_share_db": [
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33,
+    3.33
+   ],
+   "bodies": [
+    {
+     "type": "soprano",
+     "speakers": {
+      "W02": 1
+     },
+     "pressure_dpa": 20840,
+     "as_she_sings_it_now": {
+      "phone": "e:ɛ:0.7625",
+      "first": [
+       -0.1,
+       -23.5,
+       -22.2,
+       -28.2
+      ],
+      "from_recorded_db": 2.96
+     },
+     "at_the_share": {
+      "phone": "e:ɛ:0.7625",
+      "first": [
+       -0.1,
+       -23.5,
+       -22.2,
+       -28.2
+      ],
+      "from_recorded_db": 2.96
+     },
+     "own_share": 0,
+     "distance_by_share_db": [
+      2.96,
+      2.96,
+      2.96,
+      2.96,
+      2.96,
+      2.96,
+      2.96,
+      2.96,
+      2.96,
+      2.96,
+      2.96
+     ],
+     "sung_by_share": [
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -23.5,
+        -22.2,
+        -28.2
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "alto",
+     "speakers": {
+      "W02": 1
+     },
+     "pressure_dpa": 20840,
+     "as_she_sings_it_now": {
+      "phone": "e:ɛ:0.7625",
+      "first": [
+       -0.1,
+       -22.1,
+       -21.4,
+       -25.7
+      ],
+      "from_recorded_db": 3.66
+     },
+     "at_the_share": {
+      "phone": "e:ɛ:0.7625",
+      "first": [
+       -0.1,
+       -22.1,
+       -21.4,
+       -25.7
+      ],
+      "from_recorded_db": 3.66
+     },
+     "own_share": 0,
+     "distance_by_share_db": [
+      3.66,
+      3.66,
+      3.66,
+      3.66,
+      3.66,
+      3.66,
+      3.66,
+      3.66,
+      3.66,
+      3.66,
+      3.66
+     ],
+     "sung_by_share": [
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      },
+      {
+       "phone": "e:ɛ:0.7625",
+       "first": [
+        -0.1,
+        -22.1,
+        -21.4,
+        -25.7
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "sex": "women",
+   "vowel": "u",
+   "language": "default",
+   "toward": "o",
+   "hz": 534.4,
+   "way": "straight",
+   "singers": 9,
+   "recorded": [
+    -0.3,
+    -13.2,
+    -28.8,
+    -43.3
+   ],
+   "share": 0,
+   "distance_by_share_db": [
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89
+   ],
+   "foretold_distance_by_share_db": [
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89,
+    8.89
+   ],
+   "bodies": [
+    {
+     "type": "soprano",
+     "speakers": {
+      "W02": 1
+     },
+     "pressure_dpa": 20852,
+     "as_she_sings_it_now": {
+      "phone": "o:ɔ:0.2775",
+      "first": [
+       0,
+       -22.4,
+       -39.2,
+       -57
+      ],
+      "from_recorded_db": 9.75
+     },
+     "at_the_share": {
+      "phone": "o:ɔ:0.2775",
+      "first": [
+       0,
+       -22.4,
+       -39.2,
+       -57
+      ],
+      "from_recorded_db": 9.75
+     },
+     "own_share": 0,
+     "distance_by_share_db": [
+      9.75,
+      9.75,
+      9.75,
+      9.75,
+      9.75,
+      9.75,
+      9.75,
+      9.75,
+      9.75,
+      9.75,
+      9.75
+     ],
+     "sung_by_share": [
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -22.4,
+        -39.2,
+        -57
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "type": "alto",
+     "speakers": {
+      "W02": 1
+     },
+     "pressure_dpa": 20852,
+     "as_she_sings_it_now": {
+      "phone": "o:ɔ:0.2775",
+      "first": [
+       0,
+       -21.1,
+       -37.8,
+       -53.7
+      ],
+      "from_recorded_db": 7.93
+     },
+     "at_the_share": {
+      "phone": "o:ɔ:0.2775",
+      "first": [
+       0,
+       -21.1,
+       -37.8,
+       -53.7
+      ],
+      "from_recorded_db": 7.93
+     },
+     "own_share": 0,
+     "distance_by_share_db": [
+      7.93,
+      7.93,
+      7.93,
+      7.93,
+      7.93,
+      7.93,
+      7.93,
+      7.93,
+      7.93,
+      7.93,
+      7.93
+     ],
+     "sung_by_share": [
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      },
+      {
+       "phone": "o:ɔ:0.2775",
+       "first": [
+        0,
+        -21.1,
+        -37.8,
+        -53.7
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "sex": "men",
+   "vowel": "i",
+   "language": "la",
+   "toward": "ɛ",
+   "hz": 262.2,
+   "way": "straight",
+   "singers": 11,
+   "recorded": [
+    -2.9,
+    -15.9,
+    -27.4,
+    -29.5
+   ],
+   "share": 0.4,
+   "distance_by_share_db": [
+    8.48,
+    7.5,
+    5.75,
+    4.05,
+    3.23,
+    3.42,
+    4.01,
+    4.75,
+    5.49,
+    6.15,
+    6.78
+   ],
+   "foretold_distance_by_share_db": [
+    8.48,
+    8.54,
+    5.66,
+    3.3,
+    3.02,
+    4.08,
+    5.14,
+    5.91,
+    6.89,
+    7.49,
+    7.9
+   ],
+   "bodies": [
+    {
+     "type": "tenor",
+     "speakers": {
+      "JD2": 0.5,
+      "M01": 0.5
+     },
+     "pressure_dpa": 10447,
+     "as_she_sings_it_now": {
+      "phone": "i",
+      "first": [
+       0,
+       -23.8,
+       -38.3,
+       -40.1
+      ],
+      "from_recorded_db": 8.69
+     },
+     "at_the_share": {
+      "phone": "i:ɛ:0.4000",
+      "first": [
+       -0.4,
+       -11.4,
+       -31.4,
+       -31.9
+      ],
+      "from_recorded_db": 3.47
+     },
+     "own_share": 0.4,
+     "distance_by_share_db": [
+      8.69,
+      7.42,
+      5.63,
+      4.02,
+      3.47,
+      3.67,
+      4.19,
+      4.83,
+      5.47,
+      6.07,
+      6.73
+     ],
+     "sung_by_share": [
+      {
+       "phone": "i",
+       "first": [
+        0,
+        -23.8,
+        -38.3,
+        -40.1
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.1000",
+       "first": [
+        0,
+        -21.4,
+        -37.7,
+        -38.2
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.2000",
+       "first": [
+        -0.1,
+        -17.6,
+        -36,
+        -36
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.3000",
+       "first": [
+        -0.2,
+        -14,
+        -33.4,
+        -33.7
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.4000",
+       "first": [
+        -0.4,
+        -11.4,
+        -31.4,
+        -31.9
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.5000",
+       "first": [
+        -0.6,
+        -9.3,
+        -29.5,
+        -30.3
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.6000",
+       "first": [
+        -0.9,
+        -7.8,
+        -27.9,
+        -29
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.7000",
+       "first": [
+        -1.3,
+        -6.5,
+        -26.7,
+        -28.1
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.8000",
+       "first": [
+        -1.7,
+        -5.4,
+        -25.6,
+        -27.3
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.9000",
+       "first": [
+        -2.1,
+        -4.5,
+        -24.6,
+        -26.5
+       ]
+      },
+      {
+       "phone": "ɛ",
+       "first": [
+        -2.8,
+        -3.5,
+        -23.7,
+        -25.8
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      1.03,
+      2.52,
+      3.36,
+      3.66,
+      3.61,
+      3.35,
+      2.93,
+      2.98,
+      2.69,
+      2.28
+     ]
+    },
+    {
+     "type": "bass",
+     "speakers": {
+      "JD2": 0.5,
+      "M01": 0.5
+     },
+     "pressure_dpa": 10447,
+     "as_she_sings_it_now": {
+      "phone": "i",
+      "first": [
+       0,
+       -23,
+       -37.3,
+       -40.3
+      ],
+      "from_recorded_db": 8.27
+     },
+     "at_the_share": {
+      "phone": "i:ɛ:0.4000",
+      "first": [
+       -0.3,
+       -13.2,
+       -31.3,
+       -31.9
+      ],
+      "from_recorded_db": 2.96
+     },
+     "own_share": 0.4,
+     "distance_by_share_db": [
+      8.27,
+      7.58,
+      5.86,
+      4.08,
+      2.96,
+      3.16,
+      3.83,
+      4.66,
+      5.52,
+      6.23,
+      6.83
+     ],
+     "sung_by_share": [
+      {
+       "phone": "i",
+       "first": [
+        0,
+        -23,
+        -37.3,
+        -40.3
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.1000",
+       "first": [
+        0,
+        -22.7,
+        -37.1,
+        -38.5
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.2000",
+       "first": [
+        -0.1,
+        -19.7,
+        -35.7,
+        -36.3
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.3000",
+       "first": [
+        -0.1,
+        -16.2,
+        -33.6,
+        -34
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.4000",
+       "first": [
+        -0.3,
+        -13.2,
+        -31.3,
+        -31.9
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.5000",
+       "first": [
+        -0.5,
+        -10.3,
+        -29,
+        -30
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.6000",
+       "first": [
+        -0.8,
+        -8.6,
+        -27.2,
+        -28.5
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.7000",
+       "first": [
+        -1.2,
+        -7.1,
+        -25.9,
+        -27.4
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.8000",
+       "first": [
+        -1.6,
+        -5.8,
+        -24.6,
+        -26.3
+       ]
+      },
+      {
+       "phone": "i:ɛ:0.9000",
+       "first": [
+        -2.1,
+        -4.8,
+        -23.5,
+        -25.5
+       ]
+      },
+      {
+       "phone": "ɛ",
+       "first": [
+        -2.6,
+        -4,
+        -22.6,
+        -24.8
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      2.69,
+      1.74,
+      1.02,
+      1.05,
+      1.22,
+      1.19,
+      1.26,
+      1.11,
+      0.9,
+      0.74
+     ]
+    }
+   ]
+  },
+  {
+   "sex": "men",
+   "vowel": "u",
+   "language": "la",
+   "toward": "ɔ",
+   "hz": 260.1,
+   "way": "straight",
+   "singers": 11,
+   "recorded": [
+    -1.4,
+    -9.7,
+    -10.2,
+    -26
+   ],
+   "share": 0.2,
+   "distance_by_share_db": [
+    12.14,
+    5.54,
+    3.66,
+    4.21,
+    5.47,
+    6.83,
+    8.09,
+    8.91,
+    9.1,
+    8.87,
+    8.61
+   ],
+   "foretold_distance_by_share_db": [
+    12.14,
+    7.92,
+    6.74,
+    6.16,
+    6.19,
+    6.65,
+    7.47,
+    8.5,
+    9.68,
+    10.85,
+    12.59
+   ],
+   "bodies": [
+    {
+     "type": "tenor",
+     "speakers": {
+      "JD2": 0.5,
+      "M01": 0.5
+     },
+     "pressure_dpa": 10478,
+     "as_she_sings_it_now": {
+      "phone": "u",
+      "first": [
+       -0.2,
+       -14.3,
+       -21.2,
+       -48.4
+      ],
+      "from_recorded_db": 12.7
+     },
+     "at_the_share": {
+      "phone": "u:ɔ:0.2000",
+      "first": [
+       -0.7,
+       -9.1,
+       -17.7,
+       -28.4
+      ],
+      "from_recorded_db": 3.96
+     },
+     "own_share": 0.2,
+     "distance_by_share_db": [
+      12.7,
+      6.05,
+      3.96,
+      4.2,
+      5.16,
+      6.48,
+      7.61,
+      8.55,
+      8.81,
+      8.68,
+      8.41
+     ],
+     "sung_by_share": [
+      {
+       "phone": "u",
+       "first": [
+        -0.2,
+        -14.3,
+        -21.2,
+        -48.4
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.1000",
+       "first": [
+        -0.4,
+        -11.2,
+        -17.2,
+        -35.7
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.2000",
+       "first": [
+        -0.7,
+        -9.1,
+        -17.7,
+        -28.4
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.3000",
+       "first": [
+        -1,
+        -7.3,
+        -17.9,
+        -23.7
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.4000",
+       "first": [
+        -1.5,
+        -5.9,
+        -17.7,
+        -20
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5000",
+       "first": [
+        -2.1,
+        -4.6,
+        -17.1,
+        -16.3
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.6000",
+       "first": [
+        -2.9,
+        -3.8,
+        -16.6,
+        -13.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.7000",
+       "first": [
+        -3.9,
+        -3,
+        -16,
+        -11.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.8000",
+       "first": [
+        -4.9,
+        -2.4,
+        -15.6,
+        -11.3
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.9000",
+       "first": [
+        -5.8,
+        -1.9,
+        -15.5,
+        -12.1
+       ]
+      },
+      {
+       "phone": "ɔ",
+       "first": [
+        -6.5,
+        -1.5,
+        -15.5,
+        -13.3
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      3.53,
+      4.44,
+      4.88,
+      5.3,
+      5.88,
+      6.47,
+      7.16,
+      7.68,
+      8.32,
+      9.59
+     ]
+    },
+    {
+     "type": "bass",
+     "speakers": {
+      "JD2": 0.5,
+      "M01": 0.5
+     },
+     "pressure_dpa": 10478,
+     "as_she_sings_it_now": {
+      "phone": "u",
+      "first": [
+       -0.2,
+       -15.4,
+       -20.2,
+       -46
+      ],
+      "from_recorded_db": 11.55
+     },
+     "at_the_share": {
+      "phone": "u:ɔ:0.2000",
+      "first": [
+       -0.7,
+       -9.3,
+       -16.8,
+       -26.2
+      ],
+      "from_recorded_db": 3.33
+     },
+     "own_share": 0.2,
+     "distance_by_share_db": [
+      11.55,
+      4.98,
+      3.33,
+      4.22,
+      5.76,
+      7.15,
+      8.54,
+      9.26,
+      9.38,
+      9.06,
+      8.8
+     ],
+     "sung_by_share": [
+      {
+       "phone": "u",
+       "first": [
+        -0.2,
+        -15.4,
+        -20.2,
+        -46
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.1000",
+       "first": [
+        -0.4,
+        -11.7,
+        -16.6,
+        -33.3
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.2000",
+       "first": [
+        -0.7,
+        -9.3,
+        -16.8,
+        -26.2
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.3000",
+       "first": [
+        -1,
+        -7.4,
+        -16.8,
+        -21.3
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.4000",
+       "first": [
+        -1.6,
+        -5.8,
+        -16.4,
+        -17.1
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.5000",
+       "first": [
+        -2.3,
+        -4.7,
+        -15.9,
+        -13.9
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.6000",
+       "first": [
+        -3.3,
+        -3.8,
+        -15.2,
+        -10.9
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.7000",
+       "first": [
+        -4.4,
+        -3.1,
+        -14.5,
+        -9.5
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.8000",
+       "first": [
+        -5.4,
+        -2.5,
+        -14.1,
+        -9.6
+       ]
+      },
+      {
+       "phone": "u:ɔ:0.9000",
+       "first": [
+        -6.2,
+        -2,
+        -14.1,
+        -10.8
+       ]
+      },
+      {
+       "phone": "ɔ",
+       "first": [
+        -7.2,
+        -1.5,
+        -13.8,
+        -12
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      2.84,
+      4.22,
+      4.71,
+      5.22,
+      5.81,
+      6.63,
+      7.39,
+      8.11,
+      8.89,
+      11.05
+     ]
+    }
+   ]
+  },
+  {
+   "sex": "men",
+   "vowel": "i",
+   "language": "default",
+   "toward": "e",
+   "hz": 262.2,
+   "way": "straight",
+   "singers": 11,
+   "recorded": [
+    -2.9,
+    -15.9,
+    -27.4,
+    -29.5
+   ],
+   "share": 0.7,
+   "distance_by_share_db": [
+    8.56,
+    8.31,
+    7.68,
+    6.55,
+    5.6,
+    4.8,
+    4.17,
+    3.72,
+    3.45,
+    3.39,
+    3.49
+   ],
+   "foretold_distance_by_share_db": [
+    8.56,
+    9.39,
+    8.65,
+    6.44,
+    4.67,
+    3.3,
+    2.52,
+    2.32,
+    2.67,
+    3.17,
+    3.75
+   ],
+   "bodies": [
+    {
+     "type": "tenor",
+     "speakers": {
+      "JD2": 0.5,
+      "M01": 0.5
+     },
+     "pressure_dpa": 10447,
+     "as_she_sings_it_now": {
+      "phone": "i",
+      "first": [
+       0,
+       -23.7,
+       -38.8,
+       -41.1
+      ],
+      "from_recorded_db": 9.13
+     },
+     "at_the_share": {
+      "phone": "i:e:0.7000",
+      "first": [
+       -0.2,
+       -13.6,
+       -33.9,
+       -33.9
+      ],
+      "from_recorded_db": 4.31
+     },
+     "own_share": 0.8,
+     "distance_by_share_db": [
+      9.13,
+      8.97,
+      8.38,
+      7.27,
+      6.31,
+      5.48,
+      4.81,
+      4.31,
+      3.89,
+      3.74,
+      3.7
+     ],
+     "sung_by_share": [
+      {
+       "phone": "i",
+       "first": [
+        0,
+        -23.7,
+        -38.8,
+        -41.1
+       ]
+      },
+      {
+       "phone": "i:e:0.1000",
+       "first": [
+        0,
+        -23.8,
+        -38.9,
+        -40.4
+       ]
+      },
+      {
+       "phone": "i:e:0.2000",
+       "first": [
+        0,
+        -22.9,
+        -38.6,
+        -39.4
+       ]
+      },
+      {
+       "phone": "i:e:0.3000",
+       "first": [
+        0,
+        -20.5,
+        -37.8,
+        -38.1
+       ]
+      },
+      {
+       "phone": "i:e:0.4000",
+       "first": [
+        -0.1,
+        -18.4,
+        -36.9,
+        -36.9
+       ]
+      },
+      {
+       "phone": "i:e:0.5000",
+       "first": [
+        -0.1,
+        -16.5,
+        -35.9,
+        -35.8
+       ]
+      },
+      {
+       "phone": "i:e:0.6000",
+       "first": [
+        -0.2,
+        -14.9,
+        -34.9,
+        -34.8
+       ]
+      },
+      {
+       "phone": "i:e:0.7000",
+       "first": [
+        -0.2,
+        -13.6,
+        -33.9,
+        -33.9
+       ]
+      },
+      {
+       "phone": "i:e:0.8000",
+       "first": [
+        -0.3,
+        -12.3,
+        -32.8,
+        -32.9
+       ]
+      },
+      {
+       "phone": "i:e:0.9000",
+       "first": [
+        -0.4,
+        -11.3,
+        -32,
+        -32.2
+       ]
+      },
+      {
+       "phone": "e",
+       "first": [
+        -0.5,
+        -10.3,
+        -31.1,
+        -31.5
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      1.05,
+      1.01,
+      0.79,
+      1.39,
+      1.92,
+      2.25,
+      2.49,
+      2.61,
+      2.73,
+      2.74
+     ]
+    },
+    {
+     "type": "bass",
+     "speakers": {
+      "JD2": 0.5,
+      "M01": 0.5
+     },
+     "pressure_dpa": 10447,
+     "as_she_sings_it_now": {
+      "phone": "i",
+      "first": [
+       0,
+       -23.1,
+       -37.1,
+       -39.4
+      ],
+      "from_recorded_db": 7.94
+     },
+     "at_the_share": {
+      "phone": "i:e:0.7000",
+      "first": [
+       -0.3,
+       -13.2,
+       -31.4,
+       -32.1
+      ],
+      "from_recorded_db": 3.03
+     },
+     "own_share": 0.6,
+     "distance_by_share_db": [
+      7.94,
+      7.59,
+      6.91,
+      5.73,
+      4.79,
+      4,
+      3.41,
+      3.03,
+      2.96,
+      3.01,
+      3.27
+     ],
+     "sung_by_share": [
+      {
+       "phone": "i",
+       "first": [
+        0,
+        -23.1,
+        -37.1,
+        -39.4
+       ]
+      },
+      {
+       "phone": "i:e:0.1000",
+       "first": [
+        0,
+        -22.9,
+        -36.9,
+        -38.6
+       ]
+      },
+      {
+       "phone": "i:e:0.2000",
+       "first": [
+        0,
+        -21.9,
+        -36.4,
+        -37.6
+       ]
+      },
+      {
+       "phone": "i:e:0.3000",
+       "first": [
+        -0.1,
+        -19.7,
+        -35.4,
+        -36.2
+       ]
+      },
+      {
+       "phone": "i:e:0.4000",
+       "first": [
+        -0.1,
+        -17.8,
+        -34.4,
+        -35.1
+       ]
+      },
+      {
+       "phone": "i:e:0.5000",
+       "first": [
+        -0.1,
+        -16,
+        -33.4,
+        -34
+       ]
+      },
+      {
+       "phone": "i:e:0.6000",
+       "first": [
+        -0.2,
+        -14.5,
+        -32.4,
+        -33
+       ]
+      },
+      {
+       "phone": "i:e:0.7000",
+       "first": [
+        -0.3,
+        -13.2,
+        -31.4,
+        -32.1
+       ]
+      },
+      {
+       "phone": "i:e:0.8000",
+       "first": [
+        -0.3,
+        -11.9,
+        -30.4,
+        -31.3
+       ]
+      },
+      {
+       "phone": "i:e:0.9000",
+       "first": [
+        -0.4,
+        -11,
+        -29.6,
+        -30.6
+       ]
+      },
+      {
+       "phone": "e",
+       "first": [
+        -0.5,
+        -10,
+        -28.8,
+        -29.9
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      1.22,
+      1.21,
+      0.59,
+      0.98,
+      1.52,
+      1.86,
+      2.1,
+      2.31,
+      2.43,
+      2.48
+     ]
+    }
+   ]
+  },
+  {
+   "sex": "men",
+   "vowel": "u",
+   "language": "default",
+   "toward": "o",
+   "hz": 260.1,
+   "way": "straight",
+   "singers": 11,
+   "recorded": [
+    -1.4,
+    -9.7,
+    -10.2,
+    -26
+   ],
+   "share": 0.5,
+   "distance_by_share_db": [
+    12.06,
+    10.69,
+    7.85,
+    5.72,
+    4.28,
+    3.52,
+    3.34,
+    3.4,
+    3.62,
+    3.89,
+    4.13
+   ],
+   "foretold_distance_by_share_db": [
+    12.06,
+    9.08,
+    7.78,
+    7.08,
+    6.41,
+    6.01,
+    5.99,
+    6.32,
+    6.85,
+    7.37,
+    7.72
+   ],
+   "bodies": [
+    {
+     "type": "tenor",
+     "speakers": {
+      "JD2": 0.5,
+      "M01": 0.5
+     },
+     "pressure_dpa": 10478,
+     "as_she_sings_it_now": {
+      "phone": "u",
+      "first": [
+       -0.2,
+       -15,
+       -22,
+       -47.5
+      ],
+      "from_recorded_db": 12.56
+     },
+     "at_the_share": {
+      "phone": "u:o:0.5000",
+      "first": [
+       -1.1,
+       -7.1,
+       -15.1,
+       -31.5
+      ],
+      "from_recorded_db": 3.91
+     },
+     "own_share": 0.5,
+     "distance_by_share_db": [
+      12.56,
+      11.09,
+      8.24,
+      6.12,
+      4.7,
+      3.91,
+      3.69,
+      3.7,
+      3.9,
+      4.15,
+      4.36
+     ],
+     "sung_by_share": [
+      {
+       "phone": "u",
+       "first": [
+        -0.2,
+        -15,
+        -22,
+        -47.5
+       ]
+      },
+      {
+       "phone": "u:o:0.1000",
+       "first": [
+        -0.3,
+        -12.6,
+        -18.8,
+        -46.2
+       ]
+      },
+      {
+       "phone": "u:o:0.2000",
+       "first": [
+        -0.5,
+        -10.8,
+        -17.1,
+        -40.9
+       ]
+      },
+      {
+       "phone": "u:o:0.3000",
+       "first": [
+        -0.7,
+        -9.3,
+        -16.1,
+        -36.7
+       ]
+      },
+      {
+       "phone": "u:o:0.4000",
+       "first": [
+        -0.9,
+        -8.2,
+        -15.5,
+        -33.6
+       ]
+      },
+      {
+       "phone": "u:o:0.5000",
+       "first": [
+        -1.1,
+        -7.1,
+        -15.1,
+        -31.5
+       ]
+      },
+      {
+       "phone": "u:o:0.6000",
+       "first": [
+        -1.4,
+        -6.2,
+        -14.9,
+        -30.5
+       ]
+      },
+      {
+       "phone": "u:o:0.7000",
+       "first": [
+        -1.7,
+        -5.4,
+        -14.7,
+        -30
+       ]
+      },
+      {
+       "phone": "u:o:0.8000",
+       "first": [
+        -2,
+        -4.8,
+        -14.9,
+        -29.8
+       ]
+      },
+      {
+       "phone": "u:o:0.9000",
+       "first": [
+        -2.3,
+        -4.2,
+        -15.1,
+        -29.7
+       ]
+      },
+      {
+       "phone": "o",
+       "first": [
+        -2.7,
+        -3.7,
+        -15.3,
+        -29.5
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      2.24,
+      3.51,
+      4.22,
+      4.32,
+      4.43,
+      4.69,
+      5.21,
+      5.96,
+      6.54,
+      6.79
+     ]
+    },
+    {
+     "type": "bass",
+     "speakers": {
+      "JD2": 0.5,
+      "M01": 0.5
+     },
+     "pressure_dpa": 10478,
+     "as_she_sings_it_now": {
+      "phone": "u",
+      "first": [
+       -0.2,
+       -14.5,
+       -20.4,
+       -46.1
+      ],
+      "from_recorded_db": 11.54
+     },
+     "at_the_share": {
+      "phone": "u:o:0.5000",
+      "first": [
+       -1.2,
+       -7,
+       -13.7,
+       -30.3
+      ],
+      "from_recorded_db": 3.09
+     },
+     "own_share": 0.5,
+     "distance_by_share_db": [
+      11.54,
+      10.28,
+      7.43,
+      5.3,
+      3.82,
+      3.09,
+      2.95,
+      3.07,
+      3.32,
+      3.62,
+      3.89
+     ],
+     "sung_by_share": [
+      {
+       "phone": "u",
+       "first": [
+        -0.2,
+        -14.5,
+        -20.4,
+        -46.1
+       ]
+      },
+      {
+       "phone": "u:o:0.1000",
+       "first": [
+        -0.4,
+        -12.2,
+        -17.3,
+        -45.1
+       ]
+      },
+      {
+       "phone": "u:o:0.2000",
+       "first": [
+        -0.5,
+        -10.5,
+        -15.6,
+        -39.8
+       ]
+      },
+      {
+       "phone": "u:o:0.3000",
+       "first": [
+        -0.8,
+        -9.1,
+        -14.6,
+        -35.6
+       ]
+      },
+      {
+       "phone": "u:o:0.4000",
+       "first": [
+        -1,
+        -8,
+        -14,
+        -32.4
+       ]
+      },
+      {
+       "phone": "u:o:0.5000",
+       "first": [
+        -1.2,
+        -7,
+        -13.7,
+        -30.3
+       ]
+      },
+      {
+       "phone": "u:o:0.6000",
+       "first": [
+        -1.5,
+        -6.1,
+        -13.6,
+        -29.2
+       ]
+      },
+      {
+       "phone": "u:o:0.7000",
+       "first": [
+        -1.8,
+        -5.3,
+        -13.5,
+        -28.7
+       ]
+      },
+      {
+       "phone": "u:o:0.8000",
+       "first": [
+        -2.1,
+        -4.7,
+        -13.7,
+        -28.5
+       ]
+      },
+      {
+       "phone": "u:o:0.9000",
+       "first": [
+        -2.4,
+        -4.1,
+        -14,
+        -28.4
+       ]
+      },
+      {
+       "phone": "o",
+       "first": [
+        -2.8,
+        -3.6,
+        -14.3,
+        -28.1
+       ]
+      }
+     ],
+     "network_from_sung_by_share_db": [
+      0,
+      2.31,
+      3.46,
+      4.15,
+      4.29,
+      4.44,
+      4.78,
+      5.35,
+      6.1,
+      6.74,
+      7.06
+     ]
+    }
+   ]
+  }
+ ]
+}

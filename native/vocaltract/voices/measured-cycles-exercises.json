@@ -1,0 +1,4008 @@
+{
+ "about": "Trained singers' exercises read cycle by cycle, by the way they are sung: VocalSet's twenty professional singers' arpeggios and scales on five vowels sung breathy, and the same sung straight. Each file's six longest notes (each a stretch of clear pitch within 50 cents of its own middle, at most a second of its middle) are read by research/voice-listening/cycles.mjs, each cycle held against the four either side of it. For each sex and way (`ways`, all vowels together and by vowel): how many notes; their median pitch; by band (`bands_hz`) the median, in dB against the whole note, of what repeats from cycle to cycle (`repeats_db`) and of what is added to the cycles (`added_db`: breath; an upper bound under 2 kHz), with the range the middle half of the notes span; what repeats over what is added; and the added part's power through the cycle from 4 to 16 kHz, in sixteenths from the folds' closing, dB against its own mean, with how far its most stands over its least and where its most is; and the note's peak slope (`peak_slope_db_an_octave`, with the middle half's range), J. Kane & C. Gobl's measure of where a voice stands from breathy to tense, read by VocalTractLab 2.4's own estimator (research/voice-listening/peak-slope.mjs), the more negative the breathier. `less_straight`: note by note, a note sung that way less the same singer's nearest note in pitch (within 60 cents) sung straight on the same exercise and vowel -- what the way of singing does to one voice: the medians of those differences, by band, and the range their middle half spans.",
+ "source": "J. Wilkins, P. Seetharaman, A. Wahl & B. Pardo 2018, \"VocalSet: A Singing Voice Dataset\", ISMIR 2018, doi:10.5281/zenodo.1193957 (CC BY 4.0)",
+ "measured": "2026-11-22, research/voice-listening/exercises-cycles.mjs",
+ "bands_hz": [
+  [
+   50,
+   1000
+  ],
+  [
+   1000,
+   2000
+  ],
+  [
+   2000,
+   4000
+  ],
+  [
+   4000,
+   5000
+  ],
+  [
+   5000,
+   8000
+  ],
+  [
+   8000,
+   16000
+  ]
+ ],
+ "ways": [
+  "breathy",
+  "straight"
+ ],
+ "exercises": [
+  "arpeggios",
+  "scales"
+ ],
+ "vowels": [
+  "a",
+  "e",
+  "i",
+  "o",
+  "u"
+ ],
+ "women": {
+  "singers": 9,
+  "ways": {
+   "breathy": {
+    "all": {
+     "notes": 437,
+     "hz": 358.3,
+     "repeats_db": [
+      -0.2,
+      -16.3,
+      -28.1,
+      -43.7,
+      -42.4,
+      -45.3
+     ],
+     "added_db": [
+      -34.2,
+      -35.9,
+      -37.1,
+      -46.8,
+      -39.5,
+      -36.6
+     ],
+     "added_db_middle_half": [
+      [
+       -40.1,
+       -29.5
+      ],
+      [
+       -43,
+       -30.3
+      ],
+      [
+       -44.1,
+       -31.4
+      ],
+      [
+       -51.7,
+       -40.3
+      ],
+      [
+       -45.3,
+       -34.9
+      ],
+      [
+       -40.2,
+       -31.8
+      ]
+     ],
+     "repeats_over_added_db": [
+      33.8,
+      18.4,
+      7.7,
+      1.5,
+      -2.4,
+      -9.3
+     ],
+     "repeats_over_added_db_middle_half": [
+      [
+       29.3,
+       38.2
+      ],
+      [
+       12,
+       25.4
+      ],
+      [
+       1.6,
+       15
+      ],
+      [
+       -4.2,
+       7.3
+      ],
+      [
+       -8.8,
+       2.2
+      ],
+      [
+       -13.7,
+       -5.3
+      ]
+     ],
+     "jitter_microseconds": 4.3,
+     "shimmer_percent": 0,
+     "added_through_the_cycle_db": [
+      1.7,
+      1.4,
+      1.1,
+      0.6,
+      0.1,
+      -0.6,
+      -1.2,
+      -1.8,
+      -2.1,
+      -2.3,
+      -2.3,
+      -1.9,
+      -1,
+      0.1,
+      1,
+      1.5
+     ],
+     "added_depth_db": 5.7,
+     "added_most_at": 0.13,
+     "peak_slope_db_an_octave": -8.3,
+     "peak_slope_db_an_octave_middle_half": [
+      -10.5,
+      -4.8
+     ]
+    },
+    "vowels": {
+     "a": {
+      "notes": 89,
+      "hz": 358.1,
+      "repeats_db": [
+       -1.2,
+       -6.4,
+       -27.3,
+       -41.3,
+       -40.6,
+       -46.1
+      ],
+      "added_db": [
+       -32.5,
+       -29.5,
+       -33.7,
+       -43.4,
+       -38.9,
+       -37.7
+      ],
+      "added_db_middle_half": [
+       [
+        -38.3,
+        -28.5
+       ],
+       [
+        -31.9,
+        -25
+       ],
+       [
+        -39,
+        -30.9
+       ],
+       [
+        -49,
+        -36.8
+       ],
+       [
+        -43.4,
+        -34.2
+       ],
+       [
+        -40.9,
+        -33.2
+       ]
+      ],
+      "repeats_over_added_db": [
+       31.3,
+       21.7,
+       7.1,
+       1,
+       -3.3,
+       -9.5
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        27,
+        34.8
+       ],
+       [
+        15.7,
+        27.2
+       ],
+       [
+        1.3,
+        11.2
+       ],
+       [
+        -4.1,
+        6.3
+       ],
+       [
+        -6.2,
+        2.1
+       ],
+       [
+        -12.8,
+        -5.8
+       ]
+      ],
+      "jitter_microseconds": 5.6,
+      "shimmer_percent": 0,
+      "added_through_the_cycle_db": [
+       1.6,
+       1.3,
+       1.1,
+       0.5,
+       0.1,
+       -0.7,
+       -1.3,
+       -1.8,
+       -2.1,
+       -2.4,
+       -2.3,
+       -1.6,
+       -1,
+       0.1,
+       1,
+       1.5
+      ],
+      "added_depth_db": 5.5,
+      "added_most_at": 0.19,
+      "peak_slope_db_an_octave": -6.7,
+      "peak_slope_db_an_octave_middle_half": [
+       -8.4,
+       -3.5
+      ]
+     },
+     "e": {
+      "notes": 87,
+      "hz": 367.3,
+      "repeats_db": [
+       -0.2,
+       -15.6,
+       -20.3,
+       -37.9,
+       -39.6,
+       -40.1
+      ],
+      "added_db": [
+       -33.7,
+       -31.9,
+       -30.2,
+       -40.9,
+       -36.9,
+       -31.5
+      ],
+      "added_db_middle_half": [
+       [
+        -38.8,
+        -28.1
+       ],
+       [
+        -37.3,
+        -27.6
+       ],
+       [
+        -34.2,
+        -27.4
+       ],
+       [
+        -45.2,
+        -35.7
+       ],
+       [
+        -41,
+        -32.7
+       ],
+       [
+        -36.4,
+        -28.4
+       ]
+      ],
+      "repeats_over_added_db": [
+       33.1,
+       16.3,
+       9.2,
+       2.6,
+       -1.6,
+       -8.4
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        27.9,
+        37.5
+       ],
+       [
+        10,
+        22.7
+       ],
+       [
+        3,
+        16.1
+       ],
+       [
+        -2.1,
+        9.6
+       ],
+       [
+        -8.1,
+        2.2
+       ],
+       [
+        -12.8,
+        -5.7
+       ]
+      ],
+      "jitter_microseconds": 4.9,
+      "shimmer_percent": 3.5,
+      "added_through_the_cycle_db": [
+       1.9,
+       1.6,
+       1.1,
+       0.6,
+       -0.1,
+       -1.2,
+       -1.9,
+       -2.3,
+       -2.6,
+       -2.8,
+       -2.7,
+       -2,
+       -1,
+       0.2,
+       1.3,
+       1.9
+      ],
+      "added_depth_db": 6.7,
+      "added_most_at": 0.19,
+      "peak_slope_db_an_octave": -7,
+      "peak_slope_db_an_octave_middle_half": [
+       -8.9,
+       -3.8
+      ]
+     },
+     "i": {
+      "notes": 91,
+      "hz": 365.7,
+      "repeats_db": [
+       -0.1,
+       -32,
+       -24.2,
+       -42.1,
+       -41.5,
+       -43
+      ],
+      "added_db": [
+       -38.2,
+       -49.3,
+       -34,
+       -45,
+       -39.6,
+       -34.3
+      ],
+      "added_db_middle_half": [
+       [
+        -43.8,
+        -33.8
+       ],
+       [
+        -52.7,
+        -46.5
+       ],
+       [
+        -38.4,
+        -30.6
+       ],
+       [
+        -49.4,
+        -39.2
+       ],
+       [
+        -45.2,
+        -34.6
+       ],
+       [
+        -39.3,
+        -30.7
+       ]
+      ],
+      "repeats_over_added_db": [
+       38.2,
+       16.8,
+       9.9,
+       1.9,
+       -0.9,
+       -8.7
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        33.8,
+        43.7
+       ],
+       [
+        10.6,
+        25.4
+       ],
+       [
+        3.7,
+        16.4
+       ],
+       [
+        -3.7,
+        7.5
+       ],
+       [
+        -8.9,
+        2.6
+       ],
+       [
+        -13.9,
+        -5
+       ]
+      ],
+      "jitter_microseconds": 3.9,
+      "shimmer_percent": 0,
+      "added_through_the_cycle_db": [
+       1.9,
+       1.6,
+       1.4,
+       0.8,
+       0.2,
+       -0.6,
+       -1.1,
+       -1.9,
+       -2.4,
+       -2.6,
+       -2.7,
+       -2.4,
+       -1.6,
+       -0.4,
+       1,
+       1.7
+      ],
+      "added_depth_db": 6.7,
+      "added_most_at": 0.13,
+      "peak_slope_db_an_octave": -8.9,
+      "peak_slope_db_an_octave_middle_half": [
+       -10.6,
+       -5.1
+      ]
+     },
+     "o": {
+      "notes": 87,
+      "hz": 358.5,
+      "repeats_db": [
+       -0.3,
+       -12.2,
+       -33.8,
+       -46.2,
+       -44.6,
+       -47.5
+      ],
+      "added_db": [
+       -33.1,
+       -36,
+       -41.3,
+       -49.8,
+       -42.5,
+       -37.8
+      ],
+      "added_db_middle_half": [
+       [
+        -38.6,
+        -28.7
+       ],
+       [
+        -40.3,
+        -31.8
+       ],
+       [
+        -46.5,
+        -37.8
+       ],
+       [
+        -53.8,
+        -44.3
+       ],
+       [
+        -47.8,
+        -36.8
+       ],
+       [
+        -41.8,
+        -33.9
+       ]
+      ],
+      "repeats_over_added_db": [
+       32.7,
+       20.8,
+       7.2,
+       1.7,
+       -1.7,
+       -10.2
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        27.7,
+        36.9
+       ],
+       [
+        14.9,
+        28.8
+       ],
+       [
+        1,
+        15.6
+       ],
+       [
+        -4.4,
+        7.2
+       ],
+       [
+        -8.9,
+        2.5
+       ],
+       [
+        -13.4,
+        -4.8
+       ]
+      ],
+      "jitter_microseconds": 4.5,
+      "shimmer_percent": 0,
+      "added_through_the_cycle_db": [
+       1.5,
+       1.3,
+       1,
+       0.6,
+       0,
+       -0.6,
+       -1.2,
+       -1.4,
+       -1.7,
+       -1.9,
+       -1.8,
+       -1.3,
+       -0.7,
+       0.1,
+       0.8,
+       1.2
+      ],
+      "added_depth_db": 4.6,
+      "added_most_at": 0.13,
+      "peak_slope_db_an_octave": -9,
+      "peak_slope_db_an_octave_middle_half": [
+       -11,
+       -4.3
+      ]
+     },
+     "u": {
+      "notes": 83,
+      "hz": 345.1,
+      "repeats_db": [
+       -0.1,
+       -21.7,
+       -43.5,
+       -55.8,
+       -46.1,
+       -48.1
+      ],
+      "added_db": [
+       -33.9,
+       -37.2,
+       -48.2,
+       -53.8,
+       -42.3,
+       -38
+      ],
+      "added_db_middle_half": [
+       [
+        -39.3,
+        -29.6
+       ],
+       [
+        -41,
+        -34.4
+       ],
+       [
+        -53.5,
+        -45.2
+       ],
+       [
+        -58.4,
+        -50.1
+       ],
+       [
+        -50.7,
+        -37.3
+       ],
+       [
+        -41.8,
+        -35.2
+       ]
+      ],
+      "repeats_over_added_db": [
+       33,
+       16.3,
+       4.6,
+       0.8,
+       -6.1,
+       -10.7
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        29.5,
+        39.3
+       ],
+       [
+        8.8,
+        22.8
+       ],
+       [
+        -1.5,
+        13.8
+       ],
+       [
+        -6.7,
+        6.6
+       ],
+       [
+        -10.8,
+        1.6
+       ],
+       [
+        -14.3,
+        -5.1
+       ]
+      ],
+      "jitter_microseconds": 2.9,
+      "shimmer_percent": 0,
+      "added_through_the_cycle_db": [
+       1.5,
+       1.4,
+       1,
+       0.8,
+       0.3,
+       -0.3,
+       -0.9,
+       -1.5,
+       -1.8,
+       -2.2,
+       -2.2,
+       -1.9,
+       -0.9,
+       0,
+       0.9,
+       1.3
+      ],
+      "added_depth_db": 4.9,
+      "added_most_at": 0.19,
+      "peak_slope_db_an_octave": -11.3,
+      "peak_slope_db_an_octave_middle_half": [
+       -12.8,
+       -7.5
+      ]
+     }
+    }
+   },
+   "straight": {
+    "all": {
+     "notes": 429,
+     "hz": 347.4,
+     "repeats_db": [
+      -0.4,
+      -16.3,
+      -19,
+      -36.2,
+      -40.8,
+      -42.4
+     ],
+     "added_db": [
+      -40.5,
+      -43.8,
+      -41.8,
+      -51.5,
+      -47.4,
+      -43.8
+     ],
+     "added_db_middle_half": [
+      [
+       -45.1,
+       -37.2
+      ],
+      [
+       -49.3,
+       -37.7
+      ],
+      [
+       -48.6,
+       -36.6
+      ],
+      [
+       -57.3,
+       -45.8
+      ],
+      [
+       -53,
+       -42.1
+      ],
+      [
+       -47.3,
+       -39.8
+      ]
+     ],
+     "repeats_over_added_db": [
+      39.4,
+      27,
+      22.9,
+      15.1,
+      6.8,
+      0.1
+     ],
+     "repeats_over_added_db_middle_half": [
+      [
+       36.3,
+       44
+      ],
+      [
+       21.9,
+       31.7
+      ],
+      [
+       17.5,
+       27
+      ],
+      [
+       10.7,
+       20.4
+      ],
+      [
+       3.5,
+       10.7
+      ],
+      [
+       -3.6,
+       4.5
+      ]
+     ],
+     "jitter_microseconds": 4.8,
+     "shimmer_percent": 3.7,
+     "added_through_the_cycle_db": [
+      1.6,
+      1.2,
+      0.7,
+      0.2,
+      -0.4,
+      -0.9,
+      -1.6,
+      -2.1,
+      -2.5,
+      -2.9,
+      -2.6,
+      -1.7,
+      -0.5,
+      0.5,
+      1.2,
+      1.7
+     ],
+     "added_depth_db": 6.5,
+     "added_most_at": 0.63,
+     "peak_slope_db_an_octave": -6.7,
+     "peak_slope_db_an_octave_middle_half": [
+      -8.9,
+      -3.5
+     ]
+    },
+    "vowels": {
+     "a": {
+      "notes": 85,
+      "hz": 352.8,
+      "repeats_db": [
+       -1.8,
+       -4.8,
+       -20.1,
+       -34.2,
+       -41.9,
+       -44.3
+      ],
+      "added_db": [
+       -37.6,
+       -35.7,
+       -39.5,
+       -48,
+       -46.6,
+       -43.5
+      ],
+      "added_db_middle_half": [
+       [
+        -42.1,
+        -34.1
+       ],
+       [
+        -38.3,
+        -31.7
+       ],
+       [
+        -42,
+        -36.1
+       ],
+       [
+        -52.5,
+        -43.6
+       ],
+       [
+        -52.1,
+        -43.2
+       ],
+       [
+        -46.1,
+        -38.5
+       ]
+      ],
+      "repeats_over_added_db": [
+       35.3,
+       28.6,
+       21.2,
+       13.2,
+       5.5,
+       -1.7
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        32.7,
+        38.6
+       ],
+       [
+        24.5,
+        33
+       ],
+       [
+        14.4,
+        24.5
+       ],
+       [
+        9.3,
+        18.5
+       ],
+       [
+        1.6,
+        9.3
+       ],
+       [
+        -6.3,
+        2.6
+       ]
+      ],
+      "jitter_microseconds": 6.2,
+      "shimmer_percent": 4.9,
+      "added_through_the_cycle_db": [
+       1.6,
+       1.4,
+       1,
+       0.5,
+       -0.4,
+       -1,
+       -1.6,
+       -1.7,
+       -2.5,
+       -3,
+       -2.6,
+       -1.7,
+       -0.7,
+       0.2,
+       1.2,
+       1.7
+      ],
+      "added_depth_db": 6.3,
+      "added_most_at": 0.38,
+      "peak_slope_db_an_octave": -5.4,
+      "peak_slope_db_an_octave_middle_half": [
+       -6.8,
+       -1.6
+      ]
+     },
+     "e": {
+      "notes": 85,
+      "hz": 338.7,
+      "repeats_db": [
+       -1,
+       -11.5,
+       -12.7,
+       -29.5,
+       -36.6,
+       -38.8
+      ],
+      "added_db": [
+       -39.7,
+       -38.6,
+       -34.8,
+       -44.9,
+       -42,
+       -38.8
+      ],
+      "added_db_middle_half": [
+       [
+        -43.1,
+        -36.6
+       ],
+       [
+        -44.2,
+        -35.3
+       ],
+       [
+        -39,
+        -33.2
+       ],
+       [
+        -50,
+        -39.9
+       ],
+       [
+        -48.2,
+        -39
+       ],
+       [
+        -42.9,
+        -34.5
+       ]
+      ],
+      "repeats_over_added_db": [
+       38.3,
+       26.7,
+       22.3,
+       14.2,
+       6,
+       -0.3
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        35.9,
+        41.1
+       ],
+       [
+        23.3,
+        30.7
+       ],
+       [
+        18.4,
+        27.4
+       ],
+       [
+        11,
+        19.6
+       ],
+       [
+        4.1,
+        9.8
+       ],
+       [
+        -3.1,
+        2.2
+       ]
+      ],
+      "jitter_microseconds": 5.2,
+      "shimmer_percent": 4.1,
+      "added_through_the_cycle_db": [
+       1.9,
+       1.3,
+       0.6,
+       -0.2,
+       -1.1,
+       -1.8,
+       -2.4,
+       -3,
+       -3.4,
+       -3.5,
+       -3.1,
+       -2.3,
+       0.1,
+       1.5,
+       2.1,
+       2.1
+      ],
+      "added_depth_db": 7.3,
+      "added_most_at": 0.81,
+      "peak_slope_db_an_octave": -5.3,
+      "peak_slope_db_an_octave_middle_half": [
+       -6.9,
+       -3.7
+      ]
+     },
+     "i": {
+      "notes": 85,
+      "hz": 355.4,
+      "repeats_db": [
+       -0.3,
+       -24.3,
+       -13.3,
+       -29.9,
+       -35.8,
+       -39.5
+      ],
+      "added_db": [
+       -47.6,
+       -54.3,
+       -39.7,
+       -48.8,
+       -46.3,
+       -42.3
+      ],
+      "added_db_middle_half": [
+       [
+        -52.7,
+        -42.5
+       ],
+       [
+        -58.2,
+        -50.6
+       ],
+       [
+        -42.1,
+        -35.9
+       ],
+       [
+        -52.6,
+        -44.5
+       ],
+       [
+        -52.1,
+        -40.4
+       ],
+       [
+        -45.3,
+        -39.5
+       ]
+      ],
+      "repeats_over_added_db": [
+       46.3,
+       29.6,
+       26.3,
+       18.7,
+       9.9,
+       2.4
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        42.1,
+        52
+       ],
+       [
+        25,
+        31.9
+       ],
+       [
+        23,
+        30.5
+       ],
+       [
+        14.7,
+        23.6
+       ],
+       [
+        6.3,
+        14.2
+       ],
+       [
+        -0.9,
+        7.5
+       ]
+      ],
+      "jitter_microseconds": 4,
+      "shimmer_percent": 2.5,
+      "added_through_the_cycle_db": [
+       1.5,
+       0.9,
+       0.7,
+       0.3,
+       -0.2,
+       -0.6,
+       -1.5,
+       -1.8,
+       -2.4,
+       -3,
+       -2.9,
+       -2.1,
+       -0.9,
+       0.4,
+       1.1,
+       1.5
+      ],
+      "added_depth_db": 6.9,
+      "added_most_at": 0.63,
+      "peak_slope_db_an_octave": -6.7,
+      "peak_slope_db_an_octave_middle_half": [
+       -8.1,
+       -2.5
+      ]
+     },
+     "o": {
+      "notes": 87,
+      "hz": 339.4,
+      "repeats_db": [
+       -0.2,
+       -18,
+       -22,
+       -39.9,
+       -45.5,
+       -46.5
+      ],
+      "added_db": [
+       -38.3,
+       -45.1,
+       -45.1,
+       -54.6,
+       -51,
+       -45.3
+      ],
+      "added_db_middle_half": [
+       [
+        -41.2,
+        -36.6
+       ],
+       [
+        -48.3,
+        -42.5
+       ],
+       [
+        -50.7,
+        -42.1
+       ],
+       [
+        -57.8,
+        -50.6
+       ],
+       [
+        -54.7,
+        -45.6
+       ],
+       [
+        -48.4,
+        -42.2
+       ]
+      ],
+      "repeats_over_added_db": [
+       38.3,
+       26.9,
+       22.5,
+       14.6,
+       5.5,
+       -0.5
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        36.2,
+        41.1
+       ],
+       [
+        21.8,
+        31.7
+       ],
+       [
+        17.2,
+        26.9
+       ],
+       [
+        10.2,
+        19.8
+       ],
+       [
+        2.8,
+        9.5
+       ],
+       [
+        -5.2,
+        3.4
+       ]
+      ],
+      "jitter_microseconds": 5,
+      "shimmer_percent": 3.8,
+      "added_through_the_cycle_db": [
+       1.3,
+       0.8,
+       0.5,
+       0,
+       -0.5,
+       -1,
+       -1.4,
+       -1.9,
+       -2,
+       -2,
+       -1.5,
+       -0.9,
+       0.1,
+       0.6,
+       0.9,
+       1.3
+      ],
+      "added_depth_db": 5.6,
+      "added_most_at": 0.69,
+      "peak_slope_db_an_octave": -8.1,
+      "peak_slope_db_an_octave_middle_half": [
+       -10.3,
+       -5.7
+      ]
+     },
+     "u": {
+      "notes": 87,
+      "hz": 352.7,
+      "repeats_db": [
+       0,
+       -23.8,
+       -31.5,
+       -45.5,
+       -44.3,
+       -46
+      ],
+      "added_db": [
+       -40.9,
+       -44.9,
+       -52.9,
+       -62.5,
+       -51.5,
+       -47
+      ],
+      "added_db_middle_half": [
+       [
+        -45,
+        -38.7
+       ],
+       [
+        -50.5,
+        -41.7
+       ],
+       [
+        -56.1,
+        -49.4
+       ],
+       [
+        -65.2,
+        -58.4
+       ],
+       [
+        -58.6,
+        -45.5
+       ],
+       [
+        -50.2,
+        -44
+       ]
+      ],
+      "repeats_over_added_db": [
+       40.6,
+       20.9,
+       21.3,
+       14.6,
+       7.6,
+       1.8
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        38.6,
+        44.5
+       ],
+       [
+        13.9,
+        30
+       ],
+       [
+        14.3,
+        25.6
+       ],
+       [
+        8.7,
+        19.9
+       ],
+       [
+        3,
+        11.4
+       ],
+       [
+        -4,
+        6.7
+       ]
+      ],
+      "jitter_microseconds": 3.9,
+      "shimmer_percent": 3.1,
+      "added_through_the_cycle_db": [
+       1.6,
+       1.3,
+       0.9,
+       0.5,
+       0.1,
+       -0.4,
+       -1,
+       -1.6,
+       -2.2,
+       -2.9,
+       -2.4,
+       -1.6,
+       -0.9,
+       0.3,
+       1.1,
+       1.7
+      ],
+      "added_depth_db": 6.1,
+      "added_most_at": 0.31,
+      "peak_slope_db_an_octave": -10.3,
+      "peak_slope_db_an_octave_middle_half": [
+       -12.2,
+       -4.2
+      ]
+     }
+    }
+   }
+  },
+  "less_straight": {
+   "breathy": {
+    "all": {
+     "pairs": 333,
+     "singers": 8,
+     "hz": 343.6,
+     "repeats_db": [
+      0.1,
+      -0.6,
+      -7.6,
+      -8.1,
+      -1.7,
+      -1.6
+     ],
+     "repeats_db_middle_half": [
+      [
+       0,
+       0.6
+      ],
+      [
+       -5.5,
+       2.9
+      ],
+      [
+       -14.1,
+       -2.2
+      ],
+      [
+       -13.9,
+       -0.2
+      ],
+      [
+       -7.3,
+       3.9
+      ],
+      [
+       -7.6,
+       3.7
+      ]
+     ],
+     "added_db": [
+      6.1,
+      6.5,
+      4.7,
+      5.4,
+      7.5,
+      7.2
+     ],
+     "added_db_middle_half": [
+      [
+       2.7,
+       10.6
+      ],
+      [
+       2.8,
+       10.4
+      ],
+      [
+       1,
+       8
+      ],
+      [
+       1.6,
+       9.6
+      ],
+      [
+       3.4,
+       11.3
+      ],
+      [
+       3.8,
+       10
+      ]
+     ],
+     "repeats_over_added_db": [
+      -5.8,
+      -7.2,
+      -12.2,
+      -13,
+      -9.3,
+      -8.4
+     ],
+     "repeats_over_added_db_middle_half": [
+      [
+       -9.9,
+       -2.6
+      ],
+      [
+       -13.7,
+       -2.1
+      ],
+      [
+       -20.2,
+       -5.7
+      ],
+      [
+       -19.5,
+       -5.9
+      ],
+      [
+       -14.1,
+       -3.9
+      ],
+      [
+       -14.4,
+       -3.3
+      ]
+     ],
+     "added_depth_db": -0.6,
+     "peak_slope_db_an_octave": -1.2,
+     "peak_slope_db_an_octave_middle_half": [
+      -2.6,
+      -0.1
+     ]
+    },
+    "vowels": {
+     "a": {
+      "pairs": 65,
+      "singers": 8,
+      "hz": 351.4,
+      "repeats_db": [
+       0.3,
+       -0.8,
+       -6.3,
+       -7.5,
+       1.9,
+       -2
+      ],
+      "repeats_db_middle_half": [
+       [
+        -0.4,
+        1.7
+       ],
+       [
+        -3.2,
+        1.7
+       ],
+       [
+        -13.1,
+        -0.4
+       ],
+       [
+        -13.5,
+        2.4
+       ],
+       [
+        -3.2,
+        5.4
+       ],
+       [
+        -6.6,
+        4.1
+       ]
+      ],
+      "added_db": [
+       5,
+       6,
+       5.3,
+       4.8,
+       8.7,
+       5.8
+      ],
+      "added_db_middle_half": [
+       [
+        2.3,
+        7.6
+       ],
+       [
+        3.1,
+        9.3
+       ],
+       [
+        2.1,
+        8.1
+       ],
+       [
+        1.3,
+        10.1
+       ],
+       [
+        3.2,
+        13.8
+       ],
+       [
+        2.6,
+        9.4
+       ]
+      ],
+      "repeats_over_added_db": [
+       -4.2,
+       -6.9,
+       -10.6,
+       -12.1,
+       -6.7,
+       -5.9
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -6.3,
+        -2.4
+       ],
+       [
+        -10.7,
+        -2.8
+       ],
+       [
+        -19.3,
+        -4.1
+       ],
+       [
+        -18.3,
+        -4.2
+       ],
+       [
+        -11.3,
+        -3.3
+       ],
+       [
+        -12.7,
+        -1.6
+       ]
+      ],
+      "added_depth_db": -0.7,
+      "peak_slope_db_an_octave": -1.1,
+      "peak_slope_db_an_octave_middle_half": [
+       -2,
+       -0.1
+      ]
+     },
+     "e": {
+      "pairs": 66,
+      "singers": 8,
+      "hz": 350.5,
+      "repeats_db": [
+       0.4,
+       -3.1,
+       -5.8,
+       -3.7,
+       -1.1,
+       0.5
+      ],
+      "repeats_db_middle_half": [
+       [
+        0.1,
+        1.7
+       ],
+       [
+        -9.8,
+        1
+       ],
+       [
+        -12.3,
+        -2.4
+       ],
+       [
+        -12.4,
+        0.6
+       ],
+       [
+        -6.8,
+        3.4
+       ],
+       [
+        -6.7,
+        4.3
+       ]
+      ],
+      "added_db": [
+       7.5,
+       6.7,
+       5.7,
+       4.8,
+       7,
+       7.8
+      ],
+      "added_db_middle_half": [
+       [
+        2.7,
+        10.2
+       ],
+       [
+        0.8,
+        10.7
+       ],
+       [
+        3.4,
+        8.5
+       ],
+       [
+        2.7,
+        8.5
+       ],
+       [
+        4.1,
+        10.2
+       ],
+       [
+        3.6,
+        10
+       ]
+      ],
+      "repeats_over_added_db": [
+       -6,
+       -9.7,
+       -11.9,
+       -10.3,
+       -9.2,
+       -6.2
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -9.2,
+        -2.6
+       ],
+       [
+        -14.7,
+        -4.8
+       ],
+       [
+        -19.5,
+        -6.3
+       ],
+       [
+        -17.3,
+        -4.9
+       ],
+       [
+        -13.8,
+        -2.5
+       ],
+       [
+        -13.2,
+        -2.5
+       ]
+      ],
+      "added_depth_db": -0.9,
+      "peak_slope_db_an_octave": -1.6,
+      "peak_slope_db_an_octave_middle_half": [
+       -3.3,
+       -0.4
+      ]
+     },
+     "i": {
+      "pairs": 65,
+      "singers": 8,
+      "hz": 349.7,
+      "repeats_db": [
+       0.2,
+       -4.5,
+       -9,
+       -11.4,
+       -4.2,
+       -3
+      ],
+      "repeats_db_middle_half": [
+       [
+        0.1,
+        0.6
+       ],
+       [
+        -11.8,
+        0.1
+       ],
+       [
+        -13.3,
+        -4.5
+       ],
+       [
+        -14.5,
+        -5.6
+       ],
+       [
+        -9.2,
+        0
+       ],
+       [
+        -7.8,
+        1.5
+       ]
+      ],
+      "added_db": [
+       6.1,
+       5.1,
+       4.8,
+       4.2,
+       6.9,
+       7.9
+      ],
+      "added_db_middle_half": [
+       [
+        3,
+        12.3
+       ],
+       [
+        0.7,
+        8.6
+       ],
+       [
+        1.1,
+        8.5
+       ],
+       [
+        0.4,
+        7.5
+       ],
+       [
+        2.8,
+        10.4
+       ],
+       [
+        4.7,
+        10.9
+       ]
+      ],
+      "repeats_over_added_db": [
+       -5.9,
+       -9.1,
+       -15.1,
+       -15.1,
+       -11.4,
+       -11
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -11.2,
+        -2.6
+       ],
+       [
+        -16.5,
+        -5.6
+       ],
+       [
+        -20.9,
+        -9.5
+       ],
+       [
+        -18.9,
+        -9.4
+       ],
+       [
+        -15.8,
+        -7.6
+       ],
+       [
+        -14.1,
+        -6.7
+       ]
+      ],
+      "added_depth_db": -0.4,
+      "peak_slope_db_an_octave": -1.9,
+      "peak_slope_db_an_octave_middle_half": [
+       -3,
+       -1
+      ]
+     },
+     "o": {
+      "pairs": 68,
+      "singers": 8,
+      "hz": 340.7,
+      "repeats_db": [
+       0,
+       0.5,
+       -6,
+       -5.6,
+       -0.6,
+       -1.3
+      ],
+      "repeats_db_middle_half": [
+       [
+        -0.1,
+        0.2
+       ],
+       [
+        -2.5,
+        5.3
+       ],
+       [
+        -16.1,
+        -1.8
+       ],
+       [
+        -13.1,
+        0.8
+       ],
+       [
+        -4.5,
+        5.9
+       ],
+       [
+        -6.2,
+        3.2
+       ]
+      ],
+      "added_db": [
+       6,
+       7.9,
+       4.9,
+       6.2,
+       9.2,
+       7.4
+      ],
+      "added_db_middle_half": [
+       [
+        2.3,
+        11.7
+       ],
+       [
+        5.2,
+        13.2
+       ],
+       [
+        -0.6,
+        8.6
+       ],
+       [
+        1.5,
+        10
+       ],
+       [
+        3.3,
+        12.7
+       ],
+       [
+        3.8,
+        9.9
+       ]
+      ],
+      "repeats_over_added_db": [
+       -5.9,
+       -5.3,
+       -10.9,
+       -13,
+       -8.1,
+       -8.7
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -11.3,
+        -2.3
+       ],
+       [
+        -14,
+        -0.4
+       ],
+       [
+        -19.1,
+        -5.1
+       ],
+       [
+        -18.9,
+        -4
+       ],
+       [
+        -12.5,
+        -3.1
+       ],
+       [
+        -14.6,
+        -1.8
+       ]
+      ],
+      "added_depth_db": -0.2,
+      "peak_slope_db_an_octave": -1,
+      "peak_slope_db_an_octave_middle_half": [
+       -2.8,
+       0
+      ]
+     },
+     "u": {
+      "pairs": 69,
+      "singers": 8,
+      "hz": 341.7,
+      "repeats_db": [
+       0,
+       2.8,
+       -8.2,
+       -8.3,
+       -3.2,
+       -2.9
+      ],
+      "repeats_db_middle_half": [
+       [
+        -0.1,
+        0
+       ],
+       [
+        -2.7,
+        9.2
+       ],
+       [
+        -19.3,
+        -2.2
+       ],
+       [
+        -15.7,
+        -0.4
+       ],
+       [
+        -9.6,
+        3.5
+       ],
+       [
+        -9.4,
+        4.5
+       ]
+      ],
+      "added_db": [
+       6.8,
+       6.7,
+       3.3,
+       6.9,
+       7.1,
+       7.7
+      ],
+      "added_db_middle_half": [
+       [
+        3.1,
+        10.9
+       ],
+       [
+        3.3,
+        12.3
+       ],
+       [
+        0.1,
+        5.6
+       ],
+       [
+        2.4,
+        11.3
+       ],
+       [
+        3.6,
+        10.4
+       ],
+       [
+        5.7,
+        10.4
+       ]
+      ],
+      "repeats_over_added_db": [
+       -7.8,
+       -3.9,
+       -10.6,
+       -13.1,
+       -10.9,
+       -10.7
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -10.9,
+        -2.8
+       ],
+       [
+        -12.2,
+        3.5
+       ],
+       [
+        -22.6,
+        -4.3
+       ],
+       [
+        -21.7,
+        -7.8
+       ],
+       [
+        -17.4,
+        -6.2
+       ],
+       [
+        -18.2,
+        -3.9
+       ]
+      ],
+      "added_depth_db": -0.5,
+      "peak_slope_db_an_octave": -0.6,
+      "peak_slope_db_an_octave_middle_half": [
+       -2.3,
+       0.4
+      ]
+     }
+    }
+   }
+  }
+ },
+ "men": {
+  "singers": 11,
+  "ways": {
+   "breathy": {
+    "all": {
+     "notes": 422,
+     "hz": 193.3,
+     "repeats_db": [
+      -0.2,
+      -22.2,
+      -26.6,
+      -49.2,
+      -43.8,
+      -50.3
+     ],
+     "added_db": [
+      -30,
+      -36.8,
+      -35.6,
+      -50.1,
+      -40.8,
+      -42.5
+     ],
+     "added_db_middle_half": [
+      [
+       -35.4,
+       -20.7
+      ],
+      [
+       -43.9,
+       -30.1
+      ],
+      [
+       -42,
+       -29.8
+      ],
+      [
+       -56.2,
+       -43.6
+      ],
+      [
+       -46.8,
+       -35.4
+      ],
+      [
+       -46.8,
+       -37.7
+      ]
+     ],
+     "repeats_over_added_db": [
+      29.6,
+      15.1,
+      10.6,
+      0.9,
+      -2.9,
+      -8
+     ],
+     "repeats_over_added_db_middle_half": [
+      [
+       20.5,
+       35
+      ],
+      [
+       4.4,
+       21.1
+      ],
+      [
+       -2.3,
+       17
+      ],
+      [
+       -9.2,
+       6.8
+      ],
+      [
+       -10.9,
+       3.1
+      ],
+      [
+       -12.8,
+       -2.9
+      ]
+     ],
+     "jitter_microseconds": 7.3,
+     "shimmer_percent": 3.2,
+     "added_through_the_cycle_db": [
+      2.7,
+      1.9,
+      1,
+      0,
+      -0.7,
+      -1.3,
+      -1.9,
+      -2.4,
+      -3.1,
+      -3.6,
+      -3.5,
+      -2.8,
+      -1.6,
+      0.1,
+      1.7,
+      2.6
+     ],
+     "added_depth_db": 7.8,
+     "added_most_at": 0.69,
+     "peak_slope_db_an_octave": -9.6,
+     "peak_slope_db_an_octave_middle_half": [
+      -11.3,
+      -7.9
+     ]
+    },
+    "vowels": {
+     "a": {
+      "notes": 88,
+      "hz": 189.9,
+      "repeats_db": [
+       -0.4,
+       -14.4,
+       -26.9,
+       -47.4,
+       -44.8,
+       -49.9
+      ],
+      "added_db": [
+       -26.6,
+       -31,
+       -34.5,
+       -48.2,
+       -39.7,
+       -41.2
+      ],
+      "added_db_middle_half": [
+       [
+        -33.1,
+        -16.4
+       ],
+       [
+        -36.9,
+        -23.4
+       ],
+       [
+        -39.6,
+        -26.8
+       ],
+       [
+        -53.4,
+        -41.6
+       ],
+       [
+        -44.3,
+        -35.2
+       ],
+       [
+        -45.7,
+        -37.5
+       ]
+      ],
+      "repeats_over_added_db": [
+       25.8,
+       17.6,
+       10.9,
+       0.9,
+       -4.6,
+       -8.2
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        16.1,
+        33.7
+       ],
+       [
+        3.3,
+        23.8
+       ],
+       [
+        -6.2,
+        15.8
+       ],
+       [
+        -9.2,
+        7.4
+       ],
+       [
+        -12.1,
+        2.4
+       ],
+       [
+        -12.8,
+        -4.7
+       ]
+      ],
+      "jitter_microseconds": 9.2,
+      "shimmer_percent": 3.7,
+      "added_through_the_cycle_db": [
+       2.9,
+       1.9,
+       1,
+       -0.3,
+       -0.9,
+       -1.7,
+       -2.6,
+       -3.3,
+       -3.9,
+       -4.2,
+       -3.9,
+       -3.4,
+       -1.9,
+       0.1,
+       1.8,
+       3
+      ],
+      "added_depth_db": 9.1,
+      "added_most_at": 0.81,
+      "peak_slope_db_an_octave": -8.7,
+      "peak_slope_db_an_octave_middle_half": [
+       -9.8,
+       -7.4
+      ]
+     },
+     "e": {
+      "notes": 86,
+      "hz": 192.5,
+      "repeats_db": [
+       -0.3,
+       -15.2,
+       -19.7,
+       -43.2,
+       -39.4,
+       -46.6
+      ],
+      "added_db": [
+       -30.5,
+       -30.1,
+       -31.2,
+       -45.9,
+       -36.2,
+       -38.2
+      ],
+      "added_db_middle_half": [
+       [
+        -35.2,
+        -22.6
+       ],
+       [
+        -35.8,
+        -24.6
+       ],
+       [
+        -35.2,
+        -26.5
+       ],
+       [
+        -49.9,
+        -38.8
+       ],
+       [
+        -39.8,
+        -30.6
+       ],
+       [
+        -43.4,
+        -34.9
+       ]
+      ],
+      "repeats_over_added_db": [
+       30.4,
+       16.5,
+       10.8,
+       2.2,
+       -2.4,
+       -7.9
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        22.3,
+        34.8
+       ],
+       [
+        5.4,
+        21.9
+       ],
+       [
+        3.1,
+        17.7
+       ],
+       [
+        -8.1,
+        6.9
+       ],
+       [
+        -10.4,
+        2.1
+       ],
+       [
+        -12.9,
+        -2.7
+       ]
+      ],
+      "jitter_microseconds": 7.4,
+      "shimmer_percent": 3.4,
+      "added_through_the_cycle_db": [
+       3.1,
+       2.1,
+       1,
+       -0.1,
+       -0.8,
+       -1.6,
+       -2.2,
+       -3,
+       -3.9,
+       -4.1,
+       -4.4,
+       -3.5,
+       -2.2,
+       0.1,
+       2.1,
+       3.1
+      ],
+      "added_depth_db": 9.2,
+      "added_most_at": 0.81,
+      "peak_slope_db_an_octave": -8.4,
+      "peak_slope_db_an_octave_middle_half": [
+       -9.6,
+       -7.4
+      ]
+     },
+     "i": {
+      "notes": 87,
+      "hz": 193.7,
+      "repeats_db": [
+       -0.2,
+       -22.9,
+       -19.9,
+       -46.5,
+       -39.6,
+       -46.4
+      ],
+      "added_db": [
+       -32.5,
+       -36.8,
+       -31.7,
+       -49.5,
+       -40.4,
+       -40.6
+      ],
+      "added_db_middle_half": [
+       [
+        -38.1,
+        -22.3
+       ],
+       [
+        -43.8,
+        -32.7
+       ],
+       [
+        -38.5,
+        -27.5
+       ],
+       [
+        -52.8,
+        -41.4
+       ],
+       [
+        -44.4,
+        -33.5
+       ],
+       [
+        -44.3,
+        -36.2
+       ]
+      ],
+      "repeats_over_added_db": [
+       32.4,
+       15.7,
+       12.8,
+       3.4,
+       -0.1,
+       -6
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        22.2,
+        37.4
+       ],
+       [
+        1.9,
+        22.8
+       ],
+       [
+        -0.1,
+        21
+       ],
+       [
+        -7.6,
+        9.3
+       ],
+       [
+        -7.1,
+        5.8
+       ],
+       [
+        -11.8,
+        -1.3
+       ]
+      ],
+      "jitter_microseconds": 7.1,
+      "shimmer_percent": 3.4,
+      "added_through_the_cycle_db": [
+       3,
+       2.2,
+       1.3,
+       0.4,
+       -0.5,
+       -1.6,
+       -2,
+       -2.5,
+       -3.2,
+       -3.8,
+       -3.9,
+       -3.6,
+       -2.4,
+       -0.6,
+       1.4,
+       2.9
+      ],
+      "added_depth_db": 8.5,
+      "added_most_at": 0,
+      "peak_slope_db_an_octave": -9.2,
+      "peak_slope_db_an_octave_middle_half": [
+       -10.3,
+       -7.5
+      ]
+     },
+     "o": {
+      "notes": 85,
+      "hz": 193.7,
+      "repeats_db": [
+       -0.1,
+       -30.9,
+       -32.8,
+       -57.1,
+       -50.4,
+       -53.4
+      ],
+      "added_db": [
+       -27.7,
+       -43.5,
+       -41,
+       -54.3,
+       -44.3,
+       -43.9
+      ],
+      "added_db_middle_half": [
+       [
+        -33.7,
+        -19.9
+       ],
+       [
+        -49.2,
+        -38.4
+       ],
+       [
+        -46.6,
+        -36.7
+       ],
+       [
+        -60.5,
+        -48.9
+       ],
+       [
+        -50.6,
+        -38.7
+       ],
+       [
+        -49.8,
+        -40.2
+       ]
+      ],
+      "repeats_over_added_db": [
+       27.7,
+       14.6,
+       8.1,
+       -1.2,
+       -3.3,
+       -7.7
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        19.9,
+        33.6
+       ],
+       [
+        5.8,
+        19
+       ],
+       [
+        -3.9,
+        17.2
+       ],
+       [
+        -10.8,
+        5.5
+       ],
+       [
+        -12.7,
+        2.4
+       ],
+       [
+        -14.3,
+        -3.4
+       ]
+      ],
+      "jitter_microseconds": 6.3,
+      "shimmer_percent": 2.5,
+      "added_through_the_cycle_db": [
+       2.3,
+       1.3,
+       0.6,
+       -0.3,
+       -0.8,
+       -1.2,
+       -1.7,
+       -2.2,
+       -2.9,
+       -3.4,
+       -3.1,
+       -2.2,
+       -0.7,
+       0.6,
+       1.7,
+       2.3
+      ],
+      "added_depth_db": 6.8,
+      "added_most_at": 0.81,
+      "peak_slope_db_an_octave": -11.1,
+      "peak_slope_db_an_octave_middle_half": [
+       -12.8,
+       -10.1
+      ]
+     },
+     "u": {
+      "notes": 76,
+      "hz": 202.1,
+      "repeats_db": [
+       -0.1,
+       -31.1,
+       -34.7,
+       -57.9,
+       -53.8,
+       -56.4
+      ],
+      "added_db": [
+       -30.5,
+       -41.2,
+       -43.2,
+       -55.3,
+       -49.3,
+       -47.4
+      ],
+      "added_db_middle_half": [
+       [
+        -36,
+        -20.8
+       ],
+       [
+        -47.1,
+        -35.5
+       ],
+       [
+        -52.5,
+        -34.1
+       ],
+       [
+        -61.5,
+        -50.7
+       ],
+       [
+        -53.1,
+        -41.7
+       ],
+       [
+        -51,
+        -43.4
+       ]
+      ],
+      "repeats_over_added_db": [
+       31.1,
+       10.7,
+       8.1,
+       0.4,
+       -3.4,
+       -8.7
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        20.8,
+        36
+       ],
+       [
+        4.2,
+        18.6
+       ],
+       [
+        -2.3,
+        14.3
+       ],
+       [
+        -10.3,
+        5.2
+       ],
+       [
+        -10.7,
+        2.8
+       ],
+       [
+        -12.5,
+        -3
+       ]
+      ],
+      "jitter_microseconds": 6.7,
+      "shimmer_percent": 3.4,
+      "added_through_the_cycle_db": [
+       1.9,
+       1.2,
+       0.8,
+       0.1,
+       -0.2,
+       -0.7,
+       -1.2,
+       -1.6,
+       -2,
+       -2,
+       -2.5,
+       -1.9,
+       -0.9,
+       0.1,
+       1.2,
+       1.8
+      ],
+      "added_depth_db": 6,
+      "added_most_at": 0.44,
+      "peak_slope_db_an_octave": -11.6,
+      "peak_slope_db_an_octave_middle_half": [
+       -13.1,
+       -10.6
+      ]
+     }
+    }
+   },
+   "straight": {
+    "all": {
+     "notes": 580,
+     "hz": 189.6,
+     "repeats_db": [
+      -0.5,
+      -15.8,
+      -13.6,
+      -43.7,
+      -38.3,
+      -45.1
+     ],
+     "added_db": [
+      -35.8,
+      -40.2,
+      -35.7,
+      -54.3,
+      -45.5,
+      -46.4
+     ],
+     "added_db_middle_half": [
+      [
+       -39.8,
+       -30.8
+      ],
+      [
+       -47.1,
+       -34.4
+      ],
+      [
+       -41.8,
+       -30.9
+      ],
+      [
+       -60.6,
+       -48.9
+      ],
+      [
+       -49.8,
+       -41.2
+      ],
+      [
+       -49.6,
+       -42.8
+      ]
+     ],
+     "repeats_over_added_db": [
+      34.9,
+      23,
+      22.5,
+      10.2,
+      7.7,
+      1.2
+     ],
+     "repeats_over_added_db_middle_half": [
+      [
+       30,
+       38.6
+      ],
+      [
+       16.8,
+       27.8
+      ],
+      [
+       16.1,
+       26.3
+      ],
+      [
+       3.9,
+       15.7
+      ],
+      [
+       1.9,
+       11.9
+      ],
+      [
+       -3.6,
+       5.7
+      ]
+     ],
+     "jitter_microseconds": 6.2,
+     "shimmer_percent": 2.5,
+     "added_through_the_cycle_db": [
+      2.7,
+      1.3,
+      0.1,
+      -0.9,
+      -1.6,
+      -2.1,
+      -2.5,
+      -2.9,
+      -3,
+      -3.2,
+      -3.3,
+      -3.3,
+      -2.5,
+      -0.4,
+      2.1,
+      3.5
+     ],
+     "added_depth_db": 8.9,
+     "added_most_at": 0.88,
+     "peak_slope_db_an_octave": -6.7,
+     "peak_slope_db_an_octave_middle_half": [
+      -9,
+      -5.2
+     ]
+    },
+    "vowels": {
+     "a": {
+      "notes": 116,
+      "hz": 170,
+      "repeats_db": [
+       -0.6,
+       -11.7,
+       -14.4,
+       -41.2,
+       -38.9,
+       -45
+      ],
+      "added_db": [
+       -34,
+       -39,
+       -35.7,
+       -51,
+       -45.2,
+       -47.1
+      ],
+      "added_db_middle_half": [
+       [
+        -38,
+        -28.3
+       ],
+       [
+        -43.7,
+        -33.4
+       ],
+       [
+        -40.5,
+        -31.7
+       ],
+       [
+        -57.6,
+        -45.2
+       ],
+       [
+        -49,
+        -41.3
+       ],
+       [
+        -49.7,
+        -42.2
+       ]
+      ],
+      "repeats_over_added_db": [
+       33.3,
+       24.6,
+       23.1,
+       11.8,
+       8,
+       2.3
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        27.8,
+        36.8
+       ],
+       [
+        20.1,
+        28.2
+       ],
+       [
+        14.8,
+        25.6
+       ],
+       [
+        6.3,
+        15.7
+       ],
+       [
+        2.6,
+        11.6
+       ],
+       [
+        -2.8,
+        5.8
+       ]
+      ],
+      "jitter_microseconds": 7.2,
+      "shimmer_percent": 2.7,
+      "added_through_the_cycle_db": [
+       3.1,
+       1.3,
+       0,
+       -1.2,
+       -2,
+       -2.5,
+       -3.1,
+       -3.4,
+       -3.9,
+       -3.9,
+       -4.2,
+       -4,
+       -3.1,
+       -0.7,
+       2.4,
+       4.1
+      ],
+      "added_depth_db": 9.9,
+      "added_most_at": 0.88,
+      "peak_slope_db_an_octave": -6,
+      "peak_slope_db_an_octave_middle_half": [
+       -6.9,
+       -4.8
+      ]
+     },
+     "e": {
+      "notes": 118,
+      "hz": 190.6,
+      "repeats_db": [
+       -1.7,
+       -7.9,
+       -9,
+       -40,
+       -35.7,
+       -42
+      ],
+      "added_db": [
+       -37.1,
+       -34.6,
+       -33.8,
+       -51.3,
+       -43.6,
+       -44.8
+      ],
+      "added_db_middle_half": [
+       [
+        -41.6,
+        -31.9
+       ],
+       [
+        -38.6,
+        -28.4
+       ],
+       [
+        -37.8,
+        -29
+       ],
+       [
+        -57.9,
+        -46
+       ],
+       [
+        -46.1,
+        -39.8
+       ],
+       [
+        -47.4,
+        -41.4
+       ]
+      ],
+      "repeats_over_added_db": [
+       35.5,
+       26.4,
+       24.8,
+       12.5,
+       8.4,
+       2.1
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        30.2,
+        38.5
+       ],
+       [
+        19.9,
+        30.5
+       ],
+       [
+        17,
+        27.8
+       ],
+       [
+        4.8,
+        16.7
+       ],
+       [
+        1.8,
+        12.5
+       ],
+       [
+        -2.2,
+        6.4
+       ]
+      ],
+      "jitter_microseconds": 6.4,
+      "shimmer_percent": 2.3,
+      "added_through_the_cycle_db": [
+       3.2,
+       1.8,
+       0.1,
+       -0.9,
+       -2.1,
+       -3.1,
+       -3.4,
+       -3.8,
+       -3.7,
+       -3.9,
+       -4.2,
+       -3.9,
+       -3.1,
+       -0.1,
+       2.5,
+       4.1
+      ],
+      "added_depth_db": 10.7,
+      "added_most_at": 0.88,
+      "peak_slope_db_an_octave": -5.4,
+      "peak_slope_db_an_octave_middle_half": [
+       -6.5,
+       -4.3
+      ]
+     },
+     "i": {
+      "notes": 114,
+      "hz": 194.9,
+      "repeats_db": [
+       -1.3,
+       -12.5,
+       -7.9,
+       -39.6,
+       -35.3,
+       -39.2
+      ],
+      "added_db": [
+       -38.9,
+       -36.8,
+       -31,
+       -51.6,
+       -42.8,
+       -43.9
+      ],
+      "added_db_middle_half": [
+       [
+        -43.5,
+        -34.3
+       ],
+       [
+        -41.9,
+        -33.5
+       ],
+       [
+        -35.5,
+        -27.6
+       ],
+       [
+        -56.8,
+        -47.5
+       ],
+       [
+        -47,
+        -39.4
+       ],
+       [
+        -46.1,
+        -40.6
+       ]
+      ],
+      "repeats_over_added_db": [
+       37.1,
+       24.6,
+       24.1,
+       11.4,
+       8.7,
+       2.8
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        32.4,
+        40.4
+       ],
+       [
+        20.1,
+        28.4
+       ],
+       [
+        18.6,
+        27.4
+       ],
+       [
+        6.5,
+        16.1
+       ],
+       [
+        4,
+        12.3
+       ],
+       [
+        -3.2,
+        6.4
+       ]
+      ],
+      "jitter_microseconds": 6,
+      "shimmer_percent": 2.4,
+      "added_through_the_cycle_db": [
+       3.1,
+       1.3,
+       0.1,
+       -1,
+       -1.6,
+       -2,
+       -2.4,
+       -2.7,
+       -2.7,
+       -3.2,
+       -3.3,
+       -3.4,
+       -2.9,
+       -1.1,
+       1.4,
+       3.6
+      ],
+      "added_depth_db": 9.1,
+      "added_most_at": 0.88,
+      "peak_slope_db_an_octave": -5.8,
+      "peak_slope_db_an_octave_middle_half": [
+       -7.4,
+       -4.8
+      ]
+     },
+     "o": {
+      "notes": 118,
+      "hz": 185.1,
+      "repeats_db": [
+       -0.2,
+       -27.2,
+       -18.3,
+       -47.1,
+       -41.7,
+       -48.2
+      ],
+      "added_db": [
+       -35,
+       -48,
+       -38.6,
+       -57.2,
+       -47.4,
+       -49.2
+      ],
+      "added_db_middle_half": [
+       [
+        -38.9,
+        -30.7
+       ],
+       [
+        -52.8,
+        -43.1
+       ],
+       [
+        -45,
+        -33.5
+       ],
+       [
+        -62.6,
+        -51.3
+       ],
+       [
+        -50.7,
+        -44.3
+       ],
+       [
+        -52.1,
+        -45.9
+       ]
+      ],
+      "repeats_over_added_db": [
+       34.9,
+       20.9,
+       22.1,
+       9.4,
+       7.3,
+       0.8
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        30.7,
+        38.7
+       ],
+       [
+        15.8,
+        25.7
+       ],
+       [
+        14.6,
+        25.8
+       ],
+       [
+        1.8,
+        15.8
+       ],
+       [
+        1,
+        12.4
+       ],
+       [
+        -4.5,
+        5.8
+       ]
+      ],
+      "jitter_microseconds": 6.1,
+      "shimmer_percent": 2.8,
+      "added_through_the_cycle_db": [
+       2.5,
+       1,
+       0.1,
+       -0.7,
+       -1.1,
+       -1.9,
+       -2.3,
+       -2.7,
+       -2.6,
+       -2.7,
+       -3.3,
+       -2.9,
+       -2.2,
+       0,
+       2.2,
+       3.2
+      ],
+      "added_depth_db": 7.9,
+      "added_most_at": 0.88,
+      "peak_slope_db_an_octave": -8,
+      "peak_slope_db_an_octave_middle_half": [
+       -9.8,
+       -6.8
+      ]
+     },
+     "u": {
+      "notes": 114,
+      "hz": 192,
+      "repeats_db": [
+       -0.1,
+       -30.7,
+       -23.3,
+       -53.8,
+       -44.4,
+       -49.5
+      ],
+      "added_db": [
+       -34.5,
+       -46.5,
+       -43.1,
+       -60,
+       -49.8,
+       -48.2
+      ],
+      "added_db_middle_half": [
+       [
+        -38.5,
+        -28.3
+       ],
+       [
+        -51.7,
+        -42.1
+       ],
+       [
+        -48.2,
+        -35.9
+       ],
+       [
+        -64.9,
+        -55.7
+       ],
+       [
+        -54.2,
+        -44.3
+       ],
+       [
+        -51.9,
+        -45
+       ]
+      ],
+      "repeats_over_added_db": [
+       34.4,
+       17.1,
+       20.5,
+       8.4,
+       6.8,
+       -0.7
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        28.2,
+        38.4
+       ],
+       [
+        8.3,
+        23.7
+       ],
+       [
+        12.8,
+        24.4
+       ],
+       [
+        -0.4,
+        13.6
+       ],
+       [
+        0.1,
+        10.7
+       ],
+       [
+        -6.4,
+        2
+       ]
+      ],
+      "jitter_microseconds": 5.6,
+      "shimmer_percent": 2.4,
+      "added_through_the_cycle_db": [
+       1.9,
+       1,
+       0.1,
+       -0.5,
+       -1,
+       -1.5,
+       -1.8,
+       -1.7,
+       -1.8,
+       -2,
+       -1.9,
+       -2.1,
+       -1.6,
+       0.1,
+       1.5,
+       2.7
+      ],
+      "added_depth_db": 7.1,
+      "added_most_at": 0.88,
+      "peak_slope_db_an_octave": -10.7,
+      "peak_slope_db_an_octave_middle_half": [
+       -11.9,
+       -9.1
+      ]
+     }
+    }
+   }
+  },
+  "less_straight": {
+   "breathy": {
+    "all": {
+     "pairs": 309,
+     "singers": 11,
+     "hz": 191.6,
+     "repeats_db": [
+      0.3,
+      -5.1,
+      -12.2,
+      -3,
+      -4.5,
+      -3.9
+     ],
+     "repeats_db_middle_half": [
+      [
+       0,
+       1.2
+      ],
+      [
+       -10.4,
+       0.6
+      ],
+      [
+       -18.6,
+       -6.6
+      ],
+      [
+       -9.2,
+       2.5
+      ],
+      [
+       -10.1,
+       0
+      ],
+      [
+       -8.3,
+       0.8
+      ]
+     ],
+     "added_db": [
+      7.6,
+      4.7,
+      1.2,
+      6.9,
+      5.8,
+      4.8
+     ],
+     "added_db_middle_half": [
+      [
+       3,
+       12.8
+      ],
+      [
+       -0.4,
+       10.1
+      ],
+      [
+       -3.3,
+       5.8
+      ],
+      [
+       1.5,
+       11.2
+      ],
+      [
+       2,
+       10
+      ],
+      [
+       0.9,
+       9.4
+      ]
+     ],
+     "repeats_over_added_db": [
+      -6.5,
+      -8.7,
+      -12.4,
+      -9.2,
+      -9.7,
+      -8.3
+     ],
+     "repeats_over_added_db_middle_half": [
+      [
+       -12.5,
+       -2.3
+      ],
+      [
+       -17.4,
+       -3.8
+      ],
+      [
+       -20.4,
+       -6.2
+      ],
+      [
+       -16.2,
+       -4.1
+      ],
+      [
+       -16.4,
+       -5.5
+      ],
+      [
+       -13.5,
+       -5.1
+      ]
+     ],
+     "added_depth_db": -1,
+     "peak_slope_db_an_octave": -2.7,
+     "peak_slope_db_an_octave_middle_half": [
+      -4.1,
+      -1.3
+     ]
+    },
+    "vowels": {
+     "a": {
+      "pairs": 67,
+      "singers": 10,
+      "hz": 175.2,
+      "repeats_db": [
+       0.2,
+       -2.5,
+       -12.4,
+       -4.6,
+       -4.7,
+       -3.1
+      ],
+      "repeats_db_middle_half": [
+       [
+        -0.1,
+        0.5
+       ],
+       [
+        -7.6,
+        2.1
+       ],
+       [
+        -17.9,
+        -5.8
+       ],
+       [
+        -9.5,
+        1.6
+       ],
+       [
+        -9.4,
+        -0.8
+       ],
+       [
+        -7.6,
+        0.8
+       ]
+      ],
+      "added_db": [
+       6.6,
+       6.8,
+       3,
+       7.2,
+       5.4,
+       7
+      ],
+      "added_db_middle_half": [
+       [
+        2,
+        14
+       ],
+       [
+        1.6,
+        12.8
+       ],
+       [
+        -2.8,
+        8.8
+       ],
+       [
+        3.1,
+        9.9
+       ],
+       [
+        3.2,
+        10.4
+       ],
+       [
+        2.2,
+        10.1
+       ]
+      ],
+      "repeats_over_added_db": [
+       -6.4,
+       -8.3,
+       -13.5,
+       -10.7,
+       -12.6,
+       -10.4
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -14.1,
+        -1.9
+       ],
+       [
+        -20.9,
+        -2
+       ],
+       [
+        -24,
+        -6.9
+       ],
+       [
+        -18.2,
+        -4.9
+       ],
+       [
+        -18.7,
+        -4.8
+       ],
+       [
+        -14.4,
+        -4.8
+       ]
+      ],
+      "added_depth_db": -1.8,
+      "peak_slope_db_an_octave": -2.6,
+      "peak_slope_db_an_octave_middle_half": [
+       -3.7,
+       -1.6
+      ]
+     },
+     "e": {
+      "pairs": 68,
+      "singers": 10,
+      "hz": 190.5,
+      "repeats_db": [
+       1.3,
+       -5.9,
+       -11.4,
+       -0.9,
+       -2.6,
+       -2.7
+      ],
+      "repeats_db_middle_half": [
+       [
+        0.7,
+        2.1
+       ],
+       [
+        -12.5,
+        -2.4
+       ],
+       [
+        -13.7,
+        -6.9
+       ],
+       [
+        -7.9,
+        3.9
+       ],
+       [
+        -7.3,
+        2.4
+       ],
+       [
+        -6.8,
+        1.7
+       ]
+      ],
+      "added_db": [
+       8.3,
+       4,
+       2.4,
+       10.1,
+       8.9,
+       6.4
+      ],
+      "added_db_middle_half": [
+       [
+        4.4,
+        12.4
+       ],
+       [
+        0.5,
+        9.5
+       ],
+       [
+        -1.7,
+        7.3
+       ],
+       [
+        2.6,
+        15.9
+       ],
+       [
+        3.9,
+        13
+       ],
+       [
+        2.2,
+        10.5
+       ]
+      ],
+      "repeats_over_added_db": [
+       -6.5,
+       -9,
+       -12.2,
+       -9.9,
+       -10.1,
+       -8.4
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -11.3,
+        -3.2
+       ],
+       [
+        -16.5,
+        -5.8
+       ],
+       [
+        -16.7,
+        -6.3
+       ],
+       [
+        -16.3,
+        -4.5
+       ],
+       [
+        -14.9,
+        -5.9
+       ],
+       [
+        -12.5,
+        -5.4
+       ]
+      ],
+      "added_depth_db": -0.1,
+      "peak_slope_db_an_octave": -3.5,
+      "peak_slope_db_an_octave_middle_half": [
+       -4.7,
+       -2.1
+      ]
+     },
+     "i": {
+      "pairs": 57,
+      "singers": 10,
+      "hz": 197.8,
+      "repeats_db": [
+       1.6,
+       -9.8,
+       -11,
+       -2.7,
+       -3.5,
+       -6.4
+      ],
+      "repeats_db_middle_half": [
+       [
+        0.3,
+        3
+       ],
+       [
+        -19.7,
+        -3.3
+       ],
+       [
+        -19.8,
+        -6.6
+       ],
+       [
+        -10,
+        3.5
+       ],
+       [
+        -10.1,
+        0.3
+       ],
+       [
+        -10.3,
+        -2.7
+       ]
+      ],
+      "added_db": [
+       6.5,
+       0.2,
+       -1.7,
+       5.2,
+       4.4,
+       2.9
+      ],
+      "added_db_middle_half": [
+       [
+        2.4,
+        11.7
+       ],
+       [
+        -5.1,
+        5.9
+       ],
+       [
+        -5.2,
+        3.5
+       ],
+       [
+        0.3,
+        10.2
+       ],
+       [
+        -0.4,
+        9.5
+       ],
+       [
+        0.5,
+        5.2
+       ]
+      ],
+      "repeats_over_added_db": [
+       -4.3,
+       -8.3,
+       -8,
+       -7.1,
+       -8.6,
+       -7.4
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -10.5,
+        1.5
+       ],
+       [
+        -16.6,
+        -2.6
+       ],
+       [
+        -20.8,
+        -4.4
+       ],
+       [
+        -15.3,
+        -0.9
+       ],
+       [
+        -14.1,
+        -4
+       ],
+       [
+        -15.1,
+        -5.4
+       ]
+      ],
+      "added_depth_db": -0.6,
+      "peak_slope_db_an_octave": -4,
+      "peak_slope_db_an_octave_middle_half": [
+       -5.3,
+       -2.1
+      ]
+     },
+     "o": {
+      "pairs": 69,
+      "singers": 11,
+      "hz": 191.1,
+      "repeats_db": [
+       0,
+       -4.3,
+       -15,
+       -5.7,
+       -7.2,
+       -4.3
+      ],
+      "repeats_db_middle_half": [
+       [
+        -0.1,
+        0.3
+       ],
+       [
+        -8.4,
+        0.9
+       ],
+       [
+        -21.3,
+        -10.3
+       ],
+       [
+        -11.3,
+        1.3
+       ],
+       [
+        -13.3,
+        -1.8
+       ],
+       [
+        -9.4,
+        1.8
+       ]
+      ],
+      "added_db": [
+       7.8,
+       6.1,
+       -0.7,
+       7.1,
+       4.4,
+       6
+      ],
+      "added_db_middle_half": [
+       [
+        3.8,
+        13.4
+       ],
+       [
+        0.6,
+        11.6
+       ],
+       [
+        -3.5,
+        4.3
+       ],
+       [
+        1.1,
+        9.9
+       ],
+       [
+        -0.7,
+        8.8
+       ],
+       [
+        1.1,
+        10.5
+       ]
+      ],
+      "repeats_over_added_db": [
+       -7.8,
+       -7.9,
+       -14.7,
+       -9.7,
+       -11.1,
+       -8.5
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -13.5,
+        -3.9
+       ],
+       [
+        -15.3,
+        -3.9
+       ],
+       [
+        -22.6,
+        -6.9
+       ],
+       [
+        -16.8,
+        -5.1
+       ],
+       [
+        -17.9,
+        -6.4
+       ],
+       [
+        -14.7,
+        -5.5
+       ]
+      ],
+      "added_depth_db": -1.1,
+      "peak_slope_db_an_octave": -3,
+      "peak_slope_db_an_octave_middle_half": [
+       -3.7,
+       -1.5
+      ]
+     },
+     "u": {
+      "pairs": 48,
+      "singers": 9,
+      "hz": 197.5,
+      "repeats_db": [
+       0,
+       -1.9,
+       -10.4,
+       -1.9,
+       -2.9,
+       -3.7
+      ],
+      "repeats_db_middle_half": [
+       [
+        -0.2,
+        0.1
+       ],
+       [
+        -7.2,
+        6.1
+       ],
+       [
+        -16.8,
+        -4.6
+       ],
+       [
+        -6.2,
+        1.7
+       ],
+       [
+        -12.7,
+        0.9
+       ],
+       [
+        -7.2,
+        1.3
+       ]
+      ],
+      "added_db": [
+       7.5,
+       6.3,
+       3.5,
+       6.8,
+       6.5,
+       2.8
+      ],
+      "added_db_middle_half": [
+       [
+        2.1,
+        11.6
+       ],
+       [
+        0.1,
+        13.4
+       ],
+       [
+        -2.6,
+        9.9
+       ],
+       [
+        0.8,
+        11.9
+       ],
+       [
+        -0.8,
+        8.7
+       ],
+       [
+        -1.3,
+        6.2
+       ]
+      ],
+      "repeats_over_added_db": [
+       -6.8,
+       -7.4,
+       -10.5,
+       -8.7,
+       -8.1,
+       -5.8
+      ],
+      "repeats_over_added_db_middle_half": [
+       [
+        -11.2,
+        -1
+       ],
+       [
+        -17.5,
+        -2.2
+       ],
+       [
+        -18.5,
+        -6.9
+       ],
+       [
+        -13.2,
+        -0.9
+       ],
+       [
+        -10.8,
+        -5.1
+       ],
+       [
+        -9.9,
+        -2
+       ]
+      ],
+      "added_depth_db": -1.1,
+      "peak_slope_db_an_octave": -0.8,
+      "peak_slope_db_an_octave_middle_half": [
+       -1.8,
+       0.1
+      ]
+     }
+    }
+   }
+  }
+ }
+}

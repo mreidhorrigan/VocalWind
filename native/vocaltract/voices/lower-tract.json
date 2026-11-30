@@ -1,0 +1,2108 @@
+{
+ "about": "The larynx tube's flare and each sung vowel's lower tract (src/lower_tract.rs; research/VOCALWIND_DEEPER_MODELS.md, 6, \"The larynx tube's flare\"): what singers' lower tract measures, how it is fitted on the engine, and each voice type's result, laid on a body by vtl-stream lower-tract=TYPE (voices/singing.json switches.lower-tract). Fitted by native/vocaltract/lower-tract.mjs.",
+ "measured": {
+  "about": "A. Mainka, A. Poznyakovskiy, I. Platzek, M. Fleischer, J. Sundberg & D. Mürbe 2015, \"Lower vocal tract morphologic adjustments are relevant for voice timbre in singing\", PLoS ONE 10(7), e0132241, doi:10.1371/journal.pone.0132241 (CC BY 4.0), their S1 Table: thirteen men singing and speaking each vowel, by MRI. ELA the area elaBelowMm under the epilarynx's exit, HPA the area hpaAboveMm over it; for each vowel sung, the mean and standard deviation of the log of ELA over HPA and of HPA (mm^2), each singer's own, and of the larynx's lowering from speech to song (their LH spoken less their LH sung, mm), with its least and most among them (loweringSpanMm), the span a fitted vowel's lowering is held within: lower-tract.mjs --measured S1_Table.txt. Men's alone: a woman's lower tract is fitted to the ratio alone, their lowering kept (its spread wider than her smaller larynx would move it), until one is measured sung (A. Mainka et al. 2021, research/SOURCES_TO_FETCH.md).",
+  "elaBelowMm": 1.7,
+  "hpaAboveMm": 10,
+  "vowels": {
+   "a": {
+    "logRatio": [
+     -1.23,
+     0.2179
+    ],
+    "logHpaMm2": [
+     5.8298,
+     0.3634
+    ],
+    "loweringMm": [
+     5.2538,
+     11.0093
+    ],
+    "loweringSpanMm": [
+     -21,
+     23
+    ]
+   },
+   "e": {
+    "logRatio": [
+     -1.4857,
+     0.2077
+    ],
+    "logHpaMm2": [
+     6.1519,
+     0.2753
+    ],
+    "loweringMm": [
+     7.7308,
+     8.4376
+    ],
+    "loweringSpanMm": [
+     -8,
+     25
+    ]
+   },
+   "i": {
+    "logRatio": [
+     -1.5119,
+     0.2293
+    ],
+    "logHpaMm2": [
+     6.258,
+     0.2873
+    ],
+    "loweringMm": [
+     8.1769,
+     7.6533
+    ],
+    "loweringSpanMm": [
+     -1,
+     30
+    ]
+   },
+   "o": {
+    "logRatio": [
+     -1.3091,
+     0.1694
+    ],
+    "logHpaMm2": [
+     6.1452,
+     0.2853
+    ],
+    "loweringMm": [
+     9.3692,
+     9.7283
+    ],
+    "loweringSpanMm": [
+     -8,
+     29
+    ]
+   },
+   "u": {
+    "logRatio": [
+     -1.3845,
+     0.2359
+    ],
+    "logHpaMm2": [
+     6.2994,
+     0.2848
+    ],
+    "loweringMm": [
+     8.6385,
+     11.7352
+    ],
+    "loweringSpanMm": [
+     -16,
+     31
+    ]
+   }
+  }
+ },
+ "fit": {
+  "about": "How the fit is made (src/lower_tract.rs fit, Levenberg-Marquardt on the engine's own geometry and network): `formants`, how many first resonances are held where the vowel's spoken shape has them; `centsPerDeviation`, the cents of a resonance's miss that weigh as much as one standard deviation of the singers' measures, a third or less of the 3 to 5 per cent (50 to 85 cents) by which a formant's move is first heard (J. L. Flanagan 1955, \"A difference limen for vowel formant frequency\", JASA 27(3), 613-617, doi:10.1121/1.1907979); `loweringWeight`, the larynx's lowering's weight against the singers' (their spread is twice their mean); `moveWeight`, a parameter's whole range moved weighing that many deviations, keeping each vowel the shape it was; `shareLeast`, the narrowest the exit is laid, a fifth of the folds' length front to back, under 2.4's narrowest; `steps`; `differenceShare`, each derivative's difference as a share of its unknown's range, wide enough that a resonance refined to a hundredth of a hertz moves through it smoothly; `topHz`, the band the resonances are found in.",
+  "formants": 3,
+  "centsPerDeviation": 20,
+  "loweringWeight": 1,
+  "moveWeight": 1,
+  "shareLeast": 0.2,
+  "steps": 40,
+  "differenceShare": 0.003,
+  "topHz": 5000
+ },
+ "types": {
+  "tenor": {
+   "exitShares": [
+    0.72999,
+    0.91472
+   ],
+   "vowels": [
+    {
+     "vowel": "a",
+     "tongueBody": [
+      0.34256,
+      -1.85713
+     ],
+     "moves": {
+      "HY": -0.04837,
+      "TRX": 0.24629,
+      "TRY": 0,
+      "TCX": 0.06433,
+      "TCY": -0.06491
+     }
+    },
+    {
+     "vowel": "e",
+     "tongueBody": [
+      2.29276,
+      -1.05315
+     ],
+     "moves": {
+      "HY": 0.12075,
+      "TRX": 0.47508,
+      "TRY": -0.69584,
+      "TCX": -0.04017,
+      "TCY": -0.04908
+     }
+    },
+    {
+     "vowel": "i",
+     "tongueBody": [
+      2.63646,
+      -0.55989
+     ],
+     "moves": {
+      "HY": -0.06559,
+      "TRX": 0.30005,
+      "TRY": 0,
+      "TCX": -0.15514,
+      "TCY": -0.01955
+     }
+    },
+    {
+     "vowel": "o",
+     "tongueBody": [
+      0.17727,
+      -1.2326
+     ],
+     "moves": {
+      "HY": -0.08635,
+      "TRX": -0.10566,
+      "TRY": -0.28451,
+      "TCX": -0.09422,
+      "TCY": -0.16302
+     }
+    },
+    {
+     "vowel": "u",
+     "tongueBody": [
+      0.59976,
+      -0.76841
+     ],
+     "moves": {
+      "HY": -0.09136,
+      "TRX": -0.03547,
+      "TRY": -0.23102,
+      "TCX": -0.09868,
+      "TCY": -0.02966
+     }
+    }
+   ],
+   "fitted": {
+    "on": "its median singer (quantiles 0.5, 0.5), singing la",
+    "settings": [
+     "fossa=2.75,1.5",
+     "ventricle=0.5",
+     "anatomy=singer,1.3,1.55,0.46499999999999997,0.51,1.6400000000000001,3.7199999999999998,4.950050714410386,2.372,6.119205549813982,3.441463830018649,3.9499999999999997,1.6499999999999997,-98.25"
+    ],
+    "ratioOnly": false,
+    "spokenShares": [
+     0.27419,
+     0.4697
+    ],
+    "cost": [
+     131.7167,
+     19.7267
+    ],
+    "steps": 33,
+    "vowels": [
+     {
+      "vowel": "a",
+      "bounds": {
+       "HY": [
+        -1.462,
+        0.6123
+       ],
+       "TRX": [
+        -0.12519,
+        2.8324
+       ],
+       "TRY": [
+        0,
+        2.17322
+       ],
+       "TCX": [
+        -0.28848,
+        2.29389
+       ],
+       "TCY": [
+        -0.42412,
+        1.29724
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.7489,
+       "elaMm2": 44.06,
+       "hpaMm2": 560.48,
+       "ratio": 0.0786,
+       "resonancesHz": [
+        665.47,
+        1149.79,
+        2518.76
+       ]
+      },
+      "sung": {
+       "exitCm": 1.6451,
+       "elaMm2": 115.98,
+       "hpaMm2": 445.72,
+       "ratio": 0.2602,
+       "resonancesHz": [
+        647.98,
+        1156.94,
+        2527.69
+       ]
+      }
+     },
+     {
+      "vowel": "e",
+      "bounds": {
+       "HY": [
+        -0.23396,
+        0.8
+       ],
+       "TRX": [
+        -2.48251,
+        0.47508
+       ],
+       "TRY": [
+        -1.70744,
+        0.46579
+       ],
+       "TCX": [
+        -2.23867,
+        0.3437
+       ],
+       "TCY": [
+        -1.2281,
+        0.49326
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.7809,
+       "elaMm2": 69.37,
+       "hpaMm2": 715.81,
+       "ratio": 0.0969,
+       "resonancesHz": [
+        344.39,
+        1891.97,
+        2697.8
+       ]
+      },
+      "sung": {
+       "exitCm": 1.7322,
+       "elaMm2": 134.94,
+       "hpaMm2": 676.06,
+       "ratio": 0.1996,
+       "resonancesHz": [
+        344.3,
+        1890.13,
+        2697.69
+       ]
+      }
+     },
+     {
+      "vowel": "i",
+      "bounds": {
+       "HY": [
+        -1.12932,
+        0.1
+       ],
+       "TRX": [
+        -2.65754,
+        0.30005
+       ],
+       "TRY": [
+        -2.17322,
+        0
+       ],
+       "TCX": [
+        -2.58237,
+        0
+       ],
+       "TCY": [
+        -1.72136,
+        0
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.7889,
+       "elaMm2": 74.31,
+       "hpaMm2": 746.96,
+       "ratio": 0.0995,
+       "resonancesHz": [
+        268.91,
+        2084.48,
+        3054.41
+       ]
+      },
+      "sung": {
+       "exitCm": 1.746,
+       "elaMm2": 141.12,
+       "hpaMm2": 702.24,
+       "ratio": 0.201,
+       "resonancesHz": [
+        269.18,
+        2068,
+        3058.8
+       ]
+      }
+     },
+     {
+      "vowel": "o",
+      "bounds": {
+       "HY": [
+        -0.28858,
+        0.8
+       ],
+       "TRX": [
+        -1.0019,
+        1.95569
+       ],
+       "TRY": [
+        -0.54025,
+        1.63297
+       ],
+       "TCX": [
+        -0.12318,
+        2.45919
+       ],
+       "TCY": [
+        -1.04865,
+        0.6727
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.7768,
+       "elaMm2": 65.4,
+       "hpaMm2": 703.89,
+       "ratio": 0.0929,
+       "resonancesHz": [
+        388.1,
+        873.51,
+        2355.23
+       ]
+      },
+      "sung": {
+       "exitCm": 1.7234,
+       "elaMm2": 133.72,
+       "hpaMm2": 645.78,
+       "ratio": 0.2071,
+       "resonancesHz": [
+        388.36,
+        873.48,
+        2355.83
+       ]
+      }
+     },
+     {
+      "vowel": "u",
+      "bounds": {
+       "HY": [
+        -0.22676,
+        1.6
+       ],
+       "TRX": [
+        -1.85124,
+        1.10635
+       ],
+       "TRY": [
+        -1.31156,
+        0.86167
+       ],
+       "TCX": [
+        -0.54568,
+        2.03669
+       ],
+       "TCY": [
+        -1.51284,
+        0.20852
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.7899,
+       "elaMm2": 77.14,
+       "hpaMm2": 749.03,
+       "ratio": 0.103,
+       "resonancesHz": [
+        303.65,
+        741.02,
+        2338.65
+       ]
+      },
+      "sung": {
+       "exitCm": 1.7545,
+       "elaMm2": 138.46,
+       "hpaMm2": 713.05,
+       "ratio": 0.1942,
+       "resonancesHz": [
+        303.85,
+        741.02,
+        2339.25
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "soprano": {
+   "exitShares": [
+    0.33331,
+    0.55988
+   ],
+   "vowels": [
+    {
+     "vowel": "a",
+     "tongueBody": [
+      -0.4918,
+      -2.02779
+     ],
+     "moves": {
+      "HY": -0.02399,
+      "TRX": 0.01471,
+      "TRY": -0.16028,
+      "TCX": 0.02356,
+      "TCY": 0
+     }
+    },
+    {
+     "vowel": "e",
+     "tongueBody": [
+      1.61809,
+      -1.01528
+     ],
+     "moves": {
+      "HY": -0.03628,
+      "TRX": 0.01674,
+      "TRY": -0.52805,
+      "TCX": -0.2132,
+      "TCY": 0.02935
+     }
+    },
+    {
+     "vowel": "i",
+     "tongueBody": [
+      1.89394,
+      -0.67892
+     ],
+     "moves": {
+      "HY": -0.12149,
+      "TRX": 0,
+      "TRY": -0.90835,
+      "TCX": -0.02338,
+      "TCY": -0.0327
+     }
+    },
+    {
+     "vowel": "o",
+     "tongueBody": [
+      -0.62176,
+      -1.13811
+     ],
+     "moves": {
+      "HY": -0.40163,
+      "TRX": -0.65924,
+      "TRY": -0.36566,
+      "TCX": 0.03266,
+      "TCY": 0.01343
+     }
+    },
+    {
+     "vowel": "u",
+     "tongueBody": [
+      0.14827,
+      -0.65838
+     ],
+     "moves": {
+      "HY": -0.38071,
+      "TRX": 0,
+      "TRY": 0.85616,
+      "TCX": -0.05477,
+      "TCY": -0.03852
+     }
+    }
+   ],
+   "fitted": {
+    "on": "its median singer (quantiles 0.5, 0.5), singing la",
+    "settings": [
+     "ventricle=0.5",
+     "anatomy=singer,1.3,1.2,0.5,0.66,1.5,2.8,4.46852382859449,2.5,5.712601485419092,2.467843841701048,2.65,1.9000000000000001,-98"
+    ],
+    "ratioOnly": true,
+    "spokenShares": [
+     0.23684,
+     0.26316
+    ],
+    "cost": [
+     37.4224,
+     4.0523
+    ],
+    "steps": 25,
+    "vowels": [
+     {
+      "vowel": "a",
+      "bounds": {
+       "HY": [
+        -0.78638,
+        1.49866
+       ],
+       "TRX": [
+        -0.0587,
+        2.8304
+       ],
+       "TRY": [
+        -0.59457,
+        1.32487
+       ],
+       "TCX": [
+        -0.2169,
+        2.38574
+       ],
+       "TCY": [
+        0,
+        1.36941
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.2419,
+       "elaMm2": 37.21,
+       "hpaMm2": 183.51,
+       "ratio": 0.2027,
+       "resonancesHz": [
+        690.62,
+        1084.57,
+        2860.8
+       ]
+      },
+      "sung": {
+       "exitCm": 1.2146,
+       "elaMm2": 49.23,
+       "hpaMm2": 186.43,
+       "ratio": 0.2641,
+       "resonancesHz": [
+        687.33,
+        1087.58,
+        2848.06
+       ]
+      }
+     },
+     {
+      "vowel": "e",
+      "bounds": {
+       "HY": [
+        -0.74832,
+        0.8
+       ],
+       "TRX": [
+        -2.55577,
+        0.33332
+       ],
+       "TRY": [
+        -0.73035,
+        1.18909
+       ],
+       "TCX": [
+        -2.32679,
+        0.27585
+       ],
+       "TCY": [
+        -1.01251,
+        0.3569
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.275,
+       "elaMm2": 37.43,
+       "hpaMm2": 249.73,
+       "ratio": 0.1499,
+       "resonancesHz": [
+        385.78,
+        2019.14,
+        2756.55
+       ]
+      },
+      "sung": {
+       "exitCm": 1.2047,
+       "elaMm2": 64.41,
+       "hpaMm2": 262.57,
+       "ratio": 0.2453,
+       "resonancesHz": [
+        385.51,
+        2016.48,
+        2756.8
+       ]
+      }
+     },
+     {
+      "vowel": "i",
+      "bounds": {
+       "HY": [
+        -1.722,
+        0.1
+       ],
+       "TRX": [
+        -2.8891,
+        0
+       ],
+       "TRY": [
+        -0.90835,
+        1.01109
+       ],
+       "TCX": [
+        -2.60264,
+        0
+       ],
+       "TCY": [
+        -1.34887,
+        0.02054
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.3002,
+       "elaMm2": 37.38,
+       "hpaMm2": 301.6,
+       "ratio": 0.1239,
+       "resonancesHz": [
+        346.95,
+        2363.6,
+        3145.02
+       ]
+      },
+      "sung": {
+       "exitCm": 1.1954,
+       "elaMm2": 79.41,
+       "hpaMm2": 326.34,
+       "ratio": 0.2433,
+       "resonancesHz": [
+        347.24,
+        2354.41,
+        3147.72
+       ]
+      }
+     },
+     {
+      "vowel": "o",
+      "bounds": {
+       "HY": [
+        -1.06217,
+        0.8
+       ],
+       "TRX": [
+        -1.44894,
+        1.44016
+       ],
+       "TRY": [
+        -0.367,
+        1.55243
+       ],
+       "TCX": [
+        -0.08694,
+        2.5157
+       ],
+       "TCY": [
+        -0.88968,
+        0.47973
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.2948,
+       "elaMm2": 37.25,
+       "hpaMm2": 292.43,
+       "ratio": 0.1274,
+       "resonancesHz": [
+        432.93,
+        809.71,
+        2946.78
+       ]
+      },
+      "sung": {
+       "exitCm": 1.1979,
+       "elaMm2": 74.75,
+       "hpaMm2": 313.19,
+       "ratio": 0.2387,
+       "resonancesHz": [
+        432.65,
+        810.38,
+        2946.81
+       ]
+      }
+     },
+     {
+      "vowel": "u",
+      "bounds": {
+       "HY": [
+        -0.98146,
+        1.30358
+       ],
+       "TRX": [
+        -1.9112,
+        0.9779
+       ],
+       "TRY": [
+        -0.55797,
+        1.36147
+       ],
+       "TCX": [
+        -0.85697,
+        1.74567
+       ],
+       "TCY": [
+        -1.36941,
+        0
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.2453,
+       "elaMm2": 37.42,
+       "hpaMm2": 188.99,
+       "ratio": 0.198,
+       "resonancesHz": [
+        388.79,
+        808.23,
+        2450.69
+       ]
+      },
+      "sung": {
+       "exitCm": 1.2156,
+       "elaMm2": 50.11,
+       "hpaMm2": 192.37,
+       "ratio": 0.2605,
+       "resonancesHz": [
+        388.72,
+        808.04,
+        2449.95
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "mezzo-soprano": {
+   "exitShares": [
+    0.34952,
+    0.57586
+   ],
+   "vowels": [
+    {
+     "vowel": "a",
+     "tongueBody": [
+      -0.4918,
+      -2.32878
+     ],
+     "moves": {
+      "HY": -0.19726,
+      "TRX": 0.02993,
+      "TRY": -0.66665,
+      "TCX": 0.01509,
+      "TCY": 0
+     }
+    },
+    {
+     "vowel": "e",
+     "tongueBody": [
+      1.59328,
+      -1.1351
+     ],
+     "moves": {
+      "HY": -0.15166,
+      "TRX": 0.0523,
+      "TRY": -0.97107,
+      "TCX": -0.20098,
+      "TCY": -0.01639
+     }
+    },
+    {
+     "vowel": "i",
+     "tongueBody": [
+      1.8649,
+      -0.77234
+     ],
+     "moves": {
+      "HY": -0.2102,
+      "TRX": 0,
+      "TRY": -1.12587,
+      "TCX": -0.10592,
+      "TCY": -0.01344
+     }
+    },
+    {
+     "vowel": "o",
+     "tongueBody": [
+      -0.62176,
+      -1.36957
+     ],
+     "moves": {
+      "HY": -0.62202,
+      "TRX": -0.73921,
+      "TRY": -0.49085,
+      "TCX": 0.04615,
+      "TCY": 0.00361
+     }
+    },
+    {
+     "vowel": "u",
+     "tongueBody": [
+      0.146,
+      -0.81718
+     ],
+     "moves": {
+      "HY": -0.25107,
+      "TRX": 0,
+      "TRY": -0.6906,
+      "TCX": -0.02595,
+      "TCY": -0.03177
+     }
+    }
+   ],
+   "fitted": {
+    "on": "its median singer (quantiles 0.5, 0.5), singing la",
+    "settings": [
+     "ventricle=0.5",
+     "anatomy=singer,1.3,1.2,0.5,0.66,1.5,2.8,4.4,2.5,6.418918918918918,2.772972972972973,2.65,1.9000000000000001,-98"
+    ],
+    "ratioOnly": true,
+    "spokenShares": [
+     0.23684,
+     0.26316
+    ],
+    "cost": [
+     38.7077,
+     5.0604
+    ],
+    "steps": 11,
+    "vowels": [
+     {
+      "vowel": "a",
+      "bounds": {
+       "HY": [
+        -1.17124,
+        1.39632
+       ],
+       "TRX": [
+        -0.0587,
+        2.8304
+       ],
+       "TRY": [
+        -0.66808,
+        1.49144
+       ],
+       "TCX": [
+        -0.2169,
+        2.3567
+       ],
+       "TCY": [
+        0,
+        1.5572
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.3818,
+       "elaMm2": 36.25,
+       "hpaMm2": 188.64,
+       "ratio": 0.1922,
+       "resonancesHz": [
+        687.69,
+        1081.77,
+        2769.25
+       ]
+      },
+      "sung": {
+       "exitCm": 1.3534,
+       "elaMm2": 49.97,
+       "hpaMm2": 195.51,
+       "ratio": 0.2556,
+       "resonancesHz": [
+        684.68,
+        1083.42,
+        2759.55
+       ]
+      }
+     },
+     {
+      "vowel": "e",
+      "bounds": {
+       "HY": [
+        -1.13029,
+        0.8
+       ],
+       "TRX": [
+        -2.55577,
+        0.33332
+       ],
+       "TRY": [
+        -0.97314,
+        1.18638
+       ],
+       "TCX": [
+        -2.30198,
+        0.27162
+       ],
+       "TCY": [
+        -1.19369,
+        0.36351
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.4088,
+       "elaMm2": 37.22,
+       "hpaMm2": 251.5,
+       "ratio": 0.148,
+       "resonancesHz": [
+        371.59,
+        1931.65,
+        2701.95
+       ]
+      },
+      "sung": {
+       "exitCm": 1.3425,
+       "elaMm2": 65.65,
+       "hpaMm2": 271.16,
+       "ratio": 0.2421,
+       "resonancesHz": [
+        372.02,
+        1921.75,
+        2703.94
+       ]
+      }
+     },
+     {
+      "vowel": "i",
+      "bounds": {
+       "HY": [
+        -2.1782,
+        0.1
+       ],
+       "TRX": [
+        -2.8891,
+        0
+       ],
+       "TRY": [
+        -1.18889,
+        0.97062
+       ],
+       "TCX": [
+        -2.5736,
+        0
+       ],
+       "TCY": [
+        -1.55644,
+        0.00075
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.4353,
+       "elaMm2": 37.44,
+       "hpaMm2": 300.27,
+       "ratio": 0.1247,
+       "resonancesHz": [
+        315.55,
+        2222.21,
+        3174.09
+       ]
+      },
+      "sung": {
+       "exitCm": 1.336,
+       "elaMm2": 79.52,
+       "hpaMm2": 335.07,
+       "ratio": 0.2373,
+       "resonancesHz": [
+        316.32,
+        2216.04,
+        3171
+       ]
+      }
+     },
+     {
+      "vowel": "o",
+      "bounds": {
+       "HY": [
+        -1.46807,
+        0.8
+       ],
+       "TRX": [
+        -1.44894,
+        1.44016
+       ],
+       "TRY": [
+        -0.49085,
+        1.66867
+       ],
+       "TCX": [
+        -0.08694,
+        2.48666
+       ],
+       "TCY": [
+        -0.95921,
+        0.59798
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.4311,
+       "elaMm2": 37.24,
+       "hpaMm2": 291.16,
+       "ratio": 0.1279,
+       "resonancesHz": [
+        432.16,
+        820.52,
+        2704.84
+       ]
+      },
+      "sung": {
+       "exitCm": 1.3361,
+       "elaMm2": 76.57,
+       "hpaMm2": 322.74,
+       "ratio": 0.2373,
+       "resonancesHz": [
+        430.51,
+        821.01,
+        2714.7
+       ]
+      }
+     },
+     {
+      "vowel": "u",
+      "bounds": {
+       "HY": [
+        -1.3812,
+        1.18637
+       ],
+       "TRX": [
+        -1.9112,
+        0.9779
+       ],
+       "TRY": [
+        -0.73742,
+        1.4221
+       ],
+       "TCX": [
+        -0.8547,
+        1.7189
+       ],
+       "TCY": [
+        -1.51161,
+        0.04559
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.3854,
+       "elaMm2": 36.34,
+       "hpaMm2": 193.53,
+       "ratio": 0.1878,
+       "resonancesHz": [
+        383.58,
+        810.84,
+        2265.25
+       ]
+      },
+      "sung": {
+       "exitCm": 1.3514,
+       "elaMm2": 51.24,
+       "hpaMm2": 202.37,
+       "ratio": 0.2532,
+       "resonancesHz": [
+        381.89,
+        817.79,
+        2285.25
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "alto": {
+   "exitShares": [
+    0.35501,
+    0.58387
+   ],
+   "vowels": [
+    {
+     "vowel": "a",
+     "tongueBody": [
+      -0.4918,
+      -2.20281
+     ],
+     "moves": {
+      "HY": -0.1879,
+      "TRX": 0.06538,
+      "TRY": -0.59876,
+      "TCX": -0.01394,
+      "TCY": 0
+     }
+    },
+    {
+     "vowel": "e",
+     "tongueBody": [
+      1.59328,
+      -1.08495
+     ],
+     "moves": {
+      "HY": -0.0975,
+      "TRX": 0.04899,
+      "TRY": -0.86965,
+      "TCX": -0.21286,
+      "TCY": 0.0025
+     }
+    },
+    {
+     "vowel": "i",
+     "tongueBody": [
+      1.8649,
+      -0.73324
+     ],
+     "moves": {
+      "HY": -0.19417,
+      "TRX": 0,
+      "TRY": -1.07148,
+      "TCX": -0.06828,
+      "TCY": -0.0224
+     }
+    },
+    {
+     "vowel": "o",
+     "tongueBody": [
+      -0.62176,
+      -1.2727
+     ],
+     "moves": {
+      "HY": -0.60021,
+      "TRX": -0.75115,
+      "TRY": -0.40796,
+      "TCX": 0.04086,
+      "TCY": -0.05143
+     }
+    },
+    {
+     "vowel": "u",
+     "tongueBody": [
+      0.146,
+      -0.75072
+     ],
+     "moves": {
+      "HY": -0.30703,
+      "TRX": 0,
+      "TRY": 0.97977,
+      "TCX": -0.02737,
+      "TCY": -0.0164
+     }
+    }
+   ],
+   "fitted": {
+    "on": "its median singer (quantiles 0.5, 0.5), singing la",
+    "settings": [
+     "ventricle=0.5",
+     "anatomy=singer,1.3,1.2,0.5,0.66,1.5,2.8,4.4,2.5,6.1233108108108105,2.6452702702702706,2.65,1.9000000000000001,-98"
+    ],
+    "ratioOnly": true,
+    "spokenShares": [
+     0.23684,
+     0.26316
+    ],
+    "cost": [
+     36.4249,
+     3.2418
+    ],
+    "steps": 23,
+    "vowels": [
+     {
+      "vowel": "a",
+      "bounds": {
+       "HY": [
+        -1.01017,
+        1.43916
+       ],
+       "TRX": [
+        -0.0587,
+        2.8304
+       ],
+       "TRY": [
+        -0.63731,
+        1.42172
+       ],
+       "TCX": [
+        -0.2169,
+        2.3567
+       ],
+       "TCY": [
+        0,
+        1.476
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.3233,
+       "elaMm2": 36.46,
+       "hpaMm2": 186.25,
+       "ratio": 0.1957,
+       "resonancesHz": [
+        690.12,
+        1085.95,
+        2812.12
+       ]
+      },
+      "sung": {
+       "exitCm": 1.2914,
+       "elaMm2": 51.32,
+       "hpaMm2": 191.99,
+       "ratio": 0.2673,
+       "resonancesHz": [
+        687.95,
+        1087.48,
+        2805.94
+       ]
+      }
+     },
+     {
+      "vowel": "e",
+      "bounds": {
+       "HY": [
+        -0.97043,
+        0.8
+       ],
+       "TRX": [
+        -2.55577,
+        0.33332
+       ],
+       "TRY": [
+        -0.87153,
+        1.18751
+       ],
+       "TCX": [
+        -2.30198,
+        0.27162
+       ],
+       "TCY": [
+        -1.11786,
+        0.35814
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.3528,
+       "elaMm2": 37.06,
+       "hpaMm2": 250.79,
+       "ratio": 0.1478,
+       "resonancesHz": [
+        376.28,
+        1970.68,
+        2732.31
+       ]
+      },
+      "sung": {
+       "exitCm": 1.2824,
+       "elaMm2": 65.67,
+       "hpaMm2": 268.04,
+       "ratio": 0.245,
+       "resonancesHz": [
+        375.95,
+        1967.45,
+        2731.33
+       ]
+      }
+     },
+     {
+      "vowel": "i",
+      "bounds": {
+       "HY": [
+        -1.98727,
+        0.1
+       ],
+       "TRX": [
+        -2.8891,
+        0
+       ],
+       "TRY": [
+        -1.07148,
+        0.98756
+       ],
+       "TCX": [
+        -2.5736,
+        0
+       ],
+       "TCY": [
+        -1.46957,
+        0.00643
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.3751,
+       "elaMm2": 38.6,
+       "hpaMm2": 300.8,
+       "ratio": 0.1283,
+       "resonancesHz": [
+        329.21,
+        2282.32,
+        3190.6
+       ]
+      },
+      "sung": {
+       "exitCm": 1.2734,
+       "elaMm2": 80.08,
+       "hpaMm2": 332.44,
+       "ratio": 0.2409,
+       "resonancesHz": [
+        329.77,
+        2274.07,
+        3193.45
+       ]
+      }
+     },
+     {
+      "vowel": "o",
+      "bounds": {
+       "HY": [
+        -1.29819,
+        0.8
+       ],
+       "TRX": [
+        -1.44894,
+        1.44016
+       ],
+       "TRY": [
+        -0.43901,
+        1.62002
+       ],
+       "TCX": [
+        -0.08694,
+        2.48666
+       ],
+       "TCY": [
+        -0.93011,
+        0.54589
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.3697,
+       "elaMm2": 38.17,
+       "hpaMm2": 291.4,
+       "ratio": 0.131,
+       "resonancesHz": [
+        433.93,
+        825.05,
+        2784.93
+       ]
+      },
+      "sung": {
+       "exitCm": 1.2764,
+       "elaMm2": 76.96,
+       "hpaMm2": 320.48,
+       "ratio": 0.2401,
+       "resonancesHz": [
+        433.83,
+        825.05,
+        2784.71
+       ]
+      }
+     },
+     {
+      "vowel": "u",
+      "bounds": {
+       "HY": [
+        -1.2139,
+        1.23542
+       ],
+       "TRX": [
+        -1.9112,
+        0.9779
+       ],
+       "TRY": [
+        -0.66231,
+        1.39672
+       ],
+       "TCX": [
+        -0.8547,
+        1.7189
+       ],
+       "TCY": [
+        -1.4521,
+        0.02391
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.3273,
+       "elaMm2": 36.64,
+       "hpaMm2": 191.92,
+       "ratio": 0.1909,
+       "resonancesHz": [
+        387.05,
+        815.3,
+        2338.69
+       ]
+      },
+      "sung": {
+       "exitCm": 1.2899,
+       "elaMm2": 53.07,
+       "hpaMm2": 199.12,
+       "ratio": 0.2665,
+       "resonancesHz": [
+        387.02,
+        815.21,
+        2337.99
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "baritone": {
+   "exitShares": [
+    0.73014,
+    0.91472
+   ],
+   "vowels": [
+    {
+     "vowel": "a",
+     "tongueBody": [
+      0.34098,
+      -1.87262
+     ],
+     "moves": {
+      "HY": -0.07288,
+      "TRX": 0.01865,
+      "TRY": 0,
+      "TCX": 0.07655,
+      "TCY": -0.06447
+     }
+    },
+    {
+     "vowel": "e",
+     "tongueBody": [
+      2.28215,
+      -1.05992
+     ],
+     "moves": {
+      "HY": 0.13989,
+      "TRX": 0.47508,
+      "TRY": 0.05925,
+      "TCX": -0.05884,
+      "TCY": -0.04574
+     }
+    },
+    {
+     "vowel": "i",
+     "tongueBody": [
+      2.62426,
+      -0.5647
+     ],
+     "moves": {
+      "HY": -0.09691,
+      "TRX": 0.30005,
+      "TRY": 0,
+      "TCX": -0.18141,
+      "TCY": -0.02283
+     }
+    },
+    {
+     "vowel": "o",
+     "tongueBody": [
+      0.17645,
+      -1.2458
+     ],
+     "moves": {
+      "HY": 0.03469,
+      "TRX": 0.09448,
+      "TRY": -0.5451,
+      "TCX": -0.0622,
+      "TCY": -0.09052
+     }
+    },
+    {
+     "vowel": "u",
+     "tongueBody": [
+      0.59699,
+      -0.77847
+     ],
+     "moves": {
+      "HY": -0.09587,
+      "TRX": -0.13465,
+      "TRY": -0.15706,
+      "TCX": -0.11123,
+      "TCY": -0.03301
+     }
+    }
+   ],
+   "fitted": {
+    "on": "its median singer (quantiles 0.5, 0.5), singing la",
+    "settings": [
+     "fossa=2.75,1.5",
+     "ventricle=0.5",
+     "anatomy=singer,1.3,1.55,0.46499999999999997,0.51,1.6400000000000001,3.7199999999999998,4.927147195431329,2.372,6.163403062040118,3.466320674336892,3.9499999999999997,1.6499999999999997,-98.25"
+    ],
+    "ratioOnly": false,
+    "spokenShares": [
+     0.27419,
+     0.4697
+    ],
+    "cost": [
+     133.2441,
+     19.4195
+    ],
+    "steps": 17,
+    "vowels": [
+     {
+      "vowel": "a",
+      "bounds": {
+       "HY": [
+        -1.48652,
+        0.60277
+       ],
+       "TRX": [
+        -0.12519,
+        2.8324
+       ],
+       "TRY": [
+        0,
+        2.19502
+       ],
+       "TCX": [
+        -0.28714,
+        2.28328
+       ],
+       "TCY": [
+        -0.42524,
+        1.30793
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.7604,
+       "elaMm2": 44.01,
+       "hpaMm2": 557.2,
+       "ratio": 0.079,
+       "resonancesHz": [
+        659.9,
+        1126.2,
+        2504.64
+       ]
+      },
+      "sung": {
+       "exitCm": 1.6577,
+       "elaMm2": 115.81,
+       "hpaMm2": 448.42,
+       "ratio": 0.2583,
+       "resonancesHz": [
+        644.35,
+        1136.36,
+        2516.66
+       ]
+      }
+     },
+     {
+      "vowel": "e",
+      "bounds": {
+       "HY": [
+        -0.25261,
+        0.8
+       ],
+       "TRX": [
+        -2.48251,
+        0.47508
+       ],
+       "TRY": [
+        -1.72622,
+        0.46879
+       ],
+       "TCX": [
+        -2.22831,
+        0.34211
+       ],
+       "TCY": [
+        -1.23794,
+        0.49523
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.7956,
+       "elaMm2": 68.54,
+       "hpaMm2": 715.34,
+       "ratio": 0.0958,
+       "resonancesHz": [
+        344.03,
+        1887.93,
+        2702.32
+       ]
+      },
+      "sung": {
+       "exitCm": 1.7479,
+       "elaMm2": 135.7,
+       "hpaMm2": 676.5,
+       "ratio": 0.2006,
+       "resonancesHz": [
+        344.58,
+        1886.47,
+        2701.87
+       ]
+      }
+     },
+     {
+      "vowel": "i",
+      "bounds": {
+       "HY": [
+        -1.15225,
+        0.1
+       ],
+       "TRX": [
+        -2.65754,
+        0.30005
+       ],
+       "TRY": [
+        -2.19502,
+        0
+       ],
+       "TCX": [
+        -2.57042,
+        0
+       ],
+       "TCY": [
+        -1.73316,
+        0
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.8026,
+       "elaMm2": 74.28,
+       "hpaMm2": 746.18,
+       "ratio": 0.0995,
+       "resonancesHz": [
+        267.24,
+        2075.27,
+        3044.41
+       ]
+      },
+      "sung": {
+       "exitCm": 1.7604,
+       "elaMm2": 141.2,
+       "hpaMm2": 703.45,
+       "ratio": 0.2007,
+       "resonancesHz": [
+        268.25,
+        2058.48,
+        3050.08
+       ]
+      }
+     },
+     {
+      "vowel": "o",
+      "bounds": {
+       "HY": [
+        -0.3075,
+        0.8
+       ],
+       "TRX": [
+        -1.0019,
+        1.95569
+       ],
+       "TRY": [
+        -0.54582,
+        1.6492
+       ],
+       "TCX": [
+        -0.12261,
+        2.44781
+       ],
+       "TCY": [
+        -1.05206,
+        0.6811
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.7887,
+       "elaMm2": 66.24,
+       "hpaMm2": 702.09,
+       "ratio": 0.0943,
+       "resonancesHz": [
+        387.86,
+        874.5,
+        2344.32
+       ]
+      },
+      "sung": {
+       "exitCm": 1.7356,
+       "elaMm2": 135.6,
+       "hpaMm2": 648.93,
+       "ratio": 0.209,
+       "resonancesHz": [
+        388.61,
+        875.42,
+        2347.56
+       ]
+      }
+     },
+     {
+      "vowel": "u",
+      "bounds": {
+       "HY": [
+        -0.24538,
+        1.6
+       ],
+       "TRX": [
+        -1.85124,
+        1.10635
+       ],
+       "TRY": [
+        -1.32577,
+        0.86925
+       ],
+       "TCX": [
+        -0.54315,
+        2.02727
+       ],
+       "TCY": [
+        -1.51939,
+        0.21377
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.804,
+       "elaMm2": 71.83,
+       "hpaMm2": 752.79,
+       "ratio": 0.0954,
+       "resonancesHz": [
+        303.32,
+        741.61,
+        2323.89
+       ]
+      },
+      "sung": {
+       "exitCm": 1.7671,
+       "elaMm2": 139,
+       "hpaMm2": 712.5,
+       "ratio": 0.1951,
+       "resonancesHz": [
+        304.37,
+        740.46,
+        2325.58
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "bass": {
+   "exitShares": [
+    0.73162,
+    0.91472
+   ],
+   "vowels": [
+    {
+     "vowel": "a",
+     "tongueBody": [
+      0.333,
+      -2.08021
+     ],
+     "moves": {
+      "HY": 0.06201,
+      "TRX": 0.02789,
+      "TRY": 0,
+      "TCX": 0.26638,
+      "TCY": -0.10009
+     }
+    },
+    {
+     "vowel": "e",
+     "tongueBody": [
+      2.22875,
+      -1.15069
+     ],
+     "moves": {
+      "HY": 0.09718,
+      "TRX": 0.47508,
+      "TRY": -1.00816,
+      "TCX": -0.11448,
+      "TCY": -0.05301
+     }
+    },
+    {
+     "vowel": "i",
+     "tongueBody": [
+      2.56285,
+      -0.62908
+     ],
+     "moves": {
+      "HY": -0.42441,
+      "TRX": 0.30005,
+      "TRY": 0,
+      "TCX": -0.48165,
+      "TCY": -0.03587
+     }
+    },
+    {
+     "vowel": "o",
+     "tongueBody": [
+      0.17232,
+      -1.42267
+     ],
+     "moves": {
+      "HY": -0.25565,
+      "TRX": -0.76048,
+      "TRY": 0.57747,
+      "TCX": -0.05355,
+      "TCY": -0.32211
+     }
+    },
+    {
+     "vowel": "u",
+     "tongueBody": [
+      0.58302,
+      -0.91317
+     ],
+     "moves": {
+      "HY": -0.0955,
+      "TRX": -0.31037,
+      "TRY": 0.27607,
+      "TCX": -0.11278,
+      "TCY": -0.02442
+     }
+    }
+   ],
+   "fitted": {
+    "on": "its median singer (quantiles 0.5, 0.5), singing la",
+    "settings": [
+     "fossa=2.75,1.5",
+     "ventricle=0.5",
+     "anatomy=singer,1.3,1.55,0.46499999999999997,0.51,1.6400000000000001,3.7199999999999998,4.811853445052861,2.372,6.755645834672786,3.7994001997774527,3.9499999999999997,1.6499999999999997,-98.25"
+    ],
+    "ratioOnly": false,
+    "spokenShares": [
+     0.27419,
+     0.4697
+    ],
+    "cost": [
+     122.81,
+     19.9778
+    ],
+    "steps": 18,
+    "vowels": [
+     {
+      "vowel": "a",
+      "bounds": {
+       "HY": [
+        -1.81498,
+        0.47507
+       ],
+       "TRX": [
+        -0.12519,
+        2.8324
+       ],
+       "TRY": [
+        0,
+        2.48703
+       ],
+       "TCX": [
+        -0.28042,
+        2.22985
+       ],
+       "TCY": [
+        -0.44021,
+        1.45114
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.9217,
+       "elaMm2": 43.94,
+       "hpaMm2": 483.76,
+       "ratio": 0.0908,
+       "resonancesHz": [
+        642.74,
+        1093.5,
+        2450.67
+       ]
+      },
+      "sung": {
+       "exitCm": 1.8273,
+       "elaMm2": 116.13,
+       "hpaMm2": 443.3,
+       "ratio": 0.262,
+       "resonancesHz": [
+        629.24,
+        1101.46,
+        2460.38
+       ]
+      }
+     },
+     {
+      "vowel": "e",
+      "bounds": {
+       "HY": [
+        -0.50254,
+        0.8
+       ],
+       "TRX": [
+        -2.48251,
+        0.47508
+       ],
+       "TRY": [
+        -1.97796,
+        0.50907
+       ],
+       "TCX": [
+        -2.17617,
+        0.3341
+       ],
+       "TCY": [
+        -1.36973,
+        0.52162
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.9753,
+       "elaMm2": 72.19,
+       "hpaMm2": 715.99,
+       "ratio": 0.1008,
+       "resonancesHz": [
+        332.8,
+        1805.83,
+        2705.77
+       ]
+      },
+      "sung": {
+       "exitCm": 1.9301,
+       "elaMm2": 134.63,
+       "hpaMm2": 690.56,
+       "ratio": 0.195,
+       "resonancesHz": [
+        333.52,
+        1804.76,
+        2704.06
+       ]
+      }
+     },
+     {
+      "vowel": "i",
+      "bounds": {
+       "HY": [
+        -1.45944,
+        0.1
+       ],
+       "TRX": [
+        -2.65754,
+        0.30005
+       ],
+       "TRY": [
+        -2.48703,
+        0
+       ],
+       "TCX": [
+        -2.51027,
+        0
+       ],
+       "TCY": [
+        -1.89135,
+        0
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.9828,
+       "elaMm2": 72.4,
+       "hpaMm2": 744.72,
+       "ratio": 0.0972,
+       "resonancesHz": [
+        242.21,
+        1956,
+        2871.8
+       ]
+      },
+      "sung": {
+       "exitCm": 1.946,
+       "elaMm2": 137,
+       "hpaMm2": 713.15,
+       "ratio": 0.1921,
+       "resonancesHz": [
+        244.31,
+        1934.13,
+        2872.47
+       ]
+      }
+     },
+     {
+      "vowel": "o",
+      "bounds": {
+       "HY": [
+        -0.56092,
+        0.8
+       ],
+       "TRX": [
+        -1.0019,
+        1.95569
+       ],
+       "TRY": [
+        -0.62041,
+        1.86662
+       ],
+       "TCX": [
+        -0.11974,
+        2.39053
+       ],
+       "TCY": [
+        -1.09776,
+        0.79359
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.9684,
+       "elaMm2": 64.8,
+       "hpaMm2": 694.18,
+       "ratio": 0.0933,
+       "resonancesHz": [
+        384.88,
+        886.9,
+        2203.46
+       ]
+      },
+      "sung": {
+       "exitCm": 1.928,
+       "elaMm2": 134.08,
+       "hpaMm2": 670.88,
+       "ratio": 0.1998,
+       "resonancesHz": [
+        386.56,
+        888.45,
+        2202.19
+       ]
+      }
+     },
+     {
+      "vowel": "u",
+      "bounds": {
+       "HY": [
+        -0.49485,
+        1.6
+       ],
+       "TRX": [
+        -1.85124,
+        1.10635
+       ],
+       "TRY": [
+        -1.51623,
+        0.9708
+       ],
+       "TCX": [
+        -0.53044,
+        1.97983
+       ],
+       "TCY": [
+        -1.60725,
+        0.28409
+       ]
+      },
+      "spoken": {
+       "exitCm": 1.9834,
+       "elaMm2": 75.33,
+       "hpaMm2": 751.78,
+       "ratio": 0.1002,
+       "resonancesHz": [
+        292.81,
+        749.23,
+        2140.54
+       ]
+      },
+      "sung": {
+       "exitCm": 1.9539,
+       "elaMm2": 141.76,
+       "hpaMm2": 723.41,
+       "ratio": 0.196,
+       "resonancesHz": [
+        293.24,
+        749.28,
+        2145.14
+       ]
+      }
+     }
+    ]
+   }
+  }
+ }
+}

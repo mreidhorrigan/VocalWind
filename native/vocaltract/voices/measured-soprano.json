@@ -1,0 +1,5105 @@
+{
+ "about": "A soprano's single notes measured, pp and ff, G3 to G-sharp5: TU Berlin's anechoic database of orchestral instruments, its Soprano (32 microphones on a sphere round the singer, 44.1 kHz; each note's steady part by its marks). Read by research/voice-listening/held-notes.mjs (`tub`), the same order analysis that reads the engine: the four front microphones' powers summed (those loudest over her loud notes), each note's harmonics and what lies between them by band, in dB against the whole note; alpha the level from 1 to 5 kHz less that from 50 Hz to 1 kHz (Sundberg & Nordenberg 2006); `first` its first harmonics; `envelope` the strongest harmonic in each 250 Hz from 2 to 10 kHz; `level` dB against the files' full scale (the microphones as recorded: her loudness between notes, not a sound pressure -- the database's own sound powers are in research-downloads/tu-berlin-anechoic/sound-power.csv). One singer, one vowel (an open /a/: its first resonances 600 to 1,100 Hz): an instance of her type, not its mean. `fit`: the medians over her notes at each dynamic that the source fit holds every voice to (native/vocaltract/source-fit.mjs) -- `upper` her harmonics from 5 to 16 kHz, `breath` what lies between them there -- a man's unmeasured here. Upper bounds, both: between her harmonics her soft notes show the recordings' floor, not her breath (from 8 to 16 kHz the same level on every pp note, -78 dBFS within 1.5 dB, whatever its pitch and loudness; `floor`), and her soft harmonics above 5 kHz lie under it; her loud voice's breath stands 12 to 20 dB over the floor from C5 up.",
+ "source": "S. Weinzierl, M. Vorländer, G. Behler, F. Brinkmann, H. von Coler, E. Detzner, J. Krämer, A. Lindau, M. Pollow, F. Schulz & N. R. Shabtai 2017, \"A Database of Anechoic Microphone Array Measurements of Musical Instruments\", TU Berlin, doi:10.14279/depositonce-5861.2: 1_Soprano.zip (fetched 17 November 2026 into research-downloads/tu-berlin-anechoic/audio-soprano; no reuse licence is named: its recordings stay on this Mac, what is kept here is each note's summary)",
+ "measured": "2026-11-17, node research/voice-listening/held-notes.mjs tub (JSON=1)",
+ "bands_hz": [
+  [
+   50,
+   1000
+  ],
+  [
+   1000,
+   2000
+  ],
+  [
+   2000,
+   4000
+  ],
+  [
+   4000,
+   5000
+  ],
+  [
+   5000,
+   8000
+  ],
+  [
+   8000,
+   16000
+  ]
+ ],
+ "front_microphones": [
+  6,
+  8,
+  32,
+  26
+ ],
+ "fit": {
+  "pp": {
+   "upper": -40,
+   "breath": -33,
+   "alpha": -16.9
+  },
+  "ff": {
+   "upper": -32.5,
+   "breath": -46.4,
+   "alpha": -3.6
+  }
+ },
+ "floor": {
+  "band_hz": [
+   8000,
+   16000
+  ],
+  "pp_dbfs": [
+   -77.9,
+   -78,
+   -77.8,
+   -78.2,
+   -77.8,
+   -77.5,
+   -77,
+   -80,
+   -78.2,
+   -77.2,
+   -77.9,
+   -78.6,
+   -77.1,
+   -77.9,
+   -78.2,
+   -77.4,
+   -78.2,
+   -78.2,
+   -76.7,
+   -78.3,
+   -77.9,
+   -77.3,
+   -76.5,
+   -77.1,
+   -77.9,
+   -77.2
+  ],
+  "ff_dbfs": [
+   -75.5,
+   -74.6,
+   -73.2,
+   -71.2,
+   -70.7,
+   -72.4,
+   -74.3,
+   -73.7,
+   -70.9,
+   -71.1,
+   -68.8,
+   -69.8,
+   -70.6,
+   -66.4,
+   -63.5,
+   -62.7,
+   -60.2,
+   -60.4,
+   -57.1,
+   -61.6,
+   -52.9,
+   -52.9,
+   -53.6,
+   -54.5,
+   -57.9,
+   -54.5
+  ]
+ },
+ "notes": [
+  {
+   "note": "g3",
+   "midi": 55,
+   "dynamic": "ff",
+   "seconds": 0.67,
+   "level": -31.16,
+   "cents": 26,
+   "hz": 197.1,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.5,
+     "between": -27.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -24.1,
+     "between": -27.8
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -10.5,
+     "between": -24.1
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -40.4,
+     "between": -45.5
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -50.9,
+     "between": -45.9
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -46.4,
+     "between": -44.3
+    }
+   ],
+   "alpha": -9.6,
+   "first": [
+    -13,
+    -8.8,
+    -4,
+    -12.3,
+    -5.9,
+    -25.7,
+    -32.1,
+    -35.9,
+    -38.6,
+    -39.2,
+    -38.8,
+    -35.2
+   ],
+   "envelope": [
+    -38.8,
+    -35.2,
+    -30.3,
+    -15.5,
+    -16.5,
+    -16.7,
+    -25.2,
+    -31.2,
+    -40.7,
+    -54,
+    -58.3,
+    -62.4,
+    -63.2,
+    -61.9,
+    -61.9,
+    -65.7,
+    -64.3,
+    -62.7,
+    -58.5,
+    -65.2,
+    -68.7,
+    -66.5,
+    -61.9,
+    -61.2,
+    -63,
+    -63.5,
+    -65.4,
+    -64.3,
+    -68.2,
+    -67.6,
+    -64.9,
+    -63.3
+   ]
+  },
+  {
+   "note": "gk3",
+   "midi": 56,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -25.93,
+   "cents": 38,
+   "hz": 209.9,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -2.5,
+     "between": -31.3
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -4.8,
+     "between": -29
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -10,
+     "between": -25.9
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -45.4,
+     "between": -45.8
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -47.7,
+     "between": -48.6
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -49.9,
+     "between": -48.7
+    }
+   ],
+   "alpha": -1.1,
+   "first": [
+    -15.4,
+    -12.1,
+    -4.2,
+    -10.3,
+    -4.8,
+    -29.4,
+    -32.6,
+    -38.7,
+    -35.8,
+    -38,
+    -35.2,
+    -27.3
+   ],
+   "envelope": [
+    -38,
+    -35.2,
+    -16.8,
+    -13.9,
+    -16.8,
+    -19.4,
+    -26.7,
+    -30.5,
+    -46.8,
+    -65.4,
+    -61,
+    -52.5,
+    -61.1,
+    -66,
+    -68.7,
+    -69.6,
+    -67.5,
+    -57.3,
+    -51.4,
+    -62.8,
+    -63.6,
+    -66.5,
+    -60.3,
+    -60.8,
+    -66.1,
+    -64.8,
+    -65.6,
+    -70,
+    -70.4,
+    -66.2,
+    -61.3,
+    -58.7
+   ]
+  },
+  {
+   "note": "a3",
+   "midi": 57,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -26.86,
+   "cents": 44,
+   "hz": 220.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.9,
+     "between": -29.3
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -6.9,
+     "between": -25.1
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -8.2,
+     "between": -23.2
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -43.3,
+     "between": -42.5
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -45.6,
+     "between": -45.2
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -50.3,
+     "between": -46.3
+    }
+   ],
+   "alpha": -2.5,
+   "first": [
+    -13.4,
+    -9.5,
+    -3.9,
+    -11.5,
+    -7,
+    -28.3,
+    -32.5,
+    -35.8,
+    -36,
+    -38.8,
+    -31.1,
+    -22.1
+   ],
+   "envelope": [
+    -38.8,
+    -31.1,
+    -22.1,
+    -10.2,
+    -15.9,
+    -18.2,
+    -23.8,
+    -34.1,
+    -44.4,
+    -64.1,
+    -57.3,
+    -51,
+    -62,
+    -63.9,
+    -63.8,
+    -69.5,
+    -59.2,
+    -47.5,
+    -54.6,
+    -67.6,
+    -65.4,
+    -59.7,
+    -61.2,
+    -64.7,
+    -65.2,
+    -65.9,
+    -64.3,
+    -65,
+    -60.6,
+    -62.3,
+    -63.4,
+    -58.5
+   ]
+  },
+  {
+   "note": "ak3",
+   "midi": 58,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -24.23,
+   "cents": 15,
+   "hz": 233.9,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.6,
+     "between": -33.9
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -7.6,
+     "between": -32.1
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -8.6,
+     "between": -27.7
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -40.6,
+     "between": -47.8
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -45.4,
+     "between": -45.1
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -48.5,
+     "between": -47
+    }
+   ],
+   "alpha": -3.4,
+   "first": [
+    -14.5,
+    -13.2,
+    -3.5,
+    -8.3,
+    -7.7,
+    -30.6,
+    -33.3,
+    -34.2,
+    -35.5,
+    -34.3,
+    -26.6,
+    -13.8
+   ],
+   "envelope": [
+    -35.5,
+    -34.3,
+    -26.6,
+    -13.8,
+    -12.5,
+    -15.9,
+    -19.6,
+    -35.2,
+    -43.6,
+    -46.3,
+    -48.9,
+    -51.2,
+    -58.9,
+    -63.1,
+    -63.7,
+    -69.9,
+    -67.5,
+    -52,
+    -52.4,
+    -63.2,
+    -61.6,
+    -52,
+    -52.7,
+    -61.6,
+    -64.3,
+    -61.9,
+    -65.1,
+    -69.4,
+    -70.4,
+    -69.3,
+    -68.2,
+    -65.4
+   ]
+  },
+  {
+   "note": "b3",
+   "midi": 59,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -25.83,
+   "cents": 23,
+   "hz": 247.6,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.4,
+     "between": -30.2
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -15.7,
+     "between": -31.4
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -6.1,
+     "between": -21.8
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -40.7,
+     "between": -47.6
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -32.9,
+     "between": -40.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -42.5,
+     "between": -44.9
+    }
+   ],
+   "alpha": -4.1,
+   "first": [
+    -12.7,
+    -8.8,
+    -3.6,
+    -10.3,
+    -16.4,
+    -26.1,
+    -32.5,
+    -32.1,
+    -31.1,
+    -25.7,
+    -13.4,
+    -9
+   ],
+   "envelope": [
+    -31.1,
+    -25.7,
+    -13.4,
+    -9,
+    -13.2,
+    -17.2,
+    -23.7,
+    -35.2,
+    -47.4,
+    -47.3,
+    -43.6,
+    -52.8,
+    -58.8,
+    -56.1,
+    -62.3,
+    -57.8,
+    -45,
+    -50.1,
+    -52.4,
+    -43.5,
+    -36,
+    -39.4,
+    -45.8,
+    -46.2,
+    -48.5,
+    -53.7,
+    -53.4,
+    -50.2,
+    -56.3,
+    -64.8,
+    -65.4,
+    -60.9
+   ]
+  },
+  {
+   "note": "c4",
+   "midi": 60,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -27.77,
+   "cents": 42,
+   "hz": 263.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.6,
+     "between": -35.2
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -11.6,
+     "between": -35.4
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -6.4,
+     "between": -24.3
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -42.3,
+     "between": -48.9
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -39.6,
+     "between": -43.8
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -41.4,
+     "between": -44.6
+    }
+   ],
+   "alpha": -3.6,
+   "first": [
+    -10.9,
+    -3.6,
+    -7.5,
+    -11.8,
+    -27.5,
+    -31.3,
+    -32.3,
+    -35.2,
+    -31.3,
+    -25,
+    -10.3,
+    -10.5
+   ],
+   "envelope": [
+    -35.2,
+    -31.3,
+    -25,
+    -10.3,
+    -10.5,
+    -14.2,
+    -24.1,
+    -32.1,
+    -42.6,
+    -57.8,
+    -55.6,
+    null,
+    -61.9,
+    -58.9,
+    -62.4,
+    -60.9,
+    -48.9,
+    -52.8,
+    -57.1,
+    -46.6,
+    -46.2,
+    -47,
+    -51.3,
+    -48.5,
+    -47.3,
+    -45.8,
+    -49.3,
+    -54.5,
+    -60.3,
+    -64.7,
+    -64.6,
+    null
+   ]
+  },
+  {
+   "note": "ck4",
+   "midi": 61,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -33.37,
+   "cents": 31,
+   "hz": 279.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.3,
+     "between": -23.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -14.7,
+     "between": -26
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -15.9,
+     "between": -24.6
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -52.3,
+     "between": -45.8
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -39.1,
+     "between": -39.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -44.5,
+     "between": -40.9
+    }
+   ],
+   "alpha": -11.5,
+   "first": [
+    -0.9,
+    -10.8,
+    -13.9,
+    -15.1,
+    -27.6,
+    -31.9,
+    -33,
+    -26.6,
+    -25,
+    -19.9,
+    -20.3,
+    -29.9
+   ],
+   "envelope": [
+    -26.6,
+    null,
+    -25,
+    -19.9,
+    -20.3,
+    -29.9,
+    -42.5,
+    -53.9,
+    -56.8,
+    -57.8,
+    -56.7,
+    null,
+    -56.7,
+    -52.9,
+    -54.2,
+    -58.9,
+    -53.6,
+    -50.4,
+    -46,
+    -49.7,
+    null,
+    -45.9,
+    -46,
+    -49.5,
+    -49,
+    -52.5,
+    -59.1,
+    -63,
+    -63.3,
+    -62.2,
+    null,
+    -61
+   ]
+  },
+  {
+   "note": "d4",
+   "midi": 62,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -23.5,
+   "cents": 33,
+   "hz": 297.6,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.1,
+     "between": -37.1
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -14.2,
+     "between": -36.7
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -7.2,
+     "between": -28.5
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -37.5,
+     "between": -53.4
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -39.8,
+     "between": -44.9
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -47.1,
+     "between": -50.2
+    }
+   ],
+   "alpha": -5.3,
+   "first": [
+    -13.1,
+    -3.1,
+    -6.4,
+    -14.4,
+    -29.5,
+    -34.1,
+    -32.7,
+    -28.8,
+    -16.3,
+    -10.6,
+    -11.8,
+    -20.5
+   ],
+   "envelope": [
+    -32.7,
+    -28.8,
+    -16.3,
+    -10.6,
+    null,
+    -11.8,
+    -20.5,
+    -35.8,
+    -37.6,
+    -58.4,
+    null,
+    -58.6,
+    -55.6,
+    -52.4,
+    -56.1,
+    -54.7,
+    -56.2,
+    null,
+    -53.3,
+    -54.9,
+    -52.5,
+    -43.9,
+    -44.7,
+    null,
+    -52.3,
+    -62.2,
+    -58.8,
+    -64,
+    -72.7,
+    null,
+    -66.6,
+    -62.3
+   ]
+  },
+  {
+   "note": "dk4",
+   "midi": 63,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -22.16,
+   "cents": 33,
+   "hz": 315.1,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.7,
+     "between": -37.2
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -14.8,
+     "between": -34.8
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -9.7,
+     "between": -30.4
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -45.4,
+     "between": -58.2
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -39.2,
+     "between": -45.3
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -46.1,
+     "between": -48.7
+    }
+   ],
+   "alpha": -7.8,
+   "first": [
+    -14.8,
+    -2.7,
+    -5.4,
+    -15,
+    -30.1,
+    -31.4,
+    -33,
+    -28.4,
+    -13.4,
+    -14.2,
+    -16.6,
+    -36.8
+   ],
+   "envelope": [
+    -33,
+    null,
+    -28.4,
+    -13.4,
+    -14.2,
+    -16.6,
+    null,
+    -36.8,
+    -47.5,
+    -50.8,
+    -55.5,
+    null,
+    -48.6,
+    -52.2,
+    -62.6,
+    -51.8,
+    null,
+    -46.9,
+    -57.3,
+    -54.8,
+    -43.4,
+    null,
+    -48.8,
+    -51.3,
+    -52.2,
+    null,
+    -57.3,
+    -58,
+    -59.6,
+    -60.9,
+    null,
+    -65.2
+   ]
+  },
+  {
+   "note": "e4",
+   "midi": 64,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -22.01,
+   "cents": 29,
+   "hz": 337.5,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -4.7,
+     "between": -41
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -2.6,
+     "between": -40.5
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -9.8,
+     "between": -33.6
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -55.4,
+     "between": -57.3
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -33.3,
+     "between": -47.8
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -38.9,
+     "between": -49.1
+    }
+   ],
+   "alpha": 2.8,
+   "first": [
+    -12.2,
+    -5.5,
+    -2.6,
+    -23.2,
+    -28.9,
+    -31.3,
+    -28.1,
+    -13.8,
+    -12.6,
+    -23.8,
+    -40.1,
+    -60.9
+   ],
+   "envelope": [
+    -31.3,
+    -28.1,
+    -13.8,
+    null,
+    -12.6,
+    -23.8,
+    -40.1,
+    null,
+    -60.9,
+    -69.8,
+    -57,
+    null,
+    -57.1,
+    -47.2,
+    -57.7,
+    null,
+    -51.4,
+    -43.8,
+    -45.1,
+    null,
+    -38.3,
+    -38.5,
+    null,
+    -41,
+    -54.3,
+    -44.9,
+    null,
+    -42.5,
+    -48.9,
+    -54.5,
+    null,
+    -55.4
+   ]
+  },
+  {
+   "note": "f4",
+   "midi": 65,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -17.62,
+   "cents": 37,
+   "hz": 353.7,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -5.6,
+     "between": -38.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -2,
+     "between": -33.7
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -10.7,
+     "between": -31.7
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -43.9,
+     "between": -58.6
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -33.3,
+     "between": -48.1
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -40,
+     "between": -51.2
+    }
+   ],
+   "alpha": 4.2,
+   "first": [
+    -15.9,
+    -6,
+    -2,
+    -23.5,
+    -28.6,
+    -33.2,
+    -25.8,
+    -11.3,
+    -21.7,
+    -31.9,
+    -49.7,
+    -67
+   ],
+   "envelope": [
+    -33.2,
+    -25.8,
+    null,
+    -11.3,
+    -21.7,
+    null,
+    -31.9,
+    -49.7,
+    -67,
+    null,
+    -44.6,
+    -52.3,
+    null,
+    -49.4,
+    -53.5,
+    null,
+    -51.6,
+    -42.7,
+    -42.1,
+    null,
+    -35.8,
+    -42.9,
+    null,
+    -46.9,
+    -50.8,
+    -45.1,
+    null,
+    -43.4,
+    -53.8,
+    null,
+    -55.5,
+    -62.7
+   ]
+  },
+  {
+   "note": "fk4",
+   "midi": 66,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -14.89,
+   "cents": 18,
+   "hz": 377.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -4.8,
+     "between": -44.4
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -2.3,
+     "between": -41.3
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -11.2,
+     "between": -39.5
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -34.4,
+     "between": -55.1
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -38.3,
+     "between": -50.5
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -49.8,
+     "between": -54.9
+    }
+   ],
+   "alpha": 3,
+   "first": [
+    -13.3,
+    -5.5,
+    -2.3,
+    -29.6,
+    -33.4,
+    -33.1,
+    -28.7,
+    -12.3,
+    -20.4,
+    -21.6,
+    -34.7,
+    -49
+   ],
+   "envelope": [
+    null,
+    -33.1,
+    -28.7,
+    null,
+    -12.3,
+    -20.4,
+    null,
+    -21.6,
+    -34.7,
+    null,
+    -49,
+    -51.9,
+    null,
+    -47.5,
+    -63.2,
+    null,
+    -62.5,
+    -39.1,
+    null,
+    -51.6,
+    -65.3,
+    null,
+    -64.2,
+    -60.1,
+    null,
+    -63.8,
+    -56,
+    null,
+    -53.9,
+    -70.3,
+    null,
+    -62.2
+   ]
+  },
+  {
+   "note": "g4",
+   "midi": 67,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -16.6,
+   "cents": 28,
+   "hz": 399.8,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.9,
+     "between": -45.4
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -5.3,
+     "between": -39.3
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -12.8,
+     "between": -38.4
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -39.1,
+     "between": -51.4
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -36.2,
+     "between": -48.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -47.4,
+     "between": -54
+    }
+   ],
+   "alpha": -2.7,
+   "first": [
+    -10.1,
+    -2.6,
+    -5.3,
+    -24.2,
+    -33.4,
+    -30.3,
+    -19.5,
+    -16,
+    -18.4,
+    -34.7,
+    -48.3,
+    -46.9
+   ],
+   "envelope": [
+    null,
+    -30.3,
+    null,
+    -19.5,
+    -16,
+    null,
+    -18.4,
+    -34.7,
+    null,
+    -48.3,
+    null,
+    -46.9,
+    -44,
+    null,
+    -58,
+    -54.2,
+    null,
+    -37.2,
+    null,
+    -57.2,
+    -60.1,
+    null,
+    -60.9,
+    -59.9,
+    null,
+    -53.4,
+    null,
+    -51.1,
+    -57.8,
+    null,
+    -73.1,
+    -72.8
+   ]
+  },
+  {
+   "note": "gk4",
+   "midi": 68,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -15.38,
+   "cents": 42,
+   "hz": 427.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.2,
+     "between": -46.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -14.4,
+     "between": -40.1
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -6.8,
+     "between": -34.6
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -37,
+     "between": -55
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -38.9,
+     "between": -48.5
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -43.8,
+     "between": -51
+    }
+   ],
+   "alpha": -4.9,
+   "first": [
+    -6.8,
+    -2.6,
+    -14.5,
+    -30.1,
+    -32.6,
+    -22.2,
+    -7.4,
+    -17.6,
+    -25,
+    -46.5,
+    -37.5,
+    -58.3
+   ],
+   "envelope": [
+    -32.6,
+    null,
+    -22.2,
+    -7.4,
+    null,
+    -17.6,
+    null,
+    -25,
+    null,
+    -46.5,
+    -37.5,
+    null,
+    -58.3,
+    null,
+    -62.3,
+    -47.2,
+    null,
+    -46.2,
+    null,
+    -41.3,
+    null,
+    -56.6,
+    -51.5,
+    null,
+    -47.3,
+    null,
+    -47.7,
+    -60.2,
+    null,
+    -62.2,
+    null,
+    -56.8
+   ]
+  },
+  {
+   "note": "a4",
+   "midi": 69,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -13.58,
+   "cents": 34,
+   "hz": 450.2,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -3,
+     "between": -46.2
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -20.2,
+     "between": -40.9
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -3.1,
+     "between": -30.8
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -33.4,
+     "between": -50.8
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -34.1,
+     "between": -46.1
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -37.3,
+     "between": -49.9
+    }
+   ],
+   "alpha": -0.1,
+   "first": [
+    -4.3,
+    -8.9,
+    -20.5,
+    -31.9,
+    -29.3,
+    -17.2,
+    -3.7,
+    -14.6,
+    -35,
+    -40.6,
+    -43.1,
+    -64.4
+   ],
+   "envelope": [
+    null,
+    -29.3,
+    -17.2,
+    null,
+    -3.7,
+    null,
+    -14.6,
+    null,
+    -35,
+    null,
+    -40.6,
+    -43.1,
+    null,
+    -64.4,
+    null,
+    -49.2,
+    null,
+    -37,
+    null,
+    -44.5,
+    -49.3,
+    null,
+    -38.9,
+    null,
+    -37.8,
+    null,
+    -52.3,
+    null,
+    -49.4,
+    -64.6,
+    null,
+    -71.4
+   ]
+  },
+  {
+   "note": "ak4",
+   "midi": 70,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -11.33,
+   "cents": 52,
+   "hz": 476.4,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -2.1,
+     "between": -47.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -22.2,
+     "between": -45.9
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -4.2,
+     "between": -32
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -29.6,
+     "between": -50
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -32.2,
+     "between": -48.9
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -41.8,
+     "between": -51.4
+    }
+   ],
+   "alpha": -2,
+   "first": [
+    -3,
+    -9.5,
+    -22.4,
+    -34.6,
+    -24,
+    -7,
+    -7.6,
+    -26.4,
+    -49.3,
+    -29.7,
+    -54.6,
+    -55.6
+   ],
+   "envelope": [
+    null,
+    -24,
+    null,
+    -7,
+    null,
+    -7.6,
+    null,
+    -26.4,
+    null,
+    -49.3,
+    null,
+    -29.7,
+    -54.6,
+    null,
+    -55.6,
+    null,
+    -34.2,
+    null,
+    -45.3,
+    null,
+    -51.4,
+    null,
+    -37.4,
+    null,
+    -44.5,
+    null,
+    -55.2,
+    null,
+    -61.1,
+    null,
+    -72.6,
+    null
+   ]
+  },
+  {
+   "note": "b4",
+   "midi": 71,
+   "dynamic": "ff",
+   "seconds": 0.75,
+   "level": -8.23,
+   "cents": 56,
+   "hz": 511.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -3.1,
+     "between": -51.5
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -8.1,
+     "between": -49.1
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -4.5,
+     "between": -35.4
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -29.4,
+     "between": -50.5
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -31.2,
+     "between": -48.7
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -40.2,
+     "between": -52
+    }
+   ],
+   "alpha": 0.2,
+   "first": [
+    -3.1,
+    -8.2,
+    -25.1,
+    -33.9,
+    -19.1,
+    -4.9,
+    -17.3,
+    -47,
+    -29.4,
+    -44.1,
+    -59,
+    -32.7
+   ],
+   "envelope": [
+    -33.9,
+    null,
+    -19.1,
+    null,
+    -4.9,
+    null,
+    -17.3,
+    null,
+    -47,
+    null,
+    -29.4,
+    null,
+    -44.1,
+    null,
+    -59,
+    null,
+    -32.7,
+    null,
+    -43.6,
+    null,
+    -50.7,
+    null,
+    -38.9,
+    null,
+    -51.9,
+    null,
+    -55.3,
+    null,
+    -69.7,
+    null,
+    -59.5,
+    null
+   ]
+  },
+  {
+   "note": "c5",
+   "midi": 72,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -5.1,
+   "cents": 27,
+   "hz": 542,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -3.5,
+     "between": -54.5
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -7.9,
+     "between": -51.9
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -4.1,
+     "between": -39.4
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -37,
+     "between": -54.5
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -35.1,
+     "between": -53.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -39,
+     "between": -55.3
+    }
+   ],
+   "alpha": 0.9,
+   "first": [
+    -3.5,
+    -8,
+    -26.7,
+    -31.3,
+    -12.2,
+    -4.9,
+    -20.2,
+    -38.4,
+    -42.5,
+    -49.9,
+    -52.8,
+    -37.7
+   ],
+   "envelope": [
+    -31.3,
+    null,
+    -12.2,
+    null,
+    null,
+    -4.9,
+    null,
+    -20.2,
+    null,
+    -38.4,
+    null,
+    -42.5,
+    null,
+    -49.9,
+    null,
+    -52.8,
+    null,
+    null,
+    -37.7,
+    null,
+    -42,
+    null,
+    -42.2,
+    null,
+    -61.9,
+    null,
+    -58.6,
+    null,
+    -65.2,
+    null,
+    null,
+    -49.3
+   ]
+  },
+  {
+   "note": "ck5",
+   "midi": 73,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -4.64,
+   "cents": 42,
+   "hz": 560.6,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -2.5,
+     "between": -52.2
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -7.7,
+     "between": -47.2
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -5.7,
+     "between": -37.7
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -33.7,
+     "between": -54.3
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -32.3,
+     "between": -51.6
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -38.7,
+     "between": -52.5
+    }
+   ],
+   "alpha": -1,
+   "first": [
+    -2.5,
+    -7.7,
+    -27.5,
+    -29.6,
+    -10.6,
+    -7.5,
+    -22.4,
+    -33.7,
+    -42.6,
+    -51.6,
+    -37.5,
+    -39.5
+   ],
+   "envelope": [
+    -29.6,
+    null,
+    null,
+    -10.6,
+    null,
+    -7.5,
+    null,
+    -22.4,
+    null,
+    -33.7,
+    null,
+    null,
+    -42.6,
+    null,
+    -51.6,
+    null,
+    -37.5,
+    null,
+    -39.5,
+    null,
+    null,
+    -45.8,
+    null,
+    -36.8,
+    null,
+    -52,
+    null,
+    -55,
+    null,
+    null,
+    -67.1,
+    null
+   ]
+  },
+  {
+   "note": "d5",
+   "midi": 74,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -5.03,
+   "cents": 52,
+   "hz": 589.5,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.4,
+     "between": -54.6
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -13.1,
+     "between": -50.2
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -6.6,
+     "between": -37.4
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -35,
+     "between": -55.5
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -32.1,
+     "between": -51.2
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -43.2,
+     "between": -56.6
+    }
+   ],
+   "alpha": -4.4,
+   "first": [
+    -1.4,
+    -13.2,
+    -28.4,
+    -27.5,
+    -7.5,
+    -14.1,
+    -37.3,
+    -38.7,
+    -39,
+    -52.7,
+    -33.9,
+    -48.3
+   ],
+   "envelope": [
+    null,
+    -27.5,
+    null,
+    -7.5,
+    null,
+    null,
+    -14.1,
+    null,
+    -37.3,
+    null,
+    -38.7,
+    null,
+    null,
+    -39,
+    null,
+    -52.7,
+    null,
+    -33.9,
+    null,
+    null,
+    -48.3,
+    null,
+    -42,
+    null,
+    null,
+    -45.3,
+    null,
+    -60.4,
+    null,
+    -69.1,
+    null,
+    null
+   ]
+  },
+  {
+   "note": "dk5",
+   "midi": 75,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -1.77,
+   "cents": 69,
+   "hz": 617.8,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.2,
+     "between": -55.4
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -12.4,
+     "between": -50.9
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -7.5,
+     "between": -39.1
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -35.4,
+     "between": -57.7
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -29.4,
+     "between": -48.5
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -35.6,
+     "between": -51.1
+    }
+   ],
+   "alpha": -5.1,
+   "first": [
+    -1.2,
+    -12.5,
+    -27.6,
+    -28.1,
+    -9,
+    -12.9,
+    -37,
+    -40.6,
+    -39.6,
+    -32.2,
+    -34.2,
+    -43.4
+   ],
+   "envelope": [
+    null,
+    -28.1,
+    null,
+    null,
+    -9,
+    null,
+    -12.9,
+    null,
+    null,
+    -37,
+    null,
+    -40.6,
+    null,
+    null,
+    -39.6,
+    null,
+    -32.2,
+    null,
+    null,
+    -34.2,
+    null,
+    -43.4,
+    null,
+    null,
+    -36.4,
+    null,
+    -52.9,
+    null,
+    null,
+    -53.9,
+    null,
+    -53.8
+   ]
+  },
+  {
+   "note": "e5",
+   "midi": 76,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -0.18,
+   "cents": 53,
+   "hz": 663.1,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.6,
+     "between": -51.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -18.4,
+     "between": -48.5
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -9.4,
+     "between": -40.1
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -35.1,
+     "between": -50.1
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -29,
+     "between": -47.6
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -38.9,
+     "between": -52.7
+    }
+   ],
+   "alpha": -8.3,
+   "first": [
+    -0.6,
+    -18.8,
+    -28.7,
+    -20.6,
+    -10.4,
+    -18.1,
+    -36.2,
+    -42.2,
+    -39,
+    -30.5,
+    -41.4,
+    -39.5
+   ],
+   "envelope": [
+    null,
+    null,
+    -20.6,
+    null,
+    null,
+    -10.4,
+    null,
+    -18.1,
+    null,
+    null,
+    -36.2,
+    null,
+    null,
+    -42.2,
+    null,
+    -39,
+    null,
+    null,
+    -30.5,
+    null,
+    null,
+    -41.4,
+    null,
+    -39.5,
+    null,
+    null,
+    -45.3,
+    null,
+    null,
+    -40.8,
+    null,
+    -52.1
+   ]
+  },
+  {
+   "note": "f5",
+   "midi": 77,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -1.34,
+   "cents": 74,
+   "hz": 696.6,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.4,
+     "between": -51.6
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -24.3,
+     "between": -49
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -10.9,
+     "between": -41.5
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -23,
+     "between": -50.4
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -29.2,
+     "between": -48.2
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -39.3,
+     "between": -52.3
+    }
+   ],
+   "alpha": -10.1,
+   "first": [
+    -0.4,
+    -24.3,
+    -31.8,
+    -17.7,
+    -12,
+    -23.3,
+    -34.8,
+    -41.4,
+    -31.8,
+    -34.8,
+    -38.7,
+    -44.3
+   ],
+   "envelope": [
+    -31.8,
+    null,
+    null,
+    -17.7,
+    null,
+    -12,
+    null,
+    null,
+    -23.3,
+    null,
+    null,
+    -34.8,
+    null,
+    null,
+    -41.4,
+    null,
+    null,
+    -31.8,
+    null,
+    -34.8,
+    null,
+    null,
+    -38.7,
+    null,
+    null,
+    -44.3,
+    null,
+    null,
+    -41.7,
+    null,
+    null,
+    -64.7
+   ]
+  },
+  {
+   "note": "fk5",
+   "midi": 78,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": 1.04,
+   "cents": 84,
+   "hz": 751.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.3,
+     "between": -56.2
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -30.2,
+     "between": -54.7
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -11.8,
+     "between": -42.6
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -31.6,
+     "between": -54.2
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -27.8,
+     "between": -49.7
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -41.8,
+     "between": -55.5
+    }
+   ],
+   "alpha": -11.3,
+   "first": [
+    -0.3,
+    -30.2,
+    -29,
+    -13.8,
+    -16.2,
+    -31.6,
+    -39.4,
+    -31.3,
+    -32.1,
+    -37.4,
+    -45.7,
+    -45.7
+   ],
+   "envelope": [
+    null,
+    -29,
+    null,
+    null,
+    -13.8,
+    null,
+    null,
+    -16.2,
+    null,
+    null,
+    -31.6,
+    null,
+    null,
+    -39.4,
+    null,
+    null,
+    -31.3,
+    null,
+    null,
+    -32.1,
+    null,
+    null,
+    -37.4,
+    null,
+    null,
+    -45.7,
+    null,
+    null,
+    -45.7,
+    null,
+    null,
+    -53.1
+   ]
+  },
+  {
+   "note": "g5",
+   "midi": 79,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -2.66,
+   "cents": 59,
+   "hz": 738.5,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.2,
+     "between": -47.5
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -25.8,
+     "between": -44.6
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -13.4,
+     "between": -39.8
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -32.9,
+     "between": -51.6
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -34.3,
+     "between": -50.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -45.9,
+     "between": -55.2
+    }
+   ],
+   "alpha": -12.9,
+   "first": [
+    -0.2,
+    -25.8,
+    -29.9,
+    -15.3,
+    -18.2,
+    -32.9,
+    -40.3,
+    -44.2,
+    -36.5,
+    -47.6,
+    -49,
+    -51.2
+   ],
+   "envelope": [
+    -29.9,
+    null,
+    null,
+    -15.3,
+    null,
+    null,
+    -18.2,
+    null,
+    null,
+    -32.9,
+    null,
+    null,
+    -40.3,
+    null,
+    null,
+    -44.2,
+    null,
+    null,
+    -36.5,
+    null,
+    null,
+    -47.6,
+    null,
+    null,
+    -49,
+    null,
+    null,
+    -51.2,
+    null,
+    null,
+    -64.9,
+    null
+   ]
+  },
+  {
+   "note": "gk5",
+   "midi": 80,
+   "dynamic": "ff",
+   "seconds": 0.63,
+   "level": -0.91,
+   "cents": 64,
+   "hz": 778.4,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.2,
+     "between": -50.2
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -23.6,
+     "between": -43.7
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -14.3,
+     "between": -41.2
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -31.6,
+     "between": -48.8
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -30.3,
+     "between": -48.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -42.9,
+     "between": -53.6
+    }
+   ],
+   "alpha": -13.6,
+   "first": [
+    -0.2,
+    -23.6,
+    -26.1,
+    -16.2,
+    -19.7,
+    -31.6,
+    -37.9,
+    -33.4,
+    -35.4,
+    -45.8,
+    -46,
+    -51.6
+   ],
+   "envelope": [
+    null,
+    -26.1,
+    null,
+    null,
+    -16.2,
+    null,
+    null,
+    -19.7,
+    null,
+    null,
+    -31.6,
+    null,
+    null,
+    -37.9,
+    null,
+    null,
+    -33.4,
+    null,
+    null,
+    null,
+    -35.4,
+    null,
+    null,
+    -45.8,
+    null,
+    null,
+    -46,
+    null,
+    null,
+    -51.6,
+    null,
+    null
+   ]
+  },
+  {
+   "note": "g3",
+   "midi": 55,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -45.1,
+   "cents": 39,
+   "hz": 196.7,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -23.1
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -31.9,
+     "between": -30.1
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -28,
+     "between": -29.8
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -42.6,
+     "between": -36.5
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -38.1,
+     "between": -31.3
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -39.6,
+     "between": -32.8
+    }
+   ],
+   "alpha": -23.4,
+   "first": [
+    -0.8,
+    -12.1,
+    -12.6,
+    -14.7,
+    -24.5,
+    -33.1,
+    -43.2,
+    -44.9,
+    -43.6,
+    -47,
+    -39.4,
+    -45.7
+   ],
+   "envelope": [
+    -39.4,
+    -45.7,
+    -46.2,
+    -32.3,
+    -33.9,
+    -35.7,
+    -42.7,
+    -42.6,
+    -47.3,
+    -50.6,
+    -51.6,
+    -48.6,
+    -48.8,
+    -46.2,
+    -47,
+    -51.9,
+    -51.4,
+    -51.7,
+    -54.3,
+    -52.7,
+    -52.1,
+    -50.6,
+    -49.4,
+    -50.1,
+    -49.6,
+    -50.6,
+    -51.8,
+    -53.6,
+    -55,
+    -57.1,
+    -56.9,
+    -57.1
+   ]
+  },
+  {
+   "note": "gk3",
+   "midi": 56,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -41.53,
+   "cents": 17,
+   "hz": 206,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.1,
+     "between": -25.2
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -17.9,
+     "between": -33
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -25.7,
+     "between": -32.1
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -46.6,
+     "between": -41.3
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -42.7,
+     "between": -35.6
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -43.3,
+     "between": -36.5
+    }
+   ],
+   "alpha": -16.9,
+   "first": [
+    -3.2,
+    -7.3,
+    -6.9,
+    -9.6,
+    -18,
+    -37.2,
+    -45.9,
+    -44.9,
+    -46.4,
+    -48.8,
+    -44,
+    -48.4
+   ],
+   "envelope": [
+    -48.8,
+    -44,
+    -44.8,
+    -29.9,
+    -31.4,
+    -31.3,
+    -41.8,
+    -48.9,
+    -51.1,
+    -55.9,
+    -52.7,
+    -54.2,
+    -51.6,
+    -51.8,
+    -51.1,
+    -53,
+    -56.8,
+    -56.2,
+    -58.2,
+    -59.1,
+    -56.1,
+    -57.8,
+    -52.1,
+    -53.2,
+    -52.7,
+    -56.6,
+    -57.9,
+    -59.4,
+    -59.8,
+    -60.6,
+    -61.7,
+    -60.8
+   ]
+  },
+  {
+   "note": "a3",
+   "midi": 57,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -38.29,
+   "cents": 25,
+   "hz": 220.7,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.2,
+     "between": -27.4
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -14.1,
+     "between": -30.5
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -18.9,
+     "between": -32.5
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -51.8,
+     "between": -44.2
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -45.3,
+     "between": -38.8
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -46,
+     "between": -39.5
+    }
+   ],
+   "alpha": -12.5,
+   "first": [
+    -4.5,
+    -8.2,
+    -6.5,
+    -6.8,
+    -14.2,
+    -33.4,
+    -41.6,
+    -40.2,
+    -45.5,
+    -43.8,
+    -44.6,
+    -38
+   ],
+   "envelope": [
+    -43.8,
+    -44.6,
+    -38,
+    -28.4,
+    -21.6,
+    -25.7,
+    -28.3,
+    -40,
+    -59.2,
+    -59.8,
+    -58.8,
+    -55.2,
+    -55.9,
+    -53.8,
+    -54,
+    -59.2,
+    -57.8,
+    -60.9,
+    -61.6,
+    -61.2,
+    -60.1,
+    -59.9,
+    -54.3,
+    -54.3,
+    -53.6,
+    -57.2,
+    -59.8,
+    -60.7,
+    -61.3,
+    -60,
+    -64.2,
+    -63.5
+   ]
+  },
+  {
+   "note": "ak3",
+   "midi": 58,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -39.44,
+   "cents": 17,
+   "hz": 233.1,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -28.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -26.7,
+     "between": -28.9
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -25.9,
+     "between": -33.3
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -50.9,
+     "between": -43.8
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -43.9,
+     "between": -37.9
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -45.5,
+     "between": -38.8
+    }
+   ],
+   "alpha": -21.8,
+   "first": [
+    -1.9,
+    -9.7,
+    -9.2,
+    -9.5,
+    -27.6,
+    -36.4,
+    -39.4,
+    -42.9,
+    -41.2,
+    -42.4,
+    -44.1,
+    -35.4
+   ],
+   "envelope": [
+    -41.2,
+    -42.4,
+    -44.1,
+    -35.4,
+    -28.7,
+    -33.6,
+    -47.8,
+    -56.9,
+    -57.4,
+    -57.1,
+    -57.6,
+    -56,
+    -53.5,
+    -50.6,
+    -53.6,
+    -55.2,
+    -57.8,
+    -58.1,
+    -59.9,
+    -57.9,
+    -57.9,
+    -55.2,
+    -52,
+    -55.6,
+    -52.8,
+    -55.8,
+    -58.5,
+    -58.8,
+    -61.2,
+    -62.8,
+    -62.9,
+    -62.2
+   ]
+  },
+  {
+   "note": "b3",
+   "midi": 59,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -43.35,
+   "cents": 21,
+   "hz": 248.1,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -25.5
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -30.6,
+     "between": -31.1
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -32.5,
+     "between": -32.3
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -45.9,
+     "between": -39.1
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -40.2,
+     "between": -33.5
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -42,
+     "between": -34.4
+    }
+   ],
+   "alpha": -25.3,
+   "first": [
+    -1.1,
+    -10.8,
+    -10.6,
+    -12.6,
+    -32.2,
+    -42.2,
+    -44.7,
+    -44.5,
+    -40.6,
+    -48.4,
+    -46.4,
+    -38.5
+   ],
+   "envelope": [
+    -40.6,
+    -48.4,
+    -46.4,
+    -38.5,
+    -36.2,
+    -43.3,
+    -51.4,
+    -52.6,
+    -52.9,
+    -53.1,
+    -52.3,
+    -50.1,
+    -47.8,
+    -47.2,
+    -49.8,
+    -52,
+    -53.1,
+    -54.6,
+    -53.3,
+    -54.4,
+    -55,
+    -53.7,
+    -51.7,
+    -49.5,
+    -50.7,
+    -53.2,
+    -55.9,
+    -55.8,
+    -56.8,
+    -56.8,
+    -58.2,
+    -57.5
+   ]
+  },
+  {
+   "note": "c4",
+   "midi": 60,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -48.88,
+   "cents": 32,
+   "hz": 265,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.4,
+     "between": -20
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -12.2,
+     "between": -27.1
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -32.2,
+     "between": -27.1
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -41.1,
+     "between": -32.7
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -34.8,
+     "between": -27.7
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -36.4,
+     "between": -28.6
+    }
+   ],
+   "alpha": -11.5,
+   "first": [
+    -3.4,
+    -5.8,
+    -7,
+    -12.2,
+    -40.3,
+    -41.1,
+    -41.9,
+    -41.3,
+    -40.4,
+    -41.6,
+    -40.6,
+    -39.4
+   ],
+   "envelope": [
+    -41.3,
+    -40.4,
+    -41.6,
+    -40.6,
+    -39.4,
+    -39.5,
+    -45.4,
+    -46.4,
+    -45.8,
+    null,
+    -47.2,
+    -45,
+    -43.9,
+    -41.6,
+    -42.8,
+    -45,
+    -47.2,
+    -49.3,
+    -50.3,
+    -50.2,
+    -49,
+    -48.7,
+    -45.5,
+    -45,
+    -45.3,
+    -47.5,
+    -49.6,
+    null,
+    -51.2,
+    -52.6,
+    -52.9,
+    -51.6
+   ]
+  },
+  {
+   "note": "ck4",
+   "midi": 61,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -47.19,
+   "cents": 47,
+   "hz": 277.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.1,
+     "between": -20.5
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -31.5,
+     "between": -29.1
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -35.3,
+     "between": -28.4
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -42.2,
+     "between": -35.1
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -36.6,
+     "between": -29
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -36.5,
+     "between": -29.8
+    }
+   ],
+   "alpha": -23.9,
+   "first": [
+    -4.9,
+    -3.2,
+    -7.4,
+    -32.7,
+    -42.1,
+    -41.7,
+    -43.6,
+    -42.9,
+    -42.7,
+    -43.3,
+    -41.7,
+    -44.1
+   ],
+   "envelope": [
+    -42.9,
+    -42.7,
+    null,
+    -43.3,
+    -41.7,
+    -44.1,
+    -45.8,
+    -49,
+    -49,
+    -47.5,
+    -48.4,
+    -45.7,
+    null,
+    -43.2,
+    -42.6,
+    -47,
+    -48.4,
+    -50,
+    -50.9,
+    -51.8,
+    -49.4,
+    -49.1,
+    null,
+    -47.1,
+    -45,
+    -44.5,
+    -48.2,
+    -49.9,
+    -53.4,
+    -53.8,
+    -52.8,
+    -52.7
+   ]
+  },
+  {
+   "note": "d4",
+   "midi": 62,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -46.34,
+   "cents": 46,
+   "hz": 296.8,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -23.8
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -33.4,
+     "between": -31.6
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -34.8,
+     "between": -31.6
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -45.3,
+     "between": -37.9
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -39.4,
+     "between": -32.7
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -40.7,
+     "between": -33.7
+    }
+   ],
+   "alpha": -26.2,
+   "first": [
+    -6.9,
+    -3.9,
+    -4.2,
+    -35.2,
+    -41.5,
+    -41.1,
+    -44.7,
+    -44.4,
+    -44.8,
+    -41.9,
+    -39.6,
+    -43.4
+   ],
+   "envelope": [
+    -44.7,
+    -44.4,
+    -44.8,
+    -41.9,
+    null,
+    -39.6,
+    -43.4,
+    -49.8,
+    -50.5,
+    -50.8,
+    -49.2,
+    null,
+    -46.2,
+    -45,
+    -49.1,
+    -50.6,
+    -52.8,
+    null,
+    -53,
+    -53.9,
+    -53.7,
+    -52.6,
+    -49.1,
+    null,
+    -48.6,
+    -50.7,
+    -52.6,
+    -53.1,
+    -56.2,
+    -56.4,
+    null,
+    -56.5
+   ]
+  },
+  {
+   "note": "dk4",
+   "midi": 63,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -44.49,
+   "cents": 43,
+   "hz": 313.7,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -24.3
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -31.4,
+     "between": -29
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -27.5,
+     "between": -31
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -45.6,
+     "between": -38.1
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -39.5,
+     "between": -32.7
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -40.9,
+     "between": -33.7
+    }
+   ],
+   "alpha": -23.2,
+   "first": [
+    -6.7,
+    -4.6,
+    -3.7,
+    -32.5,
+    -39.5,
+    -42.6,
+    -38.7,
+    -45.9,
+    -41.7,
+    -28.8,
+    -36.2,
+    -48
+   ],
+   "envelope": [
+    -38.7,
+    null,
+    -45.9,
+    -41.7,
+    -28.8,
+    -36.2,
+    null,
+    -48,
+    -50.3,
+    -50.5,
+    -50.7,
+    null,
+    -48.5,
+    -46.2,
+    -46.8,
+    -49.9,
+    null,
+    -51.3,
+    -52.7,
+    -52.9,
+    -53.2,
+    null,
+    -51.1,
+    -48.8,
+    -47.9,
+    -50.6,
+    null,
+    -54.1,
+    -56.2,
+    -57.1,
+    -55.4,
+    null
+   ]
+  },
+  {
+   "note": "e4",
+   "midi": 64,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -46.01,
+   "cents": 18,
+   "hz": 334.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -3.6,
+     "between": -22.4
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -2.6,
+     "between": -25.8
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -34.9,
+     "between": -29.7
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -42.6,
+     "between": -36
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -37.8,
+     "between": -30.1
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -38,
+     "between": -31.2
+    }
+   ],
+   "alpha": 1,
+   "first": [
+    -7.7,
+    -5.8,
+    -2.6,
+    -33.9,
+    -44.2,
+    -40.2,
+    -41.8,
+    -43.5,
+    -43.1,
+    -42,
+    -47.7,
+    -48.3
+   ],
+   "envelope": [
+    -40.2,
+    -41.8,
+    -43.5,
+    null,
+    -43.1,
+    -42,
+    -47.7,
+    null,
+    -48.3,
+    -47,
+    -47.3,
+    null,
+    -45.5,
+    -42.8,
+    -45.7,
+    null,
+    -48.3,
+    -51.1,
+    -52.1,
+    null,
+    -51.5,
+    -50.5,
+    -47.5,
+    null,
+    -45.9,
+    -47,
+    -50.2,
+    null,
+    -51.7,
+    -53.2,
+    -53.9,
+    null
+   ]
+  },
+  {
+   "note": "f4",
+   "midi": 65,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -45.13,
+   "cents": 23,
+   "hz": 350.4,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -4.1,
+     "between": -24.5
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -2.2,
+     "between": -26.9
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -36.3,
+     "between": -31.3
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -44.3,
+     "between": -37.4
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -40.1,
+     "between": -32.1
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -39.8,
+     "between": -32.8
+    }
+   ],
+   "alpha": 1.8,
+   "first": [
+    -8.3,
+    -6.1,
+    -2.2,
+    -39.3,
+    -45.9,
+    -40.7,
+    -44.6,
+    -44,
+    -43.5,
+    -46.9,
+    -50,
+    -50.3
+   ],
+   "envelope": [
+    -40.7,
+    -44.6,
+    null,
+    -44,
+    -43.5,
+    null,
+    -46.9,
+    -50,
+    -50.3,
+    null,
+    -50,
+    -47.5,
+    null,
+    -45.7,
+    -46.9,
+    -50,
+    null,
+    -50.7,
+    -53.2,
+    null,
+    -53.2,
+    -52.2,
+    -47.7,
+    null,
+    -46.9,
+    -48.9,
+    null,
+    -53,
+    -53.4,
+    -55.5,
+    null,
+    -55.3
+   ]
+  },
+  {
+   "note": "fk4",
+   "midi": 66,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -40.66,
+   "cents": 31,
+   "hz": 370.7,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.9,
+     "between": -30.9
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -4.5,
+     "between": -32.3
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -36.6,
+     "between": -36.3
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -50,
+     "between": -43.1
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -44.2,
+     "between": -37.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -44.6,
+     "between": -37.9
+    }
+   ],
+   "alpha": -2.6,
+   "first": [
+    -6,
+    -4.1,
+    -4.5,
+    -35.3,
+    -44.9,
+    -49.5,
+    -48.9,
+    -37.8,
+    -47,
+    -50.3,
+    -55.3,
+    -55.4
+   ],
+   "envelope": [
+    -49.5,
+    null,
+    -48.9,
+    -37.8,
+    null,
+    -47,
+    -50.3,
+    null,
+    -55.3,
+    -55.4,
+    null,
+    -53.9,
+    -49.6,
+    null,
+    -49.9,
+    -52.6,
+    null,
+    -56.8,
+    -59,
+    null,
+    -57.6,
+    -57.8,
+    null,
+    -53.9,
+    -52,
+    null,
+    -53.5,
+    -56.9,
+    null,
+    -58.5,
+    -59.6,
+    null
+   ]
+  },
+  {
+   "note": "g4",
+   "midi": 67,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -47.72,
+   "cents": 21,
+   "hz": 396.5,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.2,
+     "between": -22.8
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -15.8,
+     "between": -28
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -33.7,
+     "between": -27.8
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -43.1,
+     "between": -33.8
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -35.3,
+     "between": -28.8
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -36.7,
+     "between": -29.4
+    }
+   ],
+   "alpha": -15,
+   "first": [
+    -3.2,
+    -3.1,
+    -15.9,
+    -36.7,
+    -40.4,
+    -40.7,
+    -39.5,
+    -40.9,
+    -39.3,
+    -46.1,
+    -46.4,
+    -45.7
+   ],
+   "envelope": [
+    null,
+    -40.7,
+    null,
+    -39.5,
+    -40.9,
+    null,
+    -39.3,
+    -46.1,
+    null,
+    -46.4,
+    null,
+    -45.7,
+    -41.3,
+    null,
+    -41.7,
+    -45.2,
+    null,
+    -46.7,
+    -48.6,
+    null,
+    -47.3,
+    null,
+    -45.9,
+    -43.7,
+    null,
+    -43,
+    -48.6,
+    null,
+    -50,
+    null,
+    -51.8,
+    -50
+   ]
+  },
+  {
+   "note": "gk4",
+   "midi": 68,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -44.48,
+   "cents": 49,
+   "hz": 419,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.8,
+     "between": -26.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -7.7,
+     "between": -30.2
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -29.2,
+     "between": -31.9
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -46.6,
+     "between": -38.3
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -39.3,
+     "between": -33.2
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -41,
+     "between": -33.4
+    }
+   ],
+   "alpha": -6.7,
+   "first": [
+    -3.9,
+    -3.9,
+    -7.7,
+    -36.3,
+    -38.8,
+    -43.1,
+    -34.4,
+    -32,
+    -44.4,
+    -50.4,
+    -49.5,
+    -46.6
+   ],
+   "envelope": [
+    -38.8,
+    null,
+    -43.1,
+    -34.4,
+    null,
+    -32,
+    null,
+    -44.4,
+    -50.4,
+    null,
+    -49.5,
+    null,
+    -46.6,
+    -44.5,
+    null,
+    -48.2,
+    null,
+    -50.4,
+    -52.8,
+    null,
+    -53,
+    null,
+    -50.3,
+    -47.5,
+    null,
+    -48.9,
+    null,
+    -53.2,
+    -53,
+    null,
+    -52.8,
+    null
+   ]
+  },
+  {
+   "note": "a4",
+   "midi": 69,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -42.83,
+   "cents": 45,
+   "hz": 444.4,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -29.1
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -28.8,
+     "between": -32.7
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -29,
+     "between": -33.4
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -44.7,
+     "between": -40.6
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -41.6,
+     "between": -34.8
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -42.7,
+     "between": -35.4
+    }
+   ],
+   "alpha": -24.3,
+   "first": [
+    -3.1,
+    -2.9,
+    -29.1,
+    -40.9,
+    -42.2,
+    -43,
+    -32.4,
+    -32.5,
+    -49.3,
+    -51.6,
+    -46.8,
+    -46.1
+   ],
+   "envelope": [
+    -42.2,
+    null,
+    -43,
+    null,
+    -32.4,
+    null,
+    -32.5,
+    -49.3,
+    null,
+    -51.6,
+    null,
+    -46.8,
+    null,
+    -46.1,
+    null,
+    -48.9,
+    -51.4,
+    null,
+    -53.3,
+    null,
+    -52.8,
+    null,
+    -50.8,
+    -49,
+    null,
+    -50.7,
+    null,
+    -54.2,
+    null,
+    -56.4,
+    null,
+    -55.6
+   ]
+  },
+  {
+   "note": "ak4",
+   "midi": 70,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -46.07,
+   "cents": 30,
+   "hz": 467.6,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -25.4
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -32,
+     "between": -29.4
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -35.3,
+     "between": -29.7
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -43.6,
+     "between": -35.9
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -37.3,
+     "between": -30.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -39,
+     "between": -31.3
+    }
+   ],
+   "alpha": -24.6,
+   "first": [
+    -2.3,
+    -4,
+    -32.7,
+    -40.7,
+    -40.4,
+    -41.9,
+    -39.9,
+    -44.4,
+    -46.6,
+    -46.7,
+    -43.1,
+    -44.1
+   ],
+   "envelope": [
+    null,
+    -40.4,
+    null,
+    -41.9,
+    null,
+    -39.9,
+    -44.4,
+    null,
+    -46.6,
+    null,
+    -46.7,
+    null,
+    -43.1,
+    null,
+    -44.1,
+    null,
+    -46.7,
+    null,
+    -49.7,
+    null,
+    -49.5,
+    -47.2,
+    null,
+    -44.6,
+    null,
+    -46.9,
+    null,
+    -49.9,
+    null,
+    -52.6,
+    null,
+    -51.9
+   ]
+  },
+  {
+   "note": "b4",
+   "midi": 71,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -37.92,
+   "cents": 41,
+   "hz": 505.7,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -2.6,
+     "between": -34.4
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -3.5,
+     "between": -38.5
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -41.2,
+     "between": -38.6
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -52.6,
+     "between": -44.6
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -46.7,
+     "between": -39.3
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -47.1,
+     "between": -40.3
+    }
+   ],
+   "alpha": -0.8,
+   "first": [
+    -2.6,
+    -3.5,
+    -42.3,
+    -48.8,
+    -50.4,
+    -49.9,
+    -43.5,
+    -56.1,
+    -55.1,
+    -52,
+    -51.7,
+    -56.3
+   ],
+   "envelope": [
+    -48.8,
+    null,
+    -50.4,
+    null,
+    -49.9,
+    null,
+    -43.5,
+    null,
+    -56.1,
+    null,
+    -55.1,
+    null,
+    -52,
+    null,
+    -51.7,
+    null,
+    -56.3,
+    null,
+    -57.4,
+    null,
+    -58.7,
+    null,
+    -55.3,
+    null,
+    -52.6,
+    null,
+    -57.3,
+    null,
+    -60.2,
+    null,
+    -60.2,
+    null
+   ]
+  },
+  {
+   "note": "c5",
+   "midi": 72,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -39.63,
+   "cents": 46,
+   "hz": 532.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -1.2,
+     "between": -33.5
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -6.1,
+     "between": -37.4
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -36.5,
+     "between": -37.1
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -47,
+     "between": -43.4
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -44.8,
+     "between": -37.9
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -46,
+     "between": -38.6
+    }
+   ],
+   "alpha": -4.9,
+   "first": [
+    -1.2,
+    -6.1,
+    -35.8,
+    -43.2,
+    -48.2,
+    -39.2,
+    -44,
+    -51,
+    -49.2,
+    -48.4,
+    -52.3,
+    -55.6
+   ],
+   "envelope": [
+    -43.2,
+    null,
+    -48.2,
+    null,
+    -39.2,
+    null,
+    -44,
+    null,
+    null,
+    -51,
+    null,
+    -49.2,
+    null,
+    -48.4,
+    null,
+    -52.3,
+    null,
+    -55.6,
+    null,
+    -56.2,
+    null,
+    -54.9,
+    null,
+    -51.4,
+    null,
+    null,
+    -53.9,
+    null,
+    -57.6,
+    null,
+    -58.8,
+    null
+   ]
+  },
+  {
+   "note": "ck5",
+   "midi": 73,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -34.34,
+   "cents": 41,
+   "hz": 559.1,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.4,
+     "between": -38.1
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -10.8,
+     "between": -41.9
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -41.3,
+     "between": -40.9
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -56.2,
+     "between": -46.9
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -46.9,
+     "between": -41.7
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -49.7,
+     "between": -42.4
+    }
+   ],
+   "alpha": -10.4,
+   "first": [
+    -0.4,
+    -10.8,
+    -47.3,
+    -48.3,
+    -48.5,
+    -43.7,
+    -55.7,
+    -57,
+    -50.2,
+    -53.2,
+    -57.3,
+    -60.8
+   ],
+   "envelope": [
+    -48.3,
+    null,
+    null,
+    -48.5,
+    null,
+    -43.7,
+    null,
+    -55.7,
+    null,
+    -57,
+    null,
+    null,
+    -50.2,
+    null,
+    -53.2,
+    null,
+    -57.3,
+    null,
+    -60.8,
+    null,
+    null,
+    -60.4,
+    null,
+    -55.7,
+    null,
+    -56.3,
+    null,
+    -60,
+    null,
+    null,
+    -62.5,
+    null
+   ]
+  },
+  {
+   "note": "d5",
+   "midi": 74,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -30.3,
+   "cents": 37,
+   "hz": 589.7,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.2,
+     "between": -42.4
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -14.4,
+     "between": -45.8
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -35.4,
+     "between": -46.4
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -55.5,
+     "between": -52.5
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -52.9,
+     "between": -46.8
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -54.6,
+     "between": -48
+    }
+   ],
+   "alpha": -14.2,
+   "first": [
+    -0.2,
+    -14.4,
+    -51.9,
+    -51,
+    -37.2,
+    -40.2,
+    -59.5,
+    -57.8,
+    -57.4,
+    -60.7,
+    -59.4,
+    -62.5
+   ],
+   "envelope": [
+    null,
+    -51,
+    null,
+    -37.2,
+    null,
+    null,
+    -40.2,
+    null,
+    -59.5,
+    null,
+    -57.8,
+    null,
+    null,
+    -57.4,
+    null,
+    -60.7,
+    null,
+    -59.4,
+    null,
+    null,
+    -62.5,
+    null,
+    -61.3,
+    null,
+    null,
+    -59.9,
+    null,
+    -65.4,
+    null,
+    -67.5,
+    null,
+    null
+   ]
+  },
+  {
+   "note": "dk5",
+   "midi": 75,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -26.57,
+   "cents": 59,
+   "hz": 627.6,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": -0.1,
+     "between": -46.6
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -15.2,
+     "between": -47.4
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -42.9,
+     "between": -49
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -63.3,
+     "between": -56.3
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -50.9,
+     "between": -49.8
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -57.5,
+     "between": -51.3
+    }
+   ],
+   "alpha": -15.1,
+   "first": [
+    -0.1,
+    -15.2,
+    -48.7,
+    -56.8,
+    -43.5,
+    -53.4,
+    -65.8,
+    -61.7,
+    -57.3,
+    -57.2,
+    -59.4,
+    -55.6
+   ],
+   "envelope": [
+    null,
+    null,
+    -56.8,
+    null,
+    -43.5,
+    null,
+    null,
+    -53.4,
+    null,
+    -65.8,
+    null,
+    null,
+    -61.7,
+    null,
+    -57.3,
+    null,
+    null,
+    -57.2,
+    null,
+    -59.4,
+    null,
+    null,
+    -55.6,
+    null,
+    -63.8,
+    null,
+    null,
+    -67.9,
+    null,
+    -67.4,
+    null,
+    null
+   ]
+  },
+  {
+   "note": "e5",
+   "midi": 76,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -26.41,
+   "cents": 59,
+   "hz": 665.9,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -46.1
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -20.1,
+     "between": -48.3
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -43.7,
+     "between": -49.7
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -59,
+     "between": -56.2
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -51.3,
+     "between": -49.9
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -57.1,
+     "between": -50.9
+    }
+   ],
+   "alpha": -20,
+   "first": [
+    0,
+    -20.1,
+    -47.3,
+    -46,
+    -49.1,
+    -57.5,
+    -64.2,
+    -60.6,
+    -60.1,
+    -56.4,
+    -55.3,
+    -63.8
+   ],
+   "envelope": [
+    null,
+    null,
+    -46,
+    null,
+    null,
+    -49.1,
+    null,
+    -57.5,
+    null,
+    null,
+    -64.2,
+    null,
+    null,
+    -60.6,
+    null,
+    -60.1,
+    null,
+    null,
+    -56.4,
+    null,
+    null,
+    -55.3,
+    null,
+    -63.8,
+    null,
+    null,
+    -66.3,
+    null,
+    null,
+    -64.1,
+    null,
+    -65.7
+   ]
+  },
+  {
+   "note": "f5",
+   "midi": 77,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -26.56,
+   "cents": 72,
+   "hz": 707.9,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -46.4
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -22.5,
+     "between": -47.1
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -35.9,
+     "between": -48.8
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -57,
+     "between": -55.7
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -51.9,
+     "between": -49.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -55.9,
+     "between": -49.9
+    }
+   ],
+   "alpha": -22.2,
+   "first": [
+    0,
+    -22.5,
+    -44.8,
+    -36.8,
+    -48.8,
+    -60.4,
+    -59.3,
+    -61.2,
+    -53.3,
+    -62.6,
+    -63.1,
+    -62.3
+   ],
+   "envelope": [
+    -44.8,
+    null,
+    null,
+    -36.8,
+    null,
+    null,
+    -48.8,
+    null,
+    -60.4,
+    null,
+    null,
+    -59.3,
+    null,
+    null,
+    -61.2,
+    null,
+    null,
+    -53.3,
+    null,
+    null,
+    -62.6,
+    null,
+    null,
+    -63.1,
+    null,
+    -62.3,
+    null,
+    null,
+    -64.4,
+    null,
+    null,
+    -66.3
+   ]
+  },
+  {
+   "note": "fk5",
+   "midi": 78,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -23.82,
+   "cents": 64,
+   "hz": 749.6,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -49.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -28.1,
+     "between": -51.5
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -32.5,
+     "between": -51.8
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -61.2,
+     "between": -58.3
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -48.4,
+     "between": -51.3
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -58.5,
+     "between": -53.3
+    }
+   ],
+   "alpha": -26.7,
+   "first": [
+    0,
+    -28.1,
+    -41.4,
+    -33.5,
+    -43.1,
+    -61.2,
+    -57.6,
+    -53.4,
+    -51.1,
+    -65.4,
+    -62.5,
+    -67.7
+   ],
+   "envelope": [
+    -41.4,
+    null,
+    null,
+    -33.5,
+    null,
+    null,
+    -43.1,
+    null,
+    null,
+    -61.2,
+    null,
+    null,
+    -57.6,
+    null,
+    null,
+    -53.4,
+    null,
+    null,
+    -51.1,
+    null,
+    null,
+    -65.4,
+    null,
+    null,
+    -62.5,
+    null,
+    null,
+    -67.7,
+    null,
+    null,
+    -70.4,
+    null
+   ]
+  },
+  {
+   "note": "g5",
+   "midi": 79,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -21.97,
+   "cents": 58,
+   "hz": 747.3,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -50.7
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -31.6,
+     "between": -47.5
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -32.4,
+     "between": -52.3
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -59.3,
+     "between": -61.1
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -48.6,
+     "between": -54.1
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -57.6,
+     "between": -55.9
+    }
+   ],
+   "alpha": -28.9,
+   "first": [
+    0,
+    -31.6,
+    -39.3,
+    -34.4,
+    -40.5,
+    -59.3,
+    -58,
+    -54.3,
+    -51.6,
+    -58,
+    -65.1,
+    -61.2
+   ],
+   "envelope": [
+    -39.3,
+    null,
+    null,
+    -34.4,
+    null,
+    null,
+    -40.5,
+    null,
+    null,
+    -59.3,
+    null,
+    null,
+    -58,
+    null,
+    null,
+    -54.3,
+    null,
+    null,
+    -51.6,
+    null,
+    null,
+    -58,
+    null,
+    null,
+    -65.1,
+    null,
+    null,
+    -61.2,
+    null,
+    null,
+    -65.1,
+    null
+   ]
+  },
+  {
+   "note": "gk5",
+   "midi": 80,
+   "dynamic": "pp",
+   "seconds": 0.63,
+   "level": -19.77,
+   "cents": 79,
+   "hz": 779.2,
+   "bands": [
+    {
+     "lo": 50,
+     "hi": 1000,
+     "harmonics": 0,
+     "between": -47.9
+    },
+    {
+     "lo": 1000,
+     "hi": 2000,
+     "harmonics": -32.4,
+     "between": -52.2
+    },
+    {
+     "lo": 2000,
+     "hi": 4000,
+     "harmonics": -34.8,
+     "between": -54.2
+    },
+    {
+     "lo": 4000,
+     "hi": 5000,
+     "harmonics": -46.7,
+     "between": -61.6
+    },
+    {
+     "lo": 5000,
+     "hi": 8000,
+     "harmonics": -50.5,
+     "between": -56.4
+    },
+    {
+     "lo": 8000,
+     "hi": 16000,
+     "harmonics": -62.1,
+     "between": -57.4
+    }
+   ],
+   "alpha": -30.2,
+   "first": [
+    0,
+    -32.4,
+    -37.5,
+    -38.2,
+    -52.7,
+    -46.7,
+    -57.1,
+    -56.7,
+    -55.3,
+    -57.4,
+    -67.4,
+    -68.2
+   ],
+   "envelope": [
+    null,
+    -37.5,
+    null,
+    null,
+    -38.2,
+    null,
+    null,
+    -52.7,
+    null,
+    null,
+    -46.7,
+    null,
+    null,
+    -57.1,
+    null,
+    null,
+    -56.7,
+    null,
+    null,
+    null,
+    -55.3,
+    null,
+    null,
+    -57.4,
+    null,
+    null,
+    -67.4,
+    null,
+    null,
+    -68.2,
+    null,
+    null
+   ]
+  }
+ ]
+}

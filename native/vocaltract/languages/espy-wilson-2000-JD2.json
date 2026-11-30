@@ -1,0 +1,162 @@
+{
+  "about": "Shapes carried by vtl-carry-area from measured area functions to a 2.4 speaker (src/carry.rs; research/VOCALWIND_LANGUAGES.md, \"Rhotic vowels\"): each one's 19 parameters, the rms of its log areas' differences from the measured over equal stretches of the tract (src/carry.rs INTERVALS), and its resonances below 5 kHz in the 2.4 engine -- the measured area function on its own length and laid on the carried shape's, the carried shape's own -- beside those its source predicted and measured. Where `tuned` is given, its parameters are the carried shape's tuned (its first resonances brought to the laid area function's on the engine, languages/carry.json `tune`), the carried shape's own beside them.",
+  "area_functions": "area-functions.json",
+  "shapes": [
+    {
+      "begun_from": "E",
+      "ipa": "ɝ",
+      "length_cm": 14.81105712706794,
+      "measured": "MI syllabic /r/",
+      "name": "3`",
+      "params": {
+        "HX": 0.09819725124975923,
+        "HY": -3.5,
+        "JA": -2.807867583720574,
+        "JX": -0.08140624949408355,
+        "LD": 0.34409272331526886,
+        "LP": 0.08851667205736179,
+        "TBX": 1.203663151105561,
+        "TBY": 1.8630947939774127,
+        "TCX": 2.0436620508357177,
+        "TCY": -1.0729292013316363,
+        "TRX": -1.8601,
+        "TRY": -1.5545,
+        "TS1": 0.46643435922507737,
+        "TS2": 0.47261450627990764,
+        "TS3": -0.30588525219973256,
+        "TTX": 4.075706374540311,
+        "TTY": -3.0,
+        "VO": -0.1,
+        "VS": 0.12377811474677435
+      },
+      "resonances_hz": {
+        "carried": [
+          540.0,
+          1850.0,
+          2245.0,
+          3310.0,
+          4295.0,
+          4945.0
+        ],
+        "laid": [
+          465.0,
+          1505.0,
+          2065.0,
+          4120.0
+        ],
+        "measured": {
+          "about": "MI's /r/ in 40 real words (Table II: consonantal and syllabic), at F3's lowest",
+          "mean": [
+            388.0,
+            1383.8,
+            1664.9,
+            3113.7
+          ],
+          "range": [
+            [
+              234,
+              489
+            ],
+            [
+              989,
+              1586
+            ],
+            [
+              1400,
+              1946
+            ],
+            [
+              2742,
+              3483
+            ]
+          ]
+        },
+        "measured_on_its_own_length": [
+          385.0,
+          1180.0,
+          1630.0,
+          3225.0,
+          4360.0,
+          4845.0
+        ],
+        "predicted": {
+          "about": "VTCALCS's resonances (S. Maeda's time-domain model) of the measured shape, as the paper computes them",
+          "front_cavity_extended": [
+            337.7,
+            1180.0,
+            1616.3,
+            3255.1
+          ],
+          "side_branch": [
+            348.4,
+            1194.0,
+            1682.5,
+            3269.9
+          ],
+          "supralingual": [
+            340.2,
+            1210.2,
+            1883.5,
+            3275.9
+          ]
+        }
+      },
+      "rms_log_area": 0.9022714642456996,
+      "source_length_cm": 19.20000000000002,
+      "steps": 43,
+      "sublingual": "inserted into the front cavity at its opening (Espy-Wilson et al. 2000, experiment 3)",
+      "tuned": {
+        "carried": {
+          "HX": 0.16784793911115695,
+          "HY": -3.5,
+          "JA": -2.582196798763441,
+          "JX": -0.11253401868073926,
+          "LD": 1.1999264972728658,
+          "LP": -0.109562822191309,
+          "TBX": 1.203663151105561,
+          "TBY": 1.8630947939774127,
+          "TCX": 2.122185762475236,
+          "TCY": -1.264857311525531,
+          "TRX": -1.8601,
+          "TRY": -1.5545,
+          "TS1": 0.46643435922507737,
+          "TS2": 0.47261450627990764,
+          "TS3": -0.30588525219973256,
+          "TTX": 4.118347257267693,
+          "TTY": -3.0,
+          "VO": -0.1,
+          "VS": 0.07098174039634064
+        },
+        "cents": [
+          -2.9612210574481606,
+          2.4538806391720893,
+          2.514513003583647
+        ],
+        "goal_hz": [
+          467.17154223826867,
+          1503.8927695743419,
+          2063.4862386365526
+        ],
+        "kept": true,
+        "least_closable_area_cm2": 0.4437435020972101,
+        "moved_rms_of_ranges": 0.05013883878596551,
+        "refused_under_cm2": 0.316,
+        "resonances_hz": [
+          466.3731431114075,
+          1506.0259242381003,
+          2066.485505499117
+        ],
+        "steps": 37
+      }
+    }
+  ],
+  "source": {
+    "authors": "C. Y. Espy-Wilson, S. E. Boyce, M. Jackson, S. Narayanan & A. Alwan",
+    "data_from": "A. Alwan, S. Narayanan & K. Haker 1997, 'Toward articulatory-acoustic models for liquid approximants based on MRI and EPG data. Part II. The rhotics', JASA 101(2) 1078-1089, doi:10.1121/1.417972",
+    "doi": "10.1121/1.429469",
+    "figure": "Fig. 4 (supralingual), Table I (sublingual)",
+    "title": "Acoustic modeling of American English /r/",
+    "venue": "J. Acoust. Soc. Am. 108(1), 343-356 (2000)"
+  },
+  "target": "JD2"
+}

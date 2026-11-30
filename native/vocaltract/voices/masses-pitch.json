@@ -1,0 +1,7533 @@
+{
+ "about": "The pitch the folds moved by the air are told, measured for each body on the engine itself (research/VOCALWIND_DEEPER_MODELS.md, 1.6 (a); native/vocaltract/masses-pitch.mjs): the cents over the pitch asked at which VocalTractLab 2.4's tension law must be told it for the masses to sound it, at each of a body's pitches and lung pressures -- what the hold (vtl-stream pitchhold=1, src/v24/masses.rs PitchHold) had told them once their own cycles sounded the pitch asked. Read at play by vtl-stream pitchmap= (src/v24/masses.rs PitchMap; public/shared/vocal/sung-voice.js pitchMapText), so that a note begins at its pitch and the hold has only the vowel's share and what is left to take. `measure`: how it is measured; `check`: how it is checked; `bodies`: each body's map, written by the tool.",
+ "measure": {
+  "about": "Each body sings each vowel of `vowels` (in `language`, opened as the singer opens it) at pitches `semitones` apart over its range (`ranges`, from its lowest to its highest, both sung), one phonation a pitch, its lung pressure stepped up through `dpa` within it -- each step ramped to in `rampS`, then held `stepCycles` cycles of its pitch (the first `firstStepCycles`: it begins from the pitch asked, some 300 to 430 cents from where the hold settles at a man's lowest pitch at the softest pressure, where the masses' pitch follows what they are told less than one for one; the others from the step before), its last `readCycles` read a cycle at a time -- with the hold on and no map. A step's entry is the mean of the cents told over its last cycles, where their mean error from the pitch asked is within `convergedCents` -- within a cent, the owner's measure of a pitch in tune -- and they were at least half `readCycles`; a body's point at a pitch and pressure is the mean of its vowels' converged entries, each kept. `tailS`: how long the vowel goes on after the last step, longer than the reach before a phone at which the engine begins its gestures (its hello's `rules_reach_s`, 0.1 s), so that the vowel's ending -- its folds drawn apart -- falls after the last step's reading (without it the last step's cycles were 15 to 49 cents from the pitch asked). `leadS`, `ringS`: the stream's time before a phonation and after its last pressure has fallen, so that each begins from rest. `quantiles`: a voice type's body is drawn at these (vtl-blend singer=), the middle of its type, and its folds' size kept with its map. The pressures span, in half octaves, from under the softest the singer's default table asks (some 5,900 dPa) to over its loudest (some 30,600: the tenor's fff at A4), so that a table measured for the masses themselves (1.7) is read within the map; the pitch moves with the pressure by up to 300 cents across them, not always smoothly (research/VOCALWIND_BREATH.md, 12, the ladder). Ours, as the plan's 1.6 (a) asks: a map for a pitch at a pressure (and a rest displacement: the singer's own until 1.8 moves it).",
+  "language": "la",
+  "vowels": [
+   "a",
+   "i",
+   "u"
+  ],
+  "semitones": 2,
+  "dpa": [
+   4000,
+   5657,
+   8000,
+   11314,
+   16000,
+   22627,
+   32000
+  ],
+  "firstStepCycles": 100,
+  "stepCycles": 50,
+  "readCycles": 10,
+  "rampS": 0.05,
+  "tailS": 0.2,
+  "convergedCents": 1,
+  "leadS": 0.1,
+  "ringS": 0.3,
+  "quantiles": [
+   0.5,
+   0.5
+  ],
+  "ranges": {
+   "about": "Each body's range (MIDI), from its lowest note to its highest: the voice types' as choral parts are usually written for them, a speaker of 2.4's its sex's (research/voice-listening/masses-grid.json `ranges`, the mezzo-soprano's and the baritone's between their neighbours'). A measure's span, not a limit the singer is held to: beyond it the map is held at its first and last rows.",
+   "soprano": [
+    60,
+    81
+   ],
+   "mezzo-soprano": [
+    57,
+    77
+   ],
+   "alto": [
+    53,
+    74
+   ],
+   "tenor": [
+    48,
+    69
+   ],
+   "baritone": [
+    43,
+    65
+   ],
+   "bass": [
+    40,
+    62
+   ],
+   "JD2": [
+    40,
+    69
+   ],
+   "M01": [
+    40,
+    69
+   ],
+   "W02": [
+    53,
+    81
+   ]
+  }
+ },
+ "check": {
+  "about": "The plan's check (research/VOCALWIND_DEEPER_MODELS.md, 1.6): every note of 1.5's grid (research/voice-listening/masses-grid.json: its bodies, pitches, vowels and marks) held through held-vowels.mjs with the map and the hold, its masses' cycles from `fromS` after its vowel begins within `mostCents` of the pitch asked in every pull of `pullS` (each pull's cycles' mean error); the same on [a] with the hold alone, for what the map buys; and a glide of `glide.octavesPerS` through each body's middle pitch on `glide.vowel` at `glide.mark`, its cycles within `glide.mostCents`, with the map and without.",
+  "fromS": 0.1,
+  "pullS": 0.01,
+  "mostCents": 1,
+  "glide": {
+   "octavesPerS": 1,
+   "mostCents": 10,
+   "vowel": "a",
+   "mark": "mf"
+  }
+ },
+ "sweep": {
+  "about": "A diagnosis, not a measure the map is made of (masses-pitch.mjs sweep): where a step of the measure did not settle within a cent, the pitch asked glided slowly through it, up and back down, with the masses told the pitch asked, to see whether their pitch jumps there -- and stands on another branch coming down than going up -- or follows what they are told smoothly and the hold overshoots. `octavesPerS`: the glide's speed, slow beside the masses' own settling (some ten cycles); `settleS`: the pitch held at LOW_HZ before and after, longer than the engine's reach before a phone's end (0.1 s), so that the vowel's ending falls in it; `pullS`: each reading's length; `binCents`: the steps in which the pitch asked is said.",
+  "octavesPerS": 0.25,
+  "settleS": 0.3,
+  "pullS": 0.01,
+  "binCents": 25
+ },
+ "measured": "2026-11-22 (voice-hash/masses-pitch-tissue), the engine at d7e9f356c (11b66aa90 before its branch was rebased onto main)",
+ "bodies": {
+  "soprano": {
+   "size": 0.7605921388463502,
+   "quantiles": [
+    0.5,
+    0.5
+   ],
+   "rows": [
+    {
+     "hz": 261.63,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -44.328,
+       "vowels": {
+        "a": -29.521,
+        "i": -53.79,
+        "u": -49.673
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -25.962,
+       "vowels": {
+        "a": -8.953,
+        "i": -37.942,
+        "u": -30.991
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -11.086,
+       "vowels": {
+        "a": 15.79,
+        "i": -26.309,
+        "u": -22.738
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 5.472,
+       "vowels": {
+        "a": 36.308,
+        "i": -11.79,
+        "u": -8.101
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 26.29,
+       "vowels": {
+        "a": 62.304,
+        "i": 7.113,
+        "u": 9.452
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 56.405,
+       "vowels": {
+        "a": 91.762,
+        "i": 36.559,
+        "u": 40.895
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 97.722,
+       "vowels": {
+        "a": 123.827,
+        "i": 77.865,
+        "u": 91.474
+       }
+      }
+     ]
+    },
+    {
+     "hz": 292.13,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 45.398,
+       "vowels": {
+        "a": 53.028,
+        "i": 39.813,
+        "u": 43.354
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 78.502,
+       "vowels": {
+        "a": 91.132,
+        "i": 70.885,
+        "u": 73.489
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 116.01,
+       "vowels": {
+        "a": 138.768,
+        "i": 102.037,
+        "u": 107.225
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 150.255,
+       "vowels": {
+        "a": 177.912,
+        "i": 132.289,
+        "u": 140.565
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 185.944,
+       "vowels": {
+        "a": 219.42,
+        "i": 162.263,
+        "u": 176.15
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 227.818,
+       "vowels": {
+        "a": 266.224,
+        "i": 198.345,
+        "u": 218.886
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 277.976,
+       "vowels": {
+        "a": 313.788,
+        "i": 244.958,
+        "u": 275.183
+       }
+      }
+     ]
+    },
+    {
+     "hz": 326.18,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 39.308,
+       "vowels": {
+        "a": 45.731,
+        "i": 48.486,
+        "u": 23.707
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 73.222,
+       "vowels": {
+        "a": 83.25,
+        "i": 76.013,
+        "u": 60.403
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 116.075,
+       "vowels": {
+        "a": 127.705,
+        "i": 122.431,
+        "u": 98.088
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 166.286,
+       "vowels": {
+        "a": 154.289,
+        "i": 177.275,
+        "u": 167.294
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 220.438,
+       "vowels": {
+        "a": 175.526,
+        "i": 258.363,
+        "u": 227.426
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 276.335,
+       "vowels": {
+        "a": 198.426,
+        "i": 332.465,
+        "u": 298.115
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 337.128,
+       "vowels": {
+        "a": 223.748,
+        "i": 403.657,
+        "u": 383.98
+       }
+      }
+     ]
+    },
+    {
+     "hz": 364.21,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 93.55,
+       "vowels": {
+        "a": 38.299,
+        "i": 135.543,
+        "u": 106.807
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 108.016,
+       "vowels": {
+        "a": 76.906,
+        "i": null,
+        "u": 139.125
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 195.138,
+       "vowels": {
+        "a": 104.495,
+        "i": 305.828,
+        "u": 175.092
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 255.384,
+       "vowels": {
+        "a": 128.917,
+        "i": 413.599,
+        "u": 223.637
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 382.851,
+       "vowels": {
+        "a": null,
+        "i": 485.522,
+        "u": 280.181
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 195.463,
+       "vowels": {
+        "a": 195.463,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 340.153,
+       "vowels": {
+        "a": 216.431,
+        "i": null,
+        "u": 463.874
+       }
+      }
+     ]
+    },
+    {
+     "hz": 406.67,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 131.845,
+       "vowels": {
+        "a": 7.559,
+        "i": 176.881,
+        "u": 211.095
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 10.963,
+       "vowels": {
+        "a": 10.963,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 178.88,
+       "vowels": {
+        "a": 7.716,
+        "i": null,
+        "u": 350.044
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 11.59,
+       "vowels": {
+        "a": 11.59,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 29.375,
+       "vowels": {
+        "a": 29.375,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 163.203,
+       "vowels": {
+        "a": 42.225,
+        "i": 284.18,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 57.502,
+       "vowels": {
+        "a": 57.502,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 454.08,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 103.955,
+       "vowels": {
+        "a": 9.347,
+        "i": 198.563,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -5.018,
+       "vowels": {
+        "a": -5.018,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -22.758,
+       "vowels": {
+        "a": -22.758,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -30.928,
+       "vowels": {
+        "a": -30.928,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -34.734,
+       "vowels": {
+        "a": -34.734,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -32.231,
+       "vowels": {
+        "a": -32.231,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -20.594,
+       "vowels": {
+        "a": -20.594,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 507.02,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 15.517,
+       "vowels": {
+        "a": 15.517,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 2.446,
+       "vowels": {
+        "a": 2.446,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -10.034,
+       "vowels": {
+        "a": -10.034,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -12.823,
+       "vowels": {
+        "a": -12.823,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -12.285,
+       "vowels": {
+        "a": -12.285,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -7.302,
+       "vowels": {
+        "a": -7.302,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 2.783,
+       "vowels": {
+        "a": 2.783,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 566.13,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 39.899,
+       "vowels": {
+        "a": -33.903,
+        "i": 113.701,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 176.418,
+       "vowels": {
+        "a": null,
+        "i": 176.418,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -108.388,
+       "vowels": {
+        "a": -108.388,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -131.188,
+       "vowels": {
+        "a": -131.188,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -143.085,
+       "vowels": {
+        "a": -143.085,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -165.618,
+       "vowels": {
+        "a": -165.618,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 632.13,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 176.817,
+       "vowels": {
+        "a": 176.817,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 157.734,
+       "vowels": {
+        "a": 157.734,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 154.578,
+       "vowels": {
+        "a": 154.578,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 157.957,
+       "vowels": {
+        "a": 157.957,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 163.569,
+       "vowels": {
+        "a": 163.569,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 168.954,
+       "vowels": {
+        "a": 168.954,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 173.074,
+       "vowels": {
+        "a": 173.074,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 705.83,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 1107.642,
+       "vowels": {
+        "a": 1118.558,
+        "i": 1085.806,
+        "u": 1118.562
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "mezzo-soprano": {
+   "size": 0.8167432363450741,
+   "quantiles": [
+    0.5,
+    0.5
+   ],
+   "rows": [
+    {
+     "hz": 220,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -75.426,
+       "vowels": {
+        "a": -59.335,
+        "i": -92.55,
+        "u": -74.394
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -35.041,
+       "vowels": {
+        "a": -21.496,
+        "i": -61.541,
+        "u": -22.085
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -16.907,
+       "vowels": {
+        "a": -14.769,
+        "i": -44.427,
+        "u": 8.475
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -0.526,
+       "vowels": {
+        "a": -13.778,
+        "i": -28.357,
+        "u": 40.557
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 19.865,
+       "vowels": {
+        "a": 3.01,
+        "i": -9.605,
+        "u": 66.189
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 58.706,
+       "vowels": {
+        "a": 40.363,
+        "i": 26.223,
+        "u": 109.533
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 121.352,
+       "vowels": {
+        "a": 96.515,
+        "i": 82.523,
+        "u": 185.017
+       }
+      }
+     ]
+    },
+    {
+     "hz": 246.94,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -38.923,
+       "vowels": {
+        "a": -32.445,
+        "i": -40.637,
+        "u": -43.688
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -24.11,
+       "vowels": {
+        "a": -20.078,
+        "i": -22.468,
+        "u": -29.785
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -10.611,
+       "vowels": {
+        "a": -5.394,
+        "i": -5.643,
+        "u": -20.796
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 9.916,
+       "vowels": {
+        "a": 13.388,
+        "i": 18.007,
+        "u": -1.646
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 36.564,
+       "vowels": {
+        "a": 41.757,
+        "i": 45.567,
+        "u": 22.367
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 74.476,
+       "vowels": {
+        "a": 75.049,
+        "i": 84.782,
+        "u": 63.597
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 126.129,
+       "vowels": {
+        "a": 112.783,
+        "i": 137.262,
+        "u": 128.341
+       }
+      }
+     ]
+    },
+    {
+     "hz": 277.18,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 20.468,
+       "vowels": {
+        "a": 27.636,
+        "i": 22.33,
+        "u": 11.438
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 42.801,
+       "vowels": {
+        "a": 54.364,
+        "i": 51.534,
+        "u": 22.506
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 69.175,
+       "vowels": {
+        "a": 89.123,
+        "i": 78.057,
+        "u": 40.345
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 99.407,
+       "vowels": {
+        "a": 117.167,
+        "i": 114.263,
+        "u": 66.79
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 131.759,
+       "vowels": {
+        "a": 144.308,
+        "i": 151.753,
+        "u": 99.216
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 169.158,
+       "vowels": {
+        "a": 172.351,
+        "i": 196.322,
+        "u": 138.802
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 215.908,
+       "vowels": {
+        "a": 201.616,
+        "i": 259.309,
+        "u": 186.8
+       }
+      }
+     ]
+    },
+    {
+     "hz": 311.13,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 78.038,
+       "vowels": {
+        "a": 56.254,
+        "i": 113.158,
+        "u": 64.701
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 125.323,
+       "vowels": {
+        "a": 103.973,
+        "i": 160.041,
+        "u": 111.954
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 177.492,
+       "vowels": {
+        "a": 167.729,
+        "i": 198.863,
+        "u": 165.885
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 221.049,
+       "vowels": {
+        "a": 198.967,
+        "i": 232.758,
+        "u": 231.422
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 264.058,
+       "vowels": {
+        "a": 227.898,
+        "i": 280.422,
+        "u": 283.853
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 350.951,
+       "vowels": {
+        "a": null,
+        "i": 339.699,
+        "u": 362.203
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 450.428,
+       "vowels": {
+        "a": null,
+        "i": 450.428,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 349.23,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 120.171,
+       "vowels": {
+        "a": 91.241,
+        "i": 154.782,
+        "u": 114.489
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 167.96,
+       "vowels": {
+        "a": 134.421,
+        "i": 227.74,
+        "u": 141.72
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 229.565,
+       "vowels": {
+        "a": 162.747,
+        "i": 340.9,
+        "u": 185.049
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 288.879,
+       "vowels": {
+        "a": 197.22,
+        "i": 435.462,
+        "u": 233.954
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 337.227,
+       "vowels": {
+        "a": 222.343,
+        "i": 494.956,
+        "u": 294.382
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 309.976,
+       "vowels": {
+        "a": 238.601,
+        "i": null,
+        "u": 381.352
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 255.756,
+       "vowels": {
+        "a": 255.756,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 392,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 161.687,
+       "vowels": {
+        "a": 25.071,
+        "i": 202.675,
+        "u": 257.316
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 31.128,
+       "vowels": {
+        "a": 31.128,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 32.07,
+       "vowels": {
+        "a": 32.07,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 39.777,
+       "vowels": {
+        "a": 39.777,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 61.735,
+       "vowels": {
+        "a": 61.735,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 76.74,
+       "vowels": {
+        "a": 76.74,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 93.598,
+       "vowels": {
+        "a": 93.598,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 440,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 18.127,
+       "vowels": {
+        "a": 18.127,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 1.16,
+       "vowels": {
+        "a": 1.16,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -16.578,
+       "vowels": {
+        "a": -16.578,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -24.21,
+       "vowels": {
+        "a": -24.21,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -27.185,
+       "vowels": {
+        "a": -27.185,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -22.834,
+       "vowels": {
+        "a": -22.834,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -8.723,
+       "vowels": {
+        "a": -8.723,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 493.88,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 24.843,
+       "vowels": {
+        "a": 24.843,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 8.37,
+       "vowels": {
+        "a": 8.37,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -4.804,
+       "vowels": {
+        "a": -4.804,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -7.322,
+       "vowels": {
+        "a": -7.322,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -8.226,
+       "vowels": {
+        "a": -8.226,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -2.032,
+       "vowels": {
+        "a": -2.032,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 40.644,
+       "vowels": {
+        "a": 10.1,
+        "i": 71.188,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 554.37,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -2.036,
+       "vowels": {
+        "a": -2.036,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 622.25,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 138.198,
+       "vowels": {
+        "a": 138.198,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 114.357,
+       "vowels": {
+        "a": 114.357,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 103.497,
+       "vowels": {
+        "a": 103.497,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 97.478,
+       "vowels": {
+        "a": 97.478,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 93.711,
+       "vowels": {
+        "a": 93.711,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 91.557,
+       "vowels": {
+        "a": 91.557,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 90.781,
+       "vowels": {
+        "a": 90.781,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "alto": {
+   "size": 0.8473711077080144,
+   "quantiles": [
+    0.5,
+    0.5
+   ],
+   "rows": [
+    {
+     "hz": 174.61,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -95.458,
+       "vowels": {
+        "a": -113.784,
+        "i": -115.201,
+        "u": -57.388
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -1.169,
+       "vowels": {
+        "a": -22.333,
+        "i": -11.564,
+        "u": 30.389
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 34.138,
+       "vowels": {
+        "a": -11.073,
+        "i": 50.281,
+        "u": 63.205
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 44.059,
+       "vowels": {
+        "a": -4.038,
+        "i": 56.228,
+        "u": 79.987
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 64.471,
+       "vowels": {
+        "a": 13.544,
+        "i": 68.357,
+        "u": 111.513
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 101.086,
+       "vowels": {
+        "a": 43.906,
+        "i": 94.279,
+        "u": 165.073
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 165.855,
+       "vowels": {
+        "a": 97.632,
+        "i": 142.912,
+        "u": 257.02
+       }
+      }
+     ]
+    },
+    {
+     "hz": 194.97,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -73.804,
+       "vowels": {
+        "a": -85.998,
+        "i": -117.741,
+        "u": -17.673
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -19.765,
+       "vowels": {
+        "a": -54.551,
+        "i": -60.27,
+        "u": 55.527
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 9.758,
+       "vowels": {
+        "a": -51.01,
+        "i": -21.834,
+        "u": 102.119
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 19.546,
+       "vowels": {
+        "a": -54.434,
+        "i": 0.742,
+        "u": 112.33
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 35.556,
+       "vowels": {
+        "a": -41.958,
+        "i": 17.702,
+        "u": 130.925
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 71.006,
+       "vowels": {
+        "a": -5.492,
+        "i": 49.594,
+        "u": 168.916
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 136.034,
+       "vowels": {
+        "a": 61.895,
+        "i": 106.167,
+        "u": 240.04
+       }
+      }
+     ]
+    },
+    {
+     "hz": 217.7,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -60.708,
+       "vowels": {
+        "a": -48.16,
+        "i": -82.939,
+        "u": -51.026
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -25.026,
+       "vowels": {
+        "a": -11.846,
+        "i": -62.171,
+        "u": -1.06
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -8.611,
+       "vowels": {
+        "a": -6.608,
+        "i": -49.69,
+        "u": 30.466
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 7.335,
+       "vowels": {
+        "a": -3.125,
+        "i": -37.31,
+        "u": 62.441
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 27.201,
+       "vowels": {
+        "a": 15.385,
+        "i": -22.197,
+        "u": 88.416
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 65.359,
+       "vowels": {
+        "a": 54.474,
+        "i": 10.1,
+        "u": 131.502
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 128.588,
+       "vowels": {
+        "a": 114.477,
+        "i": 64.031,
+        "u": 207.257
+       }
+      }
+     ]
+    },
+    {
+     "hz": 243.08,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -35.956,
+       "vowels": {
+        "a": -30.619,
+        "i": -40.732,
+        "u": -36.516
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -26.447,
+       "vowels": {
+        "a": -19.694,
+        "i": -34.01,
+        "u": -25.638
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -16.589,
+       "vowels": {
+        "a": -8.158,
+        "i": -23.578,
+        "u": -18.032
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 0.659,
+       "vowels": {
+        "a": 9.692,
+        "i": -9.697,
+        "u": 1.983
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 26.061,
+       "vowels": {
+        "a": 39.307,
+        "i": 10.772,
+        "u": 28.104
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 63.816,
+       "vowels": {
+        "a": 75.046,
+        "i": 44.281,
+        "u": 72.121
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 118.107,
+       "vowels": {
+        "a": 116.192,
+        "i": 93.441,
+        "u": 144.688
+       }
+      }
+     ]
+    },
+    {
+     "hz": 271.42,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 11.242,
+       "vowels": {
+        "a": 17.476,
+        "i": 12.214,
+        "u": 4.036
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 24.19,
+       "vowels": {
+        "a": 39.7,
+        "i": 25.679,
+        "u": 7.192
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 44.45,
+       "vowels": {
+        "a": 69.812,
+        "i": 46.981,
+        "u": 16.556
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 68.283,
+       "vowels": {
+        "a": 94.209,
+        "i": 74.012,
+        "u": 36.628
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 96.739,
+       "vowels": {
+        "a": 119.752,
+        "i": 105.475,
+        "u": 64.989
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 131.893,
+       "vowels": {
+        "a": 147.486,
+        "i": 144.443,
+        "u": 103.751
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 174.994,
+       "vowels": {
+        "a": 177.347,
+        "i": 193.313,
+        "u": 154.323
+       }
+      }
+     ]
+    },
+    {
+     "hz": 303.06,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 95.566,
+       "vowels": {
+        "a": 87.174,
+        "i": 99.142,
+        "u": 100.382
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 143.306,
+       "vowels": {
+        "a": 134.69,
+        "i": 153.725,
+        "u": 141.502
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 196.778,
+       "vowels": {
+        "a": 200.715,
+        "i": 198.152,
+        "u": 191.468
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 245.02,
+       "vowels": {
+        "a": 242.422,
+        "i": 256.27,
+        "u": 236.368
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 290.46,
+       "vowels": {
+        "a": 278.34,
+        "i": 312.925,
+        "u": 280.115
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 348.162,
+       "vowels": {
+        "a": 309.941,
+        "i": 386.733,
+        "u": 347.811
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 424.32,
+       "vowels": {
+        "a": 338.282,
+        "i": 510.358,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 338.4,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 117.766,
+       "vowels": {
+        "a": 100.745,
+        "i": 168.793,
+        "u": 83.759
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 165.328,
+       "vowels": {
+        "a": 128.731,
+        "i": 249.286,
+        "u": 117.968
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 220.3,
+       "vowels": {
+        "a": 156.167,
+        "i": 350.273,
+        "u": 154.461
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 268.618,
+       "vowels": {
+        "a": 184.827,
+        "i": 414.25,
+        "u": 206.777
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 318.136,
+       "vowels": {
+        "a": 203.519,
+        "i": 465.914,
+        "u": 284.975
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 299.08,
+       "vowels": {
+        "a": 225.787,
+        "i": null,
+        "u": 372.373
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 359.135,
+       "vowels": {
+        "a": 252.861,
+        "i": null,
+        "u": 465.409
+       }
+      }
+     ]
+    },
+    {
+     "hz": 377.85,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 169.293,
+       "vowels": {
+        "a": 47.201,
+        "i": 218.87,
+        "u": 241.809
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 64.142,
+       "vowels": {
+        "a": 64.142,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 74.054,
+       "vowels": {
+        "a": 74.054,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 86.969,
+       "vowels": {
+        "a": 86.969,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 157.998,
+       "vowels": {
+        "a": 157.998,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 421.9,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 23.433,
+       "vowels": {
+        "a": 23.433,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 9.819,
+       "vowels": {
+        "a": 9.819,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -4.658,
+       "vowels": {
+        "a": -4.658,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -9.525,
+       "vowels": {
+        "a": -9.525,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -3.984,
+       "vowels": {
+        "a": -3.984,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 4.632,
+       "vowels": {
+        "a": 4.632,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 20.103,
+       "vowels": {
+        "a": 20.103,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 471.09,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 23.295,
+       "vowels": {
+        "a": 23.295,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 2.193,
+       "vowels": {
+        "a": 2.193,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -15.765,
+       "vowels": {
+        "a": -15.765,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -23.295,
+       "vowels": {
+        "a": -23.295,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -28.212,
+       "vowels": {
+        "a": -28.212,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -22.631,
+       "vowels": {
+        "a": -22.631,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -8.147,
+       "vowels": {
+        "a": -8.147,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 526.01,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 43.223,
+       "vowels": {
+        "a": 43.223,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 36.131,
+       "vowels": {
+        "a": 36.131,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 29.419,
+       "vowels": {
+        "a": 29.419,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 27.867,
+       "vowels": {
+        "a": 27.867,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 30.374,
+       "vowels": {
+        "a": 30.374,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 28.868,
+       "vowels": {
+        "a": 28.868,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 29.198,
+       "vowels": {
+        "a": 29.198,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 587.33,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 96.729,
+       "vowels": {
+        "a": -40.365,
+        "i": 233.823,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -80.36,
+       "vowels": {
+        "a": -80.36,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -98.025,
+       "vowels": {
+        "a": -98.025,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 85.25,
+       "vowels": {
+        "a": -108.053,
+        "i": 278.553,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 80.983,
+       "vowels": {
+        "a": -115.206,
+        "i": 277.172,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 81.833,
+       "vowels": {
+        "a": -117.528,
+        "i": 281.195,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 91.828,
+       "vowels": {
+        "a": -114.91,
+        "i": 298.565,
+        "u": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "tenor": {
+   "size": 0.939254721796835,
+   "quantiles": [
+    0.5,
+    0.5
+   ],
+   "rows": [
+    {
+     "hz": 130.81,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -180.752,
+       "vowels": {
+        "a": -194.341,
+        "i": -190.891,
+        "u": -157.023
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -63.372,
+       "vowels": {
+        "a": -70.03,
+        "i": -72.046,
+        "u": -48.039
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -49.049,
+       "vowels": {
+        "a": -59.2,
+        "i": -57.661,
+        "u": -30.287
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -43.749,
+       "vowels": {
+        "a": -58.082,
+        "i": -54.377,
+        "u": -18.787
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -25.18,
+       "vowels": {
+        "a": -39.643,
+        "i": -41.515,
+        "u": 5.619
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 8.574,
+       "vowels": {
+        "a": 0.165,
+        "i": -19.119,
+        "u": 44.677
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 58.715,
+       "vowels": {
+        "a": 60.426,
+        "i": 13.274,
+        "u": 102.446
+       }
+      }
+     ]
+    },
+    {
+     "hz": 146.06,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -120.091,
+       "vowels": {
+        "a": -137.788,
+        "i": -123.225,
+        "u": -99.259
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -62.022,
+       "vowels": {
+        "a": -71.537,
+        "i": -68.521,
+        "u": -46.008
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -50.984,
+       "vowels": {
+        "a": -56.823,
+        "i": -61.705,
+        "u": -34.424
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -47.455,
+       "vowels": {
+        "a": -50.994,
+        "i": -63.546,
+        "u": -27.826
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -31.863,
+       "vowels": {
+        "a": -31.364,
+        "i": -55.714,
+        "u": -8.511
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -2.39,
+       "vowels": {
+        "a": 3.299,
+        "i": -36.615,
+        "u": 26.147
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 41.745,
+       "vowels": {
+        "a": 52.295,
+        "i": -5.172,
+        "u": 78.112
+       }
+      }
+     ]
+    },
+    {
+     "hz": 163.09,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -62.725,
+       "vowels": {
+        "a": -95.782,
+        "i": -54.496,
+        "u": -37.896
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -16.137,
+       "vowels": {
+        "a": -54.269,
+        "i": -6.618,
+        "u": 12.475
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -0.09,
+       "vowels": {
+        "a": -45.971,
+        "i": 11.145,
+        "u": 34.557
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 8.58,
+       "vowels": {
+        "a": -36.734,
+        "i": 18.381,
+        "u": 44.092
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 24.379,
+       "vowels": {
+        "a": -14.428,
+        "i": 30.229,
+        "u": 57.335
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 47.993,
+       "vowels": {
+        "a": 21.212,
+        "i": 46.729,
+        "u": 76.038
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 80.14,
+       "vowels": {
+        "a": 69.432,
+        "i": 67.574,
+        "u": 103.415
+       }
+      }
+     ]
+    },
+    {
+     "hz": 182.11,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -69.199,
+       "vowels": {
+        "a": -70.241,
+        "i": -78.322,
+        "u": -59.034
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -26.347,
+       "vowels": {
+        "a": -29.336,
+        "i": -35.553,
+        "u": -14.153
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -3.492,
+       "vowels": {
+        "a": -6.831,
+        "i": -12.917,
+        "u": 9.271
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 10.57,
+       "vowels": {
+        "a": 7.68,
+        "i": 0.618,
+        "u": 23.411
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 21.805,
+       "vowels": {
+        "a": 26.682,
+        "i": 6.931,
+        "u": 31.803
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 35.543,
+       "vowels": {
+        "a": 51.234,
+        "i": 12.129,
+        "u": 43.267
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 55.29,
+       "vowels": {
+        "a": 84.826,
+        "i": 18.459,
+        "u": 62.584
+       }
+      }
+     ]
+    },
+    {
+     "hz": 203.34,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -65.058,
+       "vowels": {
+        "a": -51.809,
+        "i": -77.171,
+        "u": -66.194
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -51.912,
+       "vowels": {
+        "a": -32.739,
+        "i": -67.248,
+        "u": -55.749
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -39.505,
+       "vowels": {
+        "a": -19.336,
+        "i": -55.105,
+        "u": -44.075
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -32.699,
+       "vowels": {
+        "a": -13.975,
+        "i": -50.317,
+        "u": -33.806
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -22.819,
+       "vowels": {
+        "a": -3.205,
+        "i": -43.686,
+        "u": -21.566
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -4.915,
+       "vowels": {
+        "a": 16.823,
+        "i": -31.088,
+        "u": -0.479
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 23.407,
+       "vowels": {
+        "a": 49.421,
+        "i": -10.407,
+        "u": 31.207
+       }
+      }
+     ]
+    },
+    {
+     "hz": 227.04,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 15.14,
+       "vowels": {
+        "a": 29.804,
+        "i": 3.119,
+        "u": 12.496
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 61.189,
+       "vowels": {
+        "a": 84.768,
+        "i": 46.026,
+        "u": 52.772
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 111.315,
+       "vowels": {
+        "a": 136.724,
+        "i": 95.764,
+        "u": 101.457
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 142.634,
+       "vowels": {
+        "a": 170.596,
+        "i": 125.095,
+        "u": 132.212
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 171.455,
+       "vowels": {
+        "a": 201.495,
+        "i": 152.424,
+        "u": 160.447
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 199.242,
+       "vowels": {
+        "a": 231.372,
+        "i": 178.276,
+        "u": 188.077
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 227.146,
+       "vowels": {
+        "a": 262.956,
+        "i": 201.945,
+        "u": 216.537
+       }
+      }
+     ]
+    },
+    {
+     "hz": 253.51,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -33.64,
+       "vowels": {
+        "a": -41.748,
+        "i": -37.545,
+        "u": -21.626
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -14.647,
+       "vowels": {
+        "a": -13.44,
+        "i": -23.08,
+        "u": -7.421
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 23.311,
+       "vowels": {
+        "a": 32.138,
+        "i": 11.659,
+        "u": 26.136
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 57.795,
+       "vowels": {
+        "a": 56.093,
+        "i": 49.631,
+        "u": 67.661
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 81.428,
+       "vowels": {
+        "a": 83.722,
+        "i": 66.459,
+        "u": 94.102
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 111.207,
+       "vowels": {
+        "a": 120.473,
+        "i": 84.242,
+        "u": 128.905
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 153.033,
+       "vowels": {
+        "a": 167.064,
+        "i": 108.943,
+        "u": 183.093
+       }
+      }
+     ]
+    },
+    {
+     "hz": 283.07,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -12.201,
+       "vowels": {
+        "a": -19.04,
+        "i": -20.198,
+        "u": 2.636
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -8.583,
+       "vowels": {
+        "a": 0.098,
+        "i": -25.687,
+        "u": -0.161
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 9.242,
+       "vowels": {
+        "a": 32.045,
+        "i": -16.132,
+        "u": 11.814
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 34.236,
+       "vowels": {
+        "a": 53.444,
+        "i": 6.591,
+        "u": 42.672
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 56.032,
+       "vowels": {
+        "a": 74.541,
+        "i": 21.262,
+        "u": 72.294
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 84.611,
+       "vowels": {
+        "a": 99.957,
+        "i": 43.509,
+        "u": 110.368
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 123.48,
+       "vowels": {
+        "a": 130.736,
+        "i": 79.092,
+        "u": 160.611
+       }
+      }
+     ]
+    },
+    {
+     "hz": 316.07,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 58.912,
+       "vowels": {
+        "a": 16.669,
+        "i": 61.049,
+        "u": 99.017
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 66.874,
+       "vowels": {
+        "a": 43.533,
+        "i": 56.004,
+        "u": 101.084
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 76.56,
+       "vowels": {
+        "a": 68.968,
+        "i": 56.607,
+        "u": 104.106
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 95.187,
+       "vowels": {
+        "a": 97.762,
+        "i": 71.092,
+        "u": 116.707
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 120.982,
+       "vowels": {
+        "a": 119.788,
+        "i": 101.222,
+        "u": 141.936
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 149.169,
+       "vowels": {
+        "a": 137.635,
+        "i": 128.933,
+        "u": 180.94
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 178.176,
+       "vowels": {
+        "a": 151.617,
+        "i": 160.846,
+        "u": 222.064
+       }
+      }
+     ]
+    },
+    {
+     "hz": 352.92,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -17.721,
+       "vowels": {
+        "a": -17.721,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -11.372,
+       "vowels": {
+        "a": -11.372,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -10.555,
+       "vowels": {
+        "a": -10.555,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 14.547,
+       "vowels": {
+        "a": 14.547,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 394.06,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -88.206,
+       "vowels": {
+        "a": -88.206,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -121.816,
+       "vowels": {
+        "a": -121.816,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -146.062,
+       "vowels": {
+        "a": -146.062,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -161.363,
+       "vowels": {
+        "a": -161.363,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -163.287,
+       "vowels": {
+        "a": -163.287,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -170.771,
+       "vowels": {
+        "a": -170.771,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -178.993,
+       "vowels": {
+        "a": -178.993,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 440,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -149.414,
+       "vowels": {
+        "a": -149.414,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -172.76,
+       "vowels": {
+        "a": -172.76,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -177.953,
+       "vowels": {
+        "a": -180.43,
+        "i": -175.476,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -177.909,
+       "vowels": {
+        "a": -188.596,
+        "i": -167.222,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -177.495,
+       "vowels": {
+        "a": -195.916,
+        "i": -159.073,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -148.011,
+       "vowels": {
+        "a": -200.493,
+        "i": -147.85,
+        "u": -95.69
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -136.137,
+       "vowels": {
+        "a": -202.087,
+        "i": -128.371,
+        "u": -77.952
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "baritone": {
+   "size": 0.9954058192955589,
+   "quantiles": [
+    0.5,
+    0.5
+   ],
+   "rows": [
+    {
+     "hz": 98,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -317.985,
+       "vowels": {
+        "a": -314.972,
+        "i": -331.95,
+        "u": -307.034
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -44.233,
+       "vowels": {
+        "a": -39.434,
+        "i": -58.011,
+        "u": -35.255
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -31.891,
+       "vowels": {
+        "a": -25.324,
+        "i": -48.353,
+        "u": -21.997
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -17.769,
+       "vowels": {
+        "a": -1.629,
+        "i": -44.398,
+        "u": -7.281
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 13.662,
+       "vowels": {
+        "a": 40.35,
+        "i": -27.634,
+        "u": 28.269
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 63.52,
+       "vowels": {
+        "a": 95.279,
+        "i": 4.726,
+        "u": 90.554
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 137.848,
+       "vowels": {
+        "a": 170.283,
+        "i": 56.016,
+        "u": 187.244
+       }
+      }
+     ]
+    },
+    {
+     "hz": 110,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -236.429,
+       "vowels": {
+        "a": -237.452,
+        "i": -257.206,
+        "u": -214.63
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -48.258,
+       "vowels": {
+        "a": -43.703,
+        "i": -61.109,
+        "u": -39.962
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -37.806,
+       "vowels": {
+        "a": -33.235,
+        "i": -52.317,
+        "u": -27.867
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -27.002,
+       "vowels": {
+        "a": -18.582,
+        "i": -48.561,
+        "u": -13.864
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -0.789,
+       "vowels": {
+        "a": 11.314,
+        "i": -32.884,
+        "u": 19.203
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 44.143,
+       "vowels": {
+        "a": 60.822,
+        "i": -4.144,
+        "u": 75.751
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 113.813,
+       "vowels": {
+        "a": 141.06,
+        "i": 41.665,
+        "u": 158.715
+       }
+      }
+     ]
+    },
+    {
+     "hz": 123.47,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -138.954,
+       "vowels": {
+        "a": -150.076,
+        "i": -148.447,
+        "u": -118.339
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -52.812,
+       "vowels": {
+        "a": -57.519,
+        "i": -62.371,
+        "u": -38.545
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -44.246,
+       "vowels": {
+        "a": -50.645,
+        "i": -55.095,
+        "u": -26.999
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -34.765,
+       "vowels": {
+        "a": -42.463,
+        "i": -49.432,
+        "u": -12.4
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -10.169,
+       "vowels": {
+        "a": -15.567,
+        "i": -32.665,
+        "u": 17.724
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 31.99,
+       "vowels": {
+        "a": 35.093,
+        "i": -3.577,
+        "u": 64.453
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 92.669,
+       "vowels": {
+        "a": 109.762,
+        "i": 36.413,
+        "u": 131.831
+       }
+      }
+     ]
+    },
+    {
+     "hz": 138.59,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -104.351,
+       "vowels": {
+        "a": -112.97,
+        "i": -111.356,
+        "u": -88.726
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -55.002,
+       "vowels": {
+        "a": -53.873,
+        "i": -66.577,
+        "u": -44.557
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -47.531,
+       "vowels": {
+        "a": -47.34,
+        "i": -61.424,
+        "u": -33.829
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -40.349,
+       "vowels": {
+        "a": -37.383,
+        "i": -60.392,
+        "u": -23.271
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -20.35,
+       "vowels": {
+        "a": -9.919,
+        "i": -50.763,
+        "u": -0.369
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 14.17,
+       "vowels": {
+        "a": 35.762,
+        "i": -31.439,
+        "u": 38.188
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 64.887,
+       "vowels": {
+        "a": 98.92,
+        "i": -0.616,
+        "u": 96.357
+       }
+      }
+     ]
+    },
+    {
+     "hz": 155.56,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -65.913,
+       "vowels": {
+        "a": -95.244,
+        "i": -61.847,
+        "u": -40.649
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -36.774,
+       "vowels": {
+        "a": -67.927,
+        "i": -33.084,
+        "u": -9.311
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -29.477,
+       "vowels": {
+        "a": -61.195,
+        "i": -28.741,
+        "u": 1.505
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -21.645,
+       "vowels": {
+        "a": -51.979,
+        "i": -24.158,
+        "u": 11.201
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -3.23,
+       "vowels": {
+        "a": -28.735,
+        "i": -11.236,
+        "u": 30.281
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 26.164,
+       "vowels": {
+        "a": 9.427,
+        "i": 9.488,
+        "u": 59.578
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 67.172,
+       "vowels": {
+        "a": 62.122,
+        "i": 38.351,
+        "u": 101.043
+       }
+      }
+     ]
+    },
+    {
+     "hz": 174.61,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -37.346,
+       "vowels": {
+        "a": -57.529,
+        "i": -34.735,
+        "u": -19.773
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 4.549,
+       "vowels": {
+        "a": -15.032,
+        "i": 6.784,
+        "u": 21.894
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 28.754,
+       "vowels": {
+        "a": 1.222,
+        "i": 35.428,
+        "u": 49.611
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 42.746,
+       "vowels": {
+        "a": 17.829,
+        "i": 48.153,
+        "u": 62.256
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 56.94,
+       "vowels": {
+        "a": 40.84,
+        "i": 57.745,
+        "u": 72.234
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 74.199,
+       "vowels": {
+        "a": 72.851,
+        "i": 66.018,
+        "u": 83.729
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 98.342,
+       "vowels": {
+        "a": 117.973,
+        "i": 74.324,
+        "u": 102.73
+       }
+      }
+     ]
+    },
+    {
+     "hz": 196,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -60.587,
+       "vowels": {
+        "a": -46.232,
+        "i": -75.874,
+        "u": -59.654
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -48.096,
+       "vowels": {
+        "a": -24.068,
+        "i": -69.887,
+        "u": -50.332
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -37.834,
+       "vowels": {
+        "a": -10.109,
+        "i": -62.372,
+        "u": -41.021
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -29.81,
+       "vowels": {
+        "a": -1.331,
+        "i": -58.118,
+        "u": -29.982
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -19.868,
+       "vowels": {
+        "a": 13.963,
+        "i": -55.162,
+        "u": -18.405
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -2.317,
+       "vowels": {
+        "a": 39.721,
+        "i": -47.496,
+        "u": 0.824
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 26.439,
+       "vowels": {
+        "a": 79.441,
+        "i": -31.168,
+        "u": 31.045
+       }
+      }
+     ]
+    },
+    {
+     "hz": 220,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 9.112,
+       "vowels": {
+        "a": 19.16,
+        "i": -0.007,
+        "u": 8.184
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 34.997,
+       "vowels": {
+        "a": 39.755,
+        "i": 28.906,
+        "u": 36.33
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 64.83,
+       "vowels": {
+        "a": 61.903,
+        "i": 61.07,
+        "u": 71.516
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 88.36,
+       "vowels": {
+        "a": 82.831,
+        "i": 84.448,
+        "u": 97.802
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 113.962,
+       "vowels": {
+        "a": 107.624,
+        "i": 109.196,
+        "u": 125.066
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 141.393,
+       "vowels": {
+        "a": 135.933,
+        "i": 134.888,
+        "u": 153.358
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 170.837,
+       "vowels": {
+        "a": 166.737,
+        "i": 161.825,
+        "u": 183.948
+       }
+      }
+     ]
+    },
+    {
+     "hz": 246.94,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -13.502,
+       "vowels": {
+        "a": -22.183,
+        "i": -16.522,
+        "u": -1.8
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 13.242,
+       "vowels": {
+        "a": 14.799,
+        "i": 5.42,
+        "u": 19.508
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 62.234,
+       "vowels": {
+        "a": 71.783,
+        "i": 51.304,
+        "u": 63.614
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 101.113,
+       "vowels": {
+        "a": null,
+        "i": 93.404,
+        "u": 108.822
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 125.847,
+       "vowels": {
+        "a": null,
+        "i": 113.799,
+        "u": 137.894
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 171.246,
+       "vowels": {
+        "a": 206.689,
+        "i": 133.936,
+        "u": 173.114
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 195.565,
+       "vowels": {
+        "a": 204.422,
+        "i": 157.622,
+        "u": 224.65
+       }
+      }
+     ]
+    },
+    {
+     "hz": 277.18,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -7.006,
+       "vowels": {
+        "a": -9.163,
+        "i": -16.925,
+        "u": 5.071
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -3.51,
+       "vowels": {
+        "a": 10.284,
+        "i": -22.644,
+        "u": 1.831
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 16.017,
+       "vowels": {
+        "a": 42.785,
+        "i": -10.868,
+        "u": 16.135
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 42.372,
+       "vowels": {
+        "a": 65.439,
+        "i": 13.001,
+        "u": 48.676
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 65.605,
+       "vowels": {
+        "a": 88.975,
+        "i": 28.72,
+        "u": 79.119
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 96.841,
+       "vowels": {
+        "a": 117.617,
+        "i": 52.108,
+        "u": 120.798
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 140.342,
+       "vowels": {
+        "a": 152.587,
+        "i": 91.632,
+        "u": 176.806
+       }
+      }
+     ]
+    },
+    {
+     "hz": 311.13,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 61.897,
+       "vowels": {
+        "a": 28.189,
+        "i": 60.005,
+        "u": 97.496
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 65.848,
+       "vowels": {
+        "a": 52.463,
+        "i": 51.046,
+        "u": 94.036
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 74.538,
+       "vowels": {
+        "a": 77.332,
+        "i": 51.014,
+        "u": 95.267
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 93.498,
+       "vowels": {
+        "a": 105.157,
+        "i": 66.509,
+        "u": 108.828
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 115.821,
+       "vowels": {
+        "a": null,
+        "i": 95.515,
+        "u": 136.128
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 134.254,
+       "vowels": {
+        "a": 105.987,
+        "i": 122.223,
+        "u": 174.553
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 183.642,
+       "vowels": {
+        "a": null,
+        "i": 153.145,
+        "u": 214.139
+       }
+      }
+     ]
+    },
+    {
+     "hz": 349.23,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 0.616,
+       "vowels": {
+        "a": 0.616,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 9.891,
+       "vowels": {
+        "a": 9.891,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 12.926,
+       "vowels": {
+        "a": 12.926,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "bass": {
+   "size": 1.0668708524757529,
+   "quantiles": [
+    0.5,
+    0.5
+   ],
+   "rows": [
+    {
+     "hz": 82.41,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -344.359,
+       "vowels": {
+        "a": -332.171,
+        "i": -359.028,
+        "u": -341.878
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -20.266,
+       "vowels": {
+        "a": -9.5,
+        "i": -33.089,
+        "u": -18.21
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -16.518,
+       "vowels": {
+        "a": 2.937,
+        "i": -37.67,
+        "u": -14.821
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 3.325,
+       "vowels": {
+        "a": 38.25,
+        "i": -32.213,
+        "u": 3.937
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 48.295,
+       "vowels": {
+        "a": 110.278,
+        "i": -11.657,
+        "u": 46.265
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 120.68,
+       "vowels": {
+        "a": 212.076,
+        "i": 28.005,
+        "u": 121.959
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 228.808,
+       "vowels": {
+        "a": 346.906,
+        "i": 97.486,
+        "u": 242.033
+       }
+      }
+     ]
+    },
+    {
+     "hz": 92.5,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -258.38,
+       "vowels": {
+        "a": -250.141,
+        "i": -276.089,
+        "u": -248.909
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -23.598,
+       "vowels": {
+        "a": -13.636,
+        "i": -37.61,
+        "u": -19.549
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -15.03,
+       "vowels": {
+        "a": 6.624,
+        "i": -38.647,
+        "u": -13.066
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 7.117,
+       "vowels": {
+        "a": 46.052,
+        "i": -30.957,
+        "u": 6.257
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 48.459,
+       "vowels": {
+        "a": 106.713,
+        "i": -7.931,
+        "u": 46.596
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 113.183,
+       "vowels": {
+        "a": 189.677,
+        "i": 35.262,
+        "u": 114.61
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 211.58,
+       "vowels": {
+        "a": 312.515,
+        "i": 102.261,
+        "u": 219.965
+       }
+      }
+     ]
+    },
+    {
+     "hz": 103.83,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -134.922,
+       "vowels": {
+        "a": -129.246,
+        "i": -146.245,
+        "u": -129.276
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -30.023,
+       "vowels": {
+        "a": -19.002,
+        "i": -42.437,
+        "u": -28.63
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -21.805,
+       "vowels": {
+        "a": -5.603,
+        "i": -39.535,
+        "u": -20.276
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -1.352,
+       "vowels": {
+        "a": 22.921,
+        "i": -27.42,
+        "u": 0.443
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 37.331,
+       "vowels": {
+        "a": 73.239,
+        "i": -1.093,
+        "u": 39.846
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 99.102,
+       "vowels": {
+        "a": 155.329,
+        "i": 39.918,
+        "u": 102.058
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 186.493,
+       "vowels": {
+        "a": 270.052,
+        "i": 97.89,
+        "u": 191.537
+       }
+      }
+     ]
+    },
+    {
+     "hz": 116.54,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -97.375,
+       "vowels": {
+        "a": -101.283,
+        "i": -101.378,
+        "u": -89.463
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -34.658,
+       "vowels": {
+        "a": -29.242,
+        "i": -43.435,
+        "u": -31.297
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -27.159,
+       "vowels": {
+        "a": -16.347,
+        "i": -40.016,
+        "u": -25.115
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -9.065,
+       "vowels": {
+        "a": 8.395,
+        "i": -28.147,
+        "u": -7.444
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 26.649,
+       "vowels": {
+        "a": 56.22,
+        "i": -4.101,
+        "u": 27.828
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 81.267,
+       "vowels": {
+        "a": 129.737,
+        "i": 32.262,
+        "u": 81.801
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 155.368,
+       "vowels": {
+        "a": 228.515,
+        "i": 80.574,
+        "u": 157.014
+       }
+      }
+     ]
+    },
+    {
+     "hz": 130.81,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -78.745,
+       "vowels": {
+        "a": -82.234,
+        "i": -83.457,
+        "u": -70.543
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -37.411,
+       "vowels": {
+        "a": -30.862,
+        "i": -47.118,
+        "u": -34.254
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -29.29,
+       "vowels": {
+        "a": -22.259,
+        "i": -41.794,
+        "u": -23.817
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -13.934,
+       "vowels": {
+        "a": -0.085,
+        "i": -33.968,
+        "u": -7.749
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 14.776,
+       "vowels": {
+        "a": 42.62,
+        "i": -18.068,
+        "u": 19.776
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 58.342,
+       "vowels": {
+        "a": 107.161,
+        "i": 6.964,
+        "u": 60.9
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 120.171,
+       "vowels": {
+        "a": 194.578,
+        "i": 43.761,
+        "u": 122.174
+       }
+      }
+     ]
+    },
+    {
+     "hz": 146.83,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -60.931,
+       "vowels": {
+        "a": -75.945,
+        "i": -55.46,
+        "u": -51.389
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -32.602,
+       "vowels": {
+        "a": -39.567,
+        "i": -30.638,
+        "u": -27.602
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -25.868,
+       "vowels": {
+        "a": -25.966,
+        "i": -29.286,
+        "u": -22.353
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -14.816,
+       "vowels": {
+        "a": -7.492,
+        "i": -24.711,
+        "u": -12.246
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 7.804,
+       "vowels": {
+        "a": 24.732,
+        "i": -11.582,
+        "u": 10.263
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 43.409,
+       "vowels": {
+        "a": 73.683,
+        "i": 10.705,
+        "u": 45.84
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 96.097,
+       "vowels": {
+        "a": 146.592,
+        "i": 43.537,
+        "u": 98.163
+       }
+      }
+     ]
+    },
+    {
+     "hz": 164.81,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -17.063,
+       "vowels": {
+        "a": -42.815,
+        "i": -15.376,
+        "u": 7.002
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 18.977,
+       "vowels": {
+        "a": -7.369,
+        "i": 21.788,
+        "u": 42.512
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 40.148,
+       "vowels": {
+        "a": 6.918,
+        "i": 48.013,
+        "u": 65.512
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 55.418,
+       "vowels": {
+        "a": 28.963,
+        "i": 59.488,
+        "u": 77.803
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 74.321,
+       "vowels": {
+        "a": 63.034,
+        "i": 68.913,
+        "u": 91.015
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 99.653,
+       "vowels": {
+        "a": 112.171,
+        "i": 79.328,
+        "u": 107.46
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 135.347,
+       "vowels": {
+        "a": 183.347,
+        "i": 92.021,
+        "u": 130.672
+       }
+      }
+     ]
+    },
+    {
+     "hz": 185,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -45.226,
+       "vowels": {
+        "a": -33.197,
+        "i": -69.114,
+        "u": -33.366
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -28.728,
+       "vowels": {
+        "a": -5.236,
+        "i": -64.196,
+        "u": -16.753
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -16.305,
+       "vowels": {
+        "a": 10.688,
+        "i": -56.956,
+        "u": -2.647
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -5.485,
+       "vowels": {
+        "a": 26.364,
+        "i": -52.914,
+        "u": 10.094
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 7.283,
+       "vowels": {
+        "a": 51.224,
+        "i": -50.109,
+        "u": 20.734
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 28.063,
+       "vowels": {
+        "a": 91.181,
+        "i": -42.604,
+        "u": 35.612
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 61.713,
+       "vowels": {
+        "a": 150.859,
+        "i": -26.205,
+        "u": 60.484
+       }
+      }
+     ]
+    },
+    {
+     "hz": 207.65,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -21.758,
+       "vowels": {
+        "a": -11.379,
+        "i": -27.332,
+        "u": -26.563
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -10.607,
+       "vowels": {
+        "a": 0.456,
+        "i": -14.486,
+        "u": -17.792
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 5.781,
+       "vowels": {
+        "a": 16.096,
+        "i": 3.006,
+        "u": -1.758
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 21.205,
+       "vowels": {
+        "a": 34.703,
+        "i": 17.65,
+        "u": 11.263
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 42.355,
+       "vowels": {
+        "a": 61.055,
+        "i": 36.298,
+        "u": 29.711
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 70.331,
+       "vowels": {
+        "a": 95.398,
+        "i": 59.715,
+        "u": 55.88
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 106.043,
+       "vowels": {
+        "a": 137.34,
+        "i": 89.655,
+        "u": 91.134
+       }
+      }
+     ]
+    },
+    {
+     "hz": 233.08,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 50.772,
+       "vowels": {
+        "a": 56.151,
+        "i": 46.471,
+        "u": 49.694
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 88.18,
+       "vowels": {
+        "a": null,
+        "i": 87.912,
+        "u": 88.449
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 142.976,
+       "vowels": {
+        "a": null,
+        "i": 143.556,
+        "u": 142.397
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 174.584,
+       "vowels": {
+        "a": null,
+        "i": 174.315,
+        "u": 174.853
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 200.375,
+       "vowels": {
+        "a": null,
+        "i": 199.056,
+        "u": 201.695
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 225.878,
+       "vowels": {
+        "a": null,
+        "i": 222.069,
+        "u": 229.687
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 255.479,
+       "vowels": {
+        "a": null,
+        "i": 245.694,
+        "u": 265.264
+       }
+      }
+     ]
+    },
+    {
+     "hz": 261.63,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 6.03,
+       "vowels": {
+        "a": 7.565,
+        "i": 3.866,
+        "u": 6.658
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 16.682,
+       "vowels": {
+        "a": 34.501,
+        "i": 6.53,
+        "u": 9.014
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 46.953,
+       "vowels": {
+        "a": 74.943,
+        "i": 32.082,
+        "u": 33.835
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 82.652,
+       "vowels": {
+        "a": 105.768,
+        "i": 68.585,
+        "u": 73.602
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 114.596,
+       "vowels": {
+        "a": 139.656,
+        "i": 96.007,
+        "u": 108.126
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 156.877,
+       "vowels": {
+        "a": 179.299,
+        "i": 134.78,
+        "u": 156.552
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 213.586,
+       "vowels": {
+        "a": 223.543,
+        "i": 191.998,
+        "u": 225.218
+       }
+      }
+     ]
+    },
+    {
+     "hz": 293.66,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 62.57,
+       "vowels": {
+        "a": 43.647,
+        "i": 81.463,
+        "u": 62.601
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 65.401,
+       "vowels": {
+        "a": 65.565,
+        "i": 76.078,
+        "u": 54.559
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 77.691,
+       "vowels": {
+        "a": 91.278,
+        "i": 82.084,
+        "u": 59.71
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 102.533,
+       "vowels": {
+        "a": 118.962,
+        "i": 105.765,
+        "u": 82.873
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 136.368,
+       "vowels": {
+        "a": 142.984,
+        "i": 146.038,
+        "u": 120.082
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 165.6,
+       "vowels": {
+        "a": 152.378,
+        "i": 185.473,
+        "u": 158.95
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 218.798,
+       "vowels": {
+        "a": null,
+        "i": 231.217,
+        "u": 206.379
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "JD2": {
+   "size": null,
+   "rows": [
+    {
+     "hz": 82.41,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -313.344,
+       "vowels": {
+        "a": -312.293,
+        "i": -331.134,
+        "u": -296.606
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -28.37,
+       "vowels": {
+        "a": -26.363,
+        "i": -44.656,
+        "u": -14.092
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 19.652,
+       "vowels": {
+        "a": 26.506,
+        "i": -10.307,
+        "u": 42.756
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 56.885,
+       "vowels": {
+        "a": 75.099,
+        "i": 10.229,
+        "u": 85.327
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 124.47,
+       "vowels": {
+        "a": 156.271,
+        "i": 52.946,
+        "u": 164.193
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 223.79,
+       "vowels": {
+        "a": 266.653,
+        "i": 119.362,
+        "u": 285.355
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 363.894,
+       "vowels": {
+        "a": 433.149,
+        "i": 209.014,
+        "u": 449.518
+       }
+      }
+     ]
+    },
+    {
+     "hz": 92.14,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -263.975,
+       "vowels": {
+        "a": -263.778,
+        "i": -284.523,
+        "u": -243.625
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -24.02,
+       "vowels": {
+        "a": -24.754,
+        "i": -39.748,
+        "u": -7.557
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 16.844,
+       "vowels": {
+        "a": 18.72,
+        "i": -5.682,
+        "u": 37.494
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 52.764,
+       "vowels": {
+        "a": 61.597,
+        "i": 16.711,
+        "u": 79.985
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 112.462,
+       "vowels": {
+        "a": 129.645,
+        "i": 53.477,
+        "u": 154.264
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 200.224,
+       "vowels": {
+        "a": 234.759,
+        "i": 106.196,
+        "u": 259.717
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 325.065,
+       "vowels": {
+        "a": 385.291,
+        "i": 184.479,
+        "u": 405.424
+       }
+      }
+     ]
+    },
+    {
+     "hz": 103.03,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -176.883,
+       "vowels": {
+        "a": -179.113,
+        "i": -199.166,
+        "u": -152.37
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -24.105,
+       "vowels": {
+        "a": -23.389,
+        "i": -45.563,
+        "u": -3.362
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 7.838,
+       "vowels": {
+        "a": 7.316,
+        "i": -18.622,
+        "u": 34.819
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 38.155,
+       "vowels": {
+        "a": 40.845,
+        "i": -0.473,
+        "u": 74.092
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 92.636,
+       "vowels": {
+        "a": 105.969,
+        "i": 32.3,
+        "u": 139.639
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 174.465,
+       "vowels": {
+        "a": 207.866,
+        "i": 83.845,
+        "u": 231.683
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 289.025,
+       "vowels": {
+        "a": 343.203,
+        "i": 162.081,
+        "u": 361.792
+       }
+      }
+     ]
+    },
+    {
+     "hz": 115.2,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -106.29,
+       "vowels": {
+        "a": -111.593,
+        "i": -124.071,
+        "u": -83.207
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -22.379,
+       "vowels": {
+        "a": -26.999,
+        "i": -43.692,
+        "u": 3.555
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 3.665,
+       "vowels": {
+        "a": -1.562,
+        "i": -25.468,
+        "u": 38.024
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 29.941,
+       "vowels": {
+        "a": 28.762,
+        "i": -12.022,
+        "u": 73.083
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 78.164,
+       "vowels": {
+        "a": 88.677,
+        "i": 18.378,
+        "u": 127.438
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 151.603,
+       "vowels": {
+        "a": 177.77,
+        "i": 71.012,
+        "u": 206.028
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 253.754,
+       "vowels": {
+        "a": 298.478,
+        "i": 142.967,
+        "u": 319.816
+       }
+      }
+     ]
+    },
+    {
+     "hz": 128.81,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -73.851,
+       "vowels": {
+        "a": -80.34,
+        "i": -85.33,
+        "u": -55.884
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -19.773,
+       "vowels": {
+        "a": -20.068,
+        "i": -37.163,
+        "u": -2.088
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 4.726,
+       "vowels": {
+        "a": 7.176,
+        "i": -19.134,
+        "u": 26.137
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 30.021,
+       "vowels": {
+        "a": 37.502,
+        "i": -1.655,
+        "u": 54.216
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 73.326,
+       "vowels": {
+        "a": 90.206,
+        "i": 29.255,
+        "u": 100.517
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 137.716,
+       "vowels": {
+        "a": 167.863,
+        "i": 73.984,
+        "u": 171.3
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 228.69,
+       "vowels": {
+        "a": 276.347,
+        "i": 132.026,
+        "u": 277.697
+       }
+      }
+     ]
+    },
+    {
+     "hz": 144.03,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -49.358,
+       "vowels": {
+        "a": -63.537,
+        "i": -63.612,
+        "u": -20.926
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -14.235,
+       "vowels": {
+        "a": -29.443,
+        "i": -34.991,
+        "u": 21.729
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 9.673,
+       "vowels": {
+        "a": -0.748,
+        "i": -20.163,
+        "u": 49.929
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 31.962,
+       "vowels": {
+        "a": 27.516,
+        "i": -5.621,
+        "u": 73.991
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 67.668,
+       "vowels": {
+        "a": 72.111,
+        "i": 19.49,
+        "u": 111.404
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 120.552,
+       "vowels": {
+        "a": 136.862,
+        "i": 56.225,
+        "u": 168.57
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 195.453,
+       "vowels": {
+        "a": 226.116,
+        "i": 105.027,
+        "u": 255.216
+       }
+      }
+     ]
+    },
+    {
+     "hz": 161.05,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -23.5,
+       "vowels": {
+        "a": -36.251,
+        "i": -25.365,
+        "u": -8.884
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 18.611,
+       "vowels": {
+        "a": 7.632,
+        "i": 13.063,
+        "u": 35.138
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 51.085,
+       "vowels": {
+        "a": 40.18,
+        "i": 42.436,
+        "u": 70.638
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 77.669,
+       "vowels": {
+        "a": 69.369,
+        "i": 64.861,
+        "u": 98.776
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 110.52,
+       "vowels": {
+        "a": 109.167,
+        "i": 92.092,
+        "u": 130.301
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 155.448,
+       "vowels": {
+        "a": 165.805,
+        "i": 125.68,
+        "u": 174.858
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 223.169,
+       "vowels": {
+        "a": 254.279,
+        "i": 166.817,
+        "u": 248.41
+       }
+      }
+     ]
+    },
+    {
+     "hz": 180.08,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -19.157,
+       "vowels": {
+        "a": -26.337,
+        "i": -8.662,
+        "u": -22.473
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 7.095,
+       "vowels": {
+        "a": -0.995,
+        "i": 29.927,
+        "u": -7.648
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 33.96,
+       "vowels": {
+        "a": 26.006,
+        "i": 67.563,
+        "u": 8.312
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 59.322,
+       "vowels": {
+        "a": 49.493,
+        "i": 96.307,
+        "u": 32.167
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 89.741,
+       "vowels": {
+        "a": 83.239,
+        "i": 123.717,
+        "u": 62.268
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 131.164,
+       "vowels": {
+        "a": 133.235,
+        "i": 151.748,
+        "u": 108.51
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 190.994,
+       "vowels": {
+        "a": 206.471,
+        "i": 183.556,
+        "u": 182.956
+       }
+      }
+     ]
+    },
+    {
+     "hz": 201.35,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -1.449,
+       "vowels": {
+        "a": 2.755,
+        "i": -16.184,
+        "u": 9.081
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 15.862,
+       "vowels": {
+        "a": 22.543,
+        "i": 0.09,
+        "u": 24.952
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 39.292,
+       "vowels": {
+        "a": 45.162,
+        "i": 18.926,
+        "u": 53.788
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 63.311,
+       "vowels": {
+        "a": 66.296,
+        "i": 41.475,
+        "u": 82.162
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 90.473,
+       "vowels": {
+        "a": 95.094,
+        "i": 63.234,
+        "u": 113.09
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 125.04,
+       "vowels": {
+        "a": 133.804,
+        "i": 87.331,
+        "u": 153.985
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 172.393,
+       "vowels": {
+        "a": 184.512,
+        "i": 117.397,
+        "u": 215.271
+       }
+      }
+     ]
+    },
+    {
+     "hz": 225.14,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 22.504,
+       "vowels": {
+        "a": 8.123,
+        "i": 7.961,
+        "u": 51.427
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 52.824,
+       "vowels": {
+        "a": 51.488,
+        "i": 31.722,
+        "u": 75.263
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 108.018,
+       "vowels": {
+        "a": 126.708,
+        "i": 75.89,
+        "u": 121.456
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 146.767,
+       "vowels": {
+        "a": null,
+        "i": 121.517,
+        "u": 172.017
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 188.753,
+       "vowels": {
+        "a": null,
+        "i": 156.623,
+        "u": 220.883
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 239.184,
+       "vowels": {
+        "a": null,
+        "i": 192.522,
+        "u": 285.846
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 310.784,
+       "vowels": {
+        "a": null,
+        "i": 232.852,
+        "u": 388.716
+       }
+      }
+     ]
+    },
+    {
+     "hz": 251.74,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 27.257,
+       "vowels": {
+        "a": 8.837,
+        "i": -4.861,
+        "u": 77.795
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 29.065,
+       "vowels": {
+        "a": 26.086,
+        "i": -15.268,
+        "u": 76.376
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 52.426,
+       "vowels": {
+        "a": 60.126,
+        "i": -2.373,
+        "u": 99.526
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 92.286,
+       "vowels": {
+        "a": 98.329,
+        "i": 29.965,
+        "u": 148.564
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 132.904,
+       "vowels": {
+        "a": 136.674,
+        "i": 56.516,
+        "u": 205.522
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 181.915,
+       "vowels": {
+        "a": 181.198,
+        "i": 91.722,
+        "u": 272.825
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 246.416,
+       "vowels": {
+        "a": 234.624,
+        "i": 145.853,
+        "u": 358.77
+       }
+      }
+     ]
+    },
+    {
+     "hz": 281.49,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 80.433,
+       "vowels": {
+        "a": 33.182,
+        "i": 22.96,
+        "u": 185.158
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 73.074,
+       "vowels": {
+        "a": 45.538,
+        "i": -0.585,
+        "u": 174.269
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 82.822,
+       "vowels": {
+        "a": 72.796,
+        "i": -1.897,
+        "u": 177.566
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 108.059,
+       "vowels": {
+        "a": 105.525,
+        "i": 19.415,
+        "u": 199.236
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 140.295,
+       "vowels": {
+        "a": 136.066,
+        "i": 43.179,
+        "u": 241.64
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 181.965,
+       "vowels": {
+        "a": 166.988,
+        "i": 75.257,
+        "u": 303.65
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 247.776,
+       "vowels": {
+        "a": null,
+        "i": 116.836,
+        "u": 378.717
+       }
+      }
+     ]
+    },
+    {
+     "hz": 314.74,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 200.517,
+       "vowels": {
+        "a": 50.236,
+        "i": 97.276,
+        "u": 454.039
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 195.733,
+       "vowels": {
+        "a": 53.493,
+        "i": 66.174,
+        "u": 467.532
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 64.091,
+       "vowels": {
+        "a": 74.192,
+        "i": 53.991,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 79.608,
+       "vowels": {
+        "a": 96.282,
+        "i": 62.934,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 100.945,
+       "vowels": {
+        "a": 118.016,
+        "i": 83.873,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 199.735,
+       "vowels": {
+        "a": 138.882,
+        "i": 105.022,
+        "u": 355.302
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 132.082,
+       "vowels": {
+        "a": null,
+        "i": 132.082,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 351.93,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 175.305,
+       "vowels": {
+        "a": 37.828,
+        "i": 312.783,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 147.552,
+       "vowels": {
+        "a": 3.062,
+        "i": 292.041,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 125.475,
+       "vowels": {
+        "a": -18.464,
+        "i": 269.414,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 106.507,
+       "vowels": {
+        "a": -34.476,
+        "i": 247.489,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 237.754,
+       "vowels": {
+        "a": null,
+        "i": 237.754,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 247.235,
+       "vowels": {
+        "a": null,
+        "i": 247.235,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 393.51,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -18.391,
+       "vowels": {
+        "a": -18.391,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -77.699,
+       "vowels": {
+        "a": -77.699,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -119.27,
+       "vowels": {
+        "a": -119.27,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -146.171,
+       "vowels": {
+        "a": -146.171,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -162.662,
+       "vowels": {
+        "a": -162.662,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -176.373,
+       "vowels": {
+        "a": -176.373,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -184.094,
+       "vowels": {
+        "a": -184.094,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 440,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -46.554,
+       "vowels": {
+        "a": -76.976,
+        "i": null,
+        "u": -16.133
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -86.229,
+       "vowels": {
+        "a": -86.229,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -33.568,
+       "vowels": {
+        "a": -85.73,
+        "i": 44.761,
+        "u": -59.735
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -21.769,
+       "vowels": {
+        "a": -86.722,
+        "i": 66.26,
+        "u": -44.846
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -4.753,
+       "vowels": {
+        "a": -88.467,
+        "i": 104.711,
+        "u": -30.504
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -51.752,
+       "vowels": {
+        "a": -88.63,
+        "i": null,
+        "u": -14.873
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -86.852,
+       "vowels": {
+        "a": -86.852,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "M01": {
+   "size": null,
+   "rows": [
+    {
+     "hz": 82.41,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -426.205,
+       "vowels": {
+        "a": -428.918,
+        "i": -429.748,
+        "u": -419.95
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -42.134,
+       "vowels": {
+        "a": -50.478,
+        "i": -49.37,
+        "u": -26.554
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -53.533,
+       "vowels": {
+        "a": -65.177,
+        "i": -64.864,
+        "u": -30.559
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -53.748,
+       "vowels": {
+        "a": -68.854,
+        "i": -70.606,
+        "u": -21.784
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -35.095,
+       "vowels": {
+        "a": -54.046,
+        "i": -61.169,
+        "u": 9.93
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 6.471,
+       "vowels": {
+        "a": -16.012,
+        "i": -38.377,
+        "u": 73.801
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 78.583,
+       "vowels": {
+        "a": 53.765,
+        "i": -5.832,
+        "u": 187.815
+       }
+      }
+     ]
+    },
+    {
+     "hz": 92.14,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -386.358,
+       "vowels": {
+        "a": -391.467,
+        "i": -395.333,
+        "u": -372.275
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -43.215,
+       "vowels": {
+        "a": -53.923,
+        "i": -47.734,
+        "u": -27.988
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -53.047,
+       "vowels": {
+        "a": -66.135,
+        "i": -59.88,
+        "u": -33.126
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -53.039,
+       "vowels": {
+        "a": -67.941,
+        "i": -65.258,
+        "u": -25.918
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -34.401,
+       "vowels": {
+        "a": -49.051,
+        "i": -59.004,
+        "u": 4.852
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 8.595,
+       "vowels": {
+        "a": -3.446,
+        "i": -40.937,
+        "u": 70.167
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 80.623,
+       "vowels": {
+        "a": 72.619,
+        "i": -6.808,
+        "u": 176.057
+       }
+      }
+     ]
+    },
+    {
+     "hz": 103.03,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -323.253,
+       "vowels": {
+        "a": -330.067,
+        "i": -330.885,
+        "u": -308.807
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -49.067,
+       "vowels": {
+        "a": -58.345,
+        "i": -54.717,
+        "u": -34.139
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -54.271,
+       "vowels": {
+        "a": -62.625,
+        "i": -63.803,
+        "u": -36.384
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -49.477,
+       "vowels": {
+        "a": -55.891,
+        "i": -67.087,
+        "u": -25.453
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -26.756,
+       "vowels": {
+        "a": -30.573,
+        "i": -58.182,
+        "u": 8.486
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 16.521,
+       "vowels": {
+        "a": 13.873,
+        "i": -33.89,
+        "u": 69.581
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 79.792,
+       "vowels": {
+        "a": 72.881,
+        "i": 6.787,
+        "u": 159.709
+       }
+      }
+     ]
+    },
+    {
+     "hz": 115.2,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -267.113,
+       "vowels": {
+        "a": -280.183,
+        "i": -274.966,
+        "u": -246.191
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -51.765,
+       "vowels": {
+        "a": -59.679,
+        "i": -59.238,
+        "u": -36.377
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -54.828,
+       "vowels": {
+        "a": -61.595,
+        "i": -66.668,
+        "u": -36.221
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -49.01,
+       "vowels": {
+        "a": -56.659,
+        "i": -67.479,
+        "u": -22.893
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -29.375,
+       "vowels": {
+        "a": -40.376,
+        "i": -56.325,
+        "u": 8.577
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 5.295,
+       "vowels": {
+        "a": -11.449,
+        "i": -31.885,
+        "u": 59.218
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 57.768,
+       "vowels": {
+        "a": 35.023,
+        "i": 5.966,
+        "u": 132.316
+       }
+      }
+     ]
+    },
+    {
+     "hz": 128.81,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -165.398,
+       "vowels": {
+        "a": -188.332,
+        "i": -169.27,
+        "u": -138.593
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -58.063,
+       "vowels": {
+        "a": -77.827,
+        "i": -62.447,
+        "u": -33.916
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -57.523,
+       "vowels": {
+        "a": -80.082,
+        "i": -64.359,
+        "u": -28.127
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -52.62,
+       "vowels": {
+        "a": -80.267,
+        "i": -61.693,
+        "u": -15.901
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -37.126,
+       "vowels": {
+        "a": -69.268,
+        "i": -49.511,
+        "u": 7.4
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -9.461,
+       "vowels": {
+        "a": -43.944,
+        "i": -28.291,
+        "u": 43.852
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 33.675,
+       "vowels": {
+        "a": 0.143,
+        "i": 0.268,
+        "u": 100.613
+       }
+      }
+     ]
+    },
+    {
+     "hz": 144.03,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -116.925,
+       "vowels": {
+        "a": -141.925,
+        "i": -118.167,
+        "u": -90.683
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -54.839,
+       "vowels": {
+        "a": -73.894,
+        "i": -60.835,
+        "u": -29.787
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -57.866,
+       "vowels": {
+        "a": -82.129,
+        "i": -65.369,
+        "u": -26.099
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -58.632,
+       "vowels": {
+        "a": -86.634,
+        "i": -68.493,
+        "u": -20.77
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -49.809,
+       "vowels": {
+        "a": -78.949,
+        "i": -64.801,
+        "u": -5.678
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -29.159,
+       "vowels": {
+        "a": -55.554,
+        "i": -53.783,
+        "u": 21.86
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 6.93,
+       "vowels": {
+        "a": -14.581,
+        "i": -34.508,
+        "u": 69.88
+       }
+      }
+     ]
+    },
+    {
+     "hz": 161.05,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -75.997,
+       "vowels": {
+        "a": -124.609,
+        "i": -62.682,
+        "u": -40.699
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -37.413,
+       "vowels": {
+        "a": -94.46,
+        "i": -24.448,
+        "u": 6.67
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -36.41,
+       "vowels": {
+        "a": -101.623,
+        "i": -28.381,
+        "u": 20.773
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -40.345,
+       "vowels": {
+        "a": -108.4,
+        "i": -30.134,
+        "u": 17.499
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -37.188,
+       "vowels": {
+        "a": -105.665,
+        "i": -24.666,
+        "u": 18.768
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -25.543,
+       "vowels": {
+        "a": -91.181,
+        "i": -12.376,
+        "u": 26.928
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -1.887,
+       "vowels": {
+        "a": -60.661,
+        "i": 6.462,
+        "u": 48.537
+       }
+      }
+     ]
+    },
+    {
+     "hz": 180.08,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -80.714,
+       "vowels": {
+        "a": -78.572,
+        "i": -75.762,
+        "u": -87.808
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -50.729,
+       "vowels": {
+        "a": -50.172,
+        "i": -42.517,
+        "u": -59.499
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -33.329,
+       "vowels": {
+        "a": -51.372,
+        "i": -13.035,
+        "u": -35.58
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -25.025,
+       "vowels": {
+        "a": -45.534,
+        "i": -4.251,
+        "u": -25.291
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -18.546,
+       "vowels": {
+        "a": -30.047,
+        "i": -2.973,
+        "u": -22.618
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -7.99,
+       "vowels": {
+        "a": -4.95,
+        "i": -2.707,
+        "u": -16.314
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 9.504,
+       "vowels": {
+        "a": 29.696,
+        "i": -1.962,
+        "u": 0.778
+       }
+      }
+     ]
+    },
+    {
+     "hz": 201.35,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -70.425,
+       "vowels": {
+        "a": -51.36,
+        "i": -83.591,
+        "u": -76.325
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -62.951,
+       "vowels": {
+        "a": -27.49,
+        "i": -84.71,
+        "u": -76.652
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -60.464,
+       "vowels": {
+        "a": -25.747,
+        "i": -83.568,
+        "u": -72.077
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -61.55,
+       "vowels": {
+        "a": -24.214,
+        "i": -89.601,
+        "u": -70.836
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -58.724,
+       "vowels": {
+        "a": -18.118,
+        "i": -94.071,
+        "u": -63.982
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -48.298,
+       "vowels": {
+        "a": -6.391,
+        "i": -92.219,
+        "u": -46.283
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -27.452,
+       "vowels": {
+        "a": 13.342,
+        "i": -80.749,
+        "u": -14.948
+       }
+      }
+     ]
+    },
+    {
+     "hz": 225.14,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -13.322,
+       "vowels": {
+        "a": -13.288,
+        "i": -18.021,
+        "u": -8.656
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -1.335,
+       "vowels": {
+        "a": -4.661,
+        "i": -5.211,
+        "u": 5.866
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 12.547,
+       "vowels": {
+        "a": 5.969,
+        "i": 7.77,
+        "u": 23.901
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 27.694,
+       "vowels": {
+        "a": 17.775,
+        "i": 22.023,
+        "u": 43.284
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 47.694,
+       "vowels": {
+        "a": 34.515,
+        "i": 40.697,
+        "u": 67.871
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 72.854,
+       "vowels": {
+        "a": 57.051,
+        "i": 64.325,
+        "u": 97.186
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 102.416,
+       "vowels": {
+        "a": 84.576,
+        "i": 92.753,
+        "u": 129.919
+       }
+      }
+     ]
+    },
+    {
+     "hz": 251.74,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 34.272,
+       "vowels": {
+        "a": 27.278,
+        "i": 31.492,
+        "u": 44.047
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 84.578,
+       "vowels": {
+        "a": null,
+        "i": 79.392,
+        "u": 89.765
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 148.108,
+       "vowels": {
+        "a": null,
+        "i": 143.472,
+        "u": 152.745
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 181.621,
+       "vowels": {
+        "a": null,
+        "i": 175.082,
+        "u": 188.161
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 204.752,
+       "vowels": {
+        "a": null,
+        "i": 194.502,
+        "u": 215.001
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 227.389,
+       "vowels": {
+        "a": null,
+        "i": 210.049,
+        "u": 244.729
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 252.789,
+       "vowels": {
+        "a": null,
+        "i": 223.457,
+        "u": 282.121
+       }
+      }
+     ]
+    },
+    {
+     "hz": 281.49,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -4.728,
+       "vowels": {
+        "a": -12.593,
+        "i": -13.723,
+        "u": 12.132
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 5.505,
+       "vowels": {
+        "a": 4.131,
+        "i": -9.635,
+        "u": 22.018
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 28.292,
+       "vowels": {
+        "a": 33.289,
+        "i": 9.832,
+        "u": 41.755
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 53.584,
+       "vowels": {
+        "a": 43.272,
+        "i": 34.161,
+        "u": 83.32
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 75.611,
+       "vowels": {
+        "a": 57.457,
+        "i": 45.745,
+        "u": 123.63
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 102.874,
+       "vowels": {
+        "a": 78.546,
+        "i": 62.35,
+        "u": 167.726
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 139.383,
+       "vowels": {
+        "a": 107.383,
+        "i": 92.842,
+        "u": 217.924
+       }
+      }
+     ]
+    },
+    {
+     "hz": 314.74,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 67.987,
+       "vowels": {
+        "a": 47.762,
+        "i": 31.417,
+        "u": 124.783
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 84.057,
+       "vowels": {
+        "a": 62.41,
+        "i": 34.538,
+        "u": 155.224
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 101.71,
+       "vowels": {
+        "a": 85.438,
+        "i": 42.069,
+        "u": 177.623
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 121.587,
+       "vowels": {
+        "a": 110.529,
+        "i": 62.143,
+        "u": 192.089
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 142.731,
+       "vowels": {
+        "a": 130.364,
+        "i": 89.722,
+        "u": 208.106
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 176.923,
+       "vowels": {
+        "a": null,
+        "i": 119.776,
+        "u": 234.07
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 157.081,
+       "vowels": {
+        "a": null,
+        "i": 157.081,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 351.93,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 95.8,
+       "vowels": {
+        "a": 4.2,
+        "i": 187.4,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 7.928,
+       "vowels": {
+        "a": 7.928,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 138.073,
+       "vowels": {
+        "a": 10.623,
+        "i": 265.524,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 19.913,
+       "vowels": {
+        "a": 19.913,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 393.51,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -44.709,
+       "vowels": {
+        "a": -44.709,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -63.317,
+       "vowels": {
+        "a": -63.317,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -78.473,
+       "vowels": {
+        "a": -78.473,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -83.832,
+       "vowels": {
+        "a": -83.832,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -92.006,
+       "vowels": {
+        "a": -92.006,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -39.346,
+       "vowels": {
+        "a": -104.807,
+        "i": null,
+        "u": 26.114
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -118.48,
+       "vowels": {
+        "a": -118.48,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 440,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -96.173,
+       "vowels": {
+        "a": -96.173,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": -129.192,
+       "vowels": {
+        "a": -129.192,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -116.966,
+       "vowels": {
+        "a": -154.542,
+        "i": null,
+        "u": -79.391
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -170.256,
+       "vowels": {
+        "a": -170.256,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -191.577,
+       "vowels": {
+        "a": -191.577,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -209.633,
+       "vowels": {
+        "a": -209.633,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": -222.897,
+       "vowels": {
+        "a": -222.897,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "W02": {
+   "size": null,
+   "rows": [
+    {
+     "hz": 174.61,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -11.168,
+       "vowels": {
+        "a": -40.925,
+        "i": -13.903,
+        "u": 21.325
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 30.38,
+       "vowels": {
+        "a": -0.549,
+        "i": 30.468,
+        "u": 61.222
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 51.633,
+       "vowels": {
+        "a": 5.321,
+        "i": 66.171,
+        "u": 83.408
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 67.09,
+       "vowels": {
+        "a": 17.653,
+        "i": 77.151,
+        "u": 106.466
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 94.576,
+       "vowels": {
+        "a": 39.72,
+        "i": 97.614,
+        "u": 146.394
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 142.543,
+       "vowels": {
+        "a": 77.557,
+        "i": 135.748,
+        "u": 214.325
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 229.512,
+       "vowels": {
+        "a": 147.629,
+        "i": 205.199,
+        "u": 335.708
+       }
+      }
+     ]
+    },
+    {
+     "hz": 196,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -7.188,
+       "vowels": {
+        "a": -43.34,
+        "i": -39.885,
+        "u": 61.66
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 14.446,
+       "vowels": {
+        "a": -33.209,
+        "i": -23.501,
+        "u": 100.047
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 31.115,
+       "vowels": {
+        "a": -38.698,
+        "i": -3.875,
+        "u": 135.917
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 44.702,
+       "vowels": {
+        "a": -35.401,
+        "i": 16.89,
+        "u": 152.617
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 68.998,
+       "vowels": {
+        "a": -14.156,
+        "i": 42.957,
+        "u": 178.193
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 115.341,
+       "vowels": {
+        "a": 31.78,
+        "i": 87.919,
+        "u": 226.324
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 192.66,
+       "vowels": {
+        "a": 104.942,
+        "i": 159.474,
+        "u": 313.563
+       }
+      }
+     ]
+    },
+    {
+     "hz": 220,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": -6.937,
+       "vowels": {
+        "a": -9.169,
+        "i": -28.019,
+        "u": 16.376
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 4.829,
+       "vowels": {
+        "a": 11.398,
+        "i": -30.625,
+        "u": 33.715
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 12.781,
+       "vowels": {
+        "a": 13.443,
+        "i": -25.666,
+        "u": 50.566
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 30.638,
+       "vowels": {
+        "a": 25.048,
+        "i": -13.078,
+        "u": 79.944
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 59.547,
+       "vowels": {
+        "a": 53.869,
+        "i": 9.454,
+        "u": 115.319
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 106.459,
+       "vowels": {
+        "a": 100.282,
+        "i": 48.813,
+        "u": 170.283
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 177.174,
+       "vowels": {
+        "a": 159.676,
+        "i": 106.073,
+        "u": 265.772
+       }
+      }
+     ]
+    },
+    {
+     "hz": 246.94,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 8.133,
+       "vowels": {
+        "a": 5.861,
+        "i": 8.554,
+        "u": 9.983
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 11.969,
+       "vowels": {
+        "a": 17.581,
+        "i": 10.348,
+        "u": 7.979
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 25.667,
+       "vowels": {
+        "a": 39.45,
+        "i": 23.945,
+        "u": 13.606
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 46.315,
+       "vowels": {
+        "a": 64.436,
+        "i": 43.623,
+        "u": 30.887
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 75.437,
+       "vowels": {
+        "a": 93.316,
+        "i": 73.063,
+        "u": 59.932
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 114.712,
+       "vowels": {
+        "a": 126.006,
+        "i": 112.45,
+        "u": 105.679
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 167.894,
+       "vowels": {
+        "a": 161.957,
+        "i": 165.236,
+        "u": 176.49
+       }
+      }
+     ]
+    },
+    {
+     "hz": 277.18,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 74.318,
+       "vowels": {
+        "a": 82.132,
+        "i": 80.101,
+        "u": 60.722
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 91.958,
+       "vowels": {
+        "a": 108.838,
+        "i": 96.914,
+        "u": 70.121
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 118.011,
+       "vowels": {
+        "a": 141.049,
+        "i": 122.488,
+        "u": 90.497
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 145.98,
+       "vowels": {
+        "a": 169.272,
+        "i": 152.697,
+        "u": 115.971
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 178.261,
+       "vowels": {
+        "a": 195.788,
+        "i": 190.273,
+        "u": 148.723
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 216.921,
+       "vowels": {
+        "a": 222.266,
+        "i": 239.19,
+        "u": 189.306
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 271.18,
+       "vowels": {
+        "a": 250.553,
+        "i": 324.325,
+        "u": 238.663
+       }
+      }
+     ]
+    },
+    {
+     "hz": 311.13,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 149.754,
+       "vowels": {
+        "a": 110.943,
+        "i": 197.727,
+        "u": 140.592
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 190.851,
+       "vowels": {
+        "a": 153.946,
+        "i": 238.609,
+        "u": 179.999
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 243.098,
+       "vowels": {
+        "a": 218.668,
+        "i": 276.651,
+        "u": 233.976
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 298.097,
+       "vowels": {
+        "a": 253.486,
+        "i": 328.784,
+        "u": 312.021
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 360.284,
+       "vowels": {
+        "a": 283.42,
+        "i": 392.201,
+        "u": 405.232
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 306.039,
+       "vowels": {
+        "a": 306.039,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 332.495,
+       "vowels": {
+        "a": 332.495,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 349.23,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 188.288,
+       "vowels": {
+        "a": 148.442,
+        "i": null,
+        "u": 228.134
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 219.029,
+       "vowels": {
+        "a": 181.267,
+        "i": null,
+        "u": 256.79
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 246.903,
+       "vowels": {
+        "a": 204.818,
+        "i": null,
+        "u": 288.987
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 287.196,
+       "vowels": {
+        "a": 238.05,
+        "i": null,
+        "u": 336.342
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 330.254,
+       "vowels": {
+        "a": 262.854,
+        "i": null,
+        "u": 397.654
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 281.867,
+       "vowels": {
+        "a": 281.867,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 302.972,
+       "vowels": {
+        "a": 302.972,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 392,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 63.078,
+       "vowels": {
+        "a": 63.078,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 61.657,
+       "vowels": {
+        "a": 61.657,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 60.396,
+       "vowels": {
+        "a": 60.396,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 66.664,
+       "vowels": {
+        "a": 66.664,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 87.561,
+       "vowels": {
+        "a": 87.561,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 109.564,
+       "vowels": {
+        "a": 109.564,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 135.426,
+       "vowels": {
+        "a": 135.426,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 440,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 37.206,
+       "vowels": {
+        "a": 37.206,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 13.493,
+       "vowels": {
+        "a": 13.493,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": -4.721,
+       "vowels": {
+        "a": -4.721,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": -13.169,
+       "vowels": {
+        "a": -13.169,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": -16.4,
+       "vowels": {
+        "a": -16.4,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": -7.42,
+       "vowels": {
+        "a": -7.42,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 13.662,
+       "vowels": {
+        "a": 13.662,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 493.88,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 48.844,
+       "vowels": {
+        "a": 48.844,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 30.66,
+       "vowels": {
+        "a": 30.66,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 20.3,
+       "vowels": {
+        "a": 20.3,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 19.428,
+       "vowels": {
+        "a": 19.428,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 19.398,
+       "vowels": {
+        "a": 19.398,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 23.254,
+       "vowels": {
+        "a": 23.254,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 31.981,
+       "vowels": {
+        "a": 31.981,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 554.37,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 36.081,
+       "vowels": {
+        "a": 36.081,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 824.795,
+       "vowels": {
+        "a": null,
+        "i": 824.795,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 434.572,
+       "vowels": {
+        "a": null,
+        "i": null,
+        "u": 434.572
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 389.493,
+       "vowels": {
+        "a": null,
+        "i": null,
+        "u": 389.493
+       }
+      }
+     ]
+    },
+    {
+     "hz": 622.25,
+     "points": [
+      {
+       "dpa": 4000,
+       "cents": 226.575,
+       "vowels": {
+        "a": 226.575,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 5657,
+       "cents": 180.97,
+       "vowels": {
+        "a": 180.97,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 8000,
+       "cents": 161.823,
+       "vowels": {
+        "a": 161.823,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 11314,
+       "cents": 153.292,
+       "vowels": {
+        "a": 153.292,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 16000,
+       "cents": 148.523,
+       "vowels": {
+        "a": 148.523,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 22627,
+       "cents": 145.81,
+       "vowels": {
+        "a": 145.81,
+        "i": null,
+        "u": null
+       }
+      },
+      {
+       "dpa": 32000,
+       "cents": 144.653,
+       "vowels": {
+        "a": 144.653,
+        "i": null,
+        "u": null
+       }
+      }
+     ]
+    },
+    {
+     "hz": 698.46,
+     "points": [
+      {
+       "dpa": 8000,
+       "cents": 862.881,
+       "vowels": {
+        "a": null,
+        "i": 862.881,
+        "u": null
+       }
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,3827 @@
+{
+ "about": "Each note's thyroarytenoid and lateral cricoarytenoid activities, found for a body on the engine by native/vocaltract/fold-muscles.mjs (research/VOCALWIND_DEEPER_MODELS.md 1.6, *Each note's muscles*): by pitch (Hz) and register (0 chest, 1 falsetto and head voice), with what each note measured at its two pressures (dPa) as it was found -- the ear's pitch over the pitch asked (cents), its cycles' alternation (dB under its fundamental), its contact quotient, the lag between its margins (degrees), its level (dB re full scale) and the cents its tension law was told; `regular` where it was heard at its pitch with no alternation at both. `muscles`: vtl-stream's muscles= for the body, every note found; `airways`: the measured airways it was found on (vtl-stream airways=), with `settings`. Fitted, not measured: no singer's muscles are measured note by note.",
+ "bodies": {
+  "JD2": {
+   "sex": "men",
+   "airways": "men",
+   "size": null,
+   "rows": [
+    {
+     "hz": 120,
+     "register": 0,
+     "ta": 0.2377,
+     "lc": 0.4409,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5000,
+      12000
+     ],
+     "heard_cents": [
+      1.5,
+      -0.9
+     ],
+     "alternation_db": [
+      -87.9,
+      -78.1
+     ],
+     "contact": [
+      0.3609,
+      0.3435
+     ],
+     "lag_deg": [
+      20,
+      13
+     ],
+     "level_db": [
+      -35.53,
+      -17.88
+     ],
+     "told_cents": [
+      -55,
+      41
+     ]
+    },
+    {
+     "hz": 147,
+     "register": 0,
+     "ta": 0.4343,
+     "lc": 0.5054,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5751,
+      13802
+     ],
+     "heard_cents": [
+      -0.5,
+      -0.6
+     ],
+     "alternation_db": [
+      -68.1,
+      -68.1
+     ],
+     "contact": [
+      0.445,
+      0.4257
+     ],
+     "lag_deg": [
+      13.9,
+      13.2
+     ],
+     "level_db": [
+      -26.01,
+      -13.61
+     ],
+     "told_cents": [
+      -119,
+      -44
+     ]
+    },
+    {
+     "hz": 175,
+     "register": 0,
+     "ta": 0.4348,
+     "lc": 0.5052,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6690,
+      16056
+     ],
+     "heard_cents": [
+      -1.5,
+      -0.6
+     ],
+     "alternation_db": [
+      -67.6,
+      -69.2
+     ],
+     "contact": [
+      0.4719,
+      0.4499
+     ],
+     "lag_deg": [
+      9.1,
+      4.9
+     ],
+     "level_db": [
+      -27.88,
+      -12.31
+     ],
+     "told_cents": [
+      -137,
+      -18
+     ]
+    },
+    {
+     "hz": 196,
+     "register": 0,
+     "ta": 0.4739,
+     "lc": 0.4999,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      7502,
+      18004
+     ],
+     "heard_cents": [
+      -1.1,
+      -0.8
+     ],
+     "alternation_db": [
+      -71,
+      -73.4
+     ],
+     "contact": [
+      0.4992,
+      0.4431
+     ],
+     "lag_deg": [
+      4.3,
+      3.5
+     ],
+     "level_db": [
+      -25.06,
+      -11.47
+     ],
+     "told_cents": [
+      -97,
+      -8
+     ]
+    },
+    {
+     "hz": 220,
+     "register": 0,
+     "ta": 0.3639,
+     "lc": 0.5002,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      8542,
+      20500
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.7
+     ],
+     "alternation_db": [
+      -72.9,
+      -73
+     ],
+     "contact": [
+      0.4241,
+      0.4213
+     ],
+     "lag_deg": [
+      3.3,
+      3.4
+     ],
+     "level_db": [
+      -20.37,
+      -9.34
+     ],
+     "told_cents": [
+      -56,
+      -6
+     ]
+    },
+    {
+     "hz": 262,
+     "register": 0,
+     "ta": 0.376,
+     "lc": 0.502,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10650,
+      25561
+     ],
+     "heard_cents": [
+      -0.3,
+      -0.5
+     ],
+     "alternation_db": [
+      -71.6,
+      -66.5
+     ],
+     "contact": [
+      0.4474,
+      0.4347
+     ],
+     "lag_deg": [
+      3.5,
+      3.5
+     ],
+     "level_db": [
+      -22.15,
+      -10.25
+     ],
+     "told_cents": [
+      -87,
+      -36
+     ]
+    },
+    {
+     "hz": 294,
+     "register": 0,
+     "ta": 0.3575,
+     "lc": 0.5051,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      12504,
+      30009
+     ],
+     "heard_cents": [
+      -1.7,
+      -0.8
+     ],
+     "alternation_db": [
+      -71,
+      -71.7
+     ],
+     "contact": [
+      0.4621,
+      0.454
+     ],
+     "lag_deg": [
+      4.6,
+      3.5
+     ],
+     "level_db": [
+      -25.08,
+      -7.57
+     ],
+     "told_cents": [
+      -170,
+      -46
+     ]
+    },
+    {
+     "hz": 330,
+     "register": 0,
+     "ta": 0.423,
+     "lc": 0.4981,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      14844,
+      32000
+     ],
+     "heard_cents": [
+      -1.2,
+      -0.5
+     ],
+     "alternation_db": [
+      -71.8,
+      -71.8
+     ],
+     "contact": [
+      0.4405,
+      0.4502
+     ],
+     "lag_deg": [
+      3.1,
+      2.7
+     ],
+     "level_db": [
+      -17.68,
+      -6.8
+     ],
+     "told_cents": [
+      -136,
+      -42
+     ]
+    },
+    {
+     "hz": 392,
+     "register": 0,
+     "ta": 0.3886,
+     "lc": 0.4888,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.9,
+      -1
+     ],
+     "alternation_db": [
+      -76,
+      -71.6
+     ],
+     "contact": [
+      0.4361,
+      0.4309
+     ],
+     "lag_deg": [
+      3.2,
+      3.1
+     ],
+     "level_db": [
+      -16.91,
+      -9.27
+     ],
+     "told_cents": [
+      -32,
+      -18
+     ]
+    },
+    {
+     "hz": 196,
+     "register": 1,
+     "ta": 0.1037,
+     "lc": 0.4743,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      7502,
+      18004
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.9
+     ],
+     "alternation_db": [
+      -70.5,
+      -65.8
+     ],
+     "contact": [
+      0.3798,
+      0.3609
+     ],
+     "lag_deg": [
+      2,
+      2.2
+     ],
+     "level_db": [
+      -19.87,
+      -9.79
+     ],
+     "told_cents": [
+      2,
+      33
+     ]
+    },
+    {
+     "hz": 262,
+     "register": 1,
+     "ta": 0.0971,
+     "lc": 0.4721,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10650,
+      25561
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.7
+     ],
+     "alternation_db": [
+      -70.7,
+      -65.2
+     ],
+     "contact": [
+      0.4107,
+      0.3967
+     ],
+     "lag_deg": [
+      2,
+      2
+     ],
+     "level_db": [
+      -17.1,
+      -8.24
+     ],
+     "told_cents": [
+      -1,
+      20
+     ]
+    },
+    {
+     "hz": 330,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      14844,
+      32000
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.8
+     ],
+     "alternation_db": [
+      -73.1,
+      -69.2
+     ],
+     "contact": [
+      0.4166,
+      0.4058
+     ],
+     "lag_deg": [
+      2.3,
+      2.3
+     ],
+     "level_db": [
+      -13.09,
+      -5.54
+     ],
+     "told_cents": [
+      -5,
+      11
+     ]
+    },
+    {
+     "hz": 392,
+     "register": 1,
+     "ta": 0.0262,
+     "lc": 0.4817,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.9
+     ],
+     "alternation_db": [
+      -71.4,
+      -71.4
+     ],
+     "contact": [
+      0.4281,
+      0.4199
+     ],
+     "lag_deg": [
+      3.6,
+      3.6
+     ],
+     "level_db": [
+      -15.04,
+      -8.12
+     ],
+     "told_cents": [
+      -12,
+      0
+     ]
+    },
+    {
+     "hz": 440,
+     "register": 1,
+     "ta": 0.0207,
+     "lc": 0.4832,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.4,
+      -0.4
+     ],
+     "alternation_db": [
+      -69.6,
+      -74
+     ],
+     "contact": [
+      0.4304,
+      0.4231
+     ],
+     "lag_deg": [
+      4.2,
+      4.4
+     ],
+     "level_db": [
+      -14.27,
+      -7.45
+     ],
+     "told_cents": [
+      -20,
+      -9
+     ]
+    },
+    {
+     "hz": 523,
+     "register": 1,
+     "ta": 0.0507,
+     "lc": 0.488,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.1,
+      -0.2
+     ],
+     "alternation_db": [
+      -75.1,
+      -72.2
+     ],
+     "contact": [
+      0.4454,
+      0.4401
+     ],
+     "lag_deg": [
+      4.4,
+      4.5
+     ],
+     "level_db": [
+      -11.66,
+      -4.91
+     ],
+     "told_cents": [
+      12,
+      18
+     ]
+    }
+   ],
+   "muscles": "120:0:0.2377:0.4409,147:0:0.4343:0.5054,175:0:0.4348:0.5052,196:0:0.4739:0.4999:1:0.1037:0.4743,220:0:0.3639:0.5002,262:0:0.376:0.502:1:0.0971:0.4721,294:0:0.3575:0.5051,330:0:0.423:0.4981:1:0.1:0.475,392:0:0.3886:0.4888:1:0.0262:0.4817,440:1:0.0207:0.4832,523:1:0.0507:0.488"
+  },
+  "M01": {
+   "sex": "men",
+   "airways": "men",
+   "size": null,
+   "rows": [
+    {
+     "hz": 120,
+     "register": 0,
+     "ta": 0.0698,
+     "lc": 0.4438,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5000,
+      12000
+     ],
+     "heard_cents": [
+      -0.9,
+      -1.1
+     ],
+     "alternation_db": [
+      -70.9,
+      -64.7
+     ],
+     "contact": [
+      0.3829,
+      0.3861
+     ],
+     "lag_deg": [
+      6.9,
+      7
+     ],
+     "level_db": [
+      -29.07,
+      -11.45
+     ],
+     "told_cents": [
+      -87,
+      -14
+     ]
+    },
+    {
+     "hz": 147,
+     "register": 0,
+     "ta": 0.45,
+     "lc": 0.4752,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5751,
+      13802
+     ],
+     "heard_cents": [
+      0.3,
+      -0.9
+     ],
+     "alternation_db": [
+      -44.2,
+      -63.4
+     ],
+     "contact": [
+      0.377,
+      0.4172
+     ],
+     "lag_deg": [
+      16.1,
+      16.4
+     ],
+     "level_db": [
+      -23.79,
+      -10.6
+     ],
+     "told_cents": [
+      -142,
+      -115
+     ]
+    },
+    {
+     "hz": 175,
+     "register": 0,
+     "ta": 0.7863,
+     "lc": 0.4594,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6690,
+      16056
+     ],
+     "heard_cents": [
+      -1.1,
+      -1.2
+     ],
+     "alternation_db": [
+      -67.1,
+      -65.1
+     ],
+     "contact": [
+      0.3679,
+      0.4283
+     ],
+     "lag_deg": [
+      19.8,
+      11.5
+     ],
+     "level_db": [
+      -26.05,
+      -10.65
+     ],
+     "told_cents": [
+      -182,
+      -103
+     ]
+    },
+    {
+     "hz": 196,
+     "register": 0,
+     "ta": 0.9575,
+     "lc": 0.46,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      7502,
+      18004
+     ],
+     "heard_cents": [
+      -3.9,
+      -1.3
+     ],
+     "alternation_db": [
+      -66.2,
+      -72.5
+     ],
+     "contact": [
+      0.3149,
+      0.456
+     ],
+     "lag_deg": [
+      25.3,
+      8
+     ],
+     "level_db": [
+      -30.8,
+      -11.79
+     ],
+     "told_cents": [
+      -269,
+      -110
+     ]
+    },
+    {
+     "hz": 220,
+     "register": 0,
+     "ta": 0.6936,
+     "lc": 0.4769,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      8542,
+      20500
+     ],
+     "heard_cents": [
+      -1.1,
+      -1.3
+     ],
+     "alternation_db": [
+      -74,
+      -64.3
+     ],
+     "contact": [
+      0.3856,
+      0.4351
+     ],
+     "lag_deg": [
+      4.4,
+      4
+     ],
+     "level_db": [
+      -26.32,
+      -8.72
+     ],
+     "told_cents": [
+      -158,
+      -102
+     ]
+    },
+    {
+     "hz": 262,
+     "register": 0,
+     "ta": 0.4858,
+     "lc": 0.476,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10650,
+      25561
+     ],
+     "heard_cents": [
+      -1,
+      -1.1
+     ],
+     "alternation_db": [
+      -69.4,
+      -68.1
+     ],
+     "contact": [
+      0.4322,
+      0.4057
+     ],
+     "lag_deg": [
+      2.9,
+      3.5
+     ],
+     "level_db": [
+      -22.89,
+      -10.02
+     ],
+     "told_cents": [
+      -100,
+      -121
+     ]
+    },
+    {
+     "hz": 294,
+     "register": 0,
+     "ta": 0.4051,
+     "lc": 0.4555,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      12504,
+      30009
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.7
+     ],
+     "alternation_db": [
+      -69.8,
+      -77.9
+     ],
+     "contact": [
+      0.4417,
+      0.4149
+     ],
+     "lag_deg": [
+      2.6,
+      2.7
+     ],
+     "level_db": [
+      -19.03,
+      -6.35
+     ],
+     "told_cents": [
+      -26,
+      -53
+     ]
+    },
+    {
+     "hz": 330,
+     "register": 0,
+     "ta": 0.3221,
+     "lc": 0.447,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      14844,
+      32000
+     ],
+     "heard_cents": [
+      -0.8,
+      -1
+     ],
+     "alternation_db": [
+      -75.6,
+      -71.6
+     ],
+     "contact": [
+      0.4719,
+      0.4174
+     ],
+     "lag_deg": [
+      2.9,
+      2.6
+     ],
+     "level_db": [
+      -17.08,
+      -4.25
+     ],
+     "told_cents": [
+      23,
+      -36
+     ]
+    },
+    {
+     "hz": 392,
+     "register": 0,
+     "ta": 0.2776,
+     "lc": 0.457,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -1.1,
+      -0.8
+     ],
+     "alternation_db": [
+      -68.3,
+      -72.3
+     ],
+     "contact": [
+      0.4652,
+      0.4372
+     ],
+     "lag_deg": [
+      3.5,
+      3.5
+     ],
+     "level_db": [
+      -20.14,
+      -6.44
+     ],
+     "told_cents": [
+      15,
+      -61
+     ]
+    },
+    {
+     "hz": 196,
+     "register": 1,
+     "ta": 0,
+     "lc": 0.4593,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      7502,
+      18004
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.8
+     ],
+     "alternation_db": [
+      -67.5,
+      -64.9
+     ],
+     "contact": [
+      0.3879,
+      0.4003
+     ],
+     "lag_deg": [
+      1.9,
+      2.5
+     ],
+     "level_db": [
+      -19.17,
+      -5.65
+     ],
+     "told_cents": [
+      -81,
+      -35
+     ]
+    },
+    {
+     "hz": 262,
+     "register": 1,
+     "ta": 0.0027,
+     "lc": 0.5037,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10650,
+      25561
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.8
+     ],
+     "alternation_db": [
+      -62.7,
+      -60.3
+     ],
+     "contact": [
+      0.2357,
+      0.4089
+     ],
+     "lag_deg": [
+      -2.4,
+      3.6
+     ],
+     "level_db": [
+      -26.02,
+      -7.59
+     ],
+     "told_cents": [
+      -540,
+      -157
+     ]
+    },
+    {
+     "hz": 330,
+     "register": 1,
+     "ta": 0.0337,
+     "lc": 0.5037,
+     "regular": true,
+     "within": true,
+     "pressures": [
+      14844,
+      32000
+     ],
+     "heard_cents": [
+      -1,
+      -0.3
+     ],
+     "alternation_db": [
+      -66.5,
+      -65.9
+     ],
+     "contact": [
+      0.189,
+      0.3145
+     ],
+     "lag_deg": [
+      -5.5,
+      -2.4
+     ],
+     "level_db": [
+      -21.17,
+      -8.39
+     ],
+     "told_cents": [
+      -616,
+      -409
+     ]
+    },
+    {
+     "hz": 392,
+     "register": 1,
+     "ta": 0.0043,
+     "lc": 0.506,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.5,
+      -0.5
+     ],
+     "alternation_db": [
+      -66.2,
+      -71.9
+     ],
+     "contact": [
+      0.2259,
+      0.3746
+     ],
+     "lag_deg": [
+      -5.2,
+      0.5
+     ],
+     "level_db": [
+      -20.92,
+      -8.7
+     ],
+     "told_cents": [
+      -674,
+      -396
+     ]
+    },
+    {
+     "hz": 440,
+     "register": 1,
+     "ta": 0.1403,
+     "lc": 0.5004,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.2,
+      -0.3
+     ],
+     "alternation_db": [
+      -71.5,
+      -73.5
+     ],
+     "contact": [
+      0.3681,
+      0.4449
+     ],
+     "lag_deg": [
+      3.4,
+      4.1
+     ],
+     "level_db": [
+      -20,
+      -6.67
+     ],
+     "told_cents": [
+      -288,
+      -115
+     ]
+    },
+    {
+     "hz": 523,
+     "register": 1,
+     "ta": 0.2516,
+     "lc": 0.4948,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -1,
+      -1.2
+     ],
+     "alternation_db": [
+      -77.1,
+      -77.2
+     ],
+     "contact": [
+      0.4466,
+      0.45
+     ],
+     "lag_deg": [
+      4.5,
+      4.4
+     ],
+     "level_db": [
+      -12.65,
+      -4.56
+     ],
+     "told_cents": [
+      -56,
+      -42
+     ]
+    }
+   ],
+   "muscles": "120:0:0.0698:0.4438,147:0:0.45:0.4752,175:0:0.7863:0.4594,196:0:0.9575:0.46:1:0:0.4593,220:0:0.6936:0.4769,262:0:0.4858:0.476:1:0.0027:0.5037,294:0:0.4051:0.4555,330:0:0.3221:0.447:1:0.0337:0.5037,392:0:0.2776:0.457:1:0.0043:0.506,440:1:0.1403:0.5004,523:1:0.2516:0.4948"
+  },
+  "W02": {
+   "sex": "women",
+   "airways": "women",
+   "size": null,
+   "rows": [
+    {
+     "hz": 196,
+     "register": 0,
+     "ta": 0.4772,
+     "lc": 0.4658,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5096,
+      12231
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.9
+     ],
+     "alternation_db": [
+      -73.2,
+      -74.6
+     ],
+     "contact": [
+      0.439,
+      0.4067
+     ],
+     "lag_deg": [
+      2.9,
+      3.2
+     ],
+     "level_db": [
+      -32.39,
+      -15.44
+     ],
+     "told_cents": [
+      -11,
+      -6
+     ]
+    },
+    {
+     "hz": 220,
+     "register": 0,
+     "ta": 0.4182,
+     "lc": 0.4553,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5511,
+      13227
+     ],
+     "heard_cents": [
+      -0.8,
+      -1
+     ],
+     "alternation_db": [
+      -71.6,
+      -68.6
+     ],
+     "contact": [
+      0.4551,
+      0.3916
+     ],
+     "lag_deg": [
+      2.6,
+      2.4
+     ],
+     "level_db": [
+      -40.64,
+      -16.53
+     ],
+     "told_cents": [
+      67,
+      6
+     ]
+    },
+    {
+     "hz": 262,
+     "register": 0,
+     "ta": 0.3296,
+     "lc": 0.4642,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6352,
+      15245
+     ],
+     "heard_cents": [
+      -0.9,
+      -1
+     ],
+     "alternation_db": [
+      -72.6,
+      -69
+     ],
+     "contact": [
+      0.4481,
+      0.4002
+     ],
+     "lag_deg": [
+      2.6,
+      2.5
+     ],
+     "level_db": [
+      -33.91,
+      -13.61
+     ],
+     "told_cents": [
+      31,
+      -23
+     ]
+    },
+    {
+     "hz": 294,
+     "register": 0,
+     "ta": 0.3283,
+     "lc": 0.4661,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      7092,
+      17020
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.8
+     ],
+     "alternation_db": [
+      -73.6,
+      -72.6
+     ],
+     "contact": [
+      0.451,
+      0.4127
+     ],
+     "lag_deg": [
+      2.7,
+      2.6
+     ],
+     "level_db": [
+      -32.79,
+      -13.66
+     ],
+     "told_cents": [
+      39,
+      -19
+     ]
+    },
+    {
+     "hz": 330,
+     "register": 0,
+     "ta": 0.3381,
+     "lc": 0.4661,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      8025,
+      19260
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.8
+     ],
+     "alternation_db": [
+      -71.1,
+      -69.3
+     ],
+     "contact": [
+      0.4573,
+      0.4135
+     ],
+     "lag_deg": [
+      2.9,
+      2.6
+     ],
+     "level_db": [
+      -36.03,
+      -10.79
+     ],
+     "told_cents": [
+      69,
+      -10
+     ]
+    },
+    {
+     "hz": 392,
+     "register": 0,
+     "ta": 0.3481,
+     "lc": 0.4748,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      9885,
+      23724
+     ],
+     "heard_cents": [
+      -1,
+      -1.2
+     ],
+     "alternation_db": [
+      -77.2,
+      -74.9
+     ],
+     "contact": [
+      0.4501,
+      0.437
+     ],
+     "lag_deg": [
+      3.2,
+      3.1
+     ],
+     "level_db": [
+      -24.15,
+      -10.36
+     ],
+     "told_cents": [
+      12,
+      -28
+     ]
+    },
+    {
+     "hz": 330,
+     "register": 1,
+     "ta": 0.0803,
+     "lc": 0.4984,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      8025,
+      19260
+     ],
+     "heard_cents": [
+      -1,
+      -0.7
+     ],
+     "alternation_db": [
+      -67.8,
+      -75.6
+     ],
+     "contact": [
+      0.225,
+      0.3967
+     ],
+     "lag_deg": [
+      -1.6,
+      2.4
+     ],
+     "level_db": [
+      -27.57,
+      -10.35
+     ],
+     "told_cents": [
+      -347,
+      -117
+     ]
+    },
+    {
+     "hz": 392,
+     "register": 1,
+     "ta": 0.0838,
+     "lc": 0.501,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      9885,
+      23724
+     ],
+     "heard_cents": [
+      -1.1,
+      -0.5
+     ],
+     "alternation_db": [
+      -70.6,
+      -72.1
+     ],
+     "contact": [
+      0.1607,
+      0.3721
+     ],
+     "lag_deg": [
+      -2.7,
+      1.3
+     ],
+     "level_db": [
+      -28.36,
+      -12.66
+     ],
+     "told_cents": [
+      -444,
+      -246
+     ]
+    },
+    {
+     "hz": 523,
+     "register": 1,
+     "ta": 0.0234,
+     "lc": 0.5001,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      14865,
+      32000
+     ],
+     "heard_cents": [
+      -0.7,
+      -1.1
+     ],
+     "alternation_db": [
+      -73.2,
+      -77
+     ],
+     "contact": [
+      0.4323,
+      0.4478
+     ],
+     "lag_deg": [
+      4.8,
+      4.8
+     ],
+     "level_db": [
+      -14.37,
+      -5.56
+     ],
+     "told_cents": [
+      -85,
+      -50
+     ]
+    },
+    {
+     "hz": 659,
+     "register": 1,
+     "ta": 0,
+     "lc": 0.5,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -1.2,
+      -1
+     ],
+     "alternation_db": [
+      -75.3,
+      -74
+     ],
+     "contact": [
+      0.4176,
+      0.4341
+     ],
+     "lag_deg": [
+      5.4,
+      6.1
+     ],
+     "level_db": [
+      -14.13,
+      -7.14
+     ],
+     "told_cents": [
+      79,
+      114
+     ]
+    },
+    {
+     "hz": 784,
+     "register": 1,
+     "ta": 0,
+     "lc": 0.4859,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -276.3,
+      -257.5
+     ],
+     "alternation_db": [
+      -36.2,
+      -63.7
+     ],
+     "contact": [
+      0.2201,
+      0.3006
+     ],
+     "lag_deg": [
+      6.8,
+      8
+     ],
+     "level_db": [
+      -31.56,
+      -9.82
+     ],
+     "told_cents": [
+      135,
+      1200
+     ]
+    }
+   ],
+   "muscles": "196:0:0.4772:0.4658,220:0:0.4182:0.4553,262:0:0.3296:0.4642,294:0:0.3283:0.4661,330:0:0.3381:0.4661:1:0.0803:0.4984,392:0:0.3481:0.4748:1:0.0838:0.501,523:1:0.0234:0.5001,659:1:0:0.5,784:1:0:0.4859"
+  },
+  "tenor": {
+   "sex": "men",
+   "airways": "men",
+   "size": 0.939254721796835,
+   "rows": [
+    {
+     "hz": 131,
+     "register": 0,
+     "ta": 0.2139,
+     "lc": 0.4717,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5288,
+      12690
+     ],
+     "heard_cents": [
+      2.1,
+      0.2
+     ],
+     "alternation_db": [
+      -89.6,
+      -39.2
+     ],
+     "contact": [
+      0.3674,
+      0.3838
+     ],
+     "lag_deg": [
+      16.8,
+      15.1
+     ],
+     "level_db": [
+      -29.25,
+      -13.47
+     ],
+     "told_cents": [
+      -1096,
+      -44
+     ]
+    },
+    {
+     "hz": 163,
+     "register": 0,
+     "ta": 0.4431,
+     "lc": 0.4962,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6268,
+      15042
+     ],
+     "heard_cents": [
+      -1,
+      -0.8
+     ],
+     "alternation_db": [
+      -65.7,
+      -71.4
+     ],
+     "contact": [
+      0.4305,
+      0.4396
+     ],
+     "lag_deg": [
+      11.9,
+      11.1
+     ],
+     "level_db": [
+      -25.29,
+      -12.61
+     ],
+     "told_cents": [
+      -142,
+      -79
+     ]
+    },
+    {
+     "hz": 203,
+     "register": 0,
+     "ta": 0.4384,
+     "lc": 0.4953,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      7793,
+      18702
+     ],
+     "heard_cents": [
+      -1,
+      -0.9
+     ],
+     "alternation_db": [
+      -68.8,
+      -70
+     ],
+     "contact": [
+      0.4226,
+      0.4415
+     ],
+     "lag_deg": [
+      4.3,
+      3.7
+     ],
+     "level_db": [
+      -23.94,
+      -9.78
+     ],
+     "told_cents": [
+      -111,
+      -41
+     ]
+    },
+    {
+     "hz": 254,
+     "register": 0,
+     "ta": 0.3835,
+     "lc": 0.4863,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10220,
+      24529
+     ],
+     "heard_cents": [
+      -1,
+      -0.9
+     ],
+     "alternation_db": [
+      -79.5,
+      -78
+     ],
+     "contact": [
+      0.4123,
+      0.4025
+     ],
+     "lag_deg": [
+      3.5,
+      3.9
+     ],
+     "level_db": [
+      -21.68,
+      -9.75
+     ],
+     "told_cents": [
+      -115,
+      -79
+     ]
+    },
+    {
+     "hz": 316,
+     "register": 0,
+     "ta": 0.3668,
+     "lc": 0.4851,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      13902,
+      32000
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.8
+     ],
+     "alternation_db": [
+      -74.6,
+      -75.1
+     ],
+     "contact": [
+      0.4237,
+      0.4231
+     ],
+     "lag_deg": [
+      2.9,
+      3
+     ],
+     "level_db": [
+      -16.79,
+      -6.04
+     ],
+     "told_cents": [
+      -91,
+      -62
+     ]
+    },
+    {
+     "hz": 394,
+     "register": 0,
+     "ta": 0.2956,
+     "lc": 0.4606,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -1,
+      -0.8
+     ],
+     "alternation_db": [
+      -73.4,
+      -70.6
+     ],
+     "contact": [
+      0.4556,
+      0.4386
+     ],
+     "lag_deg": [
+      3.4,
+      3.3
+     ],
+     "level_db": [
+      -16.8,
+      -8.01
+     ],
+     "told_cents": [
+      9,
+      -27
+     ]
+    },
+    {
+     "hz": 254,
+     "register": 1,
+     "ta": 0.0202,
+     "lc": 0.5067,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10220,
+      24529
+     ],
+     "heard_cents": [
+      -1.1,
+      -0.9
+     ],
+     "alternation_db": [
+      -78.8,
+      -77.8
+     ],
+     "contact": [
+      0.297,
+      0.4083
+     ],
+     "lag_deg": [
+      -1.2,
+      3.5
+     ],
+     "level_db": [
+      -26.26,
+      -9.43
+     ],
+     "told_cents": [
+      -480,
+      -126
+     ]
+    },
+    {
+     "hz": 316,
+     "register": 1,
+     "ta": 0.093,
+     "lc": 0.508,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      13902,
+      32000
+     ],
+     "heard_cents": [
+      -1.9,
+      -1.8
+     ],
+     "alternation_db": [
+      -70.9,
+      -79.2
+     ],
+     "contact": [
+      0.2497,
+      0.4224
+     ],
+     "lag_deg": [
+      -5.2,
+      1.9
+     ],
+     "level_db": [
+      -24.72,
+      -8.5
+     ],
+     "told_cents": [
+      -627,
+      -190
+     ]
+    },
+    {
+     "hz": 394,
+     "register": 1,
+     "ta": 0.1522,
+     "lc": 0.5093,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -1.1,
+      -0.6
+     ],
+     "alternation_db": [
+      -70.7,
+      -74.5
+     ],
+     "contact": [
+      0.2664,
+      0.4309
+     ],
+     "lag_deg": [
+      -5.6,
+      1.4
+     ],
+     "level_db": [
+      -25.06,
+      -12.75
+     ],
+     "told_cents": [
+      -765,
+      -385
+     ]
+    },
+    {
+     "hz": 523,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.8,
+      -1
+     ],
+     "alternation_db": [
+      -71.4,
+      -75.1
+     ],
+     "contact": [
+      0.4534,
+      0.4476
+     ],
+     "lag_deg": [
+      4.2,
+      4.3
+     ],
+     "level_db": [
+      -9.87,
+      -3.2
+     ],
+     "told_cents": [
+      -11,
+      -8
+     ]
+    },
+    {
+     "hz": 622,
+     "register": 1,
+     "ta": 0,
+     "lc": 0.5,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.6,
+      -0.5
+     ],
+     "alternation_db": [
+      -75,
+      -76.1
+     ],
+     "contact": [
+      0.4404,
+      0.4416
+     ],
+     "lag_deg": [
+      5,
+      5.5
+     ],
+     "level_db": [
+      -11.21,
+      -4.46
+     ],
+     "told_cents": [
+      88,
+      113
+     ]
+    }
+   ],
+   "muscles": "131:0:0.2139:0.4717,163:0:0.4431:0.4962,203:0:0.4384:0.4953,254:0:0.3835:0.4863:1:0.0202:0.5067,316:0:0.3668:0.4851:1:0.093:0.508,394:0:0.2956:0.4606:1:0.1522:0.5093,523:1:0.1:0.475,622:1:0:0.5"
+  },
+  "soprano": {
+   "sex": "women",
+   "airways": "women",
+   "size": 0.7605921388463502,
+   "rows": [
+    {
+     "hz": 262,
+     "register": 0,
+     "ta": 0.393,
+     "lc": 0.4581,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6352,
+      15245
+     ],
+     "heard_cents": [
+      -1,
+      -1.1
+     ],
+     "alternation_db": [
+      -69.8,
+      -69.9
+     ],
+     "contact": [
+      0.4328,
+      0.3989
+     ],
+     "lag_deg": [
+      2.8,
+      3.2
+     ],
+     "level_db": [
+      -33.17,
+      -15.14
+     ],
+     "told_cents": [
+      -44,
+      -63
+     ]
+    },
+    {
+     "hz": 326,
+     "register": 0,
+     "ta": 0.375,
+     "lc": 0.4561,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      7916,
+      18998
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.8
+     ],
+     "alternation_db": [
+      -81.3,
+      -76.4
+     ],
+     "contact": [
+      0.4497,
+      0.4208
+     ],
+     "lag_deg": [
+      2.5,
+      2.6
+     ],
+     "level_db": [
+      -30.38,
+      -12.3
+     ],
+     "told_cents": [
+      -7,
+      -39
+     ]
+    },
+    {
+     "hz": 407,
+     "register": 0,
+     "ta": 0.2691,
+     "lc": 0.4619,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10383,
+      24919
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.7
+     ],
+     "alternation_db": [
+      -73.9,
+      -71.6
+     ],
+     "contact": [
+      0.4416,
+      0.4337
+     ],
+     "lag_deg": [
+      2.8,
+      2.9
+     ],
+     "level_db": [
+      -25.66,
+      -11.92
+     ],
+     "told_cents": [
+      -14,
+      -46
+     ]
+    },
+    {
+     "hz": 507,
+     "register": 0,
+     "ta": 0.2588,
+     "lc": 0.4553,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      14181,
+      32000
+     ],
+     "heard_cents": [
+      -0.7,
+      -0.7
+     ],
+     "alternation_db": [
+      -79,
+      -85.4
+     ],
+     "contact": [
+      0.4544,
+      0.4386
+     ],
+     "lag_deg": [
+      3.5,
+      3.5
+     ],
+     "level_db": [
+      -20.06,
+      -5.76
+     ],
+     "told_cents": [
+      34,
+      -21
+     ]
+    },
+    {
+     "hz": 632,
+     "register": 0,
+     "ta": 0.2442,
+     "lc": 0.4666,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -1.1,
+      -0.8
+     ],
+     "alternation_db": [
+      -75.5,
+      -73
+     ],
+     "contact": [
+      0.438,
+      0.4289
+     ],
+     "lag_deg": [
+      4.3,
+      4.5
+     ],
+     "level_db": [
+      -20.25,
+      -7.26
+     ],
+     "told_cents": [
+      150,
+      93
+     ]
+    },
+    {
+     "hz": 454,
+     "register": 1,
+     "ta": 0.1821,
+     "lc": 0.5002,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      12064,
+      28955
+     ],
+     "heard_cents": [
+      -0.7,
+      -0.8
+     ],
+     "alternation_db": [
+      -72.7,
+      -70.9
+     ],
+     "contact": [
+      0.2922,
+      0.4434
+     ],
+     "lag_deg": [
+      1.3,
+      3.1
+     ],
+     "level_db": [
+      -27.01,
+      -10.52
+     ],
+     "told_cents": [
+      -319,
+      -75
+     ]
+    },
+    {
+     "hz": 566,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.7,
+      -0.5
+     ],
+     "alternation_db": [
+      -89,
+      -86.6
+     ],
+     "contact": [
+      0.4481,
+      0.4481
+     ],
+     "lag_deg": [
+      3.8,
+      3.9
+     ],
+     "level_db": [
+      -10.66,
+      -4.76
+     ],
+     "told_cents": [
+      -3,
+      3
+     ]
+    },
+    {
+     "hz": 706,
+     "register": 1,
+     "ta": 0,
+     "lc": 0.5,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -55.6,
+      -52.2
+     ],
+     "alternation_db": [
+      -9.1,
+      -19.7
+     ],
+     "contact": [
+      0,
+      0.1351
+     ],
+     "lag_deg": [
+      5.5,
+      10
+     ],
+     "level_db": [
+      -22.91,
+      -13.56
+     ],
+     "told_cents": [
+      23,
+      234
+     ]
+    },
+    {
+     "hz": 840,
+     "register": 1,
+     "ta": 0,
+     "lc": 0.4584,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      null,
+      -415.1
+     ],
+     "alternation_db": [
+      null,
+      -39.8
+     ],
+     "contact": [
+      null,
+      0.3407
+     ],
+     "lag_deg": [
+      null,
+      5.5
+     ],
+     "level_db": [
+      -58.84,
+      -35.3
+     ],
+     "told_cents": [
+      0,
+      0
+     ]
+    }
+   ],
+   "muscles": "262:0:0.393:0.4581,326:0:0.375:0.4561,407:0:0.2691:0.4619,454:1:0.1821:0.5002,507:0:0.2588:0.4553,566:1:0.1:0.475,632:0:0.2442:0.4666,706:1:0:0.5,840:1:0:0.4584"
+  },
+  "bass": {
+   "sex": "men",
+   "airways": "men",
+   "size": 1.0668708524757529,
+   "rows": [
+    {
+     "hz": 82,
+     "register": 0,
+     "ta": 0,
+     "lc": 0.4544,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      4200,
+      10081
+     ],
+     "heard_cents": [
+      324.1,
+      176.2
+     ],
+     "alternation_db": [
+      -83.5,
+      -87
+     ],
+     "contact": [
+      0.3502,
+      0.3443
+     ],
+     "lag_deg": [
+      9.1,
+      12.4
+     ],
+     "level_db": [
+      -38.52,
+      -18.24
+     ],
+     "told_cents": [
+      -1200,
+      -1200
+     ]
+    },
+    {
+     "hz": 104,
+     "register": 0,
+     "ta": 0.0713,
+     "lc": 0.4398,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      4627,
+      11104
+     ],
+     "heard_cents": [
+      -0.3,
+      -0.9
+     ],
+     "alternation_db": [
+      -48.4,
+      -77.5
+     ],
+     "contact": [
+      0.3536,
+      0.3332
+     ],
+     "lag_deg": [
+      8.7,
+      7.4
+     ],
+     "level_db": [
+      -36.21,
+      -17.73
+     ],
+     "told_cents": [
+      12,
+      87
+     ]
+    },
+    {
+     "hz": 131,
+     "register": 0,
+     "ta": 0.45,
+     "lc": 0.4751,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5288,
+      12690
+     ],
+     "heard_cents": [
+      -1.3,
+      1.4
+     ],
+     "alternation_db": [
+      -40.7,
+      -42.4
+     ],
+     "contact": [
+      0.3549,
+      0.3919
+     ],
+     "lag_deg": [
+      18.7,
+      17.4
+     ],
+     "level_db": [
+      -26.67,
+      -14.41
+     ],
+     "told_cents": [
+      -45,
+      -37
+     ]
+    },
+    {
+     "hz": 165,
+     "register": 0,
+     "ta": 0.3955,
+     "lc": 0.4975,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6336,
+      15206
+     ],
+     "heard_cents": [
+      -1.1,
+      -0.9
+     ],
+     "alternation_db": [
+      -65,
+      -71.3
+     ],
+     "contact": [
+      0.4276,
+      0.4333
+     ],
+     "lag_deg": [
+      5.4,
+      4.4
+     ],
+     "level_db": [
+      -24.12,
+      -12.57
+     ],
+     "told_cents": [
+      -80,
+      -17
+     ]
+    },
+    {
+     "hz": 208,
+     "register": 0,
+     "ta": 0.4462,
+     "lc": 0.4995,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      8007,
+      19216
+     ],
+     "heard_cents": [
+      -1.2,
+      -1
+     ],
+     "alternation_db": [
+      -70.8,
+      -75.7
+     ],
+     "contact": [
+      0.4788,
+      0.4484
+     ],
+     "lag_deg": [
+      3.7,
+      3.4
+     ],
+     "level_db": [
+      -26.16,
+      -10.12
+     ],
+     "told_cents": [
+      -140,
+      -33
+     ]
+    },
+    {
+     "hz": 262,
+     "register": 0,
+     "ta": 0.4441,
+     "lc": 0.4939,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10650,
+      25561
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.7
+     ],
+     "alternation_db": [
+      -68.3,
+      -70.9
+     ],
+     "contact": [
+      0.4007,
+      0.4161
+     ],
+     "lag_deg": [
+      3.6,
+      3.6
+     ],
+     "level_db": [
+      -22.24,
+      -10.85
+     ],
+     "told_cents": [
+      -114,
+      -72
+     ]
+    },
+    {
+     "hz": 165,
+     "register": 1,
+     "ta": 0.0158,
+     "lc": 0.4637,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6336,
+      15206
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.9
+     ],
+     "alternation_db": [
+      -73.2,
+      -68.5
+     ],
+     "contact": [
+      0.3839,
+      0.3694
+     ],
+     "lag_deg": [
+      1.8,
+      2.4
+     ],
+     "level_db": [
+      -22.57,
+      -11.04
+     ],
+     "told_cents": [
+      -9,
+      29
+     ]
+    },
+    {
+     "hz": 208,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      8007,
+      19216
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.9
+     ],
+     "alternation_db": [
+      -76.2,
+      -74.8
+     ],
+     "contact": [
+      0.3875,
+      0.3614
+     ],
+     "lag_deg": [
+      1.8,
+      2.4
+     ],
+     "level_db": [
+      -20.96,
+      -10.55
+     ],
+     "told_cents": [
+      -40,
+      6
+     ]
+    },
+    {
+     "hz": 262,
+     "register": 1,
+     "ta": 0.0396,
+     "lc": 0.5066,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10650,
+      25561
+     ],
+     "heard_cents": [
+      -1.1,
+      -0.9
+     ],
+     "alternation_db": [
+      -69.2,
+      -70
+     ],
+     "contact": [
+      0.3111,
+      0.4061
+     ],
+     "lag_deg": [
+      -2.2,
+      2.6
+     ],
+     "level_db": [
+      -26.18,
+      -11.07
+     ],
+     "told_cents": [
+      -464,
+      -118
+     ]
+    },
+    {
+     "hz": 350,
+     "register": 1,
+     "ta": 0.2101,
+     "lc": 0.5067,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.6
+     ],
+     "alternation_db": [
+      -79.3,
+      -76.2
+     ],
+     "contact": [
+      0.292,
+      0.3523
+     ],
+     "lag_deg": [
+      -5.2,
+      -1.1
+     ],
+     "level_db": [
+      -21.31,
+      -10.85
+     ],
+     "told_cents": [
+      -650,
+      -396
+     ]
+    },
+    {
+     "hz": 416,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.9
+     ],
+     "alternation_db": [
+      -72.4,
+      -71
+     ],
+     "contact": [
+      0.4241,
+      0.4221
+     ],
+     "lag_deg": [
+      4,
+      4.2
+     ],
+     "level_db": [
+      -13.67,
+      -6.74
+     ],
+     "told_cents": [
+      -26,
+      -18
+     ]
+    }
+   ],
+   "muscles": "82:0:0:0.4544,104:0:0.0713:0.4398,131:0:0.45:0.4751,165:0:0.3955:0.4975:1:0.0158:0.4637,208:0:0.4462:0.4995:1:0.1:0.475,262:0:0.4441:0.4939:1:0.0396:0.5066,350:1:0.2101:0.5067,416:1:0.1:0.475"
+  },
+  "baritone": {
+   "sex": "men",
+   "airways": "men",
+   "size": 0.9954058192955589,
+   "rows": [
+    {
+     "hz": 98,
+     "register": 0,
+     "ta": 0.0008,
+     "lc": 0.4373,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      4500,
+      10801
+     ],
+     "heard_cents": [
+      57.8,
+      -0.9
+     ],
+     "alternation_db": [
+      -84.4,
+      -67.6
+     ],
+     "contact": [
+      0.3473,
+      0.3503
+     ],
+     "lag_deg": [
+      10.6,
+      11.5
+     ],
+     "level_db": [
+      -35.03,
+      -15.9
+     ],
+     "told_cents": [
+      -1200,
+      20
+     ]
+    },
+    {
+     "hz": 123,
+     "register": 0,
+     "ta": 0.1419,
+     "lc": 0.4717,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      5076,
+      12182
+     ],
+     "heard_cents": [
+      97.9,
+      -0.8
+     ],
+     "alternation_db": [
+      -85.9,
+      -70
+     ],
+     "contact": [
+      0.2847,
+      0.3802
+     ],
+     "lag_deg": [
+      14.1,
+      9
+     ],
+     "level_db": [
+      -38.02,
+      -12.31
+     ],
+     "told_cents": [
+      -1200,
+      -7
+     ]
+    },
+    {
+     "hz": 156,
+     "register": 0,
+     "ta": 0.4614,
+     "lc": 0.4873,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6035,
+      14484
+     ],
+     "heard_cents": [
+      -1,
+      -0.8
+     ],
+     "alternation_db": [
+      -71.3,
+      -74.4
+     ],
+     "contact": [
+      0.4268,
+      0.4287
+     ],
+     "lag_deg": [
+      10.9,
+      10
+     ],
+     "level_db": [
+      -24.61,
+      -12.7
+     ],
+     "told_cents": [
+      -111,
+      -53
+     ]
+    },
+    {
+     "hz": 196,
+     "register": 0,
+     "ta": 0.4568,
+     "lc": 0.4898,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      7502,
+      18004
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.9
+     ],
+     "alternation_db": [
+      -71.5,
+      -75.7
+     ],
+     "contact": [
+      0.4288,
+      0.4335
+     ],
+     "lag_deg": [
+      3.7,
+      3.5
+     ],
+     "level_db": [
+      -22.64,
+      -10.36
+     ],
+     "told_cents": [
+      -80,
+      -29
+     ]
+    },
+    {
+     "hz": 247,
+     "register": 0,
+     "ta": 0.3748,
+     "lc": 0.4924,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      9855,
+      23652
+     ],
+     "heard_cents": [
+      -1,
+      -0.9
+     ],
+     "alternation_db": [
+      -71.4,
+      -71.2
+     ],
+     "contact": [
+      0.4008,
+      0.4037
+     ],
+     "lag_deg": [
+      3.9,
+      4
+     ],
+     "level_db": [
+      -21.63,
+      -9.61
+     ],
+     "told_cents": [
+      -123,
+      -75
+     ]
+    },
+    {
+     "hz": 311,
+     "register": 0,
+     "ta": 0.4314,
+     "lc": 0.4812,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      13575,
+      32000
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.8
+     ],
+     "alternation_db": [
+      -71.5,
+      -71.5
+     ],
+     "contact": [
+      0.4284,
+      0.4215
+     ],
+     "lag_deg": [
+      2.8,
+      2.9
+     ],
+     "level_db": [
+      -17.02,
+      -6.42
+     ],
+     "told_cents": [
+      -68,
+      -50
+     ]
+    },
+    {
+     "hz": 196,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      7502,
+      18004
+     ],
+     "heard_cents": [
+      -1.1,
+      -1
+     ],
+     "alternation_db": [
+      -70.3,
+      -71.4
+     ],
+     "contact": [
+      0.3803,
+      0.3759
+     ],
+     "lag_deg": [
+      2.1,
+      2.5
+     ],
+     "level_db": [
+      -19.38,
+      -8.2
+     ],
+     "told_cents": [
+      -49,
+      0
+     ]
+    },
+    {
+     "hz": 247,
+     "register": 1,
+     "ta": 0.1458,
+     "lc": 0.5016,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      9855,
+      23652
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.9
+     ],
+     "alternation_db": [
+      -68.5,
+      -73.7
+     ],
+     "contact": [
+      0.281,
+      0.3996
+     ],
+     "lag_deg": [
+      0.4,
+      3.5
+     ],
+     "level_db": [
+      -24.78,
+      -8.77
+     ],
+     "told_cents": [
+      -382,
+      -86
+     ]
+    },
+    {
+     "hz": 311,
+     "register": 1,
+     "ta": 0.1383,
+     "lc": 0.5012,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      13575,
+      32000
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.8
+     ],
+     "alternation_db": [
+      -69.3,
+      -72.9
+     ],
+     "contact": [
+      0.3061,
+      0.4273
+     ],
+     "lag_deg": [
+      -0.6,
+      2.2
+     ],
+     "level_db": [
+      -21.05,
+      -5.62
+     ],
+     "told_cents": [
+      -346,
+      -67
+     ]
+    },
+    {
+     "hz": 415,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.7,
+      -0.4
+     ],
+     "alternation_db": [
+      -72,
+      -75.1
+     ],
+     "contact": [
+      0.4283,
+      0.4256
+     ],
+     "lag_deg": [
+      3.7,
+      3.8
+     ],
+     "level_db": [
+      -13.89,
+      -6.77
+     ],
+     "told_cents": [
+      -51,
+      -39
+     ]
+    },
+    {
+     "hz": 494,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.5,
+      -0.3
+     ],
+     "alternation_db": [
+      -83.3,
+      -78.2
+     ],
+     "contact": [
+      0.4465,
+      0.4412
+     ],
+     "lag_deg": [
+      4.3,
+      4.4
+     ],
+     "level_db": [
+      -11.38,
+      -4.71
+     ],
+     "told_cents": [
+      -25,
+      -21
+     ]
+    }
+   ],
+   "muscles": "98:0:0.0008:0.4373,123:0:0.1419:0.4717,156:0:0.4614:0.4873,196:0:0.4568:0.4898:1:0.1:0.475,247:0:0.3748:0.4924:1:0.1458:0.5016,311:0:0.4314:0.4812:1:0.1383:0.5012,415:1:0.1:0.475,494:1:0.1:0.475"
+  },
+  "alto": {
+   "sex": "women",
+   "airways": "women",
+   "size": 0.8473711077080144,
+   "rows": [
+    {
+     "hz": 175,
+     "register": 0,
+     "ta": 0.4989,
+     "lc": 0.4752,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      4773,
+      11454
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.8
+     ],
+     "alternation_db": [
+      -72.1,
+      -70
+     ],
+     "contact": [
+      0.3511,
+      0.4095
+     ],
+     "lag_deg": [
+      15.8,
+      13.3
+     ],
+     "level_db": [
+      -33.72,
+      -17.94
+     ],
+     "told_cents": [
+      -119,
+      -99
+     ]
+    },
+    {
+     "hz": 218,
+     "register": 0,
+     "ta": 0.485,
+     "lc": 0.4688,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5475,
+      13139
+     ],
+     "heard_cents": [
+      -1,
+      -0.8
+     ],
+     "alternation_db": [
+      -78.8,
+      -79.2
+     ],
+     "contact": [
+      0.4197,
+      0.4051
+     ],
+     "lag_deg": [
+      3.7,
+      3.8
+     ],
+     "level_db": [
+      -34.05,
+      -16.77
+     ],
+     "told_cents": [
+      -59,
+      -48
+     ]
+    },
+    {
+     "hz": 271,
+     "register": 0,
+     "ta": 0.3931,
+     "lc": 0.4558,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6552,
+      15724
+     ],
+     "heard_cents": [
+      -0.9,
+      -1.1
+     ],
+     "alternation_db": [
+      -72.8,
+      -71.1
+     ],
+     "contact": [
+      0.4495,
+      0.4145
+     ],
+     "lag_deg": [
+      2.6,
+      2.6
+     ],
+     "level_db": [
+      -35.13,
+      -15.22
+     ],
+     "told_cents": [
+      13,
+      -37
+     ]
+    },
+    {
+     "hz": 338,
+     "register": 0,
+     "ta": 0.3363,
+     "lc": 0.4619,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      8247,
+      19793
+     ],
+     "heard_cents": [
+      -0.8,
+      -0.8
+     ],
+     "alternation_db": [
+      -81.4,
+      -82.9
+     ],
+     "contact": [
+      0.4534,
+      0.4147
+     ],
+     "lag_deg": [
+      2.7,
+      2.5
+     ],
+     "level_db": [
+      -29.09,
+      -10.48
+     ],
+     "told_cents": [
+      11,
+      -31
+     ]
+    },
+    {
+     "hz": 422,
+     "register": 0,
+     "ta": 0.2587,
+     "lc": 0.464,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10900,
+      26159
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.9
+     ],
+     "alternation_db": [
+      -80,
+      -90.8
+     ],
+     "contact": [
+      0.4384,
+      0.4298
+     ],
+     "lag_deg": [
+      3.2,
+      3.2
+     ],
+     "level_db": [
+      -29.9,
+      -10.69
+     ],
+     "told_cents": [
+      28,
+      -37
+     ]
+    },
+    {
+     "hz": 526,
+     "register": 0,
+     "ta": 0.2584,
+     "lc": 0.464,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      14996,
+      32000
+     ],
+     "heard_cents": [
+      -0.7,
+      -0.7
+     ],
+     "alternation_db": [
+      -72.5,
+      -71.2
+     ],
+     "contact": [
+      0.4527,
+      0.443
+     ],
+     "lag_deg": [
+      3.8,
+      3.7
+     ],
+     "level_db": [
+      -14.4,
+      -4.43
+     ],
+     "told_cents": [
+      22,
+      -14
+     ]
+    },
+    {
+     "hz": 338,
+     "register": 1,
+     "ta": 0.0596,
+     "lc": 0.4971,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      8247,
+      19793
+     ],
+     "heard_cents": [
+      -1,
+      -1
+     ],
+     "alternation_db": [
+      -76.7,
+      -77.7
+     ],
+     "contact": [
+      0.2331,
+      0.3865
+     ],
+     "lag_deg": [
+      -1.1,
+      2.2
+     ],
+     "level_db": [
+      -27.33,
+      -9.89
+     ],
+     "told_cents": [
+      -355,
+      -136
+     ]
+    },
+    {
+     "hz": 422,
+     "register": 1,
+     "ta": 0.0914,
+     "lc": 0.5004,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      10900,
+      26159
+     ],
+     "heard_cents": [
+      -1,
+      -1
+     ],
+     "alternation_db": [
+      -85.1,
+      -83.5
+     ],
+     "contact": [
+      0.2641,
+      0.4333
+     ],
+     "lag_deg": [
+      0.1,
+      2.9
+     ],
+     "level_db": [
+      -27.45,
+      -10.83
+     ],
+     "told_cents": [
+      -363,
+      -106
+     ]
+    },
+    {
+     "hz": 526,
+     "register": 1,
+     "ta": 0.0632,
+     "lc": 0.5002,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      14996,
+      32000
+     ],
+     "heard_cents": [
+      -0.6,
+      -0.6
+     ],
+     "alternation_db": [
+      -74.6,
+      -77
+     ],
+     "contact": [
+      0.4308,
+      0.451
+     ],
+     "lag_deg": [
+      4,
+      4
+     ],
+     "level_db": [
+      -14.37,
+      -5.48
+     ],
+     "told_cents": [
+      -93,
+      -53
+     ]
+    },
+    {
+     "hz": 698,
+     "register": 1,
+     "ta": 0.1201,
+     "lc": 0.5002,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -43.9,
+      -36.5
+     ],
+     "alternation_db": [
+      -39.7,
+      -82.5
+     ],
+     "contact": [
+      0,
+      0
+     ],
+     "lag_deg": [
+      5.5,
+      9.1
+     ],
+     "level_db": [
+      -22.95,
+      -14.1
+     ],
+     "told_cents": [
+      19,
+      1200
+     ]
+    },
+    {
+     "hz": 830,
+     "register": 1,
+     "ta": 0.1286,
+     "lc": 0.479,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -397.7,
+      -376.9
+     ],
+     "alternation_db": [
+      null,
+      -78.5
+     ],
+     "contact": [
+      null,
+      0.3778
+     ],
+     "lag_deg": [
+      null,
+      6.2
+     ],
+     "level_db": [
+      -46.3,
+      -9.09
+     ],
+     "told_cents": [
+      0,
+      1200
+     ]
+    }
+   ],
+   "muscles": "175:0:0.4989:0.4752,218:0:0.485:0.4688,271:0:0.3931:0.4558,338:0:0.3363:0.4619:1:0.0596:0.4971,422:0:0.2587:0.464:1:0.0914:0.5004,526:0:0.2584:0.464:1:0.0632:0.5002,698:1:0.1201:0.5002,830:1:0.1286:0.479"
+  },
+  "mezzo-soprano": {
+   "sex": "women",
+   "airways": "women",
+   "size": 0.8167432363450741,
+   "rows": [
+    {
+     "hz": 220,
+     "register": 0,
+     "ta": 0.4019,
+     "lc": 0.4656,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      5511,
+      13227
+     ],
+     "heard_cents": [
+      -1,
+      -0.9
+     ],
+     "alternation_db": [
+      -73.4,
+      -74
+     ],
+     "contact": [
+      0.4193,
+      0.3919
+     ],
+     "lag_deg": [
+      3.5,
+      3.8
+     ],
+     "level_db": [
+      -33.53,
+      -16.36
+     ],
+     "told_cents": [
+      -67,
+      -45
+     ]
+    },
+    {
+     "hz": 277,
+     "register": 0,
+     "ta": 0.3438,
+     "lc": 0.4698,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      6688,
+      16052
+     ],
+     "heard_cents": [
+      -1,
+      -1
+     ],
+     "alternation_db": [
+      -88.2,
+      -87.4
+     ],
+     "contact": [
+      0.4226,
+      0.4114
+     ],
+     "lag_deg": [
+      2.4,
+      3.1
+     ],
+     "level_db": [
+      -30.59,
+      -15.77
+     ],
+     "told_cents": [
+      -69,
+      -73
+     ]
+    },
+    {
+     "hz": 349,
+     "register": 0,
+     "ta": 0.2666,
+     "lc": 0.4586,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      8561,
+      20546
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.9
+     ],
+     "alternation_db": [
+      -83.2,
+      -82.5
+     ],
+     "contact": [
+      0.4485,
+      0.4155
+     ],
+     "lag_deg": [
+      2.6,
+      2.3
+     ],
+     "level_db": [
+      -30.51,
+      -9.6
+     ],
+     "told_cents": [
+      14,
+      -45
+     ]
+    },
+    {
+     "hz": 440,
+     "register": 0,
+     "ta": 0.2666,
+     "lc": 0.4588,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      11544,
+      27706
+     ],
+     "heard_cents": [
+      -0.7,
+      -0.7
+     ],
+     "alternation_db": [
+      -73.7,
+      -72.6
+     ],
+     "contact": [
+      0.4338,
+      0.4322
+     ],
+     "lag_deg": [
+      3.2,
+      3.4
+     ],
+     "level_db": [
+      -33.89,
+      -9.56
+     ],
+     "told_cents": [
+      53,
+      -28
+     ]
+    },
+    {
+     "hz": 554,
+     "register": 0,
+     "ta": 0.2569,
+     "lc": 0.4571,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -1,
+      -0.7
+     ],
+     "alternation_db": [
+      -80.9,
+      -90.1
+     ],
+     "contact": [
+      0.4631,
+      0.448
+     ],
+     "lag_deg": [
+      4,
+      3.9
+     ],
+     "level_db": [
+      -16.18,
+      -3.59
+     ],
+     "told_cents": [
+      73,
+      15
+     ]
+    },
+    {
+     "hz": 392,
+     "register": 1,
+     "ta": 0.088,
+     "lc": 0.5003,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      9885,
+      23724
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.6
+     ],
+     "alternation_db": [
+      -72.8,
+      -73.2
+     ],
+     "contact": [
+      0.1899,
+      0.4134
+     ],
+     "lag_deg": [
+      -1,
+      2.3
+     ],
+     "level_db": [
+      -28.86,
+      -12.35
+     ],
+     "told_cents": [
+      -416,
+      -170
+     ]
+    },
+    {
+     "hz": 494,
+     "register": 1,
+     "ta": 0.2692,
+     "lc": 0.501,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      13640,
+      32000
+     ],
+     "heard_cents": [
+      -0.4,
+      -0.9
+     ],
+     "alternation_db": [
+      -85.8,
+      -79.8
+     ],
+     "contact": [
+      0.3292,
+      0.4517
+     ],
+     "lag_deg": [
+      2.2,
+      3.6
+     ],
+     "level_db": [
+      -23.72,
+      -7.41
+     ],
+     "told_cents": [
+      -270,
+      -63
+     ]
+    },
+    {
+     "hz": 622,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": true,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -0.9,
+      -0.8
+     ],
+     "alternation_db": [
+      -69.9,
+      -70.5
+     ],
+     "contact": [
+      0.4312,
+      0.4315
+     ],
+     "lag_deg": [
+      4.7,
+      4.9
+     ],
+     "level_db": [
+      -12.53,
+      -6.16
+     ],
+     "told_cents": [
+      80,
+      81
+     ]
+    },
+    {
+     "hz": 740,
+     "register": 1,
+     "ta": 0,
+     "lc": 0.5,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      -152.8,
+      -142
+     ],
+     "alternation_db": [
+      -28.5,
+      -12.1
+     ],
+     "contact": [
+      0,
+      0
+     ],
+     "lag_deg": [
+      6,
+      7.4
+     ],
+     "level_db": [
+      -25.63,
+      -17.38
+     ],
+     "told_cents": [
+      80,
+      279
+     ]
+    },
+    {
+     "hz": 880,
+     "register": 1,
+     "ta": 0.1,
+     "lc": 0.475,
+     "regular": false,
+     "within": false,
+     "pressures": [
+      16000,
+      32000
+     ],
+     "heard_cents": [
+      null,
+      -481
+     ],
+     "alternation_db": [
+      null,
+      -64.5
+     ],
+     "contact": [
+      null,
+      0.2806
+     ],
+     "lag_deg": [
+      null,
+      6.1
+     ],
+     "level_db": [
+      -63.65,
+      -18.76
+     ],
+     "told_cents": [
+      0,
+      1200
+     ]
+    }
+   ],
+   "muscles": "220:0:0.4019:0.4656,277:0:0.3438:0.4698,349:0:0.2666:0.4586,392:1:0.088:0.5003,440:0:0.2666:0.4588,494:1:0.2692:0.501,554:0:0.2569:0.4571,622:1:0.1:0.475,740:1:0:0.5,880:1:0.1:0.475"
+  }
+ },
+ "found": "2026-11-24",
+ "settings": [
+  "masses=centred",
+  "pitchhold=1",
+  "tension=measured"
+ ]
+}

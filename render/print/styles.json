@@ -1,0 +1,19 @@
+{
+  "about": "The print figures' styles (render/print/print-style.mjs; docs/PRINT_FIGURES.md, \"Styles\"). A style says how wide a figure is on its page, how large its text is there, in which font, whether its title is drawn in it, and the weights its strokes take on the page. A set names its style (`style`), a figure may name its own; `plain` where none is named.",
+  "styles": {
+    "plain": {
+      "about": "As the service first drew (19 November 2026): the figure's title in the drawing, Helvetica, 170 mm wide (an A4 page's text block), drawn on a canvas of 720 points and scaled to the page, its strokes as drawn.",
+      "widthMm": 170,
+      "fontFamily": "Helvetica, Arial, sans-serif",
+      "titled": true
+    },
+    "book": {
+      "about": "The music book's (2024_MusicBookProject/CHARTS: STYLE.md, Sources/publication-style.json, Sources/Plots/plot-style.yml): Times New Roman; strokes of three weights on the page, 0.75 pt for grids and subordinate rules, 1.125 pt for axes, boxes and data, 1.875 pt for what is emphasized; no title in the artwork, the caption being the manuscript's (Taylor & Francis's author guidelines, 'Line art': 'do not embed the figure caption within the image'). Laid out at its printed width, so that its text is 8 pt there: 115 mm, the text block of a 156 by 234 mm page, taken until the publisher gives the book's own.",
+      "widthMm": 115,
+      "textPt": 8,
+      "fontFamily": "Times New Roman, Times, serif",
+      "titled": false,
+      "strokesPt": {"thin": 0.75, "regular": 1.125, "heavy": 1.875}
+    }
+  }
+}

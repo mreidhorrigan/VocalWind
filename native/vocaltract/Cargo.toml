@@ -1,0 +1,57 @@
+# VocalTractLab in Rust (docs/VOCAL_TRACT.md): Peter Birkholz's articulatory synthesizer -- its glottis, its branched tube
+# simulated in the time domain, its three-dimensional vocal tract and its speaker files -- ported from its backend
+# (TUD-STKS/VocalTractLabBackend-dev, the synthesis home's vocaltractlab-src at its pinned commit) and held to it: built
+# strictly (no fused multiply-adds, as its reference is built by scripts/build-vocaltractlab.mjs), every sample is its
+# own (docs/VOCAL_TRACT.md). Then made to run live, its geometry computed ahead on other cores, and to sing. A
+# derivative of VocalTractLab (GPL-3.0), under its licence. Built outside the repository (CARGO_TARGET_DIR in the user's
+# cache).
+[package]
+name = "musebots_vocaltract"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "musebots_vocaltract"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# (Its data read as JSON, each file's fields checked against the types that hold them: languages/, src/speech2vocaltract.rs.)
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[build-dependencies]
+# (acoustics/tract.json's constants written as Rust's exactly as the file writes them: build.rs.)
+serde_json = { version = "1", features = ["arbitrary_precision"] }
+
+[features]
+# Text into phones by eSpeak NG (GPL-3.0-or-later), linked from where pkg-config, ESPEAK_NG_PREFIX or Homebrew finds
+# it: SSML read aloud (src/ssml.rs, src/bin/vtl-say.rs). Off by default: the synthesis needs none of it.
+espeak = []
+# Built to be shipped (scripts/build-vocalwind-standalone.mjs): where no variable names another, the engine's files read
+# from the folder `vocaltract` beside the program, its speakers' from `synthesis` beside it, and the vowels brought kept
+# in vocaltract/heard.jsonl; no folder of the machine that built it compiled in (src/lib.rs home, src/blend.rs). Not a
+# way of sounding: what is heard is the same.
+shipped = []
+# Where a step's work goes, counted as it plays: each piece of one step in a thousand bracketed by its thread's
+# instructions and cycles, each wait's spins summed, read by vtl-stream's `counted` (src/tally.rs). For measuring
+# alone, built apart: what is heard is the same.
+tally = []
+
+[[bin]]
+name = "vtl-say"
+required-features = ["espeak"]
+
+[[example]]
+name = "intonation"
+required-features = ["espeak"]
+
+[[example]]
+name = "rules_bytes"
+required-features = ["espeak"]
+
+[profile.release]
+codegen-units = 1
+# (A panic is never unwound into the host that calls it.)
+panic = "abort"

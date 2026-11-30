@@ -1,0 +1,114 @@
+{
+  "about": "The speech2vocaltract corpus as src/speech2vocaltract.rs reads it: 5,000 sentences each of three languages, each sentence's phones in SAMPA as VocalTractLab was given them and the tract's parameters it made of them. What the paper says is marked by its table or section; what was found in the files themselves is marked 'found' (research/VOCALWIND_LANGUAGES.md).",
+  "sources": {
+    "paper": {
+      "authors": "R. Picinini Méxas, Y. Chu & U. Park",
+      "title": "Multilingual speech-to-vocal tract visualization using deep learning for pronunciation training",
+      "venue": "EURASIP Journal on Audio, Speech, and Music Processing 2026:3 (published 3 December 2025)",
+      "doi": "10.1186/s13636-025-00438-x",
+      "licence": "CC BY-NC-ND 4.0"
+    },
+    "dataset": {
+      "title": "Dataset of Speech-To-Vocal Tract (Zenodo, 25 May 2025)",
+      "doi": "10.5281/zenodo.15510640",
+      "licence": "CC BY 4.0",
+      "md5": {
+        "english_speech2vocaltract_dataset.7z": "c0b11d610b1077bb5bfaf98e84ae2e3b",
+        "korean_speech2vocaltract_dataset.7z": "72d4d03ba2f9e3a3672e09bdad5a2848",
+        "portuguese_speech2vocaltract_dataset.7z": "7260c54f6ed1aa4ab7b7e48ab32303d5"
+      }
+    },
+    "software": {
+      "title": "Speech-To-Vocal Tract (Zenodo, 25 May 2025): tract_to_npy.py, reduce_tract_div.py and the model's scripts",
+      "doi": "10.5281/zenodo.15510606",
+      "licence": "CC BY 4.0"
+    },
+    "kept": "research-downloads/voice/speech2vocaltract"
+  },
+  "made_by": {
+    "engine": "VocalTractLab 2.3, its SPEAKER file, GesturalScore.cpp and Sampa.cpp extended by the authors (section 2.1); the extended speaker file is not published",
+    "speaker": "JD3's shapes as VocalTractLab 2.3's own JD2 has them (the two the same for every phone of theirs read here), some of them changed by the authors",
+    "found": "examples/speech2vocaltract_parity.rs, 40 sentences each of English and Portuguese made of the speaker's phones alone (none in Korean): the frames as many as the corpus's in all 80, the score beginning at the first phone; where the authors left a shape as it was (the /a/ of /aI/) each frame the port's to the printed digits; at /i:/ the hyoid, jaw and velum the speaker's but the lips and the tongue's body, tip and root not (the body's x 1.41 against 2.60). The speaker of 2.4's JD2, VocalWind's, is further off (/a/'s velum 0.40 where the corpus has 0.79)."
+  },
+  "phone_s": 0.1,
+  "phone_s_found": "every phone 0.1 s, a diphthong 0.2 s, and three or four frames more a sentence, two more after a final plosive: the frames' number against the phones' over all 15,000 sentences",
+  "speaker_diphthongs": ["aI", "aU", "OY"],
+  "speaker_diphthongs_found": "of the speaker's diphthongs only these are one phone in the transcriptions: read as one, a vowel and a following /6/ leave the frames' count further from the phones' in English and Portuguese",
+  "rules": {
+    "diphthong_targets": {"aI": ["a", "I"], "aU": ["a", "U"]},
+    "diphthongs_as_vowels": true,
+    "affricate_shares": {"dZ": 0.8, "ts": 0.5},
+    "voice_onset_times": {"b": 0.0167, "d": 0.0175, "g": 0.0368},
+    "found": "examples/speech2vocaltract_parity.rs show=N, a sentence at a time, each of these then to the printed digits: /aI/ and /aU/ two vowels, /a/ and /I/ or /U/, each 0.1 s (english 4962 /S i: m e I d 6 p aI/; the release's /a/ and /e/ left 0.24 rms at /aI/, its /a/ and /o/ 0.25 at /aU/; /a/ and /I/ by the diphthong's rule turned 10 ms early); /dZ/'s /d/ 0.8 of it (portuguese 4317 /U Z a r @ dZ i N E v e r @ dZ y/; 0.4 left 0.23), /ts/'s /t/ 0.5 (english 4 /i: r aI ts 6 l E r @/), each worse at 0.02 either side; /tS/ the rules' 0.33 in English and Portuguese alike. The voiced plosives' onset times, each scanned over every sentence of English and Portuguese with it (each=, the others held): a sentence comes out exact over a band of onset times some 2 to 2.5 ms wide, the bands of different sentences offset by up to 3 ms, and one value lies in all of them -- /b/ 16.7 ms (999 sentences exact somewhere; english 151 /b 3: d z m aI g r e I ts aU T/ exact from it, 3497 /i: b I l t 6 b aI k r { k/ up to it), /d/ 17.5 ms (1947; english 3531 exact there alone, 0.25 ms apart), /g/ 36.8 ms (717; english 666 /D @ d A: g d I g z 6 o U l/ from it, portuguese 3538 /E l { e s k r e v e U u N g i {/ up to it); /b/'s and /g/'s each the one value of four 0.1 ms apart (only=, over the 210 and 105 sentences that decide them) at which every sentence is exact, a step off leaving one 2e-3 to 4e-3 rms. At the three together, through the found speaker (languages/speech2vocaltract-speaker.json), all 2685 sentences exact anywhere in the scans are exact; 19, 140 and 53 sentences with them were exact at no value scanned. VocalTractLab 2.3 built from its released sources makes this port's frames to 5e-6, so these are the authors' unpublished edits to its GesturalScore.cpp, not the release's rules (research/VOCALWIND_LANGUAGES.md). /OY/ is in no transcription. The symbols made as pauses kept their names (a symbol VocalTractLab does not know it makes an empty segment, which it skips when it finds the first and last phones): the lungs' pressure falls 120 ms before the last phone ends, over 170 ms, so at a sentence's end the corpus's frames run 50 ms past such a phone (portuguese 2096, 4208, 240, every Portuguese sentence ending on /{/, were 2 or 3 frames short as empty segments), and at its start a consonant after one is not the first phone (english 3824 /3: s p .../: as an empty segment, /s/'s tongue began at 0). Over the 577 sentences of English and Portuguese of the speaker's phones alone, the frames' rms went from 0.054 to 0.0019, what is left at vowels whose shapes the authors changed (/o/, /U/, /O/; portuguese 88 at /d o/)."
+  },
+  "frames": {
+    "state_samples": 110,
+    "sampling_hz": 44100,
+    "states": "VocalTractLab writes a state each 110 samples at 44.1 kHz from the score's start, the score's length over 110 and two more (Synthesizer::gesturalScoreToTractSequenceFile), each number to six significant digits",
+    "kept_every": 8,
+    "params": ["HX", "HY", "JX", "JA", "LP", "LD", "VS", "VO", "TCX", "TCY", "TTX", "TTY", "TBX", "TBY", "TRX", "TRY"],
+    "left_out": ["TS1", "TS2", "TS3"],
+    "glottis": "left out: the eleven parameters of the vocal folds are not in the arrays (section 2.3; tract_to_npy.py keeps the second line of each frame, its first 16 numbers)"
+  },
+  "languages": [
+    {
+      "name": "english",
+      "variety": "General American English",
+      "folder": "english/unpacked",
+      "espeak": "en-us",
+      "numbered": true,
+      "authors_ipa": {
+        "found": "Recovered (research/VOCALWIND_LANGUAGES.md): eSpeak NG 1.52's en-us phones of each sentence's text, stress dropped, each made the SAMPA here and run together, give the corpus's line for 4,437 of its 5,000 sentences; most of the rest where this eSpeak writes [ɔː] and theirs [oː], or the like. No /h/: their table left it out. Run together, a /t s/ reads as their /ts/.",
+        "table": {"ɪ": "I", "n": "n", "ə": "@", "t": "t", "d": "d", "s": "s", "k": "k", "ɹ": "r", "l": "l", "ð": "D", "z": "z", "ɛ": "E", "æ": "{", "iː": "i:", "p": "p", "m": "m", "f": "f", "eɪ": "eI", "v": "v", "h": "", "ʌ": "V", "ɐ": "6", "ʃ": "S", "ɚ": "@", "b": "b", "w": "w", "i": "i", "ᵻ": "1", "aɪ": "aI", "ŋ": "N", "uː": "u:", "ɾ": "r", "ɡ": "g", "oʊ": "oU", "əl": "@l", "ɑː": "A:", "ɑːɹ": "A:r", "tʃ": "tS", "ɜː": "3:", "dʒ": "dZ", "ɔː": "O:", "ɔːɹ": "O:r", "j": "j", "ʊ": "U", "aʊ": "aU", "ɔ": "O", "iə": "i@", "θ": "T", "ɔɪ": "OI", "ɛɹ": "Er", "aɪə": "aI@", "ʊɹ": "Ur", "ʒ": "Z", "ɪɹ": "Ir", "aɪɚ": "aI@", "ʔ": "?", "n̩": "n"}
+      }
+    },
+    {
+      "name": "korean",
+      "variety": "Korean",
+      "folder": "korean/unpacked/korean_speech2vocaltract_dataset",
+      "espeak": "ko",
+      "numbered": false,
+      "made_as": {
+        "found": "Its frames: its lines' /r/ (eSpeak's [ɾ]) was made as the speaker's /l/ (VocalTractLab's tt-alveolar-lateral), not its /r/ (tb-uvular-fricative, as English's and Portuguese's /r/ were). So made, korean 4304 /A n M r i M r i m n i d A/ comes out within 5e-6 of the corpus's frames, where as /r/ its tongue stood up to 1.9 cm apart from mid-/M/ to /i/; of the first 60 sentences with /r/, the 29 with no fortis or aspirated plosive within 1.2e-2 rms (six within 2e-6, the rest at the found shapes /V j/).",
+        "table": {"r": "l"}
+      },
+      "authors_ipa": {
+        "found": "Not recovered: eSpeak NG 1.52's ko writes Korean otherwise than the eSpeak they used ([q], [t-] and the like), and its phones' commonest pairs give the corpus's line for 43 of 5,000 sentences. Here each of its commoner phones' commonest SAMPA in the corpus, for what it shows of their choices: [ɯ ɐ ʌ] their added /M A V/, the tense and aspirated plosives their /p_> t_> k_>/ and /p_h k_h/, [tɕ] /ts/, [dʑ] /d z/, no /h/.",
+        "table": {"n": "n", "ɯ": "M", "ɐ": "A", "i": "i", "ʌ": "V", "j": "j", "q": "g", "o": "o", "d": "d", "s": "s", "ɾ": "r", "ɡ": "k", "ŋ": "N", "e": "E", "ɛ": "E", "ɫ": "l", "u": "u", "m": "m", "w": "w", "t-": "t_>", "k-": "k_>", "q-": "k_>", "p-": "p_>", "ph": "p_h", "kh": "k_h", "tɕ": "ts", "tʃ": "ts", "dʑ": "dz", "b": "b", "l": "l", "h": ""}
+      }
+    },
+    {
+      "name": "portuguese",
+      "variety": "Brazilian Portuguese",
+      "folder": "portuguese/unpacked/portuguese_speech2vocaltract_dataset",
+      "espeak": "pt-br",
+      "numbered": false,
+      "authors_ipa": {
+        "found": "Recovered: eSpeak NG 1.52's pt-br phones made the SAMPA here and run together give the corpus's line for 4,924 of its 5,000 sentences (the rest: an /s/ voiced or not before a vowel, a final [y] their /j/ before a vowel). Their [æ] (eSpeak's unstressed final -a) a pause in their engine, their [y] (its final -e) the speaker's /y/; no /h/.",
+        "table": {"a": "a", "æ": "{", "i": "i", "s": "s", "e": "e", "o": "o", "ŋ": "N", "ʊ": "U", "ɾ": "r", "k": "k", "l": "l", "t": "t", "y": "y", "d": "d", "z": "z", "p": "p", "m": "m", "r": "r", "u": "u", "v": "v", "dʒ": "dZ", "eɪ": "eI", "tʃ": "tS", "ɛ": "E", "w": "w", "n": "n", "f": "f", "j": "j", "ə": "@", "ɐ̃": "6", "b": "b", "ɡ": "g", "ɔ": "O", "ũ": "u", "x": "x", "ʒ": "Z", "ɐ̃ʊ̃": "6U", "aʊ": "aU", "ɲ": "J", "ʃ": "S", "eʊ": "eU", "aɪ": "aI", "oɪ": "oI", "iʊ": "iU", "õ": "o", "ɛʊ": "EU", "aː": "a:", "uɪ": "uI", "ɔɪ": "OI", "ɛɪ": "EI", "ɪ": "I", "ts": "ts", "h": "", "ʎ": "L"}
+      }
+    }
+  ],
+  "symbols": [
+    {"sampa": "{", "ipa": "æ", "kind": "vowel", "description": "open front unrounded (VocalWind's own /{/ a vowel made from a speaker's vowel space, languages/phones.json)", "redefines": true, "languages": ["english", "portuguese"], "origin": "table 2", "pause": true, "made_found": "a pause: with it so, 568 of English's 593 sentences that have it and 1,072 of Portuguese's 1,147 come out exact (the rest at other phones); table 2's shape was not what their engine made"},
+    {"sampa": "1", "ipa": "ɨ", "kind": "vowel", "description": "close central rounded (so the table; its IPA is unrounded)", "languages": ["english"], "origin": "table 2", "pause": true, "made_found": "a pause: with it so, 179 of English's 200 sentences that have it come out exact"},
+    {"sampa": "1:", "ipa": "ɨː", "kind": "vowel", "description": "long close central rounded (so the table)", "languages": ["english"], "origin": "table 2"},
+    {"sampa": "V", "ipa": "ʌ", "kind": "vowel", "description": "open-mid back unrounded", "languages": ["english", "korean"], "origin": "table 2"},
+    {"sampa": "3", "ipa": "ɜ", "kind": "vowel", "description": "open-mid central unrounded", "languages": ["english"], "origin": "table 2"},
+    {"sampa": "A", "ipa": "ɑ", "kind": "vowel", "description": "open back unrounded", "languages": ["english", "korean"], "origin": "table 2"},
+    {"sampa": "M", "ipa": "ɯ", "kind": "vowel", "description": "high back unrounded", "languages": ["korean"], "origin": "table 2"},
+    {"sampa": "w", "ipa": "w", "kind": "glide", "description": "labio-velar approximant, made a vowel's shape", "languages": ["english", "korean", "portuguese"], "origin": "table 2"},
+    {"sampa": "j", "ipa": "j", "kind": "glide", "description": "palatal approximant, made a vowel's shape (the speaker's own /j/ is a fricative's)", "languages": ["english", "korean", "portuguese"], "origin": "table 2", "redefines": true},
+    {"sampa": "A:", "ipa": "ɑː", "kind": "vowel", "description": "long open back unrounded", "languages": ["english"], "origin": "found", "pause": true, "made_found": "a pause: with it so, 251 of English's 260 sentences that have it come out exact"},
+    {"sampa": "O:", "ipa": "ɔː", "kind": "vowel", "description": "long open-mid back rounded", "languages": ["english"], "origin": "found", "pause": true, "made_found": "a pause: with it so, 100 of English's 110 sentences that have it come out exact"},
+    {"sampa": "3:", "ipa": "ɜː", "kind": "vowel", "description": "long open-mid central unrounded", "languages": ["english"], "origin": "found", "pause": true, "made_found": "a pause: with it so, 119 of English's 121 sentences that have it come out exact"},
+    {"sampa": "p_>", "ipa": "p͈", "kind": "consonant", "base": "p", "laryngeal": "fortis", "description": "fortis bilabial plosive, the speaker's /p/ with another voice onset time", "languages": ["korean"], "origin": "section 2.1", "vot_s": -0.010, "made_found": "its base's closure ending 10 ms into the next phone (the rules' onset time -0.010 s): with it so, the Korean sentences with it come out exact there (a coarse scan, -0.030 to 0.050 s by 0.005, 40 sentences each)"},
+    {"sampa": "p_h", "ipa": "pʰ", "kind": "consonant", "base": "p", "laryngeal": "aspirated", "description": "aspirated bilabial plosive", "languages": ["korean"], "origin": "section 2.1", "vot_s": 0.050, "made_found": "its base's closure ending at the middle of its phone, the rules' floor (an onset time of 0.050 s, or any longer: the frames cannot tell them apart): with it so, the Korean sentences with it come out exact there and not at 0.045 (a coarse scan, -0.030 to 0.050 s by 0.005, 40 sentences each)"},
+    {"sampa": "t_>", "ipa": "t͈", "kind": "consonant", "base": "t", "laryngeal": "fortis", "description": "fortis alveolar plosive", "languages": ["korean"], "origin": "section 2.1", "vot_s": -0.010, "made_found": "its base's closure ending 10 ms into the next phone (the rules' onset time -0.010 s): with it so, the Korean sentences with it come out exact there (a coarse scan, -0.030 to 0.050 s by 0.005, 40 sentences each)"},
+    {"sampa": "t_h", "ipa": "tʰ", "kind": "consonant", "base": "t", "laryngeal": "aspirated", "description": "aspirated alveolar plosive", "languages": ["korean"], "origin": "section 2.1", "vot_s": 0.050, "made_found": "its base's closure ending at the middle of its phone, the rules' floor (an onset time of 0.050 s, or any longer: the frames cannot tell them apart): with it so, the Korean sentences with it come out exact there and not at 0.045 (a coarse scan, -0.030 to 0.050 s by 0.005, 40 sentences each)"},
+    {"sampa": "k_>", "ipa": "k͈", "kind": "consonant", "base": "k", "laryngeal": "fortis", "description": "fortis velar plosive", "languages": ["korean"], "origin": "section 2.1", "vot_s": -0.010, "made_found": "its base's closure ending 10 ms into the next phone (the rules' onset time -0.010 s): with it so, the Korean sentences with it come out exact there (a coarse scan, -0.030 to 0.050 s by 0.005, 40 sentences each)"},
+    {"sampa": "k_h", "ipa": "kʰ", "kind": "consonant", "base": "k", "laryngeal": "aspirated", "description": "aspirated velar plosive", "languages": ["korean"], "origin": "section 2.1", "vot_s": 0.050, "made_found": "its base's closure ending at the middle of its phone, the rules' floor (an onset time of 0.050 s, or any longer: the frames cannot tell them apart): with it so, the Korean sentences with it come out exact there and not at 0.045 (a coarse scan, -0.030 to 0.050 s by 0.005, 40 sentences each)"},
+    {"sampa": "J", "ipa": "ɲ", "kind": "consonant", "description": "palatal nasal: in the transcriptions, not among the added phones", "languages": ["portuguese"], "origin": "found", "pause": true, "made_found": "a pause: with it so, 10 of Portuguese's 11 sentences that have it (and nothing else unmade) come out exact"},
+    {"sampa": "L", "ipa": "ʎ", "kind": "consonant", "description": "palatal lateral: in the transcriptions once, not among the added phones", "languages": ["portuguese"], "origin": "found"}
+  ]
+}

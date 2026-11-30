@@ -1,0 +1,232 @@
+{
+ "about": "Singers' voices as measured, for holding VocalWind's to them (voice-range.mjs, the range check: the owner, 15 November 2026, of the singing dynamics design's fourth item, \"Yes, as designed\"). Each measurement with its source; the papers in the trunk's research-downloads/voice/ (its README). Levels in dB SPL at 30 cm.",
+ "threshold": {
+  "about": "The phonation threshold pressure by pitch, Pth = kpa[0] + kpa[1] (F0 / f0_mean_hz)^2 kPa, f0_mean_hz the speakers' mean speaking pitch; and the least pressure trained singers sang at, over it (the tenors' softest notes 50 to 100% above their threshold, the non-singers' none below 100%). Measured to some 400 Hz (the tenors' 383 Hz; the women at their speaking pitch): above it, a reach.",
+  "source": "I. R. Titze & J. Sundberg 1992, \"Vocal intensity in speakers and singers\", JASA 91(5), 2936-2946, doi:10.1121/1.402929: eq. (37) and its text (in its authors' NCVS Status and Progress Report 2, April 1992, 17-37)",
+  "kpa": [0.14, 0.06],
+  "f0_mean_hz": {"men": 120, "women": 190},
+  "softest_over_threshold": 1.5
+ },
+ "register": {
+  "about": "The second laryngeal mechanism (M2: falsetto, head voice) as measured, laid on the sung folds at a register share from M1 (0) to M2 (1), every share between (research/VOCALWIND_DEEPER_MODELS.md, 1.12; src/v24/glottis.rs SecondMechanism): `openByPitch` M2's open quotient against the pitch, each group's, the same at every level; `contact` and `contactSpread` seven operatic men's contact quotient pooled over their pitches and its spread over their notes (`contactSource`), the law until 26 November 2026, now a check on it -- the men's law lies under their mean, by 0.05 at 262 Hz to 0.13 at 523 Hz, within their notes' two standard deviations (their tenors' did not move with the pitch, their baritones' fell); `thickness` one soprano's folds' medial thickness in chest and in head voice (mm) at the pitches she sang them (Hz), the register's own thinning read beside each body's own rule for the pitch.",
+  "contact": 0.224,
+  "contactChest": 0.48,
+  "contactChestSpread": 0.10,
+  "contactChestAbout": "The first mechanism's contact quotient on the same singers' notes (`contactSource`: Table II, M1 0.48 +- 0.10 in the overlap, 0.49 +- 0.12 under it): what the folds moved by the air are held to in chest where each note's muscles are found (native/vocaltract/fold-muscles.mjs), as `contact` holds them in falsetto. Men's, operatic; a woman's is not in that table, and theirs stand for hers there, said",
+ "contactSpread": 0.093,
+  "contactSource": "N. Henrich Bernardoni, J. Smith & J. Wolfe 2014, \"Vocal tract resonances in singing: Variation with laryngeal mechanism for male operatic singers in chest and falsetto registers\", JASA 135(1), 491-501, doi:10.1121/1.4836255, Table II, all vowels: M2 0.22 +- 0.10 (200 notes) in the overlap and 0.24 +- 0.06 (53) above it, their mean 0.224; M1 0.48 +- 0.10 and 0.49 +- 0.12; no significant correlation with SPL in M2, as N. Henrich, C. d'Alessandro, B. Doval & M. Castellengo 2005, \"Glottal open quotient in singing\", JASA 117(3), 1417-1430, doi:10.1121/1.1850031, found (M2's open quotient 0.65 to 0.8)",
+  "openByPitch": {
+   "about": "M2's open quotient against the pitch, as measured (research/VOCALWIND_DEEPER_MODELS.md 1.12, *M2's contact against the pitch*): what the sung folds lay at a register of 1, a body's its speakers' voices' weighed (src/fold_law.rs), and the register fit holds them to (source-fit.mjs). Each group's at the centre (`midi`) of each half-octave band from 110 Hz in which five or more of its singers were read: the median of theirs (`open`; `singers` how many) and their spread about it (`spread`: 1.4826 times their median absolute deviation, robust to a value at a figure's end), straight in MIDI between and held beyond. `each`: each singer's at each band read (`bands`, MIDI), null where unread -- S. Lamesch's 20 trained classical singers (2010 thesis, HAL tel-00488701, Annex D: their open quotient phonetograms on /a/, /i/ and /o/, read by program, render/synthesis/tools/lamesch_phonetograms.py: a semitone's the median of its vowels', each the median of its cells over the levels sung; a band's the median over three semitones or more; the colour bar's top, 0.794, at least; its foot not read in M2, where the electroglottograph detected no contact, the thesis's 5.4) and N. Henrich's 14 singers (2001 thesis, HAL tel-00123133, Annex F: their glissandos read by program, render/synthesis/tools/henrich_glissandos.py: a band's the median of its dots, five or more, none within 0.3 s of a change of mechanism; S2's figures name no mechanism), both by DECOM on the electroglottogram's derivative, each source naming its own, pooled by render/synthesis/tools/open_by_pitch.py. Henrich's singers' Ave Maria in M2 (the thesis's Table 8.5) agrees with their glissandos, its open quotient not moving with the level (its 8.4.4); the countertenors' too few for a law, four a band at most.",
+   "men": {
+    "midi": [54, 60, 66, 72],
+    "open": [0.666, 0.727, 0.694, 0.645],
+    "spread": [0.053, 0.087, 0.037, 0.065],
+    "singers": [10, 13, 16, 17],
+    "bands": [48, 54, 60, 66, 72, 78],
+    "each": {
+     "Henrich B1": [null, null, null, 0.701, 0.679, null],
+     "Henrich B2": [null, null, null, null, 0.637, 0.650],
+     "Henrich B4": [null, null, 0.693, 0.702, 0.509, null],
+     "Henrich B5": [null, null, null, 0.754, null, null],
+     "Henrich B6": [null, null, null, 0.666, 0.600, null],
+     "Henrich T1": [null, null, null, null, 0.709, 0.763],
+     "Henrich T2": [null, null, 0.789, 0.688, 0.582, null],
+     "Lamesch B1": [null, 0.526, 0.664, 0.613, 0.668, null],
+     "Lamesch B2": [null, 0.676, 0.589, 0.546, 0.601, null],
+     "Lamesch B3": [null, 0.660, 0.739, 0.700, 0.704, null],
+     "Lamesch Bar1": [null, 0.794, 0.778, 0.731, 0.688, null],
+     "Lamesch Bar2": [null, 0.554, 0.605, 0.605, 0.645, null],
+     "Lamesch Bar3": [0.617, 0.652, 0.727, 0.656, 0.586, null],
+     "Lamesch Bar4": [null, 0.704, 0.755, 0.672, 0.580, null],
+     "Lamesch T1": [0.680, 0.633, 0.593, 0.652, 0.692, null],
+     "Lamesch T2": [null, 0.672, 0.668, 0.715, 0.664, null],
+     "Lamesch T3": [null, 0.775, 0.782, 0.708, 0.625, 0.597],
+     "Lamesch T4": [null, null, 0.794, 0.700, 0.648, null]
+    }
+   },
+   "women": {
+    "midi": [54, 60, 66, 72, 78],
+    "open": [0.688, 0.751, 0.738, 0.711, 0.692],
+    "spread": [0.036, 0.040, 0.062, 0.043, 0.070],
+    "singers": [5, 9, 10, 11, 8],
+    "bands": [54, 60, 66, 72, 78, 84],
+    "each": {
+     "Henrich MS1": [null, null, 0.762, 0.740, 0.819, null],
+     "Henrich MS2": [null, 0.792, 0.788, 0.829, 0.829, null],
+     "Henrich MS3": [null, null, null, null, 0.788, null],
+     "Henrich S1": [null, null, null, 0.711, 0.633, 0.662],
+     "Henrich S3": [null, 0.760, 0.710, 0.659, 0.664, 0.653],
+     "Lamesch MS1": [null, 0.601, 0.637, 0.629, null, null],
+     "Lamesch MS2": [0.688, 0.778, 0.782, 0.735, null, null],
+     "Lamesch MS3": [null, 0.767, 0.782, 0.719, null, null],
+     "Lamesch MS4": [0.687, 0.696, 0.645, 0.625, 0.656, null],
+     "Lamesch S2": [0.712, 0.735, 0.704, 0.664, 0.664, null],
+     "Lamesch S3": [0.629, 0.700, 0.715, 0.719, 0.719, null],
+     "Lamesch S4": [0.735, 0.751, 0.778, 0.704, null, null]
+    }
+   },
+   "countertenors": {
+    "bands": [48, 54, 60, 66, 72, 78],
+    "each": {
+     "Henrich CT1": [null, null, null, 0.707, 0.577, 0.525],
+     "Henrich CT3": [null, null, 0.693, 0.681, 0.604, 0.614],
+     "Lamesch CT1": [0.735, 0.747, 0.735, 0.712, 0.633, null],
+     "Lamesch CT2": [null, 0.710, 0.763, 0.708, 0.645, null]
+    }
+   }
+  },
+  "thickness": {
+   "chest": {"hz": 218, "mm": 2.05},
+   "head": {"hz": 697, "mm": 0.87}
+  },
+  "thicknessSource": "Z. Zhang, A. Wisniowiecki, M. Treinkman, B. Wo, E. Glenane, D. E. Razura, M. E. Castro, B. E. Applegate & M. M. Johns 2026, \"Imaging vocal fold medial surface vibration across chest, head, whistle, and creaky voice production using optical coherence tomography: A single subject study\", JASA Express Letters 6(6), 065202, doi:10.1121/10.0044145 (CC BY), its table: one soprano's medial surface's vertical thickness, chest 2.05 mm at 218 Hz, head 0.87 mm at 697 Hz (the contact 0.47 and 0.29)",
+  "spectrum": {
+   "about": "M2's sound against M1's on the same note, as measured: each a difference, M2's less M1's (dB) -- the checks of research/VOCALWIND_DEEPER_MODELS.md, 1.12, read on the engine by research/voice-listening/held-vowels.mjs. `alpha` the level from 1 to 5 kHz less that up to 1 kHz, where it was measured and no further: one baritone's /i/ at D4 in four voices, two of each register (`alpha.types`), read on the engine on that vowel at that pitch, a man's M2 less his M1 as loud held within what his four voices span -- his falsettos less his chests, from the least such difference to the most -- since his pairs stood from 4 dB softer to 6 dB louder and the pressures he sang them at are not known. (Until 24 November 2026 its one pair of adducted voices, 8.1 dB, was asked on [a] at C4, F-sharp 4 and B4 against M1 6 dB softer, where nothing measured it: on [a] a note's first harmonic is far from its first resonance and the bands part elsewhere, and M1 that much softer than a soft M2 is M1 at its threshold. The row held M2's swing large, its flow flattened by the tract: research/VOCALWIND_DEEPER_MODELS.md 1.12, *Alpha read where it was measured*.) The others each against M1 as loud, as Lamesch et al. compared them, at one frequency and intensity; `h1h2` the source's first harmonic over its second, men's (their inverse-filtered flow's, read on the engine's own glottal flow: the sound's moves otherwise where a harmonic meets the first resonance), with its spread over singers, and `h1h2Slope` how it falls with the closed quotient over both registers (dB a unit of the quotient), so that two notes' difference is the slope times their closed quotients' difference; `bands` the two bands Lamesch et al. drew by sex (Hz), `singers` the singer's formant's and `above` the band over it, each's energy read against the whole note; `singersDb` the singer's formant's band's difference, each singer's median over the notes compared, by group (women, countertenors, men who sing in M1 alone) and vowel, a voice's held within its group's span (native/vocaltract/source-fit.mjs, SINGERS_SPAN; the countertenors' read by no voice yet); `aboveLower` that the band over it is lower in M2; `h1h2Midi` and `bandsMidi` the pitches each was measured on, its lowest and highest (MIDI), where the register fit asks it and no further, as alpha: beyond them nothing measured M2 less M1 (until 26 November 2026 both were asked of a woman's E5 and G5 too, against the engine's M1 there); `levelDb` M2's level less M1's on a tone at each one's softest (`floor`) and at each one's loudest (`ceiling`), each singer's, the least and the most of its group's (`singers` how many sang both mechanisms there), on the whole tones where five of the group or more sang both (`midi`) -- a pitch between two the span straight between theirs, and none beyond them -- the register fit's span for the engine's M2 less M1 at a pitch's softest and loudest points (research/VOCALWIND_DEEPER_MODELS.md 1.12, *M2's level at its ends*).",
+   "alpha": {
+    "voices": ["men"],
+    "vowel": "i",
+    "midi": 62,
+    "types": {
+     "A": {"what": "naive singer's falsetto: the posterior glottis slightly abducted", "mechanism": 2, "alphaDb": -16.3, "splDb": 80, "closedVkg": 0, "closedEgg": null},
+     "B": {"what": "countertenor falsetto: the posterior glottis closed", "mechanism": 2, "alphaDb": -9.2, "splDb": 88, "closedVkg": 0.28, "closedEgg": 0.31},
+     "C": {"what": "lyrical chest: the posterior glottis barely closed", "mechanism": 1, "alphaDb": 0.3, "splDb": 84, "closedVkg": 0.47, "closedEgg": 0.48},
+     "D": {"what": "full chest: the posterior glottis closed", "mechanism": 1, "alphaDb": -1.1, "splDb": 82, "closedVkg": 0.69, "closedEgg": 0.65}
+    },
+    "source": "C. T. Herbst, S. Ternström & J. G. Švec 2009, \"Investigation of four distinct glottal configurations in classical singing -- A pilot study\", JASA 125(3), EL104-EL109, doi:10.1121/1.3057860, Tables 2 and 3: one baritone's /i/ at D4 (294 Hz, his second passaggio), eight to ten phonations in each of four voices, three to five kept of each: its alpha ratio (the acoustic signal's energy from 1 to 5 kHz over that to 1 kHz, low-passed at 8 kHz), its level at 30 cm, and its closed quotient by videokymography and by the electroglottograph's 25% criterion (none for the naive falsetto, whose signal showed no full contact)"
+   },
+   "h1h2": 12.1,
+   "h1h2Spread": 9.8,
+   "h1h2Source": "G. L. Salomão, \"Relationship between perceived vocal registers and glottal flow parameters: preliminary results\" (research-downloads/voice/salomao-perceived-registers/; published as G. L. Salomão & J. Sundberg 2008, JASA 124(1), 546-551, doi:10.1121/1.2924146): ten male choir singers' /a/ in modal and in falsetto in their overlap, from G3 (one singer's lowest) to B4 (`h1h2Midi`), by their flow glottograms: H1-H2 3.1 to 14.9 dB in modal and 10.7 to 34.3 in falsetto, falsetto's 12.1 dB higher on the mean (SD 9.8); the closed quotient 0.39 to 0.67 and 0.13 to 0.43, falsetto's about half",
+   "h1h2Slope": 49.9,
+   "h1h2SlopeSource": "the same, its Figure 4: over the modal and falsetto tones together, H1-H2 = 34.3 - 49.9 Qclosed (dB), R2 0.689",
+   "h1h2Midi": [55, 71],
+   "bands": {"men": {"singers": [2000, 4500], "above": [4500, 8000]}, "women": {"singers": [2400, 5400], "above": [5400, 9600]}},
+   "singersDb": {
+    "women": {"S1": {"a": -0.9, "i": -3.1, "o": -2.7}, "S2": {"a": 0.2, "i": -0.7, "o": -2.6}, "S3": {"a": -3.7, "i": -1.5, "o": -5.7}, "S4": {"a": -3.8, "i": -2.4, "o": -3.1}, "MS1": {"a": 0.2, "i": -1.9, "o": -7.7}, "MS2": {"a": -0.3, "i": -3.8, "o": -5.6}, "MS3": {"a": -0.2, "i": -0.2, "o": -2.3}, "MS4": {"a": -1.5, "i": -0.3, "o": -3.7}},
+    "countertenors": {"CT1": {"a": -0.5, "i": -0.7, "o": -2.7}, "CT2": {"a": -1.3, "i": -1.3, "o": 0.4}},
+    "men": {"T1": {"a": -4.0, "i": -6.0, "o": -3.8}, "T2": {"a": -2.3, "i": -4.4, "o": -4.0}, "T3": {"a": -4.5, "i": 0.5, "o": -3.0}, "T4": {"a": -8.4, "i": -4.4, "o": -4.8}, "Bar1": {"a": -2.2, "i": -2.5, "o": -2.0}, "Bar2": {"a": -9.2, "i": -11.0, "o": -13.6}, "Bar3": {"a": 0.2, "i": -1.4, "o": -2.1}, "Bar4": {"a": -3.9, "i": -2.2, "o": 0.9}, "B1": {"a": -1.5, "i": -2.5, "o": 1.1}, "B2": {"a": -10.8, "i": -9.3, "o": -8.5}, "B3": {"a": -4.0, "i": -2.4, "o": -3.6}}
+   },
+   "aboveLower": true,
+   "bandsMidi": [48, 72],
+   "bandsSource": "S. Lamesch 2010, \"Mécanismes laryngés et voyelles en voix chantée. Dynamique vocale, phonétogrammes de paramètres glottiques et spectraux, transitions de mécanismes\", doctoral thesis, Université Pierre et Marie Curie (Paris 6), HAL tel-00488701 (research-downloads/voice/lamesch-2010-thesis-mechanisms-vowels/), 7.2.2 and Fig. 7.7: 21 singers -- 4 sopranos, 4 mezzo-sopranos, 2 countertenors and 11 men who sing in M1 alone -- in crescendos and decrescendos in M1 and M2 on the whole tones from C3 to C5 (its 4.3.4: do2, 131 Hz, to do4, 523 Hz; `bandsMidi`) on /a/, /i/ and /o/ (a closed /o/), the energy ratio of the singer's formant's band (ER(FB2): its energy against the whole note's) compared at one pitch and intensity, each singer's M1 less M2 drawn as a notched box on each vowel; read by program from the PDF's vector paths (render/synthesis/tools/pdf_vector_curves.py boxes, its scale's ticks, -10 to 20 dB, and the singers' names read from the figure's own text by OCR), each median taken here with its sign turned, M2 less M1; Bar2's /o/ box runs past the figure's 20 dB, its median read from its line alone (research/VOCALWIND_DEEPER_MODELS.md 1.12, *A woman's [o] in M2*). Its text agrees: the M2 singers' medians near 0 on /a/, S2's and MS1's under it, and higher and wider on /o/. Its /o/ is M2's low part: in 12 of the 21 singers ER(FB2) falls 3 to 10 dB from C4 to B-flat 3 (from D4 for S3, under G-sharp 3 for the countertenors) and not in M1 (its Table 7.2), where the author supposes they would sing M1 in performance; MS1's and MS2's weak throughout M2 on /o/, S1's weak, MS3's strong throughout. Its first summary, the abstract of S. Lamesch, B. Doval & M. Castellengo 2009, \"Comparison of vocal productions in the two main laryngeal mechanisms in their overlapping area: influence of vowel and vocal training\", 8th Pan-European Voice Conference (PEVOC 8), Dresden (research-downloads/voice/lamesch-doval-castellengo-2009-overlap-vowels/), gave the women and countertenors 0, 0 and 6 dB, /o/'s sign not given, and the men 6 on each vowel (kept here until 26 November 2026); and the band over it globally lower in M2",
+   "levelDb": {
+    "men": {"midi": [50, 52, 54, 56, 58, 60, 62, 64, 66, 68],
+     "floor": [[-5.1, 0.5], [-10.9, 6.7], [-13.8, 9.0], [-13.8, 8.6], [-12.3, 10.9], [-15.2, 9.8], [-18.4, 3.8], [-19.8, 4.2], [-17.8, 0.6], [-21.8, 1.9]],
+     "ceiling": [[-29.1, -14.2], [-22.7, -11.0], [-20.9, -10.9], [-19.7, -10.1], [-18.8, -8.8], [-16.2, -6.2], [-16.1, -4.8], [-11.6, -2.7], [-10.1, 2.1], [-9.0, 6.6]],
+     "singers": [7, 10, 10, 11, 11, 11, 11, 10, 8, 6]},
+    "women": {"midi": [54, 56, 58, 60, 62, 64, 66, 68],
+     "floor": [[-14.0, 6.2], [-10.1, 7.9], [-7.0, 5.0], [-10.8, 10.9], [-14.2, 4.1], [-13.9, 11.1], [-16.0, 7.1], [-16.2, 7.0]],
+     "ceiling": [[-17.1, -3.0], [-11.3, -4.8], [-13.0, -5.7], [-11.2, 2.7], [-10.9, 3.7], [-10.7, 2.3], [-10.0, 10.1], [-9.0, 0.9]],
+     "singers": [5, 5, 6, 7, 7, 7, 7, 5]}
+   },
+   "levelSource": "S. Lamesch 2010 (as `bandsSource`), Annex D: its 20 trained classical singers' phonetograms in M1 and in M2 on /a/, /i/ and /o/, read by program (render/synthesis/tools/lamesch_phonetograms.py, then tools/limits_by_pitch.py --paired): a singer's floor and ceiling on a tone the least and the most level it sang there in each mechanism -- each crescendo from fairly soft to the loudest possible and each decrescendo to the softest possible (its 4.3.4) -- the median of its vowels' (two at least), on the whole tones the protocol asked; the countertenors not a group here, two"
+  },
+  "tract": {
+   "about": "The register's resonances, as measured: each vowel's first two vocal tract resonances in M1 in the overlap (Hz) and by how much M2's lay lower on the same singer, pitch and vowel (`fall`: [R1's, R2's], each [mean, standard deviation], Hz), keyed by the engine's vowel that sings the word's vowel (`word`, `ipa`; languages/ipa.json, src/phones.rs phones_in for English). Read by no code since 24 November 2026, when the narrowing of a man's jaw and lips fitted to these falls was taken out: a man's register leaves his tract as his vowel lays it, the falls the glottis's, which its authors found lowers both resonances in M2 (their III.E), and modal voice's own widening near the passaggio, not a narrowing falsetto imposes (`source`; research/VOCALWIND_DEEPER_MODELS.md 1.12, *The register's own tract taken out*). Kept as what the engine's resonances, read while its folds move, are held to: met on 26 November 2026 inside the singers' spread on all three vowels, short of their mean, the rest the singers' tracts' (research/VOCALWIND_DEEPER_MODELS.md 1.12, *The register's resonances read while the folds move*). Men's: a woman's register leaves her tract as it is (`women`).",
+   "vowels": {
+    "a": {"word": "hard", "ipa": "ɑː", "m1Hz": [645, 1105], "fall": [[75, 80], [85, 110]]},
+    "9": {"word": "heard", "ipa": "ɜː", "m1Hz": [585, 1230], "fall": [[50, 70], [70, 95]]},
+    "O": {"word": "hoard", "ipa": "ɔː", "m1Hz": [580, 1005], "fall": [[75, 70], [110, 105]]}
+   },
+   "source": "N. Henrich Bernardoni, J. Smith & J. Wolfe 2014, \"Vocal tract resonances in singing: Variation with laryngeal mechanism for male operatic singers in chest and falsetto registers\", JASA 135(1), 491-501, doi:10.1121/1.4836255, Table III: seven operatic men (two baritones, five tenors), their resonances measured by broadband excitation at the lips while they sang; M1's in the overlap, and DR1 and DR2, M1's less M2's on the same singer, pitch and vowel (32 to 43 pairs a vowel, each significant at 1%). The movement, M. Echternach, J. Sundberg, T. Baumann, M. Markl & B. Richter 2011, \"Vocal tract area functions and formant frequencies in opera tenors' modal and falsetto registers\", JASA 129(6), 3955-3963, doi:10.1121/1.3589249, ten tenors at F4 on /a/ by MRI, read from the paper (research-downloads/voice/echternach-2011-tenor-registers/echternach-2011-readings.json): in falsetto their lips 0.68 as open as in modal by geometric mean, the larynx tube 1.5 to 2.1 times wider, the first formant lower; modal at F4 holds its first formant near the second partial. Its companion study of the same tenors' scales (M. Echternach, J. Sundberg, M. Markl & B. Richter 2010, \"Professional Opera Tenors' Vocal Tract Configurations in Registers\", Folia Phoniatrica et Logopaedica 62(6), 278-287, doi:10.1159/000312668, as the 2011 paper gives it) found the tract barely changed where a tenor shifts to falsetto, and modal voice widening its lips, jaw and pharynx where he avoids the shift: the difference modal's own.",
+   "women": {
+    "moves": false,
+    "source": "M. Echternach, J. Sundberg, S. Arndt, M. Markl, M. Schumacher & B. Richter 2010, \"Vocal tract in female registers -- a dynamic real-time MRI study\", Journal of Voice 24(2), 133-139, doi:10.1016/j.jvoice.2008.06.004, its abstract (PubMed 19185452; the paper not open): four professional young sopranos singing a scale on [a] across their lower and upper register transitions, by real-time MRI -- at neither transition a clear change of the tract; their lips widened, jaws opened, tongues rose and pharynxes widened only as their pitch neared the vowel's first formant. Six women's resonances measured lower in legit (M2) than in chesty belt (M1) on the same notes are belt's own tuning, its first resonance on the second harmonic, not the register's (T. Bourne & M. Garnier 2012, JASA 131(2), 1586-1594, doi:10.1121/1.3675010)."
+   }
+  }
+ },
+ "sulter1995": {
+  "about": "Voice range profiles on /a/, dB(A) at 30 cm, an FST-II phonetometer: each group's mean pitch (Hz) and its least and greatest SPL at each tenth of its members' ranges, 0 to 100%, with their standard deviations (Tables 1-3). Trained: two years' lessons or choir at the least. Above some 70% of a man's range and 50-60% of a woman's, falsetto (mechanism 2).",
+  "source": "A. M. Sulter, H. K. Schutte & D. G. Miller 1995, \"Differences in phonetogram features between male and female subjects with and without vocal training\", J Voice 9(4), 363-377, doi:10.1016/S0892-1997(05)80198-5 (as chapter 8 of Sulter's 1996 Groningen thesis)",
+  "groups": {
+   "men trained": {
+    "n": 43,
+    "hz": [74.0, 92.0, 114.5, 142.7, 178.0, 222.5, 278.2, 348.3, 436.6, 547.9, 688.2],
+    "hz_sd": [13.49, 15.86, 19.45, 24.91, 33.14, 45.16, 62.30, 86.30, 119.86, 165.73, 228.14],
+    "max": [59.8, 74.9, 83.9, 90.6, 95.1, 98.6, 100.6, 101.2, 100.7, 100.7, 99.2],
+    "max_sd": [6.93, 7.81, 6.38, 5.36, 4.37, 4.44, 4.84, 4.91, 6.47, 8.54, 10.8],
+    "min": [52.4, 46.2, 45.7, 47.5, 50.1, 54.3, 58.3, 62.9, 68.6, 75.3, 90.6],
+    "min_sd": [6.92, 5.42, 4.43, 5.12, 4.99, 4.77, 5.67, 6.27, 8.06, 11.70, 14.46]
+   },
+   "men untrained": {
+    "n": 47,
+    "hz": [86.1, 107.1, 133.3, 166.0, 206.9, 258.1, 322.0, 401.9, 502.4, 628.0, 785.4],
+    "hz_sd": [14.01, 16.08, 18.90, 23.01, 29.17, 38.37, 51.74, 70.99, 98.40, 136.24, 188.38],
+    "max": [59.2, 77.2, 85.7, 90.7, 94.8, 97.9, 100.3, 98.0, 97.3, 99.7, 96.4],
+    "max_sd": [10.15, 6.71, 4.76, 4.66, 5.03, 5.35, 5.57, 5.92, 7.31, 8.07, 11.19],
+    "min": [52.0, 46.9, 46.6, 48.7, 52.0, 56.9, 61.5, 65.3, 71.2, 77.9, 92.0],
+    "min_sd": [7.69, 6.02, 5.74, 5.23, 5.68, 6.21, 7.23, 8.05, 8.72, 9.23, 12.22]
+   },
+   "women trained": {
+    "n": 42,
+    "hz": [128.4, 161.7, 203.5, 256.6, 323.5, 408.3, 515.5, 651.5, 824.0, 1042.9, 1320.3],
+    "hz_sd": [17.62, 20.51, 24.74, 31.29, 41.36, 56.73, 78.90, 110.85, 155.84, 218.27, 303.93],
+    "max": [55.9, 77.8, 87.9, 93.3, 96.1, 97.6, 99.5, 101.4, 102.9, 104.1, 99.9],
+    "max_sd": [10.11, 7.65, 4.95, 4.54, 4.47, 6.11, 5.26, 5.99, 7.06, 7.75, 9.76],
+    "min": [49.6, 44.2, 46.0, 49.2, 52.8, 56.2, 60.8, 66.2, 71.7, 80.2, 94.5],
+    "min_sd": [8.61, 4.35, 4.51, 4.75, 4.64, 5.49, 5.27, 6.08, 7.24, 9.41, 11.95]
+   },
+   "women untrained": {
+    "n": 92,
+    "hz": [157.3, 192.6, 235.9, 289.3, 354.7, 435.2, 534.5, 656.9, 807.8, 993.8, 1223.7],
+    "hz_sd": [21.42, 23.44, 26.24, 30.59, 37.85, 49.48, 67.18, 93.06, 129.59, 180.32, 249.44],
+    "max": [63.1, 82.4, 90.0, 94.5, 97.4, 97.3, 97.5, 99.6, 102.0, 103.8, 102.7],
+    "max_sd": [10.49, 6.72, 5.23, 5.28, 5.61, 6.38, 5.73, 5.54, 6.02, 6.30, 8.73],
+    "min": [53.9, 51.4, 53.4, 56.1, 58.4, 61.0, 65.2, 70.6, 76.8, 83.6, 97.7],
+    "min_sd": [6.86, 6.52, 6.60, 6.47, 6.30, 6.71, 7.40, 7.74, 8.60, 10.24, 11.47]
+   }
+  }
+ },
+ "lamarche2010": {
+  "about": "Thirty female opera soloists' voice range profiles at 30 cm (Table 4), the physiological task (the voice's whole range, as loud and as soft as it goes: 8 sopranos, 2 mezzos, 6 contraltos) and the performance tasks' discrete pitches (16, 8 and 6): each category's mean, with the sopranos' standard deviation. spl_extent: a pitch's height from its least to its greatest SPL, the mean over the range; spl_range: the greatest less the least anywhere.",
+  "source": "A. Lamarche, S. Ternström & P. Pabon 2010, \"The Singer's Voice Range Profile: Female Professional Opera Soloists\", J Voice 24(4), 410-426, doi:10.1016/j.jvoice.2008.12.008 (as Paper I of Lamarche's 2009 KTH thesis, \"Putting the Singing Voice on the Map\")",
+  "physiological": {
+   "fmin_hz": {"soprano": 151.53, "mezzo": 113.66, "contralto": 128.59, "soprano_sd": 11.71},
+   "fmax_hz": {"soprano": 1315.23, "mezzo": 1176.66, "contralto": 1186.53, "soprano_sd": 223.86},
+   "spl_min": {"soprano": 56.38, "mezzo": 55.50, "contralto": 58.00, "soprano_sd": 3.46},
+   "spl_max": {"soprano": 112.75, "mezzo": 115.50, "contralto": 113.17, "soprano_sd": 8.00},
+   "spl_range": {"soprano": 56.38, "mezzo": 60.00, "contralto": 55.17, "soprano_sd": 6.82},
+   "spl_extent": {"soprano": 26.86, "mezzo": 29.07, "contralto": 27.48, "soprano_sd": 4.79}
+  },
+  "pitch_task": {
+   "spl_min": {"soprano": 63.75, "mezzo": 64.13, "contralto": 60.00, "soprano_sd": 3.75},
+   "spl_max": {"soprano": 114.00, "mezzo": 112.38, "contralto": 114.60, "soprano_sd": 3.58},
+   "spl_range": {"soprano": 50.25, "mezzo": 48.25, "contralto": 54.60, "soprano_sd": 3.47},
+   "spl_extent": {"soprano": 17.34, "mezzo": 15.94, "contralto": 19.64, "soprano_sd": 2.63}
+  }
+ },
+ "monson2012": {
+  "source": "B. Monson, A. Lotto & B. Story 2012, \"Analysis of high-frequency energy in long-term average spectra of singing, speech, and voiceless fricatives\", JASA 132(3), 1754-1764, doi:10.1121/1.4742724 (PMC3460988; research-downloads/voice/monson-lotto-story-2012-hfe), Table IV",
+  "method": "Fifteen trained singers, eight of them women, singing phrases in their normal performance voice, recorded anechoically to 20 kHz: each third-octave band's mean level, dB SPL at 1 m, by sex, singing and speaking. Read by vtl-fit spectra (src/bin/vtl-fit.rs), each band against its own overall level, beside a sung stem's.",
+  "columns": ["fc_kHz", "female_speech", "male_speech", "female_singing", "male_singing"],
+  "rows": [
+   [0.05, 24.6, 25.8, 24.4, 26.4],
+   [0.063, 26.6, 35.4, 25.8, 30.3],
+   [0.079, 24.3, 43.9, 22.4, 35.2],
+   [0.099, 22.4, 47.5, 20.5, 45.7],
+   [0.125, 23.2, 47.7, 20.3, 50.6],
+   [0.157, 39.6, 50.0, 23.7, 58.2],
+   [0.198, 50.7, 49.7, 34.5, 59.6],
+   [0.25, 53.6, 51.4, 56.3, 61.9],
+   [0.315, 49.2, 51.1, 61.3, 60.4],
+   [0.397, 50.4, 52.0, 65.2, 63.5],
+   [0.5, 54.7, 53.9, 69.6, 66.9],
+   [0.63, 51.6, 51.3, 59.8, 65.6],
+   [0.794, 50.5, 49.0, 62.6, 62.8],
+   [1.0, 51.1, 49.3, 65.2, 63.3],
+   [1.26, 50.5, 50.3, 58.6, 62.8],
+   [1.587, 49.7, 48.1, 62.4, 59.2],
+   [2.0, 45.8, 41.6, 55.9, 53.5],
+   [2.52, 43.3, 44.6, 54.6, 58.7],
+   [3.175, 41.8, 43.8, 56.0, 60.8],
+   [4.0, 42.5, 41.3, 54.8, 47.4],
+   [5.04, 36.8, 40.2, 41.2, 44.2],
+   [6.35, 39.6, 41.3, 43.3, 46.7],
+   [8.0, 43.2, 40.8, 45.5, 46.7],
+   [10.079, 43.9, 37.3, 46.2, 42.3],
+   [12.699, 38.6, 32.3, 42.5, 37.2],
+   [16.0, 33.2, 28.0, 37.8, 33.2],
+   [20.159, 26.2, 22.2, 31.5, 27.8]
+  ]
+ }
+}

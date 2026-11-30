@@ -1,0 +1,58 @@
+{
+  "about": "One of each of VocalWind's own figures (tract-figures.mjs), to draw or copy: node render/print/tract-figures.mjs render/print/tract-figure-examples.json --out FOLDER. The speakers are VocalTractLab 2.4's: JD2 and M01 men, W02 a woman; a speaker's vowels are its file's shapes (a, e, i, o, u among them).",
+  "figures": [
+    {
+      "id": "profile",
+      "kind": "profile",
+      "title": "JD2 shaped for [u] and for [a]",
+      "layout": "overlay",
+      "head": "face",
+      "labels": true,
+      "voices": [
+        {"label": "[u]", "tract": {"speaker": "JD2", "vowel": "u"}},
+        {"label": "[a]", "tract": {"speaker": "JD2", "vowel": "a"}}
+      ]
+    },
+    {
+      "id": "tube",
+      "kind": "tube",
+      "title": "JD2's [a] and [i] as the tubes they sound",
+      "voices": [
+        {"label": "[a]", "tract": {"speaker": "JD2", "vowel": "a"}},
+        {"label": "[i]", "tract": {"speaker": "JD2", "vowel": "i"}}
+      ]
+    },
+    {
+      "id": "envelope",
+      "kind": "envelope",
+      "title": "[u] and [a] sung at 110 Hz: the same harmonics under two envelopes",
+      "envelope": "transfer",
+      "maxHz": 4000,
+      "voices": [
+        {"label": "[u]", "tract": {"speaker": "JD2", "vowel": "u"}, "sing": {"f0": 110, "seconds": 1.5}, "formantCeilingHz": 5000},
+        {"label": "[a]", "tract": {"speaker": "JD2", "vowel": "a"}, "sing": {"f0": 110, "seconds": 1.5}, "formantCeilingHz": 5000}
+      ]
+    },
+    {
+      "id": "formants",
+      "kind": "formants",
+      "title": "The first four formants of a man's [a] and a woman's",
+      "count": 4,
+      "maxHz": 4500,
+      "voices": [
+        {"label": "JD2 [a]", "tract": {"speaker": "JD2", "vowel": "a"}},
+        {"label": "W02 [a]", "tract": {"speaker": "W02", "vowel": "a"}}
+      ]
+    },
+    {
+      "id": "vowelspace",
+      "kind": "vowelspace",
+      "title": "Five vowels of a man's tract and of a woman's",
+      "arrows": [{"from": 0, "to": 1}],
+      "groups": [
+        {"label": "JD2", "speaker": "JD2"},
+        {"label": "W02", "speaker": "W02"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "about": "The voice's fits' results, each as vtl-fit wrote it: the parameter's value, its feasible range and that range's source, the set it was fitted on and those checked with it, the error before and after (Fant's measure), and when (src/fitting.rs; research/VOCALWIND_FITS.md). A value here is adopted by no default: a switch asks it, once the owner has heard it.",
+  "fits": {
+    "surfaces on printed-tracts with losses=zk": {
+      "after": {
+        "matched": 148,
+        "mean_abs_cents": 34.71124218388006,
+        "mean_db": 0.7337276891353779,
+        "measured": 151,
+        "median_cents": 11.879523187083446,
+        "ratio_by_band": [
+          0.9750053890634416,
+          1.01856324000764,
+          1.0917405632162351,
+          1.121079441435663,
+          1.2997314651237089
+        ],
+        "rms_db": 3.64403181305693
+      },
+      "atBound": false,
+      "before": {
+        "matched": 148,
+        "mean_abs_cents": 36.524180141912595,
+        "mean_db": -1.5952219438184712,
+        "measured": 151,
+        "median_cents": 21.58098064231959,
+        "ratio_by_band": [
+          0.6682640424358173,
+          0.7674537568049197,
+          0.7981278965417272,
+          0.8427211239344111,
+          1.0679217602110502
+        ],
+        "rms_db": 4.4703635251777785
+      },
+      "checked": {
+        "printed-tubes": {
+          "after": {
+            "matched": 94,
+            "mean_abs_cents": 61.414428480670296,
+            "mean_db": 1.3369882848097685,
+            "measured": 94,
+            "median_cents": 47.66246966863003,
+            "ratio_by_band": [
+              1.5312991973946275,
+              1.0242640693144494,
+              1.0527160161553943,
+              1.2765526085129817,
+              1.1406080170421051
+            ],
+            "rms_db": 2.638313459025603
+          },
+          "before": {
+            "matched": 94,
+            "mean_abs_cents": 68.27412695021775,
+            "mean_db": -1.2535306903846353,
+            "measured": 94,
+            "median_cents": 58.258986950342525,
+            "ratio_by_band": [
+              1.0171723993043749,
+              0.8154870342692871,
+              0.7563354773331747,
+              0.940854053958602,
+              0.9779560129160608
+            ],
+            "rms_db": 2.3314813642457537
+          }
+        }
+      },
+      "fit": {
+        "data": "printed-tracts",
+        "date": "2026-11-16T19:04",
+        "evaluations": 19,
+        "method": "golden-section search on Fant's measure (vtl-fit fit)",
+        "switches": [
+          "losses=zk"
+        ]
+      },
+      "kind": "fit",
+      "range": [
+        1.0,
+        2.0
+      ],
+      "rangeSource": "The viscous boundary layer's impedance from the law as it is -- the fitted law as Birkholz & Häsner 2026 fitted it to printed tubes of circular section, or Zwikker and Kosten's smooth wall (1: a real tract's surfaces lose no less) -- to twice it: printed tracts from MRI measure 1.12 to 1.67 times the printed tubes' bandwidths by kilohertz band (Birkholz, Blandin & Kürbis 2023, Table I), and Fant 1972 took twice a smooth wall's surface loss for living tracts (S_A = 2, \"adopted for all calculations\"). A bound from those spans, not a measurement of the factor.",
+      "value": 1.749590163714143
+    },
+    "surfaces on printed-tracts with losses=zk radiation=unflanged": {
+      "after": {
+        "matched": 148,
+        "mean_abs_cents": 35.531415041815904,
+        "mean_db": 0.19402648373658016,
+        "measured": 151,
+        "median_cents": 21.956623262309495,
+        "ratio_by_band": [
+          0.9993015567998667,
+          1.0035096534975094,
+          1.0280531250947553,
+          1.0635002286390747,
+          1.2341015225338587
+        ],
+        "rms_db": 3.1042361746098184
+      },
+      "atBound": true,
+      "before": {
+        "matched": 148,
+        "mean_abs_cents": 42.0888085211652,
+        "mean_db": -3.1749903858161717,
+        "measured": 151,
+        "median_cents": 32.69762976006785,
+        "ratio_by_band": [
+          0.6214360814406227,
+          0.6651843393805089,
+          0.6964213061935367,
+          0.7181240500470633,
+          0.8316069160069154
+        ],
+        "rms_db": 4.7241979139247015
+      },
+      "checked": {
+        "printed-tubes": {
+          "after": {
+            "matched": 94,
+            "mean_abs_cents": 70.27449681529123,
+            "mean_db": 0.970556018954863,
+            "measured": 94,
+            "median_cents": 66.00939680516039,
+            "ratio_by_band": [
+              1.7296869550239506,
+              1.0833281044747625,
+              1.0454711504389358,
+              1.348244453572796,
+              0.9404820459291133
+            ],
+            "rms_db": 3.4106256704520392
+          },
+          "before": {
+            "matched": 94,
+            "mean_abs_cents": 79.42476005107622,
+            "mean_db": -2.680058730721645,
+            "measured": 94,
+            "median_cents": 78.69586402459498,
+            "ratio_by_band": [
+              0.9804246595658973,
+              0.661913847127542,
+              0.6640935832014535,
+              0.8024732145393062,
+              0.6728160895281242
+            ],
+            "rms_db": 3.629286302211321
+          }
+        }
+      },
+      "fit": {
+        "data": "printed-tracts",
+        "date": "2026-11-16T19:04",
+        "evaluations": 19,
+        "method": "golden-section search on Fant's measure (vtl-fit fit)",
+        "switches": [
+          "losses=zk",
+          "radiation=unflanged"
+        ]
+      },
+      "kind": "fit",
+      "range": [
+        1.0,
+        2.0
+      ],
+      "rangeSource": "The viscous boundary layer's impedance from the law as it is -- the fitted law as Birkholz & Häsner 2026 fitted it to printed tubes of circular section, or Zwikker and Kosten's smooth wall (1: a real tract's surfaces lose no less) -- to twice it: printed tracts from MRI measure 1.12 to 1.67 times the printed tubes' bandwidths by kilohertz band (Birkholz, Blandin & Kürbis 2023, Table I), and Fant 1972 took twice a smooth wall's surface loss for living tracts (S_A = 2, \"adopted for all calculations\"). A bound from those spans, not a measurement of the factor.",
+      "value": 2.0
+    }
+  }
+}

@@ -1,0 +1,3685 @@
+{
+ "about": "The place on the line from closed to breathy (voices/singing.json `breathy.line`) that is recorded singers' breathy voice, for each voice type sung (native/vocaltract/breathy-line.mjs; research/VOCALWIND_DEEPER_MODELS.md, 1.8): `share` along the line, `gapCm` added to both masses' rest displacement and `chinkCm2` to the arytenoids' area there -- what the singer's breathiness of 1 sings -- `rms` the miss in tolerances at the nearest share sung, `atEnd` whether it is the last or first share that sounds, `silent` the shares at which the folds did not sound, `rises` each step along the line at which the voice became less breathy in a band whose harmonics stood over its breath (`sung`: the step's lesser share under the place, within what the singer sings), `held` what was held with the singers' difference and its tolerance, and `read` every share's readings: its pressure, level, open quotient (`open`, the share of steps in which the folds stood apart, as the flow counts it) and its open quotient as an electroglottograph reads it (`contact`: `open` the median over its cycles of the share from the contact's fastest fall to its next fastest rise, `read` the cycles read, `doubled` those that rose or fell in two steps, `single` the median of the others; research/voice-listening/held-vowels.mjs contactOpen), pitch, and its differences from the closed voice in `held`'s order; and, a second witness beside what is held and not held, its peak slope (`peakSlope`, dB an octave, VocalTractLab's own estimator: research/voice-listening/peak-slope.mjs) and that less the closed voice's (`peakSlopeLess`), beside the singers' breathy less straight (`singersPeakSlopeLess`).",
+ "heldTo": "voices/measured-cycles-exercises.json less_straight.breathy.vowels.a",
+ "line": {
+  "gapCm": 0.1,
+  "chinkCm2": 0.1,
+  "shares": [
+   -0.1,
+   0,
+   0.025,
+   0.05,
+   0.075,
+   0.1,
+   0.125,
+   0.15,
+   0.2,
+   0.25,
+   0.3,
+   0.4,
+   0.5,
+   0.65,
+   0.8,
+   1
+  ],
+  "types": [
+   "soprano",
+   "mezzo-soprano",
+   "alto",
+   "tenor",
+   "baritone",
+   "bass"
+  ],
+  "vowel": "a",
+  "language": "la",
+  "mark": "mf",
+  "repeatsFromBand": 1,
+  "addedFromBand": 2,
+  "middleBand": 2,
+  "toleranceDb": 3,
+  "middleToleranceDb": 5,
+  "depthToleranceDb": 3
+ },
+ "stepping": "centred",
+ "measured": "20261122T171659",
+ "minutes": 9,
+ "types": {
+  "soprano": {
+   "sex": "women",
+   "hz": 351.4,
+   "share": 0.0449032,
+   "gapCm": 0.00449032,
+   "chinkCm2": 0.00449032,
+   "rms": 0.7,
+   "atEnd": false,
+   "silent": [
+    -0.1,
+    0.5,
+    0.65
+   ],
+   "rises": [
+    {
+     "from": 0.075,
+     "to": 0.1,
+     "band": "4-5 kHz",
+     "db": 0.2,
+     "sung": false
+    },
+    {
+     "from": 0.075,
+     "to": 0.1,
+     "band": "5-8 kHz",
+     "db": 0.4,
+     "sung": false
+    },
+    {
+     "from": 0.1,
+     "to": 0.125,
+     "band": "2-4 kHz",
+     "db": 2.1,
+     "sung": false
+    },
+    {
+     "from": 0.1,
+     "to": 0.125,
+     "band": "5-8 kHz",
+     "db": 0.3,
+     "sung": false
+    }
+   ],
+   "held": [
+    {
+     "what": "repeats 1-2 kHz",
+     "singers": -0.8,
+     "tolerance": 3
+    },
+    {
+     "what": "repeats 2-4 kHz",
+     "singers": -6.3,
+     "tolerance": 6.35
+    },
+    {
+     "what": "repeats 4-5 kHz",
+     "singers": -7.5,
+     "tolerance": 7.95
+    },
+    {
+     "what": "repeats 5-8 kHz",
+     "singers": 1.9,
+     "tolerance": 4.3
+    },
+    {
+     "what": "repeats 8-16 kHz",
+     "singers": -2,
+     "tolerance": 5.35
+    },
+    {
+     "what": "added 2-4 kHz",
+     "singers": 5.3,
+     "tolerance": 5
+    },
+    {
+     "what": "added 4-5 kHz",
+     "singers": 4.8,
+     "tolerance": 4.4
+    },
+    {
+     "what": "added 5-8 kHz",
+     "singers": 8.7,
+     "tolerance": 5.3
+    },
+    {
+     "what": "added 8-16 kHz",
+     "singers": 5.8,
+     "tolerance": 3.4
+    },
+    {
+     "what": "swell",
+     "singers": -0.7,
+     "tolerance": 3
+    }
+   ],
+   "singersPeakSlopeLess": -1.1,
+   "read": [
+    {
+     "u": -0.1,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -224.5,
+     "open": 0,
+     "contact": null,
+     "cents": 193.98
+    },
+    {
+     "u": 0,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -17.22,
+     "open": 0.6877,
+     "contact": {
+      "open": 0.6764,
+      "read": 421,
+      "doubled": 0,
+      "single": 0.6764
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "overAdded": [
+      68.1,
+      67.3,
+      43.1,
+      32.2,
+      22,
+      9.4
+     ],
+     "meanSquare": 1.0253127299845555,
+     "peakSlope": -5.31,
+     "peakSlopeLess": 0
+    },
+    {
+     "u": 0.025,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -17.37,
+     "open": 0.7365,
+     "contact": {
+      "open": 0.858,
+      "read": 422,
+      "doubled": 420,
+      "single": 0.8479
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0.3,
+      -3.6,
+      -4.2,
+      -5.2,
+      -6.3,
+      -3.5,
+      3.5,
+      4.1,
+      3.4,
+      -1
+     ],
+     "overAdded": [
+      67.3,
+      64.6,
+      43.1,
+      24.5,
+      12.7,
+      -0.3
+     ],
+     "meanSquare": 0.8306330233082893,
+     "peakSlope": -5.55,
+     "peakSlopeLess": -0.24
+    },
+    {
+     "u": 0.05,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -18.35,
+     "open": 0.7824,
+     "contact": {
+      "open": 0.7189,
+      "read": 421,
+      "doubled": 420,
+      "single": 0.8249
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0.2,
+      -5.9,
+      -7.7,
+      -2.3,
+      -8.3,
+      -0.5,
+      8.3,
+      8.8,
+      7.8,
+      -1.9
+     ],
+     "overAdded": [
+      62.9,
+      61.4,
+      37.8,
+      16.1,
+      10.9,
+      -6.7
+     ],
+     "meanSquare": 0.4941137229092657,
+     "peakSlope": -6.2,
+     "peakSlopeLess": -0.89
+    },
+    {
+     "u": 0.075,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -19.77,
+     "open": 0.8326,
+     "contact": {
+      "open": 0.6984,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.2,
+      -9.7,
+      -9.3,
+      -4.3,
+      -5.6,
+      3.2,
+      13.7,
+      14.6,
+      12.5,
+      -3.1
+     ],
+     "overAdded": [
+      60.5,
+      58.8,
+      30.2,
+      9.1,
+      3,
+      -8.7
+     ],
+     "meanSquare": 1.2939979261914256,
+     "peakSlope": -6.87,
+     "peakSlopeLess": -1.56
+    },
+    {
+     "u": 0.1,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -21.48,
+     "open": 0.9004,
+     "contact": {
+      "open": 0.6794,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.9,
+      -8.2,
+      -3.1,
+      1.7,
+      -2.5,
+      6.1,
+      19.6,
+      20.3,
+      16.9,
+      -5.1
+     ],
+     "overAdded": [
+      57.9,
+      55.6,
+      28.8,
+      9.3,
+      3.4,
+      -10.1
+     ],
+     "meanSquare": 2.9347236040825497,
+     "peakSlope": -7.39,
+     "peakSlopeLess": -2.08
+    },
+    {
+     "u": 0.125,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -23.4,
+     "open": 1,
+     "contact": {
+      "open": 0.6603,
+      "read": 420,
+      "doubled": 420,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -1.8,
+      -3.7,
+      1.2,
+      6.8,
+      2,
+      8.5,
+      24.3,
+      25.1,
+      21,
+      -5.2
+     ],
+     "overAdded": [
+      55.2,
+      51,
+      30.9,
+      9,
+      3.7,
+      -9.6
+     ],
+     "meanSquare": 5.519558845989626,
+     "peakSlope": -7.98,
+     "peakSlopeLess": -2.67
+    },
+    {
+     "u": 0.15,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -25.3,
+     "open": 1,
+     "contact": {
+      "open": 0.6471,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -2.8,
+      -0.7,
+      4.2,
+      8.9,
+      5.2,
+      11.8,
+      28.3,
+      29.3,
+      24.8,
+      -6.6
+     ],
+     "overAdded": [
+      54.1,
+      46.8,
+      30.6,
+      8,
+      1.6,
+      -10.2
+     ],
+     "meanSquare": 8.826792997713493,
+     "peakSlope": -8.58,
+     "peakSlopeLess": -3.27
+    },
+    {
+     "u": 0.2,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -28.03,
+     "open": 1,
+     "contact": {
+      "open": 0.6316,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -2.7,
+      1.8,
+      7.8,
+      12,
+      11,
+      16.3,
+      33.8,
+      35.4,
+      30.1,
+      -8.4
+     ],
+     "overAdded": [
+      49.4,
+      42.1,
+      28.6,
+      6.1,
+      -1.5,
+      -9.7
+     ],
+     "meanSquare": 14.848062632333248,
+     "peakSlope": -8.51,
+     "peakSlopeLess": -3.2
+    },
+    {
+     "u": 0.25,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -29.45,
+     "open": 1,
+     "contact": {
+      "open": 0.6252,
+      "read": 421,
+      "doubled": 0,
+      "single": 0.6252
+     },
+     "cents": 0.01,
+     "unstable": 0,
+     "differences": [
+      -1,
+      1.1,
+      9.7,
+      13.8,
+      13.2,
+      17.1,
+      36.2,
+      38.1,
+      33.8,
+      -10.5
+     ],
+     "overAdded": [
+      46,
+      40.3,
+      27.2,
+      5.6,
+      -2.3,
+      -11.1
+     ],
+     "meanSquare": 18.753358764302735,
+     "peakSlope": -8.04,
+     "peakSlopeLess": -2.73
+    },
+    {
+     "u": 0.3,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -31.25,
+     "open": 1,
+     "contact": {
+      "open": 0.6296,
+      "read": 421,
+      "doubled": 0,
+      "single": 0.6296
+     },
+     "cents": -0.01,
+     "unstable": 0,
+     "differences": [
+      -0.5,
+      -0.1,
+      11.6,
+      18.1,
+      14.6,
+      19.5,
+      39.1,
+      41.7,
+      37.6,
+      -9.6
+     ],
+     "overAdded": [
+      41.8,
+      36.9,
+      23.5,
+      4.6,
+      -1.6,
+      -13.6
+     ],
+     "meanSquare": 23.44379811765913,
+     "peakSlope": -7.67,
+     "peakSlopeLess": -2.36
+    },
+    {
+     "u": 0.4,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -40.48,
+     "open": 1,
+     "contact": {
+      "open": 0.7581,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0.05,
+     "unstable": 0,
+     "differences": [
+      -0.9,
+      -5.2,
+      10.2,
+      20,
+      19.4,
+      32.1,
+      43.8,
+      45.8,
+      42.2,
+      -10.7
+     ],
+     "overAdded": [
+      30.7,
+      24.6,
+      5.8,
+      -1.5,
+      -3.8,
+      -13.4
+     ],
+     "meanSquare": 32.072694706448075,
+     "peakSlope": -7.8,
+     "peakSlopeLess": -2.49
+    },
+    {
+     "u": 0.5,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -48.31,
+     "open": 1,
+     "contact": null,
+     "cents": -253.24
+    },
+    {
+     "u": 0.65,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -56.02,
+     "open": 1,
+     "contact": null,
+     "cents": -54.78
+    },
+    {
+     "u": 0.8,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -53.82,
+     "open": 1,
+     "contact": null,
+     "cents": -23.88,
+     "unstable": 0,
+     "differences": [
+      -12.4,
+      -9.3,
+      20.9,
+      17.5,
+      24.3,
+      52.7,
+      70.3,
+      63.4,
+      54.9,
+      -14.5
+     ],
+     "overAdded": [
+      -18.3,
+      -10.5,
+      -18.9,
+      -17.3,
+      -23.9,
+      -21.3
+     ],
+     "meanSquare": 71.29632725540756,
+     "peakSlope": -1.07,
+     "peakSlopeLess": 4.24
+    },
+    {
+     "u": 1,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -51.41,
+     "open": 1,
+     "contact": null,
+     "cents": 49.95,
+     "unstable": 0,
+     "differences": [
+      -12,
+      -20.2,
+      22.7,
+      22.3,
+      24,
+      53,
+      71.2,
+      64.2,
+      53,
+      -14
+     ],
+     "overAdded": [
+      -12.8,
+      -10.2,
+      -30.1,
+      -16.4,
+      -19.9,
+      -19.6
+     ],
+     "meanSquare": 72.0062687843297,
+     "peakSlope": -0.45,
+     "peakSlopeLess": 4.86
+    }
+   ]
+  },
+  "mezzo-soprano": {
+   "sex": "women",
+   "hz": 351.4,
+   "share": 0.0345393,
+   "gapCm": 0.00345393,
+   "chinkCm2": 0.00345393,
+   "rms": 0.79,
+   "atEnd": false,
+   "silent": [
+    -0.1,
+    0.5,
+    0.65,
+    1
+   ],
+   "rises": [
+    {
+     "from": 0.075,
+     "to": 0.1,
+     "band": "4-5 kHz",
+     "db": 6.8,
+     "sung": false
+    },
+    {
+     "from": 0.1,
+     "to": 0.125,
+     "band": "2-4 kHz",
+     "db": 2.9,
+     "sung": false
+    },
+    {
+     "from": 0.1,
+     "to": 0.125,
+     "band": "5-8 kHz",
+     "db": 1.4,
+     "sung": false
+    },
+    {
+     "from": 0.125,
+     "to": 0.15,
+     "band": "2-4 kHz",
+     "db": 1.1,
+     "sung": false
+    },
+    {
+     "from": 0.25,
+     "to": 0.3,
+     "band": "4-5 kHz",
+     "db": 0.3,
+     "sung": false
+    }
+   ],
+   "held": [
+    {
+     "what": "repeats 1-2 kHz",
+     "singers": -0.8,
+     "tolerance": 3
+    },
+    {
+     "what": "repeats 2-4 kHz",
+     "singers": -6.3,
+     "tolerance": 6.35
+    },
+    {
+     "what": "repeats 4-5 kHz",
+     "singers": -7.5,
+     "tolerance": 7.95
+    },
+    {
+     "what": "repeats 5-8 kHz",
+     "singers": 1.9,
+     "tolerance": 4.3
+    },
+    {
+     "what": "repeats 8-16 kHz",
+     "singers": -2,
+     "tolerance": 5.35
+    },
+    {
+     "what": "added 2-4 kHz",
+     "singers": 5.3,
+     "tolerance": 5
+    },
+    {
+     "what": "added 4-5 kHz",
+     "singers": 4.8,
+     "tolerance": 4.4
+    },
+    {
+     "what": "added 5-8 kHz",
+     "singers": 8.7,
+     "tolerance": 5.3
+    },
+    {
+     "what": "added 8-16 kHz",
+     "singers": 5.8,
+     "tolerance": 3.4
+    },
+    {
+     "what": "swell",
+     "singers": -0.7,
+     "tolerance": 3
+    }
+   ],
+   "singersPeakSlopeLess": -1.1,
+   "read": [
+    {
+     "u": -0.1,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -221.41,
+     "open": 0,
+     "contact": null,
+     "cents": 195.5
+    },
+    {
+     "u": 0,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -16.61,
+     "open": 0.6905,
+     "contact": {
+      "open": 0.6794,
+      "read": 421,
+      "doubled": 0,
+      "single": 0.6794
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "overAdded": [
+      69.1,
+      65.9,
+      48.8,
+      40.6,
+      25.6,
+      11.9
+     ],
+     "meanSquare": 1.0253127299845555,
+     "peakSlope": -4.7,
+     "peakSlopeLess": 0
+    },
+    {
+     "u": 0.025,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -16.74,
+     "open": 0.7386,
+     "contact": {
+      "open": 0.8638,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0.3,
+      -2.5,
+      -5.3,
+      -5.7,
+      -7,
+      2.7,
+      3.9,
+      4.8,
+      3.6,
+      -2.5
+     ],
+     "overAdded": [
+      65.1,
+      64.1,
+      43.6,
+      31.4,
+      15.2,
+      1.3
+     ],
+     "meanSquare": 0.6198823666493177,
+     "peakSlope": -5.21,
+     "peakSlopeLess": -0.51
+    },
+    {
+     "u": 0.05,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -17.69,
+     "open": 0.7828,
+     "contact": {
+      "open": 0.7189,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0,
+      -5.2,
+      -6.2,
+      -3.7,
+      -7.1,
+      5.7,
+      8.5,
+      10.5,
+      8.7,
+      -5.4
+     ],
+     "overAdded": [
+      62,
+      61.7,
+      38,
+      26,
+      11.4,
+      -3.9
+     ],
+     "meanSquare": 0.674346092534005,
+     "peakSlope": -5.88,
+     "peakSlopeLess": -1.18
+    },
+    {
+     "u": 0.075,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -19.07,
+     "open": 0.8302,
+     "contact": {
+      "open": 0.6974,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.4,
+      -8.7,
+      -13.5,
+      -3.2,
+      -5.8,
+      9.2,
+      14,
+      16.3,
+      13.6,
+      -5.3
+     ],
+     "overAdded": [
+      59.3,
+      58.2,
+      30.9,
+      13.1,
+      6.1,
+      -7.5
+     ],
+     "meanSquare": 1.7292063813391803,
+     "peakSlope": -6.63,
+     "peakSlopeLess": -1.93
+    },
+    {
+     "u": 0.1,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -20.74,
+     "open": 0.8936,
+     "contact": {
+      "open": 0.6769,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -1,
+      -7.4,
+      -1.2,
+      -1.2,
+      -3,
+      11.1,
+      19.5,
+      22.3,
+      18.5,
+      -5.7
+     ],
+     "overAdded": [
+      57.6,
+      54.9,
+      30.3,
+      19.9,
+      2.1,
+      -9.6
+     ],
+     "meanSquare": 3.7039135080508734,
+     "peakSlope": -7.14,
+     "peakSlopeLess": -2.44
+    },
+    {
+     "u": 0.125,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -22.63,
+     "open": 1,
+     "contact": {
+      "open": 0.6574,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -2,
+      -3.7,
+      2.6,
+      5.7,
+      2,
+      11.9,
+      25,
+      27.8,
+      22.4,
+      -7.3
+     ],
+     "overAdded": [
+      55.2,
+      50.4,
+      33.2,
+      18.3,
+      3.5,
+      -8.5
+     ],
+     "meanSquare": 6.776503081120784,
+     "peakSlope": -7.72,
+     "peakSlopeLess": -3.02
+    },
+    {
+     "u": 0.15,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -24.5,
+     "open": 1,
+     "contact": {
+      "open": 0.6447,
+      "read": 420,
+      "doubled": 420,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -2.9,
+      -1.2,
+      4.7,
+      9,
+      4,
+      13.4,
+      29,
+      32,
+      26.1,
+      -7.9
+     ],
+     "overAdded": [
+      53.9,
+      47,
+      34.3,
+      16.3,
+      2.6,
+      -10.2
+     ],
+     "meanSquare": 10.10832403240773,
+     "peakSlope": -8.17,
+     "peakSlopeLess": -3.47
+    },
+    {
+     "u": 0.2,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -27.04,
+     "open": 1,
+     "contact": {
+      "open": 0.6296,
+      "read": 421,
+      "doubled": 0,
+      "single": 0.6296
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -2.1,
+      0.5,
+      6.6,
+      11.5,
+      9.3,
+      18.3,
+      34.5,
+      37.4,
+      31,
+      -10.7
+     ],
+     "overAdded": [
+      49,
+      42.6,
+      31,
+      12.6,
+      -0.3,
+      -9.8
+     ],
+     "meanSquare": 16.1616740857292,
+     "peakSlope": -7.88,
+     "peakSlopeLess": -3.18
+    },
+    {
+     "u": 0.25,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -28.38,
+     "open": 1,
+     "contact": {
+      "open": 0.6237,
+      "read": 421,
+      "doubled": 0,
+      "single": 0.6237
+     },
+     "cents": 0.01,
+     "unstable": 0,
+     "differences": [
+      -0.5,
+      -0.8,
+      8.5,
+      13.5,
+      11.2,
+      21.3,
+      36.5,
+      39.7,
+      34.5,
+      -13.8
+     ],
+     "overAdded": [
+      45.1,
+      40.4,
+      26.7,
+      12.6,
+      -0.6,
+      -11.4
+     ],
+     "meanSquare": 20.485381636291727,
+     "peakSlope": -7.5,
+     "peakSlopeLess": -2.8
+    },
+    {
+     "u": 0.3,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -30.28,
+     "open": 1,
+     "contact": {
+      "open": 0.6281,
+      "read": 421,
+      "doubled": 0,
+      "single": 0.6281
+     },
+     "cents": -0.01,
+     "unstable": 0,
+     "differences": [
+      -0.3,
+      -2.3,
+      11.9,
+      16.4,
+      13.2,
+      23.4,
+      39.6,
+      42.6,
+      38.6,
+      -12.5
+     ],
+     "overAdded": [
+      41,
+      36.7,
+      23.1,
+      12.9,
+      -0.6,
+      -13.5
+     ],
+     "meanSquare": 25.0929075433487,
+     "peakSlope": -7.23,
+     "peakSlopeLess": -2.53
+    },
+    {
+     "u": 0.4,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -40.11,
+     "open": 1,
+     "contact": {
+      "open": 0.7625,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0.07,
+     "unstable": 0,
+     "differences": [
+      -0.9,
+      -6.7,
+      6.4,
+      18.2,
+      17.1,
+      36.1,
+      44.7,
+      46.8,
+      41.9,
+      -11.6
+     ],
+     "overAdded": [
+      29.1,
+      22.9,
+      6,
+      2.4,
+      -3,
+      -12.9
+     ],
+     "meanSquare": 32.79672055599232,
+     "peakSlope": -7.55,
+     "peakSlopeLess": -2.85
+    },
+    {
+     "u": 0.5,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -45.93,
+     "open": 1,
+     "contact": null,
+     "cents": -233.43
+    },
+    {
+     "u": 0.65,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -56.32,
+     "open": 1,
+     "contact": null,
+     "cents": -56.73
+    },
+    {
+     "u": 0.8,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -54.04,
+     "open": 1,
+     "contact": null,
+     "cents": 15.73,
+     "unstable": 0,
+     "differences": [
+      -13.4,
+      -8.8,
+      16.8,
+      23.5,
+      23.3,
+      54.9,
+      72.3,
+      64.9,
+      52.9,
+      -17.2
+     ],
+     "overAdded": [
+      -14.1,
+      -10.9,
+      -14.9,
+      -14.9,
+      -15.8,
+      -17.7
+     ],
+     "meanSquare": 74.30779869485623,
+     "peakSlope": -0.47,
+     "peakSlopeLess": 4.23
+    },
+    {
+     "u": 1,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -51.5,
+     "open": 1,
+     "contact": null,
+     "cents": 57.75
+    }
+   ]
+  },
+  "alto": {
+   "sex": "women",
+   "hz": 351.4,
+   "share": 0.0452156,
+   "gapCm": 0.00452156,
+   "chinkCm2": 0.00452156,
+   "rms": 0.8,
+   "atEnd": false,
+   "silent": [
+    -0.1,
+    0.5,
+    0.65,
+    0.8,
+    1
+   ],
+   "rises": [
+    {
+     "from": 0.075,
+     "to": 0.1,
+     "band": "4-5 kHz",
+     "db": 3.2,
+     "sung": false
+    },
+    {
+     "from": 0.1,
+     "to": 0.125,
+     "band": "2-4 kHz",
+     "db": 2.6,
+     "sung": false
+    },
+    {
+     "from": 0.1,
+     "to": 0.125,
+     "band": "5-8 kHz",
+     "db": 1.8,
+     "sung": false
+    },
+    {
+     "from": 0.2,
+     "to": 0.25,
+     "band": "4-5 kHz",
+     "db": 0.5,
+     "sung": false
+    },
+    {
+     "from": 0.25,
+     "to": 0.3,
+     "band": "5-8 kHz",
+     "db": 0.9,
+     "sung": false
+    }
+   ],
+   "held": [
+    {
+     "what": "repeats 1-2 kHz",
+     "singers": -0.8,
+     "tolerance": 3
+    },
+    {
+     "what": "repeats 2-4 kHz",
+     "singers": -6.3,
+     "tolerance": 6.35
+    },
+    {
+     "what": "repeats 4-5 kHz",
+     "singers": -7.5,
+     "tolerance": 7.95
+    },
+    {
+     "what": "repeats 5-8 kHz",
+     "singers": 1.9,
+     "tolerance": 4.3
+    },
+    {
+     "what": "repeats 8-16 kHz",
+     "singers": -2,
+     "tolerance": 5.35
+    },
+    {
+     "what": "added 2-4 kHz",
+     "singers": 5.3,
+     "tolerance": 5
+    },
+    {
+     "what": "added 4-5 kHz",
+     "singers": 4.8,
+     "tolerance": 4.4
+    },
+    {
+     "what": "added 5-8 kHz",
+     "singers": 8.7,
+     "tolerance": 5.3
+    },
+    {
+     "what": "added 8-16 kHz",
+     "singers": 5.8,
+     "tolerance": 3.4
+    },
+    {
+     "what": "swell",
+     "singers": -0.7,
+     "tolerance": 3
+    }
+   ],
+   "singersPeakSlopeLess": -1.1,
+   "read": [
+    {
+     "u": -0.1,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -224.97,
+     "open": 0,
+     "contact": null,
+     "cents": 216.37
+    },
+    {
+     "u": 0,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -16.39,
+     "open": 0.6879,
+     "contact": {
+      "open": 0.6764,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "overAdded": [
+      65.3,
+      65.8,
+      48.1,
+      36.3,
+      29.4,
+      11.7
+     ],
+     "meanSquare": 1.0253127299845555,
+     "peakSlope": -4.54,
+     "peakSlopeLess": 0
+    },
+    {
+     "u": 0.025,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -16.5,
+     "open": 0.7358,
+     "contact": {
+      "open": 0.8624,
+      "read": 421,
+      "doubled": 420,
+      "single": 0.818
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0.3,
+      -3.2,
+      -6.4,
+      -9.3,
+      -7.8,
+      -1.7,
+      3.5,
+      4.4,
+      3.8,
+      -0.7
+     ],
+     "overAdded": [
+      65,
+      63.9,
+      46.6,
+      26.5,
+      15.7,
+      0.3
+     ],
+     "meanSquare": 1.1402980082712355,
+     "peakSlope": -5.09,
+     "peakSlopeLess": -0.55
+    },
+    {
+     "u": 0.05,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -17.46,
+     "open": 0.7803,
+     "contact": {
+      "open": 0.7229,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0.1,
+      -6.4,
+      -9,
+      -5.2,
+      -7.7,
+      0.9,
+      8.2,
+      9.5,
+      8.4,
+      -2.8
+     ],
+     "overAdded": [
+      61.5,
+      61.1,
+      40.8,
+      19.2,
+      14.7,
+      -4.3
+     ],
+     "meanSquare": 0.6456373824131054,
+     "peakSlope": -5.87,
+     "peakSlopeLess": -1.33
+    },
+    {
+     "u": 0.075,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -18.87,
+     "open": 0.8286,
+     "contact": {
+      "open": 0.7023,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.3,
+      -10.3,
+      -11.7,
+      -7.5,
+      -5.8,
+      5.9,
+      13.8,
+      15.7,
+      13.2,
+      -3.5
+     ],
+     "overAdded": [
+      60,
+      58.7,
+      31.8,
+      10.9,
+      6.2,
+      -7.1
+     ],
+     "meanSquare": 1.7537791667931952,
+     "peakSlope": -6.62,
+     "peakSlopeLess": -2.08
+    },
+    {
+     "u": 0.1,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -20.6,
+     "open": 0.8931,
+     "contact": {
+      "open": 0.6808,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.9,
+      -9,
+      -2.3,
+      -2.2,
+      -2,
+      8.6,
+      20,
+      22,
+      17.8,
+      -4.3
+     ],
+     "overAdded": [
+      57.4,
+      55.1,
+      30.5,
+      14.1,
+      5.2,
+      -8
+     ],
+     "meanSquare": 3.4082365239306314,
+     "peakSlope": -7.22,
+     "peakSlopeLess": -2.68
+    },
+    {
+     "u": 0.125,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -22.57,
+     "open": 1,
+     "contact": {
+      "open": 0.6603,
+      "read": 421,
+      "doubled": 420,
+      "single": 0.7898
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -1.8,
+      -5.2,
+      1,
+      4.3,
+      0.5,
+      9.8,
+      24.7,
+      26.7,
+      21.8,
+      -6.6
+     ],
+     "overAdded": [
+      54.9,
+      50.6,
+      33.1,
+      12.7,
+      7,
+      -9.6
+     ],
+     "meanSquare": 6.062667192010394,
+     "peakSlope": -7.92,
+     "peakSlopeLess": -3.38
+    },
+    {
+     "u": 0.15,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -24.46,
+     "open": 1,
+     "contact": {
+      "open": 0.6457,
+      "read": 421,
+      "doubled": 421,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -2.6,
+      -2.7,
+      3,
+      6.8,
+      4.7,
+      12.7,
+      28.6,
+      31.1,
+      25.4,
+      -7.6
+     ],
+     "overAdded": [
+      53.4,
+      46.6,
+      32.7,
+      10.8,
+      5.1,
+      -8.9
+     ],
+     "meanSquare": 9.312577091945574,
+     "peakSlope": -8.23,
+     "peakSlopeLess": -3.69
+    },
+    {
+     "u": 0.2,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -26.81,
+     "open": 1,
+     "contact": {
+      "open": 0.6305,
+      "read": 420,
+      "doubled": 0,
+      "single": 0.6305
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -1.5,
+      -1.5,
+      5.4,
+      8.4,
+      8.7,
+      15.1,
+      33.3,
+      36.2,
+      30,
+      -9.6
+     ],
+     "overAdded": [
+      48.9,
+      43,
+      31.6,
+      8.5,
+      1.6,
+      -9.6
+     ],
+     "meanSquare": 14.172488704351192,
+     "peakSlope": -7.77,
+     "peakSlopeLess": -3.23
+    },
+    {
+     "u": 0.25,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -28.11,
+     "open": 1,
+     "contact": {
+      "open": 0.6252,
+      "read": 421,
+      "doubled": 0,
+      "single": 0.6252
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.3,
+      -3.2,
+      7.4,
+      10.2,
+      11,
+      17.4,
+      34.9,
+      38.5,
+      33.3,
+      -12.1
+     ],
+     "overAdded": [
+      45.2,
+      40.7,
+      27.6,
+      9,
+      1.1,
+      -10.6
+     ],
+     "meanSquare": 17.75371121976119,
+     "peakSlope": -7.44,
+     "peakSlopeLess": -2.9
+    },
+    {
+     "u": 0.3,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -30.36,
+     "open": 1,
+     "contact": {
+      "open": 0.6354,
+      "read": 420,
+      "doubled": 0,
+      "single": 0.6354
+     },
+     "cents": 0.01,
+     "unstable": 0,
+     "differences": [
+      -0.4,
+      -4.7,
+      10.9,
+      14.4,
+      13.2,
+      19.4,
+      38.3,
+      41.8,
+      37.9,
+      -10.6
+     ],
+     "overAdded": [
+      41,
+      36.3,
+      24,
+      9,
+      2,
+      -12.8
+     ],
+     "meanSquare": 22.69097329879923,
+     "peakSlope": -7.21,
+     "peakSlopeLess": -2.67
+    },
+    {
+     "u": 0.4,
+     "sounds": true,
+     "dpa": 10134,
+     "level": -46.16,
+     "open": 1,
+     "contact": {
+      "open": 0.6964,
+      "read": 421,
+      "doubled": 0,
+      "single": 0.6964
+     },
+     "cents": 0.13,
+     "unstable": 0,
+     "differences": [
+      -9.1,
+      -11.1,
+      6.8,
+      7.3,
+      10.7,
+      39.8,
+      47,
+      44.6,
+      44.7,
+      -13.2
+     ],
+     "overAdded": [
+      24.2,
+      8.8,
+      -2.8,
+      -3.8,
+      -7.8,
+      -22.2
+     ],
+     "meanSquare": 35.24120766591892,
+     "peakSlope": -8.85,
+     "peakSlopeLess": -4.31
+    },
+    {
+     "u": 0.5,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -43.84,
+     "open": 1,
+     "contact": null,
+     "cents": -268.99
+    },
+    {
+     "u": 0.65,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -55.68,
+     "open": 1,
+     "contact": null,
+     "cents": -84.14
+    },
+    {
+     "u": 0.8,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -53.55,
+     "open": 1,
+     "contact": null,
+     "cents": 88.18
+    },
+    {
+     "u": 1,
+     "sounds": false,
+     "dpa": 10134,
+     "level": -50.99,
+     "open": 1,
+     "contact": null,
+     "cents": 90.32
+    }
+   ]
+  },
+  "tenor": {
+   "sex": "men",
+   "hz": 175.2,
+   "share": 0.0668572,
+   "gapCm": 0.00668572,
+   "chinkCm2": 0.00668572,
+   "rms": 0.59,
+   "atEnd": false,
+   "silent": [
+    -0.1,
+    1
+   ],
+   "rises": [],
+   "held": [
+    {
+     "what": "repeats 1-2 kHz",
+     "singers": -2.5,
+     "tolerance": 4.85
+    },
+    {
+     "what": "repeats 2-4 kHz",
+     "singers": -12.4,
+     "tolerance": 6.05
+    },
+    {
+     "what": "repeats 4-5 kHz",
+     "singers": -4.6,
+     "tolerance": 5.55
+    },
+    {
+     "what": "repeats 5-8 kHz",
+     "singers": -4.7,
+     "tolerance": 4.3
+    },
+    {
+     "what": "repeats 8-16 kHz",
+     "singers": -3.1,
+     "tolerance": 4.2
+    },
+    {
+     "what": "added 2-4 kHz",
+     "singers": 3,
+     "tolerance": 5.8
+    },
+    {
+     "what": "added 4-5 kHz",
+     "singers": 7.2,
+     "tolerance": 3.4
+    },
+    {
+     "what": "added 5-8 kHz",
+     "singers": 5.4,
+     "tolerance": 3.6
+    },
+    {
+     "what": "added 8-16 kHz",
+     "singers": 7,
+     "tolerance": 3.95
+    },
+    {
+     "what": "swell",
+     "singers": -1.8,
+     "tolerance": 3
+    }
+   ],
+   "singersPeakSlopeLess": -2.6,
+   "read": [
+    {
+     "u": -0.1,
+     "sounds": false,
+     "dpa": 9729,
+     "level": -233.37,
+     "open": 0,
+     "contact": null,
+     "cents": null
+    },
+    {
+     "u": 0,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -20.84,
+     "open": 0.5887,
+     "contact": {
+      "open": 0.6891,
+      "read": 210,
+      "doubled": 210,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "overAdded": [
+      54.2,
+      48.5,
+      35,
+      18.8,
+      6,
+      -9.2
+     ],
+     "meanSquare": 1.7395440714297081,
+     "peakSlope": -6.94,
+     "peakSlopeLess": 0
+    },
+    {
+     "u": 0.025,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -21.81,
+     "open": 0.6247,
+     "contact": {
+      "open": 0.6839,
+      "read": 210,
+      "doubled": 153,
+      "single": 0.6839
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.3,
+      -1.3,
+      -2.3,
+      -3.7,
+      0.6,
+      1,
+      1.3,
+      1.1,
+      1.1,
+      -0.1
+     ],
+     "overAdded": [
+      52.3,
+      46.2,
+      32.7,
+      15,
+      1.3,
+      -9.6
+     ],
+     "meanSquare": 1.16828367450311,
+     "peakSlope": -7.47,
+     "peakSlopeLess": -0.53
+    },
+    {
+     "u": 0.05,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -22.93,
+     "open": 0.663,
+     "contact": {
+      "open": 0.681,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.681
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.8,
+      -4.3,
+      -7.3,
+      -6.2,
+      -0.1,
+      2.4,
+      3.9,
+      3.4,
+      3.1,
+      -0.5
+     ],
+     "overAdded": [
+      49.2,
+      42.9,
+      28.3,
+      7.5,
+      -3.5,
+      -12.4
+     ],
+     "meanSquare": 0.5207928780858522,
+     "peakSlope": -8.26,
+     "peakSlopeLess": -1.32
+    },
+    {
+     "u": 0.075,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -24.11,
+     "open": 0.75,
+     "contact": {
+      "open": 0.681,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.681
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -1.6,
+      -7.7,
+      -12.4,
+      -5.8,
+      -0.4,
+      3.9,
+      6.4,
+      5.7,
+      5.4,
+      -0.9
+     ],
+     "overAdded": [
+      46.4,
+      39.7,
+      23.4,
+      -0.1,
+      -5.4,
+      -14.9
+     ],
+     "meanSquare": 0.34322787570149166,
+     "peakSlope": -9.06,
+     "peakSlopeLess": -2.12
+    },
+    {
+     "u": 0.1,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -25.32,
+     "open": 0.8056,
+     "contact": {
+      "open": 0.6818,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.6818
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -2.6,
+      -10.8,
+      -11.9,
+      -5.3,
+      8.4,
+      11.5,
+      7.9,
+      7.2,
+      5.9,
+      -2.1
+     ],
+     "overAdded": [
+      27.7,
+      21.4,
+      12.7,
+      -1.1,
+      -6.5,
+      -6.7
+     ],
+     "meanSquare": 1.1844735600511442,
+     "peakSlope": -9.77,
+     "peakSlopeLess": -2.83
+    },
+    {
+     "u": 0.125,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -26.42,
+     "open": 0.8373,
+     "contact": {
+      "open": 0.6796,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.6796
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -4.5,
+      -17.2,
+      -18,
+      -6.5,
+      7.9,
+      19.4,
+      11.8,
+      10.1,
+      8.7,
+      -2.9
+     ],
+     "overAdded": [
+      14,
+      7.2,
+      -1.7,
+      -11.1,
+      -10.6,
+      -10
+     ],
+     "meanSquare": 2.551339246597793,
+     "peakSlope": -10.25,
+     "peakSlopeLess": -3.31
+    },
+    {
+     "u": 0.15,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -27.46,
+     "open": 0.8738,
+     "contact": {
+      "open": 0.6752,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -5.6,
+      -20.7,
+      -19.3,
+      -2.6,
+      7.6,
+      18.1,
+      13.3,
+      11.7,
+      10.6,
+      -3.6
+     ],
+     "overAdded": [
+      13.6,
+      6.4,
+      -3.8,
+      -13.9,
+      -8.3,
+      -12.2
+     ],
+     "meanSquare": 3.028480383730844,
+     "peakSlope": -10.54,
+     "peakSlopeLess": -3.6
+    },
+    {
+     "u": 0.2,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -29.41,
+     "open": 1,
+     "contact": {
+      "open": 0.6637,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -8.7,
+      -19,
+      -15.5,
+      -6.4,
+      5.6,
+      21.9,
+      16.7,
+      16.2,
+      13.8,
+      -6.3
+     ],
+     "overAdded": [
+      12.2,
+      3.8,
+      -5.9,
+      -13.5,
+      -16.6,
+      -17.5
+     ],
+     "meanSquare": 4.376786401480989,
+     "peakSlope": -10.52,
+     "peakSlopeLess": -3.58
+    },
+    {
+     "u": 0.25,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -31.17,
+     "open": 1,
+     "contact": {
+      "open": 0.6504,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0.01,
+     "unstable": 0,
+     "differences": [
+      -11.5,
+      -17.1,
+      -20.2,
+      -1.2,
+      9.3,
+      26.7,
+      20.9,
+      19.4,
+      17.2,
+      -6.7
+     ],
+     "overAdded": [
+      11.9,
+      2.9,
+      -8.8,
+      -22.4,
+      -14.7,
+      -17.1
+     ],
+     "meanSquare": 7.871939589643816,
+     "peakSlope": -10.26,
+     "peakSlopeLess": -3.32
+    },
+    {
+     "u": 0.3,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -32.62,
+     "open": 1,
+     "contact": {
+      "open": 0.636,
+      "read": 210,
+      "doubled": 210,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -12.1,
+      -11.2,
+      -7.4,
+      4.6,
+      16.8,
+      28.6,
+      23.6,
+      22.3,
+      19.9,
+      -7.2
+     ],
+     "overAdded": [
+      14.3,
+      4.7,
+      -4.8,
+      -12.4,
+      -11.6,
+      -12.3
+     ],
+     "meanSquare": 11.003044000534546,
+     "peakSlope": -9.88,
+     "peakSlopeLess": -2.94
+    },
+    {
+     "u": 0.4,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -34.54,
+     "open": 1,
+     "contact": {
+      "open": 0.6153,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.6153
+     },
+     "cents": 0.01,
+     "unstable": 0,
+     "differences": [
+      -12.4,
+      -10.8,
+      -6.2,
+      1.7,
+      17.7,
+      30.8,
+      27.9,
+      26.9,
+      24.3,
+      -7.6
+     ],
+     "overAdded": [
+      12.9,
+      1.7,
+      -6.6,
+      -15.4,
+      -19.2,
+      -15.8
+     ],
+     "meanSquare": 14.968887630728943,
+     "peakSlope": -8.98,
+     "peakSlopeLess": -2.04
+    },
+    {
+     "u": 0.5,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -36.23,
+     "open": 1,
+     "contact": {
+      "open": 0.6058,
+      "read": 210,
+      "doubled": 0,
+      "single": 0.6058
+     },
+     "cents": -0.02,
+     "unstable": 0,
+     "differences": [
+      -13.7,
+      -12.5,
+      0,
+      5.2,
+      22,
+      31.1,
+      31.3,
+      31.7,
+      27.4,
+      -6.6
+     ],
+     "overAdded": [
+      11.4,
+      -0.7,
+      -8.6,
+      -12.6,
+      -20.5,
+      -14.6
+     ],
+     "meanSquare": 20.335477713765574,
+     "peakSlope": -8.15,
+     "peakSlopeLess": -1.21
+    },
+    {
+     "u": 0.65,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -41.47,
+     "open": 1,
+     "contact": {
+      "open": 0.6207,
+      "read": 210,
+      "doubled": 0,
+      "single": 0.6207
+     },
+     "cents": 0.03,
+     "unstable": 0,
+     "differences": [
+      -14,
+      -17,
+      -262.1,
+      15.3,
+      22.5,
+      33.1,
+      36.3,
+      37.2,
+      30.3,
+      -6.5
+     ],
+     "overAdded": [
+      12.3,
+      -0.7,
+      -15.1,
+      -300,
+      -15.8,
+      -17
+     ],
+     "meanSquare": 243.3074488578956,
+     "peakSlope": -7.1,
+     "peakSlopeLess": -0.16
+    },
+    {
+     "u": 0.8,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -52.07,
+     "open": 1,
+     "contact": {
+      "open": 0.7014,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.7014
+     },
+     "cents": 0.43,
+     "unstable": 0,
+     "differences": [
+      -13.5,
+      -24,
+      -6.2,
+      14.9,
+      22.2,
+      41.4,
+      38.8,
+      43.7,
+      32.5,
+      -17.6
+     ],
+     "overAdded": [
+      6.2,
+      -11,
+      -30.4,
+      -26.4,
+      -22.8,
+      -19.5
+     ],
+     "meanSquare": 37.87801923859364,
+     "peakSlope": -5.94,
+     "peakSlopeLess": 1
+    },
+    {
+     "u": 1,
+     "sounds": false,
+     "dpa": 9729,
+     "level": -41.79,
+     "open": 1,
+     "contact": null,
+     "cents": -342.05
+    }
+   ]
+  },
+  "baritone": {
+   "sex": "men",
+   "hz": 175.2,
+   "share": 0.0669021,
+   "gapCm": 0.00669021,
+   "chinkCm2": 0.00669021,
+   "rms": 0.73,
+   "atEnd": false,
+   "silent": [
+    -0.1,
+    0.8
+   ],
+   "rises": [],
+   "held": [
+    {
+     "what": "repeats 1-2 kHz",
+     "singers": -2.5,
+     "tolerance": 4.85
+    },
+    {
+     "what": "repeats 2-4 kHz",
+     "singers": -12.4,
+     "tolerance": 6.05
+    },
+    {
+     "what": "repeats 4-5 kHz",
+     "singers": -4.6,
+     "tolerance": 5.55
+    },
+    {
+     "what": "repeats 5-8 kHz",
+     "singers": -4.7,
+     "tolerance": 4.3
+    },
+    {
+     "what": "repeats 8-16 kHz",
+     "singers": -3.1,
+     "tolerance": 4.2
+    },
+    {
+     "what": "added 2-4 kHz",
+     "singers": 3,
+     "tolerance": 5.8
+    },
+    {
+     "what": "added 4-5 kHz",
+     "singers": 7.2,
+     "tolerance": 3.4
+    },
+    {
+     "what": "added 5-8 kHz",
+     "singers": 5.4,
+     "tolerance": 3.6
+    },
+    {
+     "what": "added 8-16 kHz",
+     "singers": 7,
+     "tolerance": 3.95
+    },
+    {
+     "what": "swell",
+     "singers": -1.8,
+     "tolerance": 3
+    }
+   ],
+   "singersPeakSlopeLess": -2.6,
+   "read": [
+    {
+     "u": -0.1,
+     "sounds": false,
+     "dpa": 9729,
+     "level": -233.57,
+     "open": 0,
+     "contact": null,
+     "cents": null
+    },
+    {
+     "u": 0,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -20.16,
+     "open": 0.5857,
+     "contact": {
+      "open": 0.6934,
+      "read": 210,
+      "doubled": 210,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "overAdded": [
+      55,
+      49.3,
+      36.9,
+      20.1,
+      7,
+      -7.4
+     ],
+     "meanSquare": 1.7395440714297081,
+     "peakSlope": -6.94,
+     "peakSlopeLess": 0
+    },
+    {
+     "u": 0.025,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -21.11,
+     "open": 0.6215,
+     "contact": {
+      "open": 0.6883,
+      "read": 210,
+      "doubled": 163,
+      "single": 0.6876
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.3,
+      -1.4,
+      -2.7,
+      -4.3,
+      -0.5,
+      1,
+      1.7,
+      1.1,
+      1.1,
+      -0.2
+     ],
+     "overAdded": [
+      52.7,
+      46.3,
+      34.4,
+      15.8,
+      1.7,
+      -9
+     ],
+     "meanSquare": 1.0698499888577264,
+     "peakSlope": -7.49,
+     "peakSlopeLess": -0.55
+    },
+    {
+     "u": 0.05,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -22.17,
+     "open": 0.6591,
+     "contact": {
+      "open": 0.6869,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.6869
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.9,
+      -4.5,
+      -7.8,
+      -7,
+      -0.2,
+      2.6,
+      3.1,
+      3.3,
+      3.1,
+      -1
+     ],
+     "overAdded": [
+      50.4,
+      44.2,
+      29.7,
+      9.2,
+      -3.1,
+      -10.7
+     ],
+     "meanSquare": 0.5754346428180083,
+     "peakSlope": -8.3,
+     "peakSlopeLess": -1.36
+    },
+    {
+     "u": 0.075,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -23.29,
+     "open": 0.7386,
+     "contact": {
+      "open": 0.6869,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.6869
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -1.6,
+      -8.2,
+      -15.2,
+      -6.8,
+      -0.5,
+      4.1,
+      5.9,
+      5.5,
+      4.9,
+      -1.5
+     ],
+     "overAdded": [
+      46.2,
+      39.5,
+      24.5,
+      -1,
+      -5.2,
+      -12.8
+     ],
+     "meanSquare": 0.5261434001969952,
+     "peakSlope": -9.09,
+     "peakSlopeLess": -2.15
+    },
+    {
+     "u": 0.1,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -24.44,
+     "open": 0.8039,
+     "contact": {
+      "open": 0.6878,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.6878
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -2.6,
+      -11.7,
+      -14.5,
+      -7.4,
+      4.3,
+      6.5,
+      8.2,
+      7.7,
+      6.6,
+      -2
+     ],
+     "overAdded": [
+      41.4,
+      34.7,
+      18.6,
+      -2.5,
+      -8,
+      -9.8
+     ],
+     "meanSquare": 0.7567805572969014,
+     "peakSlope": -9.77,
+     "peakSlopeLess": -2.83
+    },
+    {
+     "u": 0.125,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -25.54,
+     "open": 0.835,
+     "contact": {
+      "open": 0.6856,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.6856
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -4.6,
+      -18.2,
+      -21.1,
+      -12.4,
+      1.5,
+      20.7,
+      10.7,
+      9.7,
+      8.3,
+      -4
+     ],
+     "overAdded": [
+      13.7,
+      6.7,
+      -2,
+      -11.8,
+      -15,
+      -14.2
+     ],
+     "meanSquare": 2.679675600125897,
+     "peakSlope": -10.2,
+     "peakSlopeLess": -3.26
+    },
+    {
+     "u": 0.15,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -26.61,
+     "open": 0.8713,
+     "contact": {
+      "open": 0.6815,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -5.9,
+      -22.6,
+      -21.5,
+      -10,
+      4,
+      19,
+      12.2,
+      11.6,
+      10.1,
+      -4.7
+     ],
+     "overAdded": [
+      11.8,
+      4.9,
+      -4.8,
+      -13.6,
+      -14.5,
+      -13.6
+     ],
+     "meanSquare": 3.1272120431008146,
+     "peakSlope": -10.6,
+     "peakSlopeLess": -3.66
+    },
+    {
+     "u": 0.2,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -28.72,
+     "open": 1,
+     "contact": {
+      "open": 0.6693,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0.01,
+     "unstable": 0,
+     "differences": [
+      -8.5,
+      -21.2,
+      -18.1,
+      -5.5,
+      2.3,
+      23.1,
+      16.7,
+      16.2,
+      14.1,
+      -6.7
+     ],
+     "overAdded": [
+      12.7,
+      4.6,
+      -7.5,
+      -14.7,
+      -14.6,
+      -19.2
+     ],
+     "meanSquare": 4.5966127555087,
+     "peakSlope": -10.65,
+     "peakSlopeLess": -3.71
+    },
+    {
+     "u": 0.25,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -30.67,
+     "open": 1,
+     "contact": {
+      "open": 0.655,
+      "read": 210,
+      "doubled": 209,
+      "single": 0.7397
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -10.8,
+      -13.7,
+      -17.7,
+      -5.6,
+      8.6,
+      27.8,
+      20.6,
+      19.8,
+      17.4,
+      -8.4
+     ],
+     "overAdded": [
+      13.1,
+      4.8,
+      -4.8,
+      -18.2,
+      -18.3,
+      -16.2
+     ],
+     "meanSquare": 7.793826039216965,
+     "peakSlope": -10.38,
+     "peakSlopeLess": -3.44
+    },
+    {
+     "u": 0.3,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -32.24,
+     "open": 1,
+     "contact": {
+      "open": 0.6392,
+      "read": 210,
+      "doubled": 210,
+      "single": null
+     },
+     "cents": -0.01,
+     "unstable": 0,
+     "differences": [
+      -12,
+      -10.4,
+      -10.2,
+      2,
+      8.2,
+      30,
+      23.8,
+      22.5,
+      20.2,
+      -9.1
+     ],
+     "overAdded": [
+      15.3,
+      5.8,
+      -3.5,
+      -14,
+      -13.4,
+      -19.4
+     ],
+     "meanSquare": 9.978964699139201,
+     "peakSlope": -9.88,
+     "peakSlopeLess": -2.94
+    },
+    {
+     "u": 0.4,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -34.22,
+     "open": 1,
+     "contact": {
+      "open": 0.6212,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0.02,
+     "unstable": 0,
+     "differences": [
+      -12,
+      -9.4,
+      -3.6,
+      -1.3,
+      10.8,
+      31.3,
+      28.1,
+      27.6,
+      25,
+      -8.5
+     ],
+     "overAdded": [
+      14.3,
+      4.1,
+      -3.8,
+      -11.6,
+      -21.7,
+      -21.6
+     ],
+     "meanSquare": 14.106871252211473,
+     "peakSlope": -8.96,
+     "peakSlopeLess": -2.02
+    },
+    {
+     "u": 0.5,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -36.28,
+     "open": 1,
+     "contact": {
+      "open": 0.6182,
+      "read": 210,
+      "doubled": 210,
+      "single": null
+     },
+     "cents": 0.01,
+     "unstable": 0,
+     "differences": [
+      -14.2,
+      -15.3,
+      -14.5,
+      6.5,
+      15.2,
+      32.4,
+      32.3,
+      32.6,
+      28.7,
+      -7.4
+     ],
+     "overAdded": [
+      12.1,
+      0.1,
+      -10.9,
+      -26.6,
+      -19,
+      -20.9
+     ],
+     "meanSquare": 20.594491672443713,
+     "peakSlope": -8.3,
+     "peakSlopeLess": -1.36
+    },
+    {
+     "u": 0.65,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -44.02,
+     "open": 1,
+     "contact": {
+      "open": 0.7108,
+      "read": 210,
+      "doubled": 210,
+      "single": null
+     },
+     "cents": -0.18,
+     "unstable": 0,
+     "differences": [
+      -14.9,
+      -16.6,
+      5,
+      19.8,
+      22.3,
+      39,
+      36.5,
+      39.3,
+      31.5,
+      -11.9
+     ],
+     "overAdded": [
+      9.1,
+      -7.1,
+      -18.8,
+      -11.5,
+      -12.4,
+      -16.6
+     ],
+     "meanSquare": 33.031666932321336,
+     "peakSlope": -6.65,
+     "peakSlopeLess": 0.29
+    },
+    {
+     "u": 0.8,
+     "sounds": false,
+     "dpa": 9729,
+     "level": -40.48,
+     "open": 1,
+     "contact": {
+      "open": 0.9135,
+      "read": 3,
+      "doubled": 0,
+      "single": 0.9135
+     },
+     "cents": -163.41
+    },
+    {
+     "u": 1,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -47.62,
+     "open": 1,
+     "contact": null,
+     "cents": 18.85,
+     "unstable": 0,
+     "differences": [
+      -16.2,
+      -0.8,
+      3.8,
+      23.1,
+      19.6,
+      50.4,
+      41,
+      46.2,
+      30.9,
+      -21.2
+     ],
+     "overAdded": [
+      -12.6,
+      -18.7,
+      -14.4,
+      -17.1,
+      -16.1,
+      -18.7
+     ],
+     "meanSquare": 45.74430410833939,
+     "peakSlope": -0.53,
+     "peakSlopeLess": 6.41
+    }
+   ]
+  },
+  "bass": {
+   "sex": "men",
+   "hz": 175.2,
+   "share": 0.0699301,
+   "gapCm": 0.00699301,
+   "chinkCm2": 0.00699301,
+   "rms": 0.64,
+   "atEnd": false,
+   "silent": [
+    -0.1,
+    0.65
+   ],
+   "rises": [
+    {
+     "from": 0.2,
+     "to": 0.25,
+     "band": "2-4 kHz",
+     "db": 7.8,
+     "sung": false
+    },
+    {
+     "from": 0.25,
+     "to": 0.3,
+     "band": "2-4 kHz",
+     "db": 1.3,
+     "sung": false
+    }
+   ],
+   "held": [
+    {
+     "what": "repeats 1-2 kHz",
+     "singers": -2.5,
+     "tolerance": 4.85
+    },
+    {
+     "what": "repeats 2-4 kHz",
+     "singers": -12.4,
+     "tolerance": 6.05
+    },
+    {
+     "what": "repeats 4-5 kHz",
+     "singers": -4.6,
+     "tolerance": 5.55
+    },
+    {
+     "what": "repeats 5-8 kHz",
+     "singers": -4.7,
+     "tolerance": 4.3
+    },
+    {
+     "what": "repeats 8-16 kHz",
+     "singers": -3.1,
+     "tolerance": 4.2
+    },
+    {
+     "what": "added 2-4 kHz",
+     "singers": 3,
+     "tolerance": 5.8
+    },
+    {
+     "what": "added 4-5 kHz",
+     "singers": 7.2,
+     "tolerance": 3.4
+    },
+    {
+     "what": "added 5-8 kHz",
+     "singers": 5.4,
+     "tolerance": 3.6
+    },
+    {
+     "what": "added 8-16 kHz",
+     "singers": 7,
+     "tolerance": 3.95
+    },
+    {
+     "what": "swell",
+     "singers": -1.8,
+     "tolerance": 3
+    }
+   ],
+   "singersPeakSlopeLess": -2.6,
+   "read": [
+    {
+     "u": -0.1,
+     "sounds": false,
+     "dpa": 9729,
+     "level": -235.95,
+     "open": 0,
+     "contact": null,
+     "cents": null
+    },
+    {
+     "u": 0,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -19.62,
+     "open": 0.5879,
+     "contact": {
+      "open": 0.7,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "overAdded": [
+      55.5,
+      51.1,
+      42.3,
+      20.8,
+      9.8,
+      -5.1
+     ],
+     "meanSquare": 1.7395440714297081,
+     "peakSlope": -6.91,
+     "peakSlopeLess": 0
+    },
+    {
+     "u": 0.025,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -20.4,
+     "open": 0.6228,
+     "contact": {
+      "open": 0.6964,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -0.4,
+      -1.8,
+      -4.5,
+      -7.3,
+      -2.5,
+      1.6,
+      2.7,
+      2.2,
+      1.2,
+      0
+     ],
+     "overAdded": [
+      53.3,
+      48.2,
+      39,
+      13.6,
+      0.2,
+      -8.8
+     ],
+     "meanSquare": 0.875973385224148,
+     "peakSlope": -7.35,
+     "peakSlopeLess": -0.44
+    },
+    {
+     "u": 0.05,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -21.31,
+     "open": 0.6607,
+     "contact": {
+      "open": 0.6964,
+      "read": 209,
+      "doubled": 0,
+      "single": 0.6964
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -1,
+      -5.7,
+      -10.6,
+      -8.3,
+      -3.7,
+      3.7,
+      3.8,
+      3.6,
+      2.9,
+      -0.6
+     ],
+     "overAdded": [
+      51.3,
+      45.4,
+      32.8,
+      6.4,
+      -2.1,
+      -11.7
+     ],
+     "meanSquare": 0.5714093378132856,
+     "peakSlope": -8.11,
+     "peakSlopeLess": -1.2
+    },
+    {
+     "u": 0.075,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -22.33,
+     "open": 0.7657,
+     "contact": {
+      "open": 0.6976,
+      "read": 210,
+      "doubled": 1,
+      "single": 0.6976
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -1.7,
+      -11,
+      -12.7,
+      -8.6,
+      -5.7,
+      5,
+      6.6,
+      5.8,
+      4.8,
+      -0.3
+     ],
+     "overAdded": [
+      47.6,
+      41.7,
+      26.3,
+      1.5,
+      -4.6,
+      -15.7
+     ],
+     "meanSquare": 0.41392052395752577,
+     "peakSlope": -9.01,
+     "peakSlopeLess": -2.1
+    },
+    {
+     "u": 0.1,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -23.46,
+     "open": 0.7978,
+     "contact": {
+      "open": 0.698,
+      "read": 210,
+      "doubled": 1,
+      "single": 0.698
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -2.7,
+      -15.2,
+      -13.1,
+      -8.9,
+      2.5,
+      10.4,
+      8.7,
+      7.9,
+      5.9,
+      -0.5
+     ],
+     "overAdded": [
+      27.1,
+      21.3,
+      16.7,
+      -1,
+      -7,
+      -8.4
+     ],
+     "meanSquare": 0.7863332569787327,
+     "peakSlope": -9.68,
+     "peakSlopeLess": -2.77
+    },
+    {
+     "u": 0.125,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -24.66,
+     "open": 0.8297,
+     "contact": {
+      "open": 0.6954,
+      "read": 210,
+      "doubled": 210,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -4.2,
+      -19.8,
+      -17.7,
+      -7.6,
+      6.7,
+      21.4,
+      12.3,
+      9.5,
+      7.4,
+      -1.6
+     ],
+     "overAdded": [
+      16.6,
+      10.2,
+      1.1,
+      -9.1,
+      -7.2,
+      -5.8
+     ],
+     "meanSquare": 2.6715496079797836,
+     "peakSlope": -10.15,
+     "peakSlopeLess": -3.24
+    },
+    {
+     "u": 0.15,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -25.92,
+     "open": 0.8661,
+     "contact": {
+      "open": 0.69,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -5.9,
+      -29.2,
+      -17.1,
+      -12.4,
+      4,
+      19.1,
+      14.6,
+      12.4,
+      10,
+      -3.3
+     ],
+     "overAdded": [
+      12.6,
+      5.5,
+      -6,
+      -10.9,
+      -15,
+      -11.1
+     ],
+     "meanSquare": 3.63894704680029,
+     "peakSlope": -10.73,
+     "peakSlopeLess": -3.82
+    },
+    {
+     "u": 0.2,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -28.58,
+     "open": 1,
+     "contact": {
+      "open": 0.6757,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": 0.01,
+     "unstable": 0,
+     "differences": [
+      -7,
+      -15.1,
+      -5.9,
+      0.8,
+      10.6,
+      24.2,
+      18.1,
+      16.4,
+      13.9,
+      -4.2
+     ],
+     "overAdded": [
+      18.1,
+      11,
+      3,
+      -3.2,
+      -5.8,
+      -8.3
+     ],
+     "meanSquare": 5.005677328226443,
+     "peakSlope": -10.85,
+     "peakSlopeLess": -3.94
+    },
+    {
+     "u": 0.25,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -31,
+     "open": 1,
+     "contact": {
+      "open": 0.6579,
+      "read": 210,
+      "doubled": 210,
+      "single": null
+     },
+     "cents": 0,
+     "unstable": 0,
+     "differences": [
+      -8.8,
+      -7.1,
+      -1.9,
+      3.8,
+      15,
+      24.4,
+      21.5,
+      20.6,
+      17.4,
+      -5.2
+     ],
+     "overAdded": [
+      21.9,
+      13.7,
+      10.8,
+      -2.5,
+      -7,
+      -7.5
+     ],
+     "meanSquare": 8.251776570897436,
+     "peakSlope": -10.23,
+     "peakSlopeLess": -3.32
+    },
+    {
+     "u": 0.3,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -32.7,
+     "open": 1,
+     "contact": {
+      "open": 0.6438,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": -0.01,
+     "unstable": 0,
+     "differences": [
+      -9.6,
+      -5,
+      1.8,
+      5.9,
+      16.9,
+      25.2,
+      24.6,
+      23.8,
+      20.4,
+      -5.3
+     ],
+     "overAdded": [
+      24.8,
+      16.1,
+      12.1,
+      -2,
+      -8,
+      -8.6
+     ],
+     "meanSquare": 11.355513222489842,
+     "peakSlope": -9.57,
+     "peakSlopeLess": -2.66
+    },
+    {
+     "u": 0.4,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -34.75,
+     "open": 1,
+     "contact": {
+      "open": 0.6387,
+      "read": 210,
+      "doubled": 209,
+      "single": 0.7369
+     },
+     "cents": 0.01,
+     "unstable": 0,
+     "differences": [
+      -12.4,
+      -12.8,
+      -6.4,
+      5.6,
+      18.4,
+      35.2,
+      30.4,
+      29.4,
+      26.1,
+      -5.2
+     ],
+     "overAdded": [
+      12.7,
+      3.1,
+      -5.6,
+      -16,
+      -14,
+      -12.8
+     ],
+     "meanSquare": 18.271114388388057,
+     "peakSlope": -9,
+     "peakSlopeLess": -2.09
+    },
+    {
+     "u": 0.5,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -39.47,
+     "open": 1,
+     "contact": {
+      "open": 0.692,
+      "read": 209,
+      "doubled": 209,
+      "single": null
+     },
+     "cents": -0.04,
+     "unstable": 0,
+     "differences": [
+      -17,
+      -18.6,
+      -0.9,
+      10.3,
+      17.2,
+      35.6,
+      37.1,
+      37.6,
+      32.4,
+      -4
+     ],
+     "overAdded": [
+      10.9,
+      -2,
+      -11.9,
+      -17.3,
+      -17.5,
+      -20.3
+     ],
+     "meanSquare": 27.67820527911412,
+     "peakSlope": -7.89,
+     "peakSlopeLess": -0.98
+    },
+    {
+     "u": 0.65,
+     "sounds": false,
+     "dpa": 9729,
+     "level": -40.78,
+     "open": 1,
+     "contact": null,
+     "cents": -276.91
+    },
+    {
+     "u": 0.8,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -53.18,
+     "open": 1,
+     "contact": null,
+     "cents": 13.22,
+     "unstable": 0,
+     "differences": [
+      -9.7,
+      -7.3,
+      11.8,
+      29,
+      25.4,
+      50.6,
+      46.2,
+      52.6,
+      36.1,
+      -17
+     ],
+     "overAdded": [
+      -12.4,
+      -11.3,
+      -15.6,
+      -13.7,
+      -13.8,
+      -15.9
+     ],
+     "meanSquare": 56.988786708628496,
+     "peakSlope": -1.11,
+     "peakSlopeLess": 5.8
+    },
+    {
+     "u": 1,
+     "sounds": true,
+     "dpa": 9729,
+     "level": -50.13,
+     "open": 1,
+     "contact": null,
+     "cents": 41.5,
+     "unstable": 0,
+     "differences": [
+      -18.9,
+      -9.8,
+      8.3,
+      24.4,
+      23.9,
+      51.2,
+      46.5,
+      53.1,
+      35.8,
+      -16.9
+     ],
+     "overAdded": [
+      -10.7,
+      -20.9,
+      -18.7,
+      -17.5,
+      -19,
+      -17
+     ],
+     "meanSquare": 56.08720175405072,
+     "peakSlope": -0.66,
+     "peakSlopeLess": 6.25
+    }
+   ]
+  }
+ }
+}

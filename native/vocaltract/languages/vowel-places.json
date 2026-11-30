@@ -1,0 +1,30 @@
+{
+ "about": "Each language's vowels where measured speakers of it put them (src/vowel_space.rs Places; research/VOCALWIND_LANGUAGES.md, design 4, \"Each language's vowels\"; the owner, 15 November 2026, of the design: \"Yes, proceed\"). A group of speakers' mean first two formants (Hz) for each vowel, carried onto the chart in Bark (F1 down, F2 - F1 across) by the one map that puts the group's `corners` -- its vowels at languages/vowel-space.json's `anchors.corners`, [i] [u] [ä] -- at those corners: the map that places a speaker's own vowels by their sound, so that a singer says a language's vowel where it stands among the singer's own vowels as it stood among the measured speakers'. A vowel's place is its groups' mean; its rounding is its letter's. A language's vowels not measured here keep their letters' places. Each language's measurements are data: another group's may replace them.",
+ "clarity": {
+  "about": "How far a singer spreads a language's vowels apart (the owner, 15 November 2026: \"separation of sounds within a language (e.g., on the vowel chart) is important for intelligibility\"): each place moved from the language's vowels' centre on the chart (their mean, as drawn) by the square root of one plus `clarity` times the measured clear speech's mean increase in vowel space area -- the mean of `area_increase.clear`'s four, so that clarity 1 is clear speech as measured and 0 the vowels as measured. No more than `most`'s measured increase. A talker's vowels spread apart are heard more surely: Bradlow, Torretta & Pisoni 1996, Speech Communication 20(3-4) 255-272, doi:10.1016/S0167-6393(96)00063-5 (a talker's vowel space predicts its intelligibility); Ferguson & Kewley-Port 2007, JSLHR 50(5) 1241-1255, doi:10.1044/1092-4388(2007/087) (the talkers whose clear speech is heard better expand theirs more). The increases are of areas in Hz2; spread so in Bark (the chart's measure), Hillenbrand et al.'s men's and women's tense vowels [i æ ɑ u] grow within 1% of the same.",
+  "source": "Y. Lam, K. Tjaden & G. Wilding 2012, \"Acoustics of clear speech: effect of instruction\", JSLHR 55(6) 1807-1821, doi:10.1044/1092-4388(2012/11-0154), Table 2: the mean increase in vowel space area over each talker's habitual reading of sentences (12 talkers of Standard American English, 6 women and 6 men; tense vowels [ɑ i æ u], lax [ɪ ɛ ʊ ʌ]), asked to speak clearly, to someone with a hearing impairment, and to overenunciate.",
+  "area_increase": {
+   "clear": {"tense, women": 0.46, "tense, men": 0.23, "lax, women": 0.85, "lax, men": 0.27},
+   "hearing impaired": {"tense, women": 0.61, "tense, men": 0.43, "lax, women": 0.88, "lax, men": 0.48},
+   "overenunciate": {"tense, women": 0.76, "tense, men": 0.73, "lax, women": 1.01, "lax, men": 0.66}
+  },
+  "most": "overenunciate"
+ },
+ "languages": {
+  "en": {
+   "source": "J. Hillenbrand, L. A. Getty, M. J. Clark & K. Wheeler 1995, \"Acoustic characteristics of American English vowels\", JASA 97(5) 3099-3111, doi:10.1121/1.411872: /hVd/ words from 45 men and 48 women, mostly of southern Michigan; each vowel's mean F1 and F2 at its steady state, from the authors' vowdata.ds (research-downloads/voice/hillenbrand-1995; a few means differ from the paper's Table V by up to 25 Hz). [e] and [o] (\"hayed\", \"hoed\") at their steady state, the nuclei of English's [eɪ] [oʊ]; [ɝ] (\"heard\") left out, its r-colouring the space's own dimension. These speakers raise [æ]: the women's is higher than their [ɛ].",
+   "corners": {"i": "i", "u": "u", "ä": "ɑ"},
+   "groups": {
+    "men": {"i": [342.7, 2322.8], "ɪ": [429.4, 2033.9], "e": [476.1, 2089.9], "ɛ": [587.9, 1802.7], "æ": [591.4, 1930.2], "ɑ": [756.5, 1308.9], "ɔ": [656.0, 1023.2], "o": [497.7, 910.4], "ʊ": [469.3, 1122.8], "u": [379.7, 992.2], "ʌ": [621.4, 1181.3]},
+    "women": {"i": [437.2, 2761.3], "ɪ": [484.3, 2369.1], "e": [535.5, 2525.6], "ɛ": [727.1, 2062.7], "æ": [675.7, 2334.8], "ɑ": [921.1, 1525.8], "ɔ": [804.3, 1188.3], "o": [555.5, 1035.5], "ʊ": [518.6, 1228.6], "u": [459.7, 1105.5], "ʌ": [760.2, 1415.7]}
+   }
+  },
+  "la": {
+   "source": "Latin as the Church sings it, its vowels Italian's seven: F. E. Ferrero, E. Magno Caldognetto, K. Vagges & C. Lavagnoli 1978, \"Some acoustic characteristics of the Italian vowels\", Italian Linguistics 4, 87-95, as the thesis below cites it (no DOI found), ten Florentine students' stressed vowels in /'CV.CV/ words, men and women together, their means as B. M. Salvadalena prints them (2026, \"Percezione delle vocali tuderti\", tesi di laurea magistrale, Università di Pavia, Table 3.1; research-downloads/voice/italian-vowels).",
+   "corners": {"i": "i", "u": "u", "ä": "a"},
+   "groups": {
+    "mixed": {"i": [290, 2310], "e": [350, 2050], "ɛ": [490, 1950], "a": [780, 1430], "ɔ": [550, 970], "o": [390, 870], "u": [320, 800]}
+   }
+  }
+ }
+}

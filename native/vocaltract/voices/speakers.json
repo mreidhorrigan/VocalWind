@@ -1,0 +1,81 @@
+{
+ "about": "The speakers a singer's body is weighed from (src/blend.rs; research/VOCALWIND_CHOIR.md): each a VocalTractLab speaker file, its anatomy, articulatory ranges, shapes and glottis measured or made from one person. A new speaker is a file in the folder and an entry here. `child`: a speaker made, not measured of one person -- a composite of the children of one age and sex that one study measured, made from the measured speakers named (`from`, their weights) by vtl-child (src/children.rs; voices/children.json has the rules, voices/measured-children.json the measurements, `shapes` the file of its tuned vowels): its file is made into the folder where it is missing (vtl-child ensure), and it is weighed with the others as any speaker is (the owner, 18 November 2026: \"add children (composite or specific individuals) as speakers within the space, according to the system we've been using\"). `learned`: files of shapes learned for a speaker beyond its own (vtl-carry-shapes' and vtl-carry-area's `out`), its vowels' added where it has none of them; a speaker without one weighs in with its nearest's (languages/ipa.json). M01's and W02's /A/ /V/ /M/ not kept: carried by their area functions, /A/ came 386 cents low at M01's first resonance, /V/ 298 low at W02's second; The /3`/ (measured [ɝ]) carried to each, then its first three resonances tuned on the engine to the measured area function's laid on the same tube (vtl-carry-area tune=yes; languages/carry.json): carried, JD2's and W02's had come 259 and 288 cents high at their first, 357 and 305 at their second; tuned, every speaker's lands within 20 cents (research/VOCALWIND_LANGUAGES.md). `match_children_by`: the attributes that tell apart a file's children of one kind (a shape by its name, a glottis's control parameter by its index, a glottis model by its type), else their order. `fossa`: a speaker's piriform fossa laid for its trough where it is measured, its volume its file's (sing-score.mjs --fossa measured, vtl-stream fossa=; none asked, the file's; a body's its speakers' weighed, none where one of them has none). The engine's fossa is one cone, whose trough falls at 12.8 kHz cm over its length (its network in frequency, examples/tract_response.rs: 6.4 kHz at 2.0 cm, 5.1 at 2.5, 3.7 at 3.5): the men's files' 2.5 cm puts it at 5.2 kHz, where the Dresden Vocal Tract Dataset's man's printed /u/ has it from 4.0 to 5.4 kHz, deepest from 4.6 to 5.0 (research-downloads/voice/dresden-vocal-tract-dataset, s1-05, its measured transfer), and sung vowels show \"a pronounced dip at 4-5 kHz\" (S. Ternström 2008, \"Hi-Fi voice\", Acoustics'08 Paris), laid to the fossae by J. Dang & K. Honda 1997 (JASA 101(1), 456-465, doi:10.1121/1.417990; to fetch). 2.75 cm puts it at 4.65 kHz; lengthened at its volume a body's first three resonances move 4 Hz at most (the bass's five Latin vowels, 17 November 2026). W02's file's 2.5 cm stands: TU Berlin's soprano's trough is deepest from 5.0 to 5.75 kHz (voices/measured-soprano.json).",
+ "folder": "vocaltractlab-2.4",
+ "match_children_by": ["name", "index", "type"],
+ "speakers": {
+  "JD2": {
+   "file": "JD2.speaker",
+   "walls": "men",
+   "described": "a man; VocalTractLab's standard speaker",
+   "source": "VocalTractLab 2.4 (P. Birkholz, TU Dresden), from MRI of a native German speaker's vocal tract (VTL2.4 manual, B.1)",
+   "licence": "GPL-3.0",
+   "learned": ["languages/speech2vocaltract-JD2.json", "languages/espy-wilson-2000-JD2.json"],
+   "fossa": {"length_cm": 2.75, "volume_cm3": 1.5}
+  },
+  "M01": {
+   "file": "M01.speaker",
+   "walls": "men",
+   "described": "a man",
+   "source": "VocalTractLab 2.4, from MRI of a native German speaker's vocal tract; made with T. Zhang (VTL2.4 manual, B.1 and Acknowledgments)",
+   "licence": "GPL-3.0",
+   "learned": ["languages/espy-wilson-2000-M01.json"],
+   "fossa": {"length_cm": 2.75, "volume_cm3": 1.5}
+  },
+  "W02": {
+   "file": "W02.speaker",
+   "walls": "women",
+   "described": "a woman",
+   "source": "VocalTractLab 2.4, from MRI of a native German speaker's vocal tract; made with T. Zhang (VTL2.4 manual, B.1 and Acknowledgments)",
+   "licence": "GPL-3.0",
+   "learned": ["languages/espy-wilson-2000-W02.json"]
+  },
+  "boy-5": {
+   "file": "boy-5.speaker",
+   "walls": "women",
+   "described": "a boy of 5: a composite of the 19 boys of that age one study measured",
+   "source": "made by vtl-child (src/children.rs; voices/children.json) from JD2 and M01: its tract VocalTractLab 2.4's growth curves at 5 years (Goldstein 1980's, as 2.4 lays them), its vowels' resonances tuned on the engine to the adults' own times what S. Lee, A. Potamianos & S. Narayanan 1999 (JASA 105(3), 1455-1468, doi:10.1121/1.426686) measured of boys of 5 over its adults, its folds' length D. J. Rogers et al. 2014's line (doi:10.1177/0194599814547489) and their rest pitch the same boys' speaking pitch (voices/measured-children.json). Its walls the women's, the nearest measured: no child's were.",
+   "licence": "GPL-3.0",
+   "child": {"sex": "male", "years": 5, "from": {"JD2": 0.5, "M01": 0.5}, "shapes": "voices/children/boy-5.json"}
+  },
+  "girl-5": {
+   "file": "girl-5.speaker",
+   "walls": "women",
+   "described": "a girl of 5: a composite of the 13 girls of that age one study measured",
+   "source": "made by vtl-child (src/children.rs; voices/children.json) from W02: its tract VocalTractLab 2.4's growth curves at 5 years (Goldstein 1980's, as 2.4 lays them), its vowels' resonances tuned on the engine to the adults' own times what S. Lee, A. Potamianos & S. Narayanan 1999 (JASA 105(3), 1455-1468, doi:10.1121/1.426686) measured of girls of 5 over its adults, its folds' length D. J. Rogers et al. 2014's line (doi:10.1177/0194599814547489) and their rest pitch the same girls' speaking pitch (voices/measured-children.json). Its walls the women's, the nearest measured: no child's were.",
+   "licence": "GPL-3.0",
+   "child": {"sex": "female", "years": 5, "from": {"W02": 1}, "shapes": "voices/children/girl-5.json"}
+  },
+  "boy-8": {
+   "file": "boy-8.speaker",
+   "walls": "women",
+   "described": "a boy of 8: a composite of the 25 boys of that age one study measured",
+   "source": "made by vtl-child (src/children.rs; voices/children.json) from JD2 and M01: its tract VocalTractLab 2.4's growth curves at 8 years (Goldstein 1980's, as 2.4 lays them), its vowels' resonances tuned on the engine to the adults' own times what S. Lee, A. Potamianos & S. Narayanan 1999 (JASA 105(3), 1455-1468, doi:10.1121/1.426686) measured of boys of 8 over its adults, its folds' length D. J. Rogers et al. 2014's line (doi:10.1177/0194599814547489) and their rest pitch the same boys' speaking pitch (voices/measured-children.json). Its walls the women's, the nearest measured: no child's were.",
+   "licence": "GPL-3.0",
+   "child": {"sex": "male", "years": 8, "from": {"JD2": 0.5, "M01": 0.5}, "shapes": "voices/children/boy-8.json"}
+  },
+  "girl-8": {
+   "file": "girl-8.speaker",
+   "walls": "women",
+   "described": "a girl of 8: a composite of the 11 girls of that age one study measured",
+   "source": "made by vtl-child (src/children.rs; voices/children.json) from W02: its tract VocalTractLab 2.4's growth curves at 8 years (Goldstein 1980's, as 2.4 lays them), its vowels' resonances tuned on the engine to the adults' own times what S. Lee, A. Potamianos & S. Narayanan 1999 (JASA 105(3), 1455-1468, doi:10.1121/1.426686) measured of girls of 8 over its adults, its folds' length D. J. Rogers et al. 2014's line (doi:10.1177/0194599814547489) and their rest pitch the same girls' speaking pitch (voices/measured-children.json). Its walls the women's, the nearest measured: no child's were.",
+   "licence": "GPL-3.0",
+   "child": {"sex": "female", "years": 8, "from": {"W02": 1}, "shapes": "voices/children/girl-8.json"}
+  },
+  "boy-11": {
+   "file": "boy-11.speaker",
+   "walls": "women",
+   "described": "a boy of 11: a composite of the 24 boys of that age one study measured",
+   "source": "made by vtl-child (src/children.rs; voices/children.json) from JD2 and M01: its tract VocalTractLab 2.4's growth curves at 11 years (Goldstein 1980's, as 2.4 lays them), its vowels' resonances tuned on the engine to the adults' own times what S. Lee, A. Potamianos & S. Narayanan 1999 (JASA 105(3), 1455-1468, doi:10.1121/1.426686) measured of boys of 11 over its adults, its folds' length D. J. Rogers et al. 2014's line (doi:10.1177/0194599814547489) and their rest pitch the same boys' speaking pitch (voices/measured-children.json). Its walls the women's, the nearest measured: no child's were.",
+   "licence": "GPL-3.0",
+   "child": {"sex": "male", "years": 11, "from": {"JD2": 0.5, "M01": 0.5}, "shapes": "voices/children/boy-11.json"}
+  },
+  "girl-11": {
+   "file": "girl-11.speaker",
+   "walls": "women",
+   "described": "a girl of 11: a composite of the 19 girls of that age one study measured",
+   "source": "made by vtl-child (src/children.rs; voices/children.json) from W02: its tract VocalTractLab 2.4's growth curves at 11 years (Goldstein 1980's, as 2.4 lays them), its vowels' resonances tuned on the engine to the adults' own times what S. Lee, A. Potamianos & S. Narayanan 1999 (JASA 105(3), 1455-1468, doi:10.1121/1.426686) measured of girls of 11 over its adults, its folds' length D. J. Rogers et al. 2014's line (doi:10.1177/0194599814547489) and their rest pitch the same girls' speaking pitch (voices/measured-children.json). Its walls the women's, the nearest measured: no child's were.",
+   "licence": "GPL-3.0",
+   "child": {"sex": "female", "years": 11, "from": {"W02": 1}, "shapes": "voices/children/girl-11.json"}
+  }
+ }
+}
