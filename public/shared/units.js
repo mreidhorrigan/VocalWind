@@ -2,7 +2,7 @@
 // another, never defined again in a file of its own (research/RESEARCH_BACKLOG.md, "To build" P1: the per-file copies,
 // MS_PER_SECOND's among them, brought here; research/REGISTRY_PLAN.md step 5). Browser-safe, and it imports nothing, so
 // that a package that must stand alone (VocalWind's public copy: scripts/lib/vocalwind-files.mjs) can carry it.
-export const MM_PER_M=1000;
+export const MM_PER_M=1000,CM_PER_M=100;
 export const MS_PER_SECOND=1000;
 export const PERCENT=100;
 // (Decibels: of power, ten to a bel; of amplitude, twenty to a tenfold, 20 log10 of a ratio of amplitudes.)
