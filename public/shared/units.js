@@ -1,0 +1,18 @@
+// Units: definitions, not choices -- written once here and imported wherever a quantity is changed from one unit to
+// another, never defined again in a file of its own (research/RESEARCH_BACKLOG.md, "To build" P1: the per-file copies,
+// MS_PER_SECOND's among them, brought here; research/REGISTRY_PLAN.md step 5). Browser-safe, and it imports nothing, so
+// that a package that must stand alone (VocalWind's public copy: scripts/lib/vocalwind-files.mjs) can carry it.
+export const MM_PER_M=1000;
+export const MS_PER_SECOND=1000;
+export const PERCENT=100;
+// (Decibels: of power, ten to a bel; of amplitude, twenty to a tenfold, 20 log10 of a ratio of amplitudes.)
+export const DB_PER_BEL=10;
+export const DB_AMPLITUDE=20;
+// (The equal-tempered octave's semitones and a semitone's cents: pitch's units, public/shared/pitch-course.js re-exporting
+// them beside its reference, A4.)
+export const SEMITONES_PER_OCTAVE=12;
+export const CENTS_PER_SEMITONE=100;
+export const CENTS_PER_OCTAVE=SEMITONES_PER_OCTAVE*CENTS_PER_SEMITONE;
+// (A kilopascal in deci-pascals, the voice's CGS pressures' unit.)
+export const DPA_PER_KPA=1e4;
+export const SECONDS_PER_MINUTE=60,SECONDS_PER_HOUR=3600,SECONDS_PER_DAY=86400;

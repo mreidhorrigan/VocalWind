@@ -5,6 +5,7 @@
 //   tractSolver(wasmBytes) -> {answer({name, text, vowels, variants, from, to, step}) -> the answer's JSON, parsed}
 //   singTransfer({hz, db}, {f0, seconds, sampleRate}) -> Float32Array; f0 a frequency, or a contour (f0Contour)
 //   f0Contour({points, vibratoHz, vibratoCents}) -> seconds => Hz: a sung line's pitch, for what corrects one
+import {CENTS_PER_OCTAVE} from '../shared/units.js';
 
 // A sung vowel's harmonics stop this far short of the Nyquist frequency (as a fraction of it), so the resampling and
 // shifting effects have room above them.
@@ -25,7 +26,6 @@ const HALF=0.5;
 const TAU=2*Math.PI;
 // A contour's harmonics are weighed by the transfer once a block of this many samples, at the block's own pitch.
 const CONTOUR_BLOCK=64;
-const CENTS_PER_OCTAVE=1200;
 
 /** The tract's solver from the bytes of native/voice-spectra's wasm32 build. */
 export async function tractSolver(wasmBytes){

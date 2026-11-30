@@ -20,6 +20,7 @@ import {median} from './voice-analysis.js';
 import {layoutWidth} from './text-measure.js';
 import {SHARED_WORDS,filled,wordsOf} from '../shared/drawn-words.js';
 import {placeLabel,segmentsOf} from './label-place.js';
+import {CENTS_PER_OCTAVE,CENTS_PER_SEMITONE as SEMITONE_CENTS} from '../shared/units.js';
 
 // ---- the page: 720 by 360 points, margins for the axes' labels ----
 const WIDTH=720;
@@ -121,7 +122,6 @@ const TWO=2;
 // Formants are counted from F1.
 const ORDINALS_FROM=1;
 // ---- the pitch drawing: a tuning's steps a half step beyond the tracks, cents ticked every step ----
-const CENTS_PER_OCTAVE=1200;
 const STEP_DASH='1 2';
 const TOLERANCE_DASH='5 3';
 // The view holds the tracks from their 2nd to their 98th hundredth: a few frames a tracker reads far off (a glide's
@@ -134,7 +134,8 @@ const NOTE_NAMES=Object.freeze(['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb'
 // {hz} and {cm} stand for the number drawn there.
 export const LINE_ART_WORDS=Object.freeze({time:SHARED_WORDS.time,frequency:SHARED_WORDS.frequency,level:SHARED_WORDS.level,levelFromPeak:'level (dB re peak)',
   pitch:'pitch',cents:'cents from {hz} Hz',scaleBar:'{cm} cm',notes:NOTE_NAMES});
-const SEMITONE_CENTS=100;
+// (A4, the registry's 440 Hz at MIDI's 69th key, written here: this file is VocalWind's public copy's, which stands alone
+// without the registry -- scripts/lib/vocalwind-files.mjs.)
 const A4_KEY=69;
 const A4_HZ=440;
 // The view reaches half a step beyond the highest and lowest steps the tracks come near.
