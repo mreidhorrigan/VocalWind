@@ -333,7 +333,10 @@ pub fn normal_cdf(z: f64) -> f64 {
     let x = -z / std::f64::consts::SQRT_2;
     let a = x.abs();
     let t = 1.0 / (1.0 + 0.5 * a);
-    let erfc = t * (-a * a - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))).exp();
+    // (Press et al.'s coefficients, in its order: a definition, written once here.)
+    const ERFCC: [f64; 10] = [-1.26551223, 1.00002368, 0.37409196, 0.09678418, -0.18628806, 0.27886807, -1.13520398, 1.48851587, -0.82215223, 0.17087277];
+    let c = ERFCC;
+    let erfc = t * (-a * a + c[0] + t * (c[1] + t * (c[2] + t * (c[3] + t * (c[4] + t * (c[5] + t * (c[6] + t * (c[7] + t * (c[8] + t * c[9]))))))))).exp();
     0.5 * if x >= 0.0 { erfc } else { 2.0 - erfc }
 }
 

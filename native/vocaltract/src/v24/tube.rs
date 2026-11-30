@@ -300,7 +300,7 @@ impl Tube {
     }
 
     pub fn reset_glottis_sections(&mut self, area_cm2: f64) {
-        self.set_glottis_sections(&[0.3, 0.3], &[area_cm2, area_cm2]);
+        self.set_glottis_sections(&GLOTTIS_LENGTHS_CM, &[area_cm2, area_cm2]);
     }
 
     pub fn set_glottis_sections(&mut self, lengths_cm: &[f64; 2], areas_cm2: &[f64; 2]) {
@@ -319,7 +319,7 @@ impl Tube {
     }
 
     pub fn reset_aux_params(&mut self) {
-        self.set_aux_params(0.0, 15.0, 0.0);
+        self.set_aux_params(0.0, TEETH_POSITION_CM, 0.0);
     }
 
     /// The velic port's area -- the first four nose sections opening from it toward the fifth's, by the square of their

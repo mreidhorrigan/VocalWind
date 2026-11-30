@@ -1,7 +1,13 @@
 {
- "about": "How vtl-carry-area carries a measured area function to a 2.4 speaker and tunes what it carries (src/carry.rs; research/VOCALWIND_LANGUAGES.md, design 2 and \"Rhotic vowels\"). steps: the Levenberg-Marquardt steps at most that carry a shape by its log areas; top_hz: the resonances sought below it.",
+ "about": "How vtl-carry-area carries a measured area function to a 2.4 speaker and tunes what it carries (src/carry.rs; research/VOCALWIND_LANGUAGES.md, design 2 and \"Rhotic vowels\"). steps: the Levenberg-Marquardt steps at most that carry a shape by its log areas; top_hz: the resonances sought below it; step_hz: the grid on which a response is searched for its peaks, above least_hz, each refined until within peak_within_hz; difference_share: each derivative a difference of so much of its parameter's range; lambda: the Levenberg-Marquardt damping's start and the most it may grow to (carrying and tuning alike); ridge: added to the damped diagonal, of its largest. The crate's own.",
  "steps": 60,
  "top_hz": 5000,
+ "step_hz": 5,
+ "least_hz": 50,
+ "peak_within_hz": 0.01,
+ "difference_share": 1e-4,
+ "lambda": [1e-3, 1e8],
+ "ridge": 1e-12,
  "tune": {
   "about": "A carried shape's first `formants` resonances brought, on the 2.4 engine itself, to those of the measured area function laid on the same tube (the owner, 15 November 2026, of the design: \"Yes, proceed\"), by least squares over its free parameters (its velum's opening held), `steps` at most, each derivative a difference of `difference_share` of its parameter's range. Each parameter's move from the carried shape weighs as a miss in cents, its whole range `cents_per_range`, so that the shape stays the one the measurement made. A shape whose least area where the tongue, lower incisors or lower lip bound the tract is under `least_area_share` of the measured area function's least is refused: narrower than the measurement, it would close the tract to a fricative's channel. Kept for a speaker only where each resonance lands within `kept_within_cents` of its goal.",
   "formants": 3,

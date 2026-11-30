@@ -7,11 +7,14 @@ use crate::splines::{BezierCurve3D, Curve3, LineStrip2D};
 use crate::v24::tract::*;
 use std::f64::consts::PI;
 
+// (2.4's tongue's constants, acoustics/tract.json "tongue" and "tongue24".)
+include!(concat!(env!("OUT_DIR"), "/tract-v24-tongue.rs"));
+
 impl VocalTract {
     pub fn tongue_side_param_to_elevation_cm(v: f64) -> f64 {
         if v >= 0.0 {
-            const MAX_ELEVATION_CM: f64 = 1.0;
-            let e = MAX_ELEVATION_CM * (v / 0.3);
+            const MAX_ELEVATION_CM: f64 = TONGUE_SIDE_RAISED[0];
+            let e = MAX_ELEVATION_CM * (v / TONGUE_SIDE_RAISED[1]);
             if e > MAX_ELEVATION_CM {
                 MAX_ELEVATION_CM
             } else {
@@ -19,8 +22,8 @@ impl VocalTract {
             }
         } else {
             // (2.4: down to half a centimetre, at half 2.3's rate.)
-            const MIN_ELEVATION_CM: f64 = -0.5;
-            let e = MIN_ELEVATION_CM * (v / -0.15);
+            const MIN_ELEVATION_CM: f64 = TONGUE_SIDE_LOWERED[0];
+            let e = MIN_ELEVATION_CM * (v / TONGUE_SIDE_LOWERED[1]);
             if e < MIN_ELEVATION_CM {
                 MIN_ELEVATION_CM
             } else {
@@ -31,18 +34,18 @@ impl VocalTract {
 
     /// The minimum area a tongue side's bracing keeps open (fricatives' and laterals' channels).
     pub fn tongue_side_param_to_min_area_cm2(v: f64) -> f64 {
-        if v > 0.2 {
-            const MAX_AREA_CM2: f64 = 0.15;
-            let a = MAX_AREA_CM2 * (v - 0.2) / 0.2;
+        if v > TONGUE_SIDE_BRACED[0] {
+            const MAX_AREA_CM2: f64 = TONGUE_SIDE_BRACED[2];
+            let a = MAX_AREA_CM2 * (v - TONGUE_SIDE_BRACED[0]) / TONGUE_SIDE_BRACED[1];
             if a > MAX_AREA_CM2 {
                 MAX_AREA_CM2
             } else {
                 a
             }
-        } else if v < -0.2 {
+        } else if v < TONGUE_SIDE_CHANNEL[0] {
             // (2.4: from -0.2, to 0.2 cm^2; 2.3 from -0.05, to 0.25.)
-            const MAX_AREA_CM2: f64 = 0.20;
-            let a = MAX_AREA_CM2 * (v + 0.2) / (-0.2);
+            const MAX_AREA_CM2: f64 = TONGUE_SIDE_CHANNEL[2];
+            let a = MAX_AREA_CM2 * (v - TONGUE_SIDE_CHANNEL[0]) / TONGUE_SIDE_CHANNEL[1];
             if a > MAX_AREA_CM2 {
                 MAX_AREA_CM2
             } else {
@@ -336,8 +339,8 @@ impl VocalTract {
         tt.extend((0..2).map(|i| self.surface[LOWER_TEETH].get(NUM_TEETH_RIBS - 1, i).to_p2()));
         let last = tt[tt.len() - 1];
         let mut gums = self.upper_gums_outer_edge[8].to_p2();
-        if gums.x < last.x + 0.1 {
-            gums.x = last.x + 0.1;
+        if gums.x < last.x + GUMS_BEYOND_TEETH_CM {
+            gums.x = last.x + GUMS_BEYOND_TEETH_CM;
         }
         tt.push(gums);
         let mut c = tt[1];
@@ -429,7 +432,7 @@ impl VocalTract {
             r = ry;
         }
         r += EPSILON;
-        let c = p2(p[TCX].x, p[TCY].x + 1.415 * r);
+        let c = p2(p[TCX].x, p[TCY].x + TONGUE_CIRCLE_CLEARANCE * r);
         if p[TBY].x - c.y > p[TBX].x - c.x {
             p[TBY].x = c.y + p[TBX].x - c.x;
         }
@@ -437,7 +440,7 @@ impl VocalTract {
             p[TBY].x = c.y - (p[TBX].x - c.x);
         }
         let r = tip_radius + EPSILON;
-        let c = p2(p[TTX].x, p[TTY].x + 1.415 * r);
+        let c = p2(p[TTX].x, p[TTY].x + TONGUE_CIRCLE_CLEARANCE * r);
         if p[TBY].x - c.y < p[TBX].x - c.x {
             p[TBY].x = c.y + p[TBX].x - c.x;
         }

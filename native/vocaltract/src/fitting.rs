@@ -18,6 +18,9 @@ use crate::v24::passive::PassiveModel;
 use crate::v24::tube::{Articulator, Tube, FIRST_PHARYNX_SECTION, MIN_AREA_CM2, NUM_PHARYNX_MOUTH_SECTIONS};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+
+// (The fits' search settings, acoustics/tract.json "fits".)
+include!(concat!(env!("OUT_DIR"), "/tract-fitting.rs"));
 use std::f64::consts::PI;
 
 /// A tract's section from the glottis toward the lips: [length, area, its wall's length], cm and cm^2.
@@ -91,7 +94,7 @@ pub fn tube_of(sections: &[Section]) -> Tube {
     let s = resample(sections, NUM_PHARYNX_MOUTH_SECTIONS);
     let total: f64 = s.iter().map(|x| x[0]).sum();
     let mut tube = Tube::new();
-    tube.init_static_sections(v24::tube::Airways::Duct, v24::tube::DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM, v24::tube::DEFAULT_NASAL_CAVITY_LENGTH_CM, v24::tube::DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, 1e-3);
+    tube.init_static_sections(v24::tube::Airways::Duct, v24::tube::DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM, v24::tube::DEFAULT_NASAL_CAVITY_LENGTH_CM, v24::tube::DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, PRINTED_FOSSA_CM3);
     let lengths: Vec<f64> = s.iter().map(|x| x[0]).collect();
     let areas: Vec<f64> = s.iter().map(|x| x[1]).collect();
     tube.set_pharynx_mouth_sections(&lengths, &areas, &[Articulator::Other; NUM_PHARYNX_MOUTH_SECTIONS]);
@@ -117,7 +120,7 @@ pub fn network_of(tube: &Tube, switches: &[String]) -> Network {
     tds.tube_coefficients(&mut k);
     let mut model = PassiveModel::new(tube, options);
     model.take_switches(switches);
-    let glottis = [0.3, 0.3];
+    let glottis = v24::tube::GLOTTIS_LENGTHS_CM;
     let steps = model.steps_needed(&k, &glottis);
     model.set_rate(v24::constants::AUDIO_SAMPLING_RATE_HZ as f64 * steps as f64);
     model.set_glottis_sections(&glottis, &[MIN_AREA_CM2; 2]);
@@ -135,9 +138,9 @@ pub fn resonances(network: &Network, from: f64, to: f64, grid: f64) -> Vec<(f64,
         if !(size[i] > size[i - 1] && size[i] >= size[i + 1]) {
             continue;
         }
-        if let Some(pole) = network.resonance(Complex::resonance(hz[i], 60.0), Stepping::Stepped) {
+        if let Some(pole) = network.resonance(Complex::resonance(hz[i], REFINE_BANDWIDTH_HZ), Stepping::Stepped) {
             let (f, b) = pole.frequency_and_bandwidth();
-            if b > 0.0 && f > from * 0.9 && !found.iter().any(|&(g, _)| (g / f - 1.0).abs() < 0.01) {
+            if b > 0.0 && f > from * FOUND_FROM_SHARE && !found.iter().any(|&(g, _)| (g / f - 1.0).abs() < SAME_POLE) {
                 found.push((f, b));
             }
         }
@@ -167,12 +170,12 @@ impl Matched {
 /// network, no pole twice and none further than a quarter of an octave.
 pub fn matched_first(case: &Case, switches: &[String]) -> Vec<Matched> {
     let most = case.measured.iter().map(|m| m[0]).fold(0.0, f64::max);
-    let found = resonances(&network_of(&tube_of(&case.sections), switches), 80.0, (most * 1.15).min(7000.0), 10.0);
+    let found = resonances(&network_of(&tube_of(&case.sections), switches), MATCH_SEARCH[0], (most * MATCH_SEARCH[1]).min(MATCH_SEARCH[2]), MATCH_SEARCH[3]);
     let mut taken = vec![false; found.len()];
     case.measured
         .iter()
         .map(|&m| {
-            let near = found.iter().enumerate().filter(|(j, (f, _))| !taken[*j] && (f / m[0]).log2().abs() < 0.25).min_by(|a, b| (a.1 .0 / m[0]).log2().abs().partial_cmp(&(b.1 .0 / m[0]).log2().abs()).unwrap());
+            let near = found.iter().enumerate().filter(|(j, (f, _))| !taken[*j] && (f / m[0]).log2().abs() < MATCH_REACH_OCTAVES).min_by(|a, b| (a.1 .0 / m[0]).log2().abs().partial_cmp(&(b.1 .0 / m[0]).log2().abs()).unwrap());
             match near {
                 Some((j, &(f, b))) => {
                     taken[j] = true;
@@ -192,7 +195,7 @@ pub fn followed(case: &Case, switches: &[String], before: &[Matched]) -> Vec<Mat
         .iter()
         .map(|m| {
             let from = m.pole.unwrap_or(m.measured);
-            let pole = network.resonance(Complex::resonance(from[0], from[1]), Stepping::Stepped).map(|p| p.frequency_and_bandwidth()).filter(|&(f, b)| b > 0.0 && (f / from[0]).log2().abs() < 0.15).map(|(f, b)| [f, b]);
+            let pole = network.resonance(Complex::resonance(from[0], from[1]), Stepping::Stepped).map(|p| p.frequency_and_bandwidth()).filter(|&(f, b)| b > 0.0 && (f / from[0]).log2().abs() < FOLLOW_REACH_OCTAVES).map(|(f, b)| [f, b]);
             Matched { measured: m.measured, pole }
         })
         .collect()
@@ -367,7 +370,7 @@ pub fn living_score(speakers: &[(String, String, String)], shapes: &[&str], swit
         let with: Vec<String> = switches.iter().cloned().chain(std::iter::once(format!("tissue={walls}"))).collect();
         for shape in shapes {
             let network = living_network(&speaker, shape, &with)?;
-            let found = resonances(&network, 150.0, 4500.0, 10.0);
+            let found = resonances(&network, LIVING_SEARCH[0], LIVING_SEARCH[1], LIVING_SEARCH[2]);
             if found.len() < 3 {
                 continue;
             }
@@ -466,7 +469,7 @@ pub fn third_octaves(samples: &[f64], rate: f64, centres: &[f64]) -> Vec<f64> {
     let loudest = frames.iter().map(|f| f.1).fold(0.0, f64::max);
     let mut power = vec![0.0; N / 2];
     for &(at, e) in &frames {
-        if e < loudest * 1e-3 {
+        if e < loudest * QUIET_FRAMES {
             continue;
         }
         let (mut re, mut im): (Vec<f64>, Vec<f64>) = ((0..N).map(|i| samples[at + i] * hann[i]).collect(), vec![0.0; N]);

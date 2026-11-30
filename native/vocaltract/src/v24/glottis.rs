@@ -633,7 +633,7 @@ impl Glottis2025 {
         // closure beyond the cosine's, by up to a third of it: closing_level.)
         let closing = match &self.sung {
             Some(law) if amplitude > 0.0 => {
-                let threshold = (law.kpa[0] + law.kpa[1] * (c(FREQUENCY) / law.f0_mean_hz).powi(2)) * 1e4;
+                let threshold = crate::fold_law::threshold_dpa(law.kpa, law.f0_mean_hz, c(FREQUENCY));
                 let quotient = law.k2 + (1.0 - law.k2) * threshold / c(PRESSURE).max(threshold);
                 let quotient = (1.0 - register) * quotient + register * law.m2.quotient(c(FREQUENCY));
                 lag = lag.min(PI * (1.0 - quotient));

@@ -26,7 +26,7 @@
 //   vtl-say JD3.speaker text.ssml out.f32 version=2.3 oversampling=1 base_hz=110 pitch_levels=-6,-3,0,3,6 \
 //           volume_levels=-12,-6,0,6,12 f0_tau=0.03 intonation=espeak tail=0.4 workers=2 mended=1
 //   vtl-say JD2.speaker text.ssml out.f32 version=2.4 oversampling=2 ...
-use musebots_vocaltract::gestural::{Gesture, GestureSequence, LUNG_PRESSURE};
+use musebots_vocaltract::gestural::{Gesture, GestureSequence, CURVE_SAMPLING_RATE, DEFAULT_TIME_CONSTANT_S, LUNG_PRESSURE, NUM_CHUNK_SAMPLES};
 use musebots_vocaltract::live;
 use musebots_vocaltract::ssml::{self, Settings, RULES_REACH_24_S, RULES_REACH_S};
 use musebots_vocaltract::v24::setup;
@@ -49,7 +49,7 @@ fn json(s: &str) -> String {
 /// its last target. (Its last frame held instead kept a voice that ends voiced vibrating on the pressure left in it,
 /// some 11 dPa, for good: a floor at -98 dBFS after "Ja, sehr schön!".)
 fn run_on(lungs: &mut GestureSequence, tail: f64) {
-    let tau_s = lungs.gestures.last().map(|g| g.tau_s).unwrap_or(0.012);
+    let tau_s = lungs.gestures.last().map(|g| g.tau_s).unwrap_or(DEFAULT_TIME_CONSTANT_S);
     lungs.gestures.push(Gesture { duration_s: tail, d_val: 0.0, slope: 0.0, s_val: String::new(), tau_s, neutral: false });
 }
 
@@ -137,7 +137,7 @@ fn main() {
                     run_on(&mut score.seq[LUNG_PRESSURE], tail);
                     let frames = score.frames(&tract, &speaker.glottis.shapes, &neutral);
                     let mut synth = Synthesizer::new(speaker.glottis.clone(), TdsModel::new());
-                    (origin, live::render(&tract, &mut synth, &frames, 110, workers, 8))
+                    (origin, live::render(&tract, &mut synth, &frames, NUM_CHUNK_SAMPLES, workers, 8))
                 })
                 .collect();
             (44100.0, RULES_REACH_S, made, read_s)
@@ -213,7 +213,7 @@ fn main() {
         }
     }
     // The document's volumes, the gain moving over each frame of 2.5 ms.
-    let frame = (rate / 400.0) as usize;
+    let frame = (rate / CURVE_SAMPLING_RATE as f64) as usize;
     let gain = |n: usize| -> f64 { reading.gain_at(((n as f64 / rate) - lead) * 1000.0).unwrap_or_else(|e| panic!("{e}")) };
     let frames = out.len().div_ceil(frame);
     let g: Vec<f64> = (0..=frames).map(|k| gain(k * frame)).collect();

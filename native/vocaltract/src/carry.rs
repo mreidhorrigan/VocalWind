@@ -99,7 +99,7 @@ pub fn carry(target: &mut Tract24, source: &Profile, start: &[f64; NUM_PARAMS], 
     clamp(&mut p);
     let mut now = profile_24(target, &p, n).0;
     let mut c = cost(&now, source);
-    let mut lambda = 1e-3;
+    let mut lambda = settings().lambda[0];
     let mut steps = 0;
     while steps < max_steps {
         steps += 1;
@@ -107,7 +107,7 @@ pub fn carry(target: &mut Tract24, source: &Profile, start: &[f64; NUM_PARAMS], 
         // (backward where the range ends).
         let mut jac = vec![vec![0.0; n]; m];
         for (c_, &k) in free.iter().enumerate() {
-            let h = 1e-4 * (range[k].1 - range[k].0);
+            let h = settings().difference_share * (range[k].1 - range[k].0);
             let h = if p[k] + h > range[k].1 { -h } else { h };
             let mut q = p;
             q[k] += h;
@@ -127,10 +127,10 @@ pub fn carry(target: &mut Tract24, source: &Profile, start: &[f64; NUM_PARAMS], 
         }
         let largest = (0..m).map(|i| a[i * m + i]).fold(0.0, f64::max);
         let mut accepted = false;
-        while lambda < 1e8 {
+        while lambda < settings().lambda[1] {
             let mut damped = a.clone();
             for i in 0..m {
-                damped[i * m + i] += lambda * a[i * m + i] + 1e-12 * largest.max(1e-300);
+                damped[i * m + i] += lambda * a[i * m + i] + settings().ridge * largest.max(1e-300);
             }
             let Some(d) = cholesky_solve(&mut damped, &g, m) else {
                 lambda *= 10.0;
@@ -181,8 +181,10 @@ pub fn laid(on: &TractTube, source: &Profile) -> TractTube {
     t
 }
 
-/// The grid on which a response's magnitude is searched for its peaks.
-const STEP_HZ: f64 = 5.0;
+/// The grid on which a response's magnitude is searched for its peaks (languages/carry.json).
+fn step_hz() -> f64 {
+    settings().step_hz
+}
 
 /// The glottis's two sections on the tube, lower and upper: their lengths (cm, the folds' depth along the flow) and
 /// their areas (cm^2).
@@ -233,9 +235,9 @@ fn magnitude(response: &[f64], hz: f64, rate: f64) -> f64 {
 
 /// The response's peaks on the grid below `top_hz`, above 50 Hz: their frequencies.
 fn grid_peaks(response: &[f64], rate: f64, top_hz: f64) -> Vec<f64> {
-    let bins = (top_hz / STEP_HZ) as usize;
-    let m: Vec<f64> = (1..=bins).map(|k| magnitude(response, k as f64 * STEP_HZ, rate)).collect();
-    (1..m.len() - 1).filter(|&i| m[i] > m[i - 1] && m[i] >= m[i + 1] && (i + 1) as f64 * STEP_HZ > 50.0).map(|i| (i + 1) as f64 * STEP_HZ).collect()
+    let bins = (top_hz / step_hz()) as usize;
+    let m: Vec<f64> = (1..=bins).map(|k| magnitude(response, k as f64 * step_hz(), rate)).collect();
+    (1..m.len() - 1).filter(|&i| m[i] > m[i - 1] && m[i] >= m[i + 1] && (i + 1) as f64 * step_hz() > settings().least_hz).map(|i| (i + 1) as f64 * step_hz()).collect()
 }
 
 /// The resonances below `top_hz` of a 2.4 tube (its glottis closed) in the 2.4 engine at its own rate, its noise sources
@@ -268,10 +270,10 @@ pub fn resonances_fine_through(geometry: &TractTube, top_hz: f64, glottis: &Glot
     grid_peaks(&response, rate, top_hz)
         .into_iter()
         .map(|peak| {
-            let (mut a, mut b) = (peak - STEP_HZ, peak + STEP_HZ);
+            let (mut a, mut b) = (peak - step_hz(), peak + step_hz());
             let (mut x1, mut x2) = (b - golden * (b - a), a + golden * (b - a));
             let (mut m1, mut m2) = (magnitude(&response, x1, rate), magnitude(&response, x2, rate));
-            while b - a > 0.01 {
+            while b - a > settings().peak_within_hz {
                 if m1 >= m2 {
                     (b, x2, m2) = (x2, x1, m1);
                     x1 = b - golden * (b - a);
@@ -292,6 +294,12 @@ pub fn resonances_fine_through(geometry: &TractTube, top_hz: f64, glottis: &Glot
 pub struct Settings {
     pub steps: usize,
     pub top_hz: f64,
+    pub step_hz: f64,
+    pub least_hz: f64,
+    pub peak_within_hz: f64,
+    pub difference_share: f64,
+    pub lambda: [f64; 2],
+    pub ridge: f64,
     pub tune: Tuning,
 }
 
@@ -409,7 +417,7 @@ pub fn tune(target: &mut Tract24, start: &[f64; NUM_PARAMS], goal_hz: &[f64], le
     let (mut r, mut f, mut least) = measure(&p).ok_or_else(|| format!("its start is refused: fewer than {n} resonances, or its least closable area under {least_area_cm2:.3} cm2"))?;
     let mut c = sum(&r);
     let (m, rows) = (free.len(), r.len());
-    let mut lambda = 1e-3;
+    let mut lambda = settings().lambda[0];
     let mut steps = 0;
     while steps < t.steps {
         if within.is_some_and(|w| r[..n].iter().all(|c| c.abs() <= w)) {
@@ -456,10 +464,10 @@ pub fn tune(target: &mut Tract24, start: &[f64; NUM_PARAMS], goal_hz: &[f64], le
         }
         let largest = (0..m).map(|i| a[i * m + i]).fold(0.0, f64::max);
         let mut accepted = false;
-        while lambda < 1e8 {
+        while lambda < settings().lambda[1] {
             let mut damped = a.clone();
             for i in 0..m {
-                damped[i * m + i] += lambda * a[i * m + i] + 1e-12 * largest.max(1e-300);
+                damped[i * m + i] += lambda * a[i * m + i] + settings().ridge * largest.max(1e-300);
             }
             let Some(d) = cholesky_solve(&mut damped, &g, m) else {
                 lambda *= 10.0;
@@ -534,7 +542,7 @@ mod tests {
         let tube = tract.tube();
         let (grid, fine) = (resonances(&tube, 4000.0), resonances_fine(&tube, 4000.0));
         assert_eq!(grid.len(), fine.len());
-        assert!(grid.iter().zip(&fine).all(|(g, f)| (g - f).abs() <= STEP_HZ), "{grid:?} {fine:?}");
+        assert!(grid.iter().zip(&fine).all(|(g, f)| (g - f).abs() <= step_hz()), "{grid:?} {fine:?}");
         let tuning = Tuning { formants: 2, steps: 6, ..settings().tune.clone() };
         let goal: Vec<f64> = fine.iter().take(2).map(|f| f * 2f64.powf(15.0 / 1200.0)).collect();
         let least = least_closable_area(&tube);
@@ -593,6 +601,6 @@ mod tests {
         assert!(open.len() > shut.len(), "shut {shut:?}, open {open:?}");
         let hairline = below(resonances_fine_through(&tube, BELOW_HZ, &held(HAIRLINE_CM2)));
         assert_eq!(hairline.len(), shut.len(), "shut {shut:?}, a hairline {hairline:?}");
-        assert!(hairline.iter().zip(&shut).all(|(h, s)| (h - s).abs() <= STEP_HZ), "shut {shut:?}, a hairline {hairline:?}");
+        assert!(hairline.iter().zip(&shut).all(|(h, s)| (h - s).abs() <= step_hz()), "shut {shut:?}, a hairline {hairline:?}");
     }
 }

@@ -129,13 +129,16 @@ impl SoundMap {
     }
 }
 
+// (Traunmüller's constants, acoustics/tract.json "bark".)
+include!(concat!(env!("OUT_DIR"), "/tract-vowel-space.rs"));
+
 /// Hertz in Bark (H. Traunmüller 1990, JASA 88(1) 97-100, doi:10.1121/1.399849, with his corrections at the ends).
 pub fn bark(hz: f64) -> f64 {
-    let z = 26.81 * hz / (1960.0 + hz) - 0.53;
-    if z < 2.0 {
-        z + 0.15 * (2.0 - z)
-    } else if z > 20.1 {
-        z + 0.22 * (z - 20.1)
+    let z = BARK[0] * hz / (BARK[1] + hz) - BARK[2];
+    if z < BARK_LOW[0] {
+        z + BARK_LOW[1] * (BARK_LOW[0] - z)
+    } else if z > BARK_HIGH[0] {
+        z + BARK_HIGH[1] * (z - BARK_HIGH[0])
     } else {
         z
     }
@@ -143,14 +146,14 @@ pub fn bark(hz: f64) -> f64 {
 
 /// Bark in hertz: `bark`'s inverse, its corrections undone first.
 pub fn hz(bark: f64) -> f64 {
-    let z = if bark < 2.0 {
-        (bark - 0.3) / 0.85
-    } else if bark > 20.1 {
-        (bark + 4.422) / 1.22
+    let z = if bark < BARK_LOW[0] {
+        (bark - BARK_LOW_INVERSE[0]) / BARK_LOW_INVERSE[1]
+    } else if bark > BARK_HIGH[0] {
+        (bark + BARK_HIGH_INVERSE[0]) / BARK_HIGH_INVERSE[1]
     } else {
         bark
     };
-    1960.0 * (z + 0.53) / (26.28 - z)
+    BARK[1] * (z + BARK[2]) / (BARK_INVERSE - z)
 }
 
 fn fields<'a>(doc: &'a Value, key: &str) -> Result<impl Iterator<Item = (&'a String, &'a Value)>, String> {

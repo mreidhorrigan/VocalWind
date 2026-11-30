@@ -116,7 +116,7 @@ impl Tube {
         t.set_velum_opening(0.0);
         t.set_glottis_area(0.0);
         t.set_aspiration_strength(DEFAULT_ASPIRATION_STRENGTH_DB);
-        t.teeth_position_cm = 15.0;
+        t.teeth_position_cm = TEETH_POSITION_CM;
         t.tongue_tip_side_elevation = 0.0;
         t.calc_positions();
         t
@@ -182,7 +182,7 @@ impl Tube {
                 ts.length_cm = NECK_LENGTH_CM[i];
                 ts.volume_cm3 = SINUS_VOLUME_CM3[i];
                 ts.wall_mass_cgs = 0.0;
-                ts.wall_resistance_cgs = 6500.0;
+                ts.wall_resistance_cgs = SINUS_WALL_RESISTANCE_CGS;
                 ts.wall_stiffness_cgs = STANDARD_WALL_STIFFNESS_CGS;
                 ts.articulator = Articulator::Other;
             }
@@ -215,8 +215,8 @@ impl Tube {
         for i in 0..NUM_GLOTTIS_SECTIONS {
             let ts = &mut self.section[FIRST_GLOTTIS_SECTION + i];
             ts.pos_cm = 0.0;
-            ts.area_cm2 = 0.1;
-            ts.length_cm = 0.3;
+            ts.area_cm2 = GLOTTIS_START[0];
+            ts.length_cm = GLOTTIS_START[1];
             ts.volume_cm3 = ts.area_cm2 * ts.length_cm;
             ts.wall_mass_cgs = STANDARD_WALL_MASS_CGS;
             ts.wall_resistance_cgs = STANDARD_WALL_RESISTANCE_CGS;
@@ -273,7 +273,7 @@ impl Tube {
     }
 
     pub fn set_glottis_area(&mut self, area_cm2: f64) {
-        self.set_glottis_geometry(&[0.3, 0.3], &[area_cm2, area_cm2]);
+        self.set_glottis_geometry(&GLOTTIS_LENGTHS_CM, &[area_cm2, area_cm2]);
     }
 
     /// The first sections of the nose shaped for a velopharyngeal port of this area.

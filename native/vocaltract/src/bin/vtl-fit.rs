@@ -204,9 +204,9 @@ fn fit(parameter: &str, on: &str, rest: &[String]) -> Result<(), String> {
     // (the poles found once, where the range begins, then followed)
     let started = matched(set, &with(lo));
     let before = fitting::score(&started);
-    let (best, least, evaluations) = fitting::golden(|x| fitting::error(&followed(set, &with(x), &started)), lo, hi, 1e-3 * (hi - lo));
+    let (best, least, evaluations) = fitting::golden(|x| fitting::error(&followed(set, &with(x), &started)), lo, hi, fitting::GOLDEN_TOLERANCE * (hi - lo));
     let after = fitting::score(&followed(set, &with(best), &started));
-    let at_bound = best <= lo + 1e-3 * (hi - lo) || best >= hi - 1e-3 * (hi - lo);
+    let at_bound = best <= lo + fitting::GOLDEN_TOLERANCE * (hi - lo) || best >= hi - fitting::GOLDEN_TOLERANCE * (hi - lo);
     println!("vtl-fit fit {parameter} on {on}: {best:.4} in [{lo}, {hi}] ({evaluations} evaluations; its error {least:.2} dB^2){}", if at_bound { " -- AT A BOUND: a finding, not a value" } else { "" });
     println!("{}", said(&format!("{on} at {lo}"), &before));
     println!("{}", said(&format!("{on} at {best:.3}"), &after));
@@ -252,9 +252,9 @@ fn spectra(pairs: &[String]) -> Result<(), String> {
         let (samples, rate) = fitting::read_wav(file)?;
         let ours = fitting::third_octaves(&samples, rate, &centres);
         let name = file.rsplit('/').next().unwrap_or(file);
-        let bands: Vec<String> = centres.iter().zip(ours.iter().zip(&theirs)).filter(|(fc, _)| **fc >= 1000.0).map(|(fc, (o, t))| format!("{:.1}k {:+.0}", fc / 1000.0, o - t)).collect();
-        let high = |l: &[f64]| 10.0 * centres.iter().zip(l).filter(|(fc, _)| **fc >= 5600.0).map(|(_, x)| 10f64.powf(x / 10.0)).sum::<f64>().log10();
-        let mid: Vec<f64> = centres.iter().zip(ours.iter().zip(&theirs)).filter(|(fc, _)| **fc >= 1000.0 && **fc <= 10100.0).map(|(_, (o, t))| (o - t).abs()).collect();
+        let bands: Vec<String> = centres.iter().zip(ours.iter().zip(&theirs)).filter(|(fc, _)| **fc >= fitting::SPECTRA_BANDS_HZ[0]).map(|(fc, (o, t))| format!("{:.1}k {:+.0}", fc / 1000.0, o - t)).collect();
+        let high = |l: &[f64]| 10.0 * centres.iter().zip(l).filter(|(fc, _)| **fc >= fitting::SPECTRA_BANDS_HZ[1]).map(|(_, x)| 10f64.powf(x / 10.0)).sum::<f64>().log10();
+        let mid: Vec<f64> = centres.iter().zip(ours.iter().zip(&theirs)).filter(|(fc, _)| **fc >= fitting::SPECTRA_BANDS_HZ[0] && **fc <= fitting::SPECTRA_BANDS_HZ[2]).map(|(_, (o, t))| (o - t).abs()).collect();
         println!("{name} beside Monson et al.'s {sex} singers, ours over theirs by band (dB): {}", bands.join(", "));
         println!("  the 8 and 16 kHz octaves together: ours {:.1} dB, theirs {:.1} dB against the overall level; from 1 to 10 kHz the bands {:.1} dB apart on the mean", high(&ours), high(&theirs), mid.iter().sum::<f64>() / mid.len().max(1) as f64);
     }

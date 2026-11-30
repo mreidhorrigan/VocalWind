@@ -8,8 +8,8 @@
 // exactly minus its length, which the C++ makes its length (one past its end), made 0.
 use crate::iir::IirFilter;
 
-const MAX_PITCH_CANDIDATES: usize = 32;
-const INTERNAL_TIME_STEP_S: f64 = 0.002;
+// (2.4's settings, acoustics/tract.json "f0Estimator".)
+include!(concat!(env!("OUT_DIR"), "/tract-yin.rs"));
 
 #[derive(Clone)]
 struct Frame {
@@ -37,10 +37,10 @@ pub struct Yin {
 
 impl Yin {
     pub fn new(rate: f64) -> Yin {
-        let integration = (rate / 60.0) as usize;
+        let integration = (rate / INTEGRATION_HZ) as usize;
         let frame_length = 2 * integration - 1;
         let mut hann = vec![0.0; frame_length];
-        let mut window = (0.03 * rate) as usize;
+        let mut window = (WINDOW_S * rate) as usize;
         if window > frame_length {
             window = frame_length;
         }
@@ -49,11 +49,11 @@ impl Yin {
             hann[offset + i] = 0.5 * (1.0 - (2.0 * std::f64::consts::PI * i as f64 / (window - 1) as f64).cos());
         }
         let mut filter = IirFilter::default();
-        filter.create_chebyshev(1000.0 / rate, false, 2);
+        filter.create_chebyshev(LOW_PASS[0] / rate, false, LOW_PASS[1] as usize);
         let mut high = IirFilter::default();
-        high.create_chebyshev(60.0 / rate, true, 4);
+        high.create_chebyshev(HIGH_PASS[0] / rate, true, HIGH_PASS[1] as usize);
         filter.combine_with(&high, true);
-        Yin { rate, integration, frame_length, threshold: 0.1, time_step_s: 0.01, hann, filter, frames: Vec::new() }
+        Yin { rate, integration, frame_length, threshold: THRESHOLD, time_step_s: TIME_STEP_S, hann, filter, frames: Vec::new() }
     }
 
     /// F0 (Hz, 0 where unvoiced) every 10 ms of `signal` (in 16-bit units, as VocalTractLab reads a file).
@@ -107,8 +107,7 @@ impl Yin {
     }
 
     fn frame_data(&self, signal: &[f64], df: &[f64], ndf: &[f64]) -> Frame {
-        let min_tau = (self.rate / 800.0) as usize;
-        const MIN_DELTA_Y: f64 = 0.1;
+        let min_tau = (self.rate / HIGHEST_F0_HZ) as usize;
         let mut t0 = vec![0.0];
         // (Its first candidate unvoiced, its cost the best a voiced one can save.)
         let mut y = vec![1.0];
@@ -181,8 +180,6 @@ impl Yin {
     }
 
     fn local_cost(&self, f: usize, c: usize) -> f64 {
-        const INFINITY_COST: f64 = 1000000.0;
-        const VOICE_RMS_THRESHOLD: f64 = 100.0;
         let fd = &self.frames[f];
         let mut cost;
         if c == 0 {
@@ -200,20 +197,17 @@ impl Yin {
                     k = i as i64;
                 }
             }
-            cost = if k != -1 && c as i64 == k { fd.y[c] - 0.1 } else { fd.y[c] };
+            cost = if k != -1 && c as i64 == k { fd.y[c] - FIRST_CANDIDATE_BONUS } else { fd.y[c] };
             if fd.rms < VOICE_RMS_THRESHOLD {
                 cost = INFINITY_COST;
             }
         }
-        0.2 * cost
+        LOCAL_COST_WEIGHT * cost
     }
 
     fn transition_cost(&self, prev: usize, pc: usize, curr: usize, cc: usize) -> f64 {
-        const EPSILON: f64 = 1.0;
-        const OCTAVE_CHANGE_COST: f64 = 2.0;
-        const AMPLITUDE_TRANSITION_COST: f64 = 0.3;
-        const FIXED_VOICING_STATE_TRANSITION_COST: f64 = 0.2;
-        let per_20ms = (0.02 / INTERNAL_TIME_STEP_S) as i64;
+        const EPSILON: f64 = LEVEL_EPSILON;
+        let per_20ms = (LEVEL_SPAN_S / INTERNAL_TIME_STEP_S) as i64;
         if pc > 0 && cc > 0 {
             OCTAVE_CHANGE_COST * ((self.frames[prev].t0[pc] / self.frames[curr].t0[cc]).ln() / 2f64.ln()).abs()
         } else if (pc > 0 && cc == 0) || (pc == 0 && cc > 0) {

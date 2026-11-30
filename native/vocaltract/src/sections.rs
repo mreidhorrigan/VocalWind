@@ -666,10 +666,10 @@ impl VocalTract {
                     lower_owner[i] = tongue_owner[i];
                 }
             }
-            while leftmost < N2 && lower[leftmost] > upper[leftmost] - 0.1 {
+            while leftmost < N2 && lower[leftmost] > upper[leftmost] - PROFILE_GAP_CM {
                 leftmost += 1;
             }
-            while rightmost > N2 && lower[rightmost] > upper[rightmost] - 0.1 {
+            while rightmost > N2 && lower[rightmost] > upper[rightmost] - PROFILE_GAP_CM {
                 rightmost -= 1;
             }
             for i in 0..N {

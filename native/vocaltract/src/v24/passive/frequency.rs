@@ -25,6 +25,9 @@ use std::collections::BTreeMap;
 use std::f64::consts::PI;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
+// (The pole finder's secant settings, acoustics/tract.json "poles".)
+include!(concat!(env!("OUT_DIR"), "/tract-v24-passive-frequency.rs"));
+
 /// A complex number: a frequency (rad/s) or a response.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Complex {
@@ -518,11 +521,11 @@ impl Network {
 }
 
 // (A pole near `guess` of what `f` is the reciprocal of -- a root of `f` -- by the secant method: None where it does not
-// settle in 40 steps.)
+// settle in SECANT_STEPS steps.)
 pub(crate) fn pole(f: impl Fn(Complex) -> Complex, guess: Complex) -> Option<Complex> {
-    let (mut s0, mut s1) = (guess, guess + Complex::new(-1e-4, 1e-4) * guess.abs());
+    let (mut s0, mut s1) = (guess, guess + Complex::new(SECANT_START[0], SECANT_START[1]) * guess.abs());
     let (mut f0, mut f1) = (f(s0), f(s1));
-    for _ in 0..40 {
+    for _ in 0..SECANT_STEPS {
         let step = f1 * (s1 - s0) / (f1 - f0);
         let s2 = s1 - step;
         if !(s2.re.is_finite() && s2.im.is_finite()) {

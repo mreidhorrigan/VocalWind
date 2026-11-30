@@ -4,6 +4,9 @@
 use crate::constants::PI;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
+// (VocalTractLab's geometry library's tolerances, acoustics/tract.json "geometryLibrary".)
+include!(concat!(env!("OUT_DIR"), "/tract-geometry.rs"));
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct P2 {
     pub x: f64,
@@ -188,7 +191,7 @@ impl P2 {
         let v = vec.v;
         let mut denominator = v.x * v.x + v.y * v.y;
         if denominator == 0.0 {
-            denominator = 0.0001;
+            denominator = ZERO_STAND_IN;
         }
         (v.x * w.y - v.y * w.x) / denominator
     }
@@ -256,7 +259,7 @@ impl V2 {
         let v = self.v;
         let mut denominator = v.x * w.y - v.y * w.x;
         if denominator == 0.0 {
-            denominator = 0.0001;
+            denominator = ZERO_STAND_IN;
         }
         let t = (w.x * (self.p.y - b.y) - w.y * (self.p.x - b.x)) / denominator;
         (self.point(t), t)
@@ -268,10 +271,10 @@ impl V2 {
         let v = self.v;
         let mut denominator = v.x * w.y - v.y * w.x;
         if denominator == 0.0 {
-            denominator = 0.0001;
+            denominator = ZERO_STAND_IN;
         }
         let m = (v.x * (self.p.y - b.y) - v.y * (self.p.x - b.x)) / denominator;
-        if m < -0.01 || m > 1.01 || l.p[0] == l.p[1] {
+        if m < SEGMENT_SPAN[0] || m > SEGMENT_SPAN[1] || l.p[0] == l.p[1] {
             return (self.p, 0.0, false);
         }
         let t = (w.x * (self.p.y - b.y) - w.y * (self.p.x - b.x)) / denominator;
@@ -284,10 +287,10 @@ impl V2 {
         let v = self.v;
         let mut denominator = v.x * w.y - v.y * w.x;
         if denominator == 0.0 {
-            denominator = 0.0001;
+            denominator = ZERO_STAND_IN;
         }
         let m = (v.x * (self.p.y - b.y) - v.y * (self.p.x - b.x)) / denominator;
-        if m < -0.01 || m > 1.01 || (w.x == 0.0 && w.y == 0.0) {
+        if m < SEGMENT_SPAN[0] || m > SEGMENT_SPAN[1] || (w.x == 0.0 && w.y == 0.0) {
             return (p3(self.p.x, self.p.y, 0.0), 0.0, false);
         }
         let t = (w.x * (self.p.y - b.y) - w.y * (self.p.x - b.x)) / denominator;
@@ -330,10 +333,10 @@ impl L2 {
         let orig_den = v.x * w.y - v.y * w.x;
         let mut denominator = orig_den;
         if denominator == 0.0 {
-            denominator = 0.0001;
+            denominator = ZERO_STAND_IN;
         }
         let t = (w.x * (a.y - b.y) - w.y * (a.x - b.x)) / denominator;
-        let ok = t > -0.01 && t < 1.01 && orig_den != 0.0;
+        let ok = t > SEGMENT_SPAN[0] && t < SEGMENT_SPAN[1] && orig_den != 0.0;
         (self.point(t), t, ok)
     }
     pub fn intersect_line(&self, l: L2) -> (P2, f64, bool) {
@@ -344,11 +347,11 @@ impl L2 {
         let orig_den = v.x * w.y - v.y * w.x;
         let mut denominator = orig_den;
         if denominator == 0.0 {
-            denominator = 0.0001;
+            denominator = ZERO_STAND_IN;
         }
         let t = (w.x * (a.y - b.y) - w.y * (a.x - b.x)) / denominator;
         let m = (v.x * (a.y - b.y) - v.y * (a.x - b.x)) / denominator;
-        let ok = t > -0.01 && t < 1.01 && m > -0.01 && m < 1.01 && orig_den != 0.0;
+        let ok = t > SEGMENT_SPAN[0] && t < SEGMENT_SPAN[1] && m > SEGMENT_SPAN[0] && m < SEGMENT_SPAN[1] && orig_den != 0.0;
         (self.point(t), t, ok)
     }
     pub fn point(&self, t: f64) -> P2 {
@@ -360,7 +363,7 @@ impl L2 {
     pub fn encloses(&self, q: P2) -> bool {
         let (left, right) = if self.p[0].x < self.p[1].x { (self.p[0].x, self.p[1].x) } else { (self.p[1].x, self.p[0].x) };
         let (bottom, top) = if self.p[0].y < self.p[1].y { (self.p[0].y, self.p[1].y) } else { (self.p[1].y, self.p[0].y) };
-        left - 0.01 < q.x && right + 0.01 > q.x && bottom - 0.01 < q.y && top + 0.01 > q.y
+        left - BOX_TOLERANCE < q.x && right + BOX_TOLERANCE > q.x && bottom - BOX_TOLERANCE < q.y && top + BOX_TOLERANCE > q.y
     }
 }
 
@@ -453,7 +456,7 @@ impl Circle {
         let m = self.m;
         let mut denominator = v.x * v.x + v.y * v.y;
         if denominator == 0.0 {
-            denominator = 0.0001;
+            denominator = ZERO_STAND_IN;
         }
         let pp = (2.0 * v.x * (p.x - m.x) + 2.0 * v.y * (p.y - m.y)) / denominator;
         let q = ((p.x - m.x) * (p.x - m.x) + (p.y - m.y) * (p.y - m.y) - self.r * self.r) / denominator;
@@ -499,7 +502,7 @@ impl Circle {
         match self.crossings(l.p[0], l.p[1] - l.p[0]) {
             None => (p2(0.0, 0.0), 0.0, false),
             Some((s, angle, n)) => {
-                let in_line = [n[0] >= -0.01 && n[0] <= 1.01, n[1] >= -0.01 && n[1] <= 1.01];
+                let in_line = [n[0] >= SEGMENT_SPAN[0] && n[0] <= SEGMENT_SPAN[1], n[1] >= SEGMENT_SPAN[0] && n[1] <= SEGMENT_SPAN[1]];
                 self.choose(l.p[0], s, angle, [in_line[0] && self.in_arc(angle[0]), in_line[1] && self.in_arc(angle[1])])
             }
         }
@@ -510,7 +513,7 @@ impl Circle {
     pub fn bend(&self) -> f64 {
         let mut a = self.r;
         if a <= 0.0 {
-            a = 0.0001;
+            a = ZERO_STAND_IN;
         }
         -1.0 / a
     }
@@ -541,7 +544,7 @@ impl Circle {
         let mut l = l2(p2(0.0, 0.0), p2(1.0, 1.0));
         let mut length = (k.m - self.m).magnitude();
         if length == 0.0 {
-            length = 0.0001;
+            length = ZERO_STAND_IN;
         }
         let cos_angle = (self.r - k.r) / length;
         if cos_angle > -1.0 && cos_angle < 1.0 {
@@ -615,7 +618,7 @@ impl Ellipse {
         }
         let mut a = self.prop_position[i + 1] - self.prop_position[i];
         if a == 0.0 {
-            a = 0.0001;
+            a = ZERO_STAND_IN;
         }
         self.prop_angle[i] + ((self.prop_angle[i + 1] - self.prop_angle[i]) * (u - self.prop_position[i])) / a
     }

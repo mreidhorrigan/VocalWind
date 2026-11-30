@@ -129,10 +129,17 @@ impl Pitch {
     }
 }
 
+/// The phonation threshold at `f0_hz` (dPa): Titze & Sundberg 1992's eq. (37), from its two constants (kPa) and the
+/// voice's mean F0 -- the one place Rust writes it (the sung folds' law and the glottis's sung folds read it; JavaScript's:
+/// public/shared/vocal/sung-pressure.js thresholdDpa).
+pub fn threshold_dpa(kpa: [f64; 2], f0_mean_hz: f64, f0_hz: f64) -> f64 {
+    (kpa[0] + kpa[1] * (f0_hz / f0_mean_hz).powi(2)) * crate::constants::DPA_PER_KPA
+}
+
 impl Table {
-    /// The phonation threshold at `f0_hz` (dPa): Titze & Sundberg 1992's eq. (37).
+    /// The phonation threshold at `f0_hz` (dPa).
     fn threshold_dpa(&self, f0_hz: f64) -> f64 {
-        (self.kpa[0] + self.kpa[1] * (f0_hz / self.f0_mean_hz).powi(2)) * 1e4
+        threshold_dpa(self.kpa, self.f0_mean_hz, f0_hz)
     }
 
     /// A table's controls (`pitches`, M1's or M2's) at `f0_hz` and a lung pressure of `pressure_dpa`, the relative

@@ -10,16 +10,16 @@ use crate::iir::{second_order_lowpass, IirFilter};
 use crate::rng::{Mt19937, NormalDistribution};
 use crate::tube::{self, Articulator, Tube, NUM_SECTIONS};
 
+// (2.3's noise sources and its own constants, acoustics/tract.json "noise" and "tds23".)
+include!(concat!(env!("OUT_DIR"), "/tract-tds.rs"));
+
 pub const NUM_BRANCH_CURRENTS: usize = NUM_SECTIONS + 4;
 const MAX_ENVELOPE_COLUMNS: usize = 57;
 const MAX_ENVELOPE_ROWS: usize = 10;
 const MAX_CONSTRICTIONS: usize = 4;
 const NOISE_BUFFER_MASK: i32 = 7;
 // (For theta 0.505 the bandwidths are those of the frequency-domain model up to 5 kHz.)
-pub const THETA: f64 = 0.505;
 pub const THETA1: f64 = 1.0 - THETA;
-pub const MIN_AREA_CM2: f64 = 0.01e-2;
-pub const NOISE_CUTOFF_FREQ: f64 = 500.0;
 const N: usize = NUM_BRANCH_CURRENTS;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -342,7 +342,7 @@ impl TdsModel {
         self.num_constrictions = 0;
         self.aspiration_strength_db = tube::DEFAULT_ASPIRATION_STRENGTH_DB;
         self.flow = [0.0; N];
-        self.transglottal_pressure_filter.create_chebyshev(50.0 / SAMPLING_RATE as f64, false, 4);
+        self.transglottal_pressure_filter.create_chebyshev(TRANSGLOTTAL_CUTOFF_HZ / SAMPLING_RATE as f64, false, TRANSGLOTTAL_POLES);
         self.transglottal_pressure_filter.reset_buffers(0.0);
         // (Matched-z filters of Dang et al. 2016's velum, for 44100 Hz and CGS units; their precision is needed.)
         const A1: [f64; 5] = [5.027640021717718e-007, -7.995535578908732e-007, 2.967895557191014e-007, 0.0, 0.0];
@@ -400,11 +400,10 @@ impl TdsModel {
             target.bw = source.wall_resistance_cgs;
             target.kw = source.wall_stiffness_cgs;
             // (A narrow section's wall is stiffer, up to a hundredfold when closed.)
-            const CRITICAL_AREA_CM2: f64 = 1.0;
-            if target.area < CRITICAL_AREA_CM2 {
-                let mut a = target.area / CRITICAL_AREA_CM2;
-                if a < 0.01 {
-                    a = 0.01;
+            if target.area < WALL_STIFF_AREA_CM2 {
+                let mut a = target.area / WALL_STIFF_AREA_CM2;
+                if a < WALL_LEAST_SHARE {
+                    a = WALL_LEAST_SHARE;
                 }
                 target.kw /= a;
             }
@@ -604,9 +603,6 @@ impl TdsModel {
     }
 
     fn calc_noise_sources(&mut self) {
-        const MAX_CONSTRICTION_AREA: f64 = 1.0;
-        const MAX_DELTA_AREA: f64 = 0.2;
-        const MAX_TEETH_DISTANCE: f64 = 2.0;
         for ts in self.ts.iter_mut() {
             ts.monopole.target_amp_1khz = 0.0;
             ts.dipole.target_amp_1khz = 0.0;
@@ -722,30 +718,29 @@ impl TdsModel {
                 c.flow = 0.0;
             }
             c.velocity = c.flow / c.area;
-            c.cutoff_freq = 1000.0;
+            c.cutoff_freq = DEFAULT_NOISE_CUTOFF_HZ;
             c.gain = 0.0;
             if c.articulator == Articulator::LowerLip {
                 // (/f/ flat, Badin 1989; /p, b/'s burst low.)
-                let (gain_f, cutoff_f, gain_p, cutoff_p) = (2.0e-6, 8000.0, 0.5e-6, 500.0);
+                let ([gain_f, gain_p], [cutoff_f, cutoff_p]) = (LOWER_LIP_GAINS, LOWER_LIP_CUTOFFS_HZ);
                 let mut area_at_teeth = 1000000.0;
                 for i in fm..=lm {
                     if self.teeth_position >= self.ts[i].pos && self.teeth_position <= self.ts[i].pos + self.ts[i].length {
                         area_at_teeth = self.ts[i].area;
                     }
                 }
-                const CRITICAL_CONSTRICTION_AREA_CM2: f64 = 0.15;
-                let mut d = (-(area_at_teeth - CRITICAL_CONSTRICTION_AREA_CM2) / 0.10).exp();
+                let mut d = (-(area_at_teeth - CRITICAL_CONSTRICTION_AREA_CM2) / CONSTRICTION_FALL_CM2).exp();
                 if d > 1.0 {
                     d = 1.0;
                 }
                 c.gain = d * gain_f + (1.0 - d) * gain_p;
                 c.cutoff_freq = d * cutoff_f + (1.0 - d) * cutoff_p;
             } else if c.articulator == Articulator::VocalFolds {
-                c.gain = 1.0e-6 * 10f64.powf(self.aspiration_strength_db / 20.0);
-                c.cutoff_freq = 10000.0;
-            } else if (c.obstacle_pos - self.teeth_position).abs() < 0.0001 {
+                c.gain = ASPIRATION_GAIN * 10f64.powf(self.aspiration_strength_db / 20.0);
+                c.cutoff_freq = ASPIRATION_CUTOFF_HZ;
+            } else if (c.obstacle_pos - self.teeth_position).abs() < TEETH_TOLERANCE_CM {
                 // (/s, sh, c, d, t/: between fricatives and plosives by the tongue tip's sides.)
-                let (gain_fric, cutoff_fric, gain_plos, cutoff_plos) = (1.0e-6, 5000.0, 0.8e-6, 1500.0);
+                let [gain_fric, cutoff_fric, gain_plos, cutoff_plos] = TEETH_NOISE;
                 let mut d = self.tongue_tip_side_elevation;
                 if d < 0.0 {
                     d = 0.0;
@@ -759,28 +754,26 @@ impl TdsModel {
                     c.gain = 0.0; // (no source for laterals)
                 }
             } else {
-                c.gain = 0.4e-6; // (a wall source: /x, k/)
-                c.cutoff_freq = 800.0;
+                [c.gain, c.cutoff_freq] = WALL_NOISE; // (a wall source: /x, k/)
             }
-            const TAPER_START_AREA: f64 = 0.5;
             if c.area >= TAPER_START_AREA {
                 let d = (c.area - TAPER_START_AREA) / (MAX_CONSTRICTION_AREA - TAPER_START_AREA);
                 c.gain *= 1.0 - d;
             }
-            if c.area < 0.15 {
-                let d = c.area / 0.15;
+            if c.area < TAPER_LEAST_AREA_CM2 {
+                let d = c.area / TAPER_LEAST_AREA_CM2;
                 c.gain *= d;
             }
             c.full_amp = c.gain * c.velocity.abs() * c.velocity * c.velocity * c.area.sqrt(); // (Stevens)
-            if c.cutoff_freq > 10000.0 {
-                c.cutoff_freq = 10000.0;
+            if c.cutoff_freq > NOISE_CUTOFF_BOUNDS_HZ[1] {
+                c.cutoff_freq = NOISE_CUTOFF_BOUNDS_HZ[1];
             }
-            if c.cutoff_freq < 1.0 {
-                c.cutoff_freq = 1.0;
+            if c.cutoff_freq < NOISE_CUTOFF_BOUNDS_HZ[0] {
+                c.cutoff_freq = NOISE_CUTOFF_BOUNDS_HZ[0];
             }
             let last_mouth = &self.ts[lm];
             if c.obstacle_pos >= last_mouth.pos + last_mouth.length {
-                c.obstacle_pos = last_mouth.pos + 0.99 * last_mouth.length;
+                c.obstacle_pos = last_mouth.pos + OBSTACLE_SHARE * last_mouth.length;
             }
             c.obstacle_section = -1;
             for i in fp..=lm {
@@ -947,10 +940,9 @@ impl TdsModel {
     fn solve_sor(&mut self) {
         const MAX_ITERATIONS: i32 = 100;
         const EPSILON: f64 = 0.1;
-        const OMEGA: f64 = 1.25;
         let mut active = [true; N];
         for ts in self.ts.iter() {
-            if ts.area <= 1.01 * MIN_AREA_CM2 {
+            if ts.area <= CLOSED_MARGIN * MIN_AREA_CM2 {
                 for c in [ts.current_in, ts.current_out[0], ts.current_out[1]] {
                     if c != -1 {
                         active[c as usize] = false;
@@ -1033,7 +1025,7 @@ fn junction_inductance(a1: f64, a2: f64) -> f64 {
 /// order low-pass at its cutoff, its gain keeping the radiated noise's level whatever the cutoff.
 fn noise_sample(s: &mut NoiseSource, threshold: f64, dt: f64, position: i32, rng: &mut Mt19937) {
     if s.target_amp_1khz > s.current_amp_1khz {
-        let time_constant_samples = 0.003 * SAMPLING_RATE as f64;
+        let time_constant_samples = NOISE_RISE_S * SAMPLING_RATE as f64;
         let f = (-1.0 / time_constant_samples).exp();
         let sqrt_target = s.target_amp_1khz.sqrt();
         let mut sqrt_current = s.current_amp_1khz.sqrt();
@@ -1057,10 +1049,10 @@ fn noise_sample(s: &mut NoiseSource, threshold: f64, dt: f64, position: i32, rng
         ([a0, a1, a2], [1.0, b1, b2], 2)
     };
     let mut filter_gain = s.current_amp_1khz;
-    if s.cutoff_freq < 1.0 {
-        s.cutoff_freq = 1.0;
+    if s.cutoff_freq < NOISE_CUTOFF_BOUNDS_HZ[0] {
+        s.cutoff_freq = NOISE_CUTOFF_BOUNDS_HZ[0];
     }
-    let factor = 1000.0 / s.cutoff_freq;
+    let factor = NOISE_REFERENCE_HZ / s.cutoff_freq;
     filter_gain *= factor * factor.sqrt();
     // (One distribution for the draw and its rejections, as the C++ makes it: a value outside +-1 is followed by the
     // pair's other value before a new pair is drawn.)

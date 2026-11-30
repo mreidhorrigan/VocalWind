@@ -15,23 +15,18 @@ use crate::iir::{second_order_lowpass, IirFilter};
 use crate::rng::{Mt19937, NormalDistribution};
 use super::jet::{Jet, JetLaw};
 
+// (2.4's noise sources and its own constants, acoustics/tract.json "noise" and "tds".)
+include!(concat!(env!("OUT_DIR"), "/tract-v24-tds.rs"));
+
 pub const NUM_BRANCH_CURRENTS: usize = NUM_SECTIONS + 4;
 const MAX_ENVELOPE_COLUMNS: usize = 66;
 const MAX_ENVELOPE_ROWS: usize = 10;
 const MAX_CONSTRICTIONS: usize = 8;
 const NOISE_BUFFER_MASK: i32 = 7;
-pub const THETA: f64 = 0.5;
 pub const THETA1: f64 = 1.0 - THETA;
-pub const MIN_AREA_CM2: f64 = 0.0001;
-pub const NOISE_CUTOFF_FREQ: f64 = 500.0;
 /// 2.4's glottal noise: its gain (a factor of 1 on its 0.2e-6), its cutoff (Hz), and every source's rise (s).
-pub const ASPIRATION_GAIN_FACTOR: f64 = 1.0;
-pub const ASPIRATION_CUTOFF_HZ: f64 = 1000.0;
-pub const NOISE_RISE_S: f64 = 0.003;
-const MAX_CONSTRICTION_AREA: f64 = 1.0;
 /// The lips' dipole's place among the noise sources (after every section's two).
 const LIPS_SOURCE: usize = 2 * NUM_SECTIONS;
-const MAX_DELTA_AREA: f64 = 0.2;
 const N: usize = NUM_BRANCH_CURRENTS;
 
 /// How the radiated sound is filtered (the synthesizer's; the model only says which).
@@ -133,7 +128,7 @@ pub enum Solver {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { soft_walls: true, soft_contacts: true, generate_noise_sources: true, radiation_from_skin: true, piriform_fossa: true, inner_length_corrections: false, bound_noise_velocity: true, breath: None, aspiration_gain: ASPIRATION_GAIN_FACTOR, aspiration_cutoff_hz: ASPIRATION_CUTOFF_HZ, noise_rise_s: NOISE_RISE_S, recover_at_branches: false, passive_bernoulli: true, bernoulli_cutoff_hz: 10000.0, radiation: Radiation::HeadTorso, solver: Solver::Envelope, fork_trachea: crate::v24::passive::Trachea::Sections, still_sections: false }
+        Options { soft_walls: true, soft_contacts: true, generate_noise_sources: true, radiation_from_skin: true, piriform_fossa: true, inner_length_corrections: false, bound_noise_velocity: true, breath: None, aspiration_gain: ASPIRATION_GAIN_FACTOR, aspiration_cutoff_hz: ASPIRATION_CUTOFF_HZ, noise_rise_s: NOISE_RISE_S, recover_at_branches: false, passive_bernoulli: true, bernoulli_cutoff_hz: BERNOULLI_CUTOFF_HZ, radiation: Radiation::HeadTorso, solver: Solver::Envelope, fork_trachea: crate::v24::passive::Trachea::Sections, still_sections: false }
     }
 }
 
@@ -541,7 +536,7 @@ impl TdsModel {
         self.jet = self.options.breath.map(|law| Box::new(Jet::new(law, self.rate_hz)));
         self.jet_dipole.iter_mut().for_each(|x| *x = 0.0);
         self.jet_placed.clear();
-        self.transglottal_pressure_filter.create_chebyshev(50.0 / self.rate_hz, false, 4);
+        self.transglottal_pressure_filter.create_chebyshev(TRANSGLOTTAL_CUTOFF_HZ / self.rate_hz, false, TRANSGLOTTAL_POLES);
         self.transglottal_pressure_filter.reset_buffers(0.0);
     }
 
@@ -1116,41 +1111,38 @@ impl TdsModel {
         }
         // Each constriction's gain and cutoff, and the sources at its obstacle.
         for (n, mut c) in found[..count].iter().copied().enumerate() {
-            c.cutoff_freq = 1000.0;
+            c.cutoff_freq = DEFAULT_NOISE_CUTOFF_HZ;
             c.gain = 0.0;
             if c.articulator == Articulator::LowerLip {
                 // (A labiodental fricative where the teeth are near closed; a bilabial plosive's burst where not.)
-                let (gain_f, cutoff_f, gain_p, cutoff_p) = (0.7e-6, 8000.0, 0.2e-6, 500.0);
+                let ([gain_f, gain_p], [cutoff_f, cutoff_p]) = (LOWER_LIP_GAINS, LOWER_LIP_CUTOFFS_HZ);
                 let mut area_at_teeth = 1000000.0;
                 for i in tube::FIRST_MOUTH_SECTION..=tube::LAST_MOUTH_SECTION {
                     if self.teeth_position >= self.ts[i].pos && self.teeth_position <= self.ts[i].pos + self.ts[i].length {
                         area_at_teeth = self.ts[i].area;
                     }
                 }
-                const CRITICAL_CONSTRICTION_AREA_CM2: f64 = 0.15;
-                let mut d = (-(area_at_teeth - CRITICAL_CONSTRICTION_AREA_CM2) / 0.10).exp();
+                let mut d = (-(area_at_teeth - CRITICAL_CONSTRICTION_AREA_CM2) / CONSTRICTION_FALL_CM2).exp();
                 if d > 1.0 {
                     d = 1.0;
                 }
                 c.gain = d * gain_f + (1.0 - d) * gain_p;
                 c.cutoff_freq = d * cutoff_f + (1.0 - d) * cutoff_p;
             } else if c.articulator == Articulator::VocalFolds {
-                c.gain = 0.2e-6 * self.options.aspiration_gain;
+                c.gain = ASPIRATION_GAIN * self.options.aspiration_gain;
                 c.cutoff_freq = self.options.aspiration_cutoff_hz;
             } else if c.first_section == tube::FIRST_NOSE_SECTION as i32 {
-                c.gain = 0.3e-6;
-                c.cutoff_freq = 500.0;
-            } else if (c.obstacle_pos - self.teeth_position).abs() < 0.0001 {
+                [c.gain, c.cutoff_freq] = NOSE_NOISE;
+            } else if (c.obstacle_pos - self.teeth_position).abs() < TEETH_TOLERANCE_CM {
                 // (Against the teeth: a fricative's noise where the tongue's sides are raised, a plosive's where not,
                 // weaker the farther the jet from the teeth.)
                 let last = &self.ts[c.last_section as usize];
                 let jet_pos = last.pos + last.length;
                 let distance = (c.obstacle_pos - jet_pos).abs();
-                const REF_DISTANCE_CM: f64 = 3.0;
-                let gain_fricatives = 1.0e-6 * (-distance / REF_DISTANCE_CM).exp();
-                let cutoff_fricatives = 6000.0 * (-distance / REF_DISTANCE_CM).exp();
-                let gain_plosives = 0.6e-6 * (-distance / REF_DISTANCE_CM).exp();
-                let cutoff_plosives = 1500.0 * (-distance / REF_DISTANCE_CM).exp();
+                let gain_fricatives = TEETH_FRICATIVE[0] * (-distance / REF_DISTANCE_CM).exp();
+                let cutoff_fricatives = TEETH_FRICATIVE[1] * (-distance / REF_DISTANCE_CM).exp();
+                let gain_plosives = TEETH_PLOSIVE[0] * (-distance / REF_DISTANCE_CM).exp();
+                let cutoff_plosives = TEETH_PLOSIVE[1] * (-distance / REF_DISTANCE_CM).exp();
                 let mut d = self.tongue_tip_side_elevation;
                 if d < 0.0 {
                     d = 0.0;
@@ -1161,7 +1153,6 @@ impl TdsModel {
                 c.gain = d * gain_fricatives + (1.0 - d) * gain_plosives;
                 c.cutoff_freq = d * cutoff_fricatives + (1.0 - d) * cutoff_plosives;
                 if self.tongue_tip_side_elevation < 0.0 {
-                    const REF_ELEVATION: f64 = -0.2;
                     let mut factor = (self.tongue_tip_side_elevation - REF_ELEVATION) / -REF_ELEVATION;
                     if factor < 0.0 {
                         factor = 0.0;
@@ -1172,14 +1163,13 @@ impl TdsModel {
                     c.gain *= factor;
                 }
             } else {
-                c.gain = 0.5e-6;
-                c.cutoff_freq = 1500.0;
+                [c.gain, c.cutoff_freq] = OTHER_NOISE;
             }
-            if c.cutoff_freq > 10000.0 {
-                c.cutoff_freq = 10000.0;
+            if c.cutoff_freq > NOISE_CUTOFF_BOUNDS_HZ[1] {
+                c.cutoff_freq = NOISE_CUTOFF_BOUNDS_HZ[1];
             }
-            if c.cutoff_freq < 1.0 {
-                c.cutoff_freq = 1.0;
+            if c.cutoff_freq < NOISE_CUTOFF_BOUNDS_HZ[0] {
+                c.cutoff_freq = NOISE_CUTOFF_BOUNDS_HZ[0];
             }
             let g = &mut k.constriction[n];
             *g = ConstrictionGeometry { narrowest: c.narrowest_section as usize, gain: c.gain, cutoff: c.cutoff_freq, targets: [(NoiseTarget::Lips, None); 2], num_targets: 0 };
@@ -1189,7 +1179,7 @@ impl TdsModel {
             } else {
                 let lm = &self.ts[tube::LAST_MOUTH_SECTION];
                 if c.obstacle_pos >= lm.pos + lm.length {
-                    c.obstacle_pos = lm.pos + 0.99 * lm.length;
+                    c.obstacle_pos = lm.pos + OBSTACLE_SHARE * lm.length;
                 }
                 c.obstacle_section = -1;
                 let mut i = tube::FIRST_PHARYNX_SECTION;
@@ -1272,7 +1262,6 @@ impl TdsModel {
                 velocity = SOUND_VELOCITY_CGS;
             }
             let mut gain = g.gain;
-            const TAPER_START_AREA: f64 = 0.5;
             if area >= TAPER_START_AREA {
                 let d = (area - TAPER_START_AREA) / (MAX_CONSTRICTION_AREA - TAPER_START_AREA);
                 gain *= 1.0 - d;
@@ -1662,12 +1651,12 @@ fn noise_sample(s: &mut NoiseSource, threshold: f64, dt: f64, per_rate: &PerRate
     }
     let (a, b, order) = s.coeffs;
     let mut filter_gain = s.current_amp_1khz;
-    if s.cutoff_freq < 1.0 {
-        s.cutoff_freq = 1.0;
+    if s.cutoff_freq < NOISE_CUTOFF_BOUNDS_HZ[0] {
+        s.cutoff_freq = NOISE_CUTOFF_BOUNDS_HZ[0];
     }
-    let factor = 1000.0 / s.cutoff_freq;
+    let factor = NOISE_REFERENCE_HZ / s.cutoff_freq;
     filter_gain *= factor * factor.sqrt();
-    filter_gain *= 0.6;
+    filter_gain *= NOISE_FILTER_GAIN;
     let mut normal = NormalDistribution::new(1.0 / 12f64.sqrt());
     let mut input;
     loop {
