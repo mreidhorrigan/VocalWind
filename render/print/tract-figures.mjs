@@ -57,6 +57,7 @@ import {filled as fillWord,wordsOf} from '../../public/shared/drawn-words.js';
 import {tubeSvg} from './tube-art.mjs';
 import {FUNDAMENTAL} from './art.mjs';
 import {pageOf,styleOf,styled} from './print-style.mjs';
+import {PERCENT} from '../../public/shared/units.js';
 
 // The rate every voice is made at.
 export const SAMPLE_RATE=48000;
@@ -67,7 +68,6 @@ const MARKED_FORMANTS=3;
 // The resonances a chart of formants' spacing shows of each voice where it names no count: F1 to F5, what a tract of
 // a grown speaker's length holds under 5 kHz.
 const SPACED_FORMANTS=5;
-const PERCENT=100;
 // The analysis's rate is twice the formant ceiling (its Nyquist frequency).
 const TWO=2;
 // ---- a spectrum with its envelope: read by long windows (the charts' own, 16384 samples every 50 ms) over the voice's

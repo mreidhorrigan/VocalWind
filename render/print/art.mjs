@@ -13,6 +13,7 @@
 //   hatched(x, y, width, height, gap) -> a path's d: diagonal strokes filling the rectangle, none too short to read as a stroke
 //   guideD(x, top, bottom, boxes) -> a path's d: a stroke down at x, broken where it would pass through a label's box
 import {layoutWidth} from '../../public/voice-fx/text-measure.js';
+import {SECONDS_PER_MINUTE} from '../../public/shared/units.js';
 
 // ---- the canvas's text and strokes (line-art.js's, so that the two draw alike) ----
 export const FONT_SIZE=10;
@@ -39,7 +40,6 @@ const PRECISION=10;
 const NICE_STEPS=Object.freeze([1,2,5,10]);
 const DECADE=10;
 const TWO=2;
-const SECONDS_PER_MINUTE=60;
 // A hatch's strokes run up to the right at 45 degrees; one whose run across is under 2 points (a stroke the page
 // prints under 1.5 pt long: figure-check.mjs's stray fragment) is left out, at a rectangle's corners.
 const HATCH_GAP=4;
