@@ -13,6 +13,9 @@ export const DB_AMPLITUDE=20;
 export const SEMITONES_PER_OCTAVE=12;
 export const CENTS_PER_SEMITONE=100;
 export const CENTS_PER_OCTAVE=SEMITONES_PER_OCTAVE*CENTS_PER_SEMITONE;
+// (MIDI's number for A4, the key its standard tuning frequency is given at: a format's definition; the frequency is the
+// registry's, a4.)
+export const MIDI_A4=69;
 // (A kilopascal in deci-pascals, the voice's CGS pressures' unit.)
 export const DPA_PER_KPA=1e4;
 export const SECONDS_PER_MINUTE=60,SECONDS_PER_HOUR=3600,SECONDS_PER_DAY=86400;
