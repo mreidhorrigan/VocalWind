@@ -21,3 +21,5 @@ export const DPA_PER_KPA=1e4;
 export const SECONDS_PER_MINUTE=60,SECONDS_PER_HOUR=3600,SECONDS_PER_DAY=86400;
 // (A full turn in degrees: an angle's, a hue's.)
 export const DEGREES_PER_TURN=360;
+// (A cubic metre's litres.)
+export const LITRES_PER_CUBIC_METRE=1000;
