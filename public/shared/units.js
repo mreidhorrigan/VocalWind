@@ -25,3 +25,5 @@ export const DEGREES_PER_TURN=360;
 export const LITRES_PER_CUBIC_METRE=1000;
 // (A second's nanoseconds.)
 export const NS_PER_SECOND=1e9;
+// (A kilopascal's pascals.)
+export const PA_PER_KPA=1000;
