@@ -23,3 +23,5 @@ export const SECONDS_PER_MINUTE=60,SECONDS_PER_HOUR=3600,SECONDS_PER_DAY=86400;
 export const DEGREES_PER_TURN=360;
 // (A cubic metre's litres.)
 export const LITRES_PER_CUBIC_METRE=1000;
+// (A second's nanoseconds.)
+export const NS_PER_SECOND=1e9;
