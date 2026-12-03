@@ -13,23 +13,29 @@
 //   oversee(bytes, {args, env, files, back, threads, program, thread, tell}) -> {line(text), close(), end()}
 //   programMain(given, say), threadMain(given, say)     the program's own Worker's work, and a thread's
 import {memoryLimits} from './wasm-memory.js';
+import VOCALWIND_AREA from '../../../registry/method/vocalwind.json' with {type:'json'};
+import {settingsIn} from '../../../registry/area.js';
+import TABLES from './vocalwind-wasi.json' with {type:'json'};
+import {NS_PER_MS} from '../../shared/units.js';
+// Its choices, the registry's (registry/method/vocalwind.json: vocalwind-wasi).
+export const VOCALWIND_WASI_SETTINGS=settingsIn(VOCALWIND_AREA,'vocalwind-wasi');
 
 // WASI preview 1, by its names: what a call answers, a file's kind, what an opening asks, where a seek is from, the
 // descriptors a program begins with (its folder the one after them), a subscription's and an event's layout.
-const OK=0,BADF=8,EXIST=20,INVAL=28,NOENT=44,NOSYS=52,NOTDIR=54;
-const CHARACTER_DEVICE=2,DIRECTORY=3,REGULAR_FILE=4;
-const O_CREAT=1,O_DIRECTORY=2,O_EXCL=4,O_TRUNC=8,APPEND=1;
-const SET=0,CURRENT=1;
-const STDIN=0,STDOUT=1,STDERR=2,ROOT=3;
-const IOVEC=8,FDSTAT=24,FILESTAT=64,FILETYPE_AT=16,SIZE_AT=32,NLINK_AT=24,RIGHTS_AT=8,INHERITING_AT=16,NAME_LENGTH_AT=4;
-const SUBSCRIPTION=48,EVENT=32,TAG_AT=8,TIMEOUT_AT=24,ERROR_AT=8,TYPE_AT=10,CLOCK=0;
-const EVERY_RIGHT=0xFFFFFFFFFFFFFFFFn,NS_PER_MS=1e6,RANDOM_AT_ONCE=65536,WORD=4;
+const OK=TABLES.OK,BADF=TABLES.BADF,EXIST=TABLES.EXIST,INVAL=TABLES.INVAL,NOENT=TABLES.NOENT,NOSYS=TABLES.NOSYS,NOTDIR=TABLES.NOTDIR;
+const CHARACTER_DEVICE=TABLES.CHARACTER_DEVICE,DIRECTORY=TABLES.DIRECTORY,REGULAR_FILE=TABLES.REGULAR_FILE;
+const O_CREAT=TABLES.O_CREAT,O_DIRECTORY=TABLES.O_DIRECTORY,O_EXCL=TABLES.O_EXCL,O_TRUNC=TABLES.O_TRUNC,APPEND=TABLES.APPEND;
+const SET=TABLES.SET,CURRENT=TABLES.CURRENT;
+const STDIN=TABLES.STDIN,STDOUT=TABLES.STDOUT,STDERR=TABLES.STDERR,ROOT=TABLES.ROOT;
+const IOVEC=TABLES.IOVEC,FDSTAT=TABLES.FDSTAT,FILESTAT=TABLES.FILESTAT,FILETYPE_AT=TABLES.FILETYPE_AT,SIZE_AT=TABLES.SIZE_AT,NLINK_AT=TABLES.NLINK_AT,RIGHTS_AT=TABLES.RIGHTS_AT,INHERITING_AT=TABLES.INHERITING_AT,NAME_LENGTH_AT=TABLES.NAME_LENGTH_AT;
+const SUBSCRIPTION=TABLES.SUBSCRIPTION,EVENT=TABLES.EVENT,TAG_AT=TABLES.TAG_AT,TIMEOUT_AT=TABLES.TIMEOUT_AT,ERROR_AT=TABLES.ERROR_AT,TYPE_AT=TABLES.TYPE_AT,CLOCK=TABLES.CLOCK;
+const EVERY_RIGHT=BigInt(TABLES.EVERY_RIGHT),RANDOM_AT_ONCE=TABLES.RANDOM_AT_ONCE,WORD=TABLES.WORD;
 // A mailbox: its header's words -- how many bytes wait, how many of them were taken, whether it is shut -- and its
 // room, bytes (a phrase's line of pitch is its longest: tens of kilobytes).
-const WAITING=0,TAKEN=1,SHUT=2,HEADER=3,ROOM=4<<20;
+const WAITING=TABLES.WAITING,TAKEN=TABLES.TAKEN,SHUT=TABLES.SHUT,HEADER=TABLES.HEADER,ROOM=VOCALWIND_WASI_SETTINGS.room;
 // Its threads' Workers: a slot each of a block they share -- its state, the thread's id, where it starts -- after the
 // block's own word, the last id given; the most Workers a program is made.
-const LAST_ID=0,HEAD=1,SLOT=3,STATE=0,ID=1,START=2,IDLE=0,ASKED=1,RUNNING=2,END=3,CLAIMED=4,MOST=24;
+const LAST_ID=TABLES.LAST_ID,HEAD=TABLES.HEAD,SLOT=TABLES.SLOT,STATE=TABLES.STATE,ID=TABLES.ID,START=TABLES.START,IDLE=TABLES.IDLE,ASKED=TABLES.ASKED,RUNNING=TABLES.RUNNING,END=TABLES.END,CLAIMED=TABLES.CLAIMED,MOST=VOCALWIND_WASI_SETTINGS.most;
 
 const decoder=new TextDecoder(),encoder=new TextEncoder();
 

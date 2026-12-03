@@ -1,0 +1,9 @@
+{
+ "about": "Definitions line-art.js draws by: Catmull-Rom's spline as cubic Bezier curves (each handle a sixth of the way to the neighbours' points: the spline's uniform form), and the points of VocalTractLab's outlines that are its teeth's edges, the mouth's floor, the pharynx's back wall and the velum (the model's own numbering).",
+ "CATMULL_ROM": 6,
+ "TOOTH_POINTS": [21,28],
+ "LOWER_TOOTH_POINTS": [15,22],
+ "FLOOR_POINT": 8,
+ "WALL_POINT": 7,
+ "VELUM_POINT": 12
+}

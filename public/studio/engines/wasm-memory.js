@@ -7,16 +7,17 @@
 //   module imports no memory
 
 // Its preamble: the magic number and the version, four bytes each.
-const PREAMBLE_BYTES=8;
+import TABLES from './wasm-memory.json' with {type:'json'};
+const PREAMBLE_BYTES=TABLES.PREAMBLE_BYTES;
 // An unsigned LEB128 integer: seven bits a byte, the lowest first, a byte's high bit saying another follows.
-const LEB_BITS=7,LEB_VALUE=0x7f,LEB_MORE=0x80;
+const LEB_BITS=TABLES.LEB_BITS,LEB_VALUE=TABLES.LEB_VALUE,LEB_MORE=TABLES.LEB_MORE;
 // The import section's id, and an import's kinds: a function, a table, a global (a memory is the fourth).
-const IMPORT_SECTION=2;
-const FUNCTION=0,TABLE=1,GLOBAL=3;
+const IMPORT_SECTION=TABLES.IMPORT_SECTION;
+const FUNCTION=0,TABLE=1,GLOBAL=TABLES.GLOBAL;
 // Limits' flags: a maximum follows the least; the memory is shared.
-const HAS_MAXIMUM=1,SHARED=2;
+const HAS_MAXIMUM=1,SHARED=TABLES.SHARED;
 // A global's type: its value's type and whether it changes, a byte each.
-const GLOBAL_TYPE_BYTES=2;
+const GLOBAL_TYPE_BYTES=TABLES.GLOBAL_TYPE_BYTES;
 
 export function memoryLimits(bytes){
   const b=new Uint8Array(bytes.buffer??bytes,bytes.byteOffset??0,bytes.byteLength);let at=PREAMBLE_BYTES;

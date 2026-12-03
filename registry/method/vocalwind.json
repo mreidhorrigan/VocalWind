@@ -1,0 +1,123 @@
+{
+ "schema": "musebots.registry-methods/2",
+ "about": "VocalWind's own tools (public/voice-fx/, public/studio/engines/vocalwind-wasi.js): its figures' drawing and their labels' places, its analysis of a voice, the vowel it sings from a tract, its WASI host. A standalone area: the registry's part VocalWind's public copy carries (scripts/lib/vocalwind-files.mjs VOCALWIND_PUBLIC), read there by registry/area.js alone, so its values are written, none derived nor read from another area.",
+ "layer": "modelling",
+ "standalone": "VocalWind's public copy (scripts/lib/vocalwind-files.mjs VOCALWIND_PUBLIC; scripts/vocalwind-public.mjs), which carries this file and registry/area.js without the rest of the registry",
+ "methods": {
+  "tract-spectra": {
+   "about": "The sung vowel the voice tools draw from a tract (public/voice-fx/tract-spectra.js): where its harmonics stop, its ramps, its peak, and how often its contour is weighed.",
+   "home": "public/voice-fx/tract-spectra.js",
+   "settings": {
+    "contourBlock": {"value": 64, "unit": "samples", "kind": "setting", "reason": "ours: A contour's harmonics are weighed by the transfer once a block of this many samples, at the block's own pitch."},
+    "peak": {"value": 0.5, "unit": "share of full scale", "kind": "setting", "reason": "ours: Its peak, as a fraction of full scale."},
+    "glottalRolloffPower": {"value": 2, "unit": "power of the harmonic's number", "kind": "setting", "reason": "G. Fant's glottal source: its harmonics fall as 1 / k^2, 12 dB an octave"},
+    "rampSeconds": {"value": 0.02, "unit": "s", "kind": "setting", "reason": "ours: Its onset and its ending, each a raised-cosine ramp this long (seconds), so neither clicks."},
+    "harmonicCeiling": {"value": 0.9, "unit": "share of the Nyquist frequency", "kind": "setting", "reason": "ours: A sung vowel's harmonics stop this far short of the Nyquist frequency (as a fraction of it), so the resampling and shifting effects have room above them."}
+   }
+  },
+  "voice-analysis": {
+   "about": "The voice tools' analysis (public/voice-fx/voice-analysis.js): the spectrogram's window, linear prediction and its envelope, the formant track, YIN's fundamental, and a harmonic's level.",
+   "home": "public/voice-fx/voice-analysis.js",
+   "settings": {
+    "nearDeepest": {"value": 0.03, "unit": "share", "kind": "setting", "reason": "ours: The period is the first dip under the threshold that is within this of the deepest such dip: a dip at a harmonic's period is shallower than the fundamental's by the share of the voice's power its other harmonics hold (0.1 and more where it passes the threshold at all), while the fundamental's own dip and those at its multiples differ by far less."},
+    "yinThreshold": {"value": 0.15, "unit": "share", "kind": "setting", "reason": "ours: YIN's absolute threshold, 0.15 (de Cheveigné and Kawahara's 0.1 to 0.15)"},
+    "f0MaxHz": {"value": 1200, "unit": "Hz", "kind": "setting", "reason": "ours: YIN: a 40 ms window every 10 ms, 60 to 1200 Hz, its absolute threshold 0.15 (de Cheveigné and Kawahara's 0.1 to 0.15)"},
+    "f0MinHz": {"value": 60, "unit": "Hz", "kind": "setting", "reason": "ours: YIN: a 40 ms window every 10 ms, 60 to 1200 Hz, its absolute threshold 0.15 (de Cheveigné and Kawahara's 0.1 to 0.15)"},
+    "f0HopSeconds": {"value": 0.01, "unit": "s", "kind": "setting", "reason": "ours: YIN: a 40 ms window every 10 ms, 60 to 1200 Hz, its absolute threshold 0.15 (de Cheveigné and Kawahara's 0.1 to 0.15)"},
+    "f0WindowSeconds": {"value": 0.04, "unit": "s", "kind": "setting", "reason": "ours: YIN: a 40 ms window every 10 ms, 60 to 1200 Hz, its absolute threshold 0.15 (de Cheveigné and Kawahara's 0.1 to 0.15)"},
+    "voicedWithinDb": {"value": 30, "unit": "dB", "kind": "setting", "reason": "ours: the formant track's defaults: a 30 ms window every 10 ms, four formants, frames within 30 dB of the loudest"},
+    "formantCount": {"value": 4, "unit": "formants", "kind": "setting", "reason": "ours: the formant track's defaults: a 30 ms window every 10 ms, four formants, frames within 30 dB of the loudest"},
+    "formantHopSeconds": {"value": 0.01, "unit": "s", "kind": "setting", "reason": "ours: the formant track's defaults: a 30 ms window every 10 ms, four formants, frames within 30 dB of the loudest"},
+    "formantWindowSeconds": {"value": 0.03, "unit": "s", "kind": "setting", "reason": "ours: the formant track's defaults: a 30 ms window every 10 ms, four formants, frames within 30 dB of the loudest"},
+    "harmonicSearch": {"value": 0.25, "unit": "share of the fundamental", "kind": "setting", "reason": "ours: A harmonic's level is the spectrum's highest within this share of the fundamental either side of its multiple."},
+    "envelopePoints": {"value": 512, "unit": "frequencies", "kind": "setting", "reason": "ours: the linear-prediction envelope: read at this many frequencies, from the lowest a formant is looked for at to the fit's Nyquist frequency; a level is 20 log10 of an amplitude"},
+    "formantMaxBandwidthHz": {"value": 600, "unit": "Hz", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
+    "formantMinHz": {"value": 150, "unit": "Hz", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
+    "rootSweeps": {"value": 500, "unit": "sweeps", "kind": "setting", "reason": "ours: the roots' search sweeps at most this many times"},
+    "rootStartTurn": {"value": 0.4, "unit": "share of a turn", "kind": "setting", "reason": "ours: the roots are sought from this angle, a share of a turn"},
+    "rootStartRadius": {"value": 0.9, "unit": "share of the unit circle", "kind": "setting", "reason": "ours: the roots of linear prediction's polynomial are sought from this radius"},
+    "preEmphasis": {"value": 0.97, "unit": "share", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
+    "lpcOrder": {"value": 12, "unit": "coefficients", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
+    "lpcRate": {"value": 11025, "unit": "Hz", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
+    "maxHz": {"value": 8000, "unit": "Hz", "kind": "setting", "reason": "ours: the spectrogram's defaults: a 40 ms window every 5 ms, read up to 8 kHz"},
+    "hopSeconds": {"value": 0.005, "unit": "s", "kind": "setting", "reason": "ours: the spectrogram's defaults: a 40 ms window every 5 ms, read up to 8 kHz"},
+    "windowSeconds": {"value": 0.04, "unit": "s", "kind": "setting", "reason": "ours: the spectrogram's defaults: a 40 ms window every 5 ms, read up to 8 kHz"},
+    "powerFloor": {"value": 1e-20, "unit": "power (relative)", "kind": "setting", "reason": "ours: a power under this is taken as this (-200 dB), so that silence has a level"}
+   }
+  },
+  "label-place": {
+   "about": "How the voice tools place a figure's labels (public/voice-fx/label-place.js): the grid's step, how far a label may move, and its clearance.",
+   "home": "public/voice-fx/label-place.js",
+   "settings": {
+    "clear": {"value": 1.5, "unit": "pt", "kind": "setting", "reason": "ours: A label stands at least this far from every line and every other label (points)."},
+    "reach": {"value": 24, "unit": "pt", "kind": "setting", "reason": "ours: The grid's step, and how far a label may move from its place, at most (points)."},
+    "step": {"value": 1.5, "unit": "pt", "kind": "setting", "reason": "ours: The grid's step, and how far a label may move from its place, at most (points)."}
+   }
+  },
+  "line-art": {
+   "about": "How VocalWind's figures are drawn as line art (public/voice-fx/line-art.js; docs/VOICE_EFFECTS.md): the page and its type, the strokes, the spectrogram's and the spectrum's views, the panels and the signal flow, the tract's outline and the head around it, the parts' names and the pitch drawing.",
+   "home": "public/voice-fx/line-art.js",
+   "settings": {
+    "legendLine": {"value": 24, "unit": "pt", "kind": "setting", "reason": "ours: the legend's sample line"},
+    "halfStep": {"value": 0.5, "unit": "semitones", "kind": "setting", "reason": "ours: the pitch view reaches half a step beyond the highest and lowest steps the tracks come near"},
+    "viewQuantile": {"value": 0.02, "unit": "share", "kind": "setting", "reason": "ours: the view holds the tracks from their 2nd to their 98th hundredth: a few frames a tracker reads far off (a glide's jump, a voice's first frame) are not drawn, and do not stretch the view"},
+    "niceSteps": {"value": [1, 2, 5, 10], "unit": "multiples of a power of ten", "kind": "setting", "reason": "ours: a time axis's step 1, 2 or 5 times a power of ten (the usual nice numbers: P. S. Heckbert, \"Nice numbers for graph labels\", Graphics Gems, 1990)"},
+    "scaleTick": {"value": 5, "unit": "pt", "kind": "setting", "reason": "ours: the centimetre's bar has a tick at each end this high, so that it is not read as a line of the legend"},
+    "nameReachCm": {"value": 1.2, "unit": "cm", "kind": "setting", "reason": "ours: a name may move this far from where it belongs to stand clear of every line (label-place.js)"},
+    "nameRoomCm": {"value": {"behind": 3.5, "before": 2.2, "over": 1.4}, "unit": "cm", "kind": "setting", "reason": "ours: the view's room kept for the parts' names, behind the tract, before it and over it"},
+    "nameOverPalateCm": {"value": 0.7, "unit": "cm", "kind": "setting", "reason": "ours: the hard palate's name this far over the palate's highest point"},
+    "nameClearCm": {"value": 0.4, "unit": "cm", "kind": "setting", "reason": "ours: a part's name stands this far from its part (the soft palate's over the velum, the lips' before them, the pharynx's and the vocal folds' behind the pharynx's wall)"},
+    "farBelowCm": {"value": 100, "unit": "cm", "kind": "setting", "reason": "ours: far under the drawing, where the head's two lines are joined, for asking what lies inside it"},
+    "neckDownCm": {"value": 3, "unit": "cm", "kind": "setting", "reason": "ours: the line under the chin moved down at most this far for the tissue's room"},
+    "neckForwardCm": {"value": 6, "unit": "cm", "kind": "setting", "reason": "ours: the neck moved forward at most this far for the tissue's room"},
+    "neckStepCm": {"value": 0.1, "unit": "cm", "kind": "setting", "reason": "ours: the neck and the line under the chin moved in steps of a millimetre, as little as gives the tissue's room"},
+    "neckTissueCm": {"value": 1.4, "unit": "cm", "kind": "setting", "reason": "designed: the skin stands at least this far before and under the larynx's and the hyoid's front walls and the epiglottis (no measure of this speaker's neck is in the model)"},
+    "handleShare": {"value": 0.3333333333333333, "unit": "share of the stretch", "kind": "setting", "reason": "ours: a curved stretch's handles reach a third of its own length along its ends' tangents, so that unequal spacing bows nothing"},
+    "straightOverCm": {"value": 1.2, "unit": "cm", "kind": "setting", "reason": "ours: an outline's stretch longer than this is drawn straight, as the model has it (a tooth's edges, the larynx's walls)"},
+    "cornerDegrees": {"value": 40, "unit": "°", "kind": "setting", "reason": "ours: an outline of the tract is the model's own: a point where the outline turns more than this is a corner"},
+    "arrowHead": {"value": 5, "unit": "pt", "kind": "setting", "reason": "ours: the signal flow: an arrow's head"},
+    "flowSideGap": {"value": 18, "unit": "pt", "kind": "setting", "reason": "ours: the signal flow: the room beside a row for what enters it from above"},
+    "flowHeader": {"value": 16, "unit": "pt", "kind": "setting", "reason": "ours: the signal flow: a module's header"},
+    "flowRowGap": {"value": 30, "unit": "pt", "kind": "setting", "reason": "ours: the signal flow: the gap between modules' rows"},
+    "flowGap": {"value": 22, "unit": "pt", "kind": "setting", "reason": "ours: the signal flow: the gap between boxes"},
+    "flowLine": {"value": 12, "unit": "pt", "kind": "setting", "reason": "ours: the signal flow: a line of a box's text"},
+    "flowPad": {"value": 6, "unit": "pt", "kind": "setting", "reason": "ours: the signal flow: a box's padding"},
+    "profileColumns": {"value": 3, "unit": "panels", "kind": "setting", "reason": "ours: the tract's profiles at most three panels across"},
+    "panelLabelRoom": {"value": 18, "unit": "pt", "kind": "setting", "reason": "ours: the tract's profile: the room under each panel for its label"},
+    "panelGap": {"value": 16, "unit": "pt", "kind": "setting", "reason": "ours: the tract's profile: the panels' gap"},
+    "timeTicks": {"value": 6, "unit": "ticks", "kind": "setting", "reason": "ours: a time axis's ticks, about this many"},
+    "hzTickStep": {"value": 1000, "unit": "Hz", "kind": "setting", "reason": "ours: a linear frequency axis ticked every kilohertz"},
+    "dbTickStep": {"value": 10, "unit": "dB", "kind": "setting", "reason": "ours: a level axis ticked every 10 dB"},
+    "spectrumTicksHz": {"value": [50, 100, 200, 500, 1000, 2000, 5000], "unit": "Hz", "kind": "setting", "reason": "ours: the spectrum's frequency ticks on its log axis"},
+    "spectrumRangeDb": {"value": 70, "unit": "dB", "kind": "setting", "reason": "ours: the spectrum's view, 70 dB down from the top curve's peak"},
+    "spectrumMaxHz": {"value": 5000, "unit": "Hz", "kind": "setting", "reason": "ours: the spectrum's view on a log axis, to 5 kHz"},
+    "spectrumMinHz": {"value": 50, "unit": "Hz", "kind": "setting", "reason": "ours: the spectrum's view on a log axis, from 50 Hz"},
+    "spectrogramMaxHz": {"value": 5000, "unit": "Hz", "kind": "setting", "reason": "ours: the spectrogram drawn to 5 kHz, where a voice's formants are"},
+    "contourLevelsDb": {"value": [-20, -30, -40, -50, -60, -70], "unit": "dB", "kind": "setting", "reason": "ours: the spectrogram's level lines, every 10 dB from -20 down to -70 (re a full-scale sine)"},
+    "trackStroke": {"value": 1.25, "unit": "pt", "kind": "setting", "reason": "ours: the tracks' stroke, heavier than the level lines"},
+    "contourStroke": {"value": 0.5, "unit": "pt", "kind": "setting", "reason": "ours: the level lines' stroke, thin"},
+    "precision": {"value": 10, "unit": "steps a point", "kind": "setting", "reason": "ours: coordinates written to a tenth of a point"},
+    "axisLabelGap": {"value": 30, "unit": "pt", "kind": "setting", "reason": "ours: an axis's name from the axis"},
+    "labelGap": {"value": 4, "unit": "pt", "kind": "setting", "reason": "ours: a label's gap from its tick, its line or its neighbour"},
+    "tickLength": {"value": 4, "unit": "pt", "kind": "setting", "reason": "ours: an axis's tick"},
+    "titleSize": {"value": 12, "unit": "pt", "kind": "setting", "reason": "ours: the title's type size"},
+    "fontSize": {"value": 10, "unit": "pt", "kind": "setting", "reason": "ours: the labels' type size"},
+    "untitledTop": {"value": 8, "unit": "pt", "kind": "setting", "reason": "ours: where a drawing begins when its title is not drawn"},
+    "margin": {"value": {"left": 56, "right": 16, "top": 28, "bottom": 40}, "unit": "pt", "kind": "setting", "reason": "ours: the page's margins, room for the axes' labels and the title"},
+    "height": {"value": 360, "unit": "pt", "kind": "setting", "reason": "ours: a figure's page, 720 by 360 points"},
+    "width": {"value": 720, "unit": "pt", "kind": "setting", "reason": "ours: a figure's page, 720 by 360 points"},
+    "titleGaps": {"value": 2, "unit": "label gaps", "kind": "setting", "reason": "ours: the title stands two label gaps over the plot's top"},
+    "markerTicks": {"value": 2, "unit": "ticks", "kind": "setting", "reason": "ours: a formant's marker reaches two ticks' length into the plot, its label under it"},
+    "entryClearGaps": {"value": 2, "unit": "label gaps", "kind": "setting", "reason": "ours: where the arrow from the module before enters a stage, it stands two label gaps clear of the module's title"}
+   }
+  },
+  "vocalwind-wasi": {
+   "about": "The page's host for VocalWind's programs (public/studio/engines/vocalwind-wasi.js): what a mailbox holds, and the most Workers a program is made.",
+   "home": "public/studio/engines/vocalwind-wasi.js",
+   "settings": {
+    "most": {"value": 24, "unit": "workers", "kind": "setting", "reason": "ours: the most Workers a program is made"},
+    "room": {"value": 4194304, "unit": "bytes", "kind": "setting", "reason": "ours: a mailbox's room: a phrase's line of pitch is the longest a program is sent, tens of kilobytes"}
+   }
+  }
+ }
+}

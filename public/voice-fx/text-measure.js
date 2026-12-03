@@ -8,11 +8,12 @@
 //   familyOf(fontFamily) -> 'times' or 'helvetica': the face a CSS font-family list is set in
 import {EXTRA,FALLBACK,TIMES_ADVANCE,TIMES_TOP,TIMES_BOTTOM,TIMES_BOLD_ADVANCE,TIMES_BOLD_TOP,TIMES_BOLD_BOTTOM,
   HELVETICA_ADVANCE,HELVETICA_TOP,HELVETICA_BOTTOM,HELVETICA_BOLD_ADVANCE,HELVETICA_BOLD_TOP,HELVETICA_BOLD_BOTTOM} from './text-widths.js';
+import TABLES from './text-measure.json' with {type:'json'};
 
 // The tables run from this character code; EXTRA's characters follow them.
-const FIRST_CODE=32;
-const ASCII_COUNT=95;
-const PER_EM=1000;
+const FIRST_CODE=TABLES.FIRST_CODE;
+const ASCII_COUNT=TABLES.ASCII_COUNT;
+const PER_EM=TABLES.PER_EM;
 const FACES=Object.freeze({
   times:{regular:[TIMES_ADVANCE,TIMES_TOP,TIMES_BOTTOM],bold:[TIMES_BOLD_ADVANCE,TIMES_BOLD_TOP,TIMES_BOLD_BOTTOM]},
   helvetica:{regular:[HELVETICA_ADVANCE,HELVETICA_TOP,HELVETICA_BOTTOM],bold:[HELVETICA_BOLD_ADVANCE,HELVETICA_BOLD_TOP,HELVETICA_BOLD_BOTTOM]},

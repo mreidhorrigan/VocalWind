@@ -1,0 +1,11 @@
+{
+ "about": "WebAssembly's binary format as the studio reads a module's memory import (the WebAssembly core specification, its binary format): the preamble's bytes, an unsigned LEB128 integer's bits, the import section's id and an import's kinds, limits' flags, a global type's bytes.",
+ "PREAMBLE_BYTES": 8,
+ "LEB_BITS": 7,
+ "LEB_VALUE": 127,
+ "LEB_MORE": 128,
+ "IMPORT_SECTION": 2,
+ "GLOBAL": 3,
+ "SHARED": 2,
+ "GLOBAL_TYPE_BYTES": 2
+}

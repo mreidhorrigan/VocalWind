@@ -5,27 +5,31 @@
 //   tractSolver(wasmBytes) -> {answer({name, text, vowels, variants, from, to, step}) -> the answer's JSON, parsed}
 //   singTransfer({hz, db}, {f0, seconds, sampleRate}) -> Float32Array; f0 a frequency, or a contour (f0Contour)
 //   f0Contour({points, vibratoHz, vibratoCents}) -> seconds => Hz: a sung line's pitch, for what corrects one
-import {CENTS_PER_OCTAVE} from '../shared/units.js';
+import {CENTS_PER_OCTAVE,DB_AMPLITUDE as DB_PER_DECADE} from '../shared/units.js';
+import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'json'};
+import {settingsIn} from '../../registry/area.js';
+// Its choices, the registry's (registry/method/vocalwind.json: tract-spectra).
+export const TRACT_SPECTRA_SETTINGS=settingsIn(VOCALWIND_AREA,'tract-spectra');
 
 // A sung vowel's harmonics stop this far short of the Nyquist frequency (as a fraction of it), so the resampling and
 // shifting effects have room above them.
-const HARMONIC_CEILING=0.9;
+const HARMONIC_CEILING=TRACT_SPECTRA_SETTINGS.harmonicCeiling;
 // Its onset and its ending, each a raised-cosine ramp this long (seconds), so neither clicks.
-const RAMP_SECONDS=0.02;
+const RAMP_SECONDS=TRACT_SPECTRA_SETTINGS.rampSeconds;
 // The glottis's flow, the source the tract is sung on: its harmonics fall as 1 / k^2, 12 dB an octave (G. Fant, Acoustic
 // Theory of Speech Production, Mouton 1960, the source of the source-filter model; the radiated transfer below adds
 // the lips' +6 dB an octave, so the sung vowel falls 6 dB an octave, as voices do). Without it the vowel's power climbs
 // with frequency: WORLD's D4C then judges every frame unvoiced (its LoveTrain weighs the power below 4 kHz against that
 // up to 7.9 kHz), and linear prediction spends its poles on the slope.
-const GLOTTAL_ROLLOFF_POWER=2;
+const GLOTTAL_ROLLOFF_POWER=TRACT_SPECTRA_SETTINGS.glottalRolloffPower;
 // Its peak, as a fraction of full scale.
-const PEAK=0.5;
+const PEAK=TRACT_SPECTRA_SETTINGS.peak;
 // Levels in dB to amplitudes.
-const DB_PER_DECADE=20,DECADE=10;
+const DECADE=10;
 const HALF=0.5;
 const TAU=2*Math.PI;
 // A contour's harmonics are weighed by the transfer once a block of this many samples, at the block's own pitch.
-const CONTOUR_BLOCK=64;
+const CONTOUR_BLOCK=TRACT_SPECTRA_SETTINGS.contourBlock;
 
 /** The tract's solver from the bytes of native/voice-spectra's wasm32 build. */
 export async function tractSolver(wasmBytes){

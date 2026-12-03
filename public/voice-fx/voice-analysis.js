@@ -13,52 +13,56 @@
 //   f0Track       YIN (de Cheveigné and Kawahara 2002, doi:10.1121/1.1458024) on public/shared/estimation's kernel
 import {fftInPlace} from '../shared/grains/fft.js';
 import {yinFixedDifferences} from '../shared/estimation/yin-correlation.js';
+import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'json'};
+import {settingsIn} from '../../registry/area.js';
+import TABLES from './voice-analysis.json' with {type:'json'};
+import {DB_PER_BEL as DB_PER_POWER_DECADE,DB_AMPLITUDE as DB_PER_AMPLITUDE_DECADE} from '../shared/units.js';
+// Its choices, the registry's (registry/method/vocalwind.json: voice-analysis).
+export const VOICE_ANALYSIS_SETTINGS=settingsIn(VOCALWIND_AREA,'voice-analysis');
 
 // ---- units ----
-const DB_PER_POWER_DECADE=10;
 const TWO=2;
 const RADIANS_PER_TURN=TWO*Math.PI;
 // A power under this is taken as this (-200 dB), so that silence has a level.
-const POWER_FLOOR=1e-20;
+const POWER_FLOOR=VOICE_ANALYSIS_SETTINGS.powerFloor;
 // ---- the spectrogram's defaults: a 40 ms window every 5 ms, read up to 8 kHz ----
-const WINDOW_SECONDS=0.04;
-const HOP_SECONDS=0.005;
-const MAX_HZ=8000;
+const WINDOW_SECONDS=VOICE_ANALYSIS_SETTINGS.windowSeconds;
+const HOP_SECONDS=VOICE_ANALYSIS_SETTINGS.hopSeconds;
+const MAX_HZ=VOICE_ANALYSIS_SETTINGS.maxHz;
 // ---- linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming
 // window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a
 // formant above 150 Hz and narrower than 600 Hz ----
-const LPC_RATE=11025;
-const LPC_ORDER=12;
-const PRE_EMPHASIS=0.97;
-const HAMMING_A=0.54;
-const HAMMING_B=0.46;
-const ROOT_START_RADIUS=0.9;
-const ROOT_START_TURN=0.4;
-const ROOT_SWEEPS=500;
-const FORMANT_MIN_HZ=150;
-const FORMANT_MAX_BANDWIDTH_HZ=600;
+const LPC_RATE=VOICE_ANALYSIS_SETTINGS.lpcRate;
+const LPC_ORDER=VOICE_ANALYSIS_SETTINGS.lpcOrder;
+const PRE_EMPHASIS=VOICE_ANALYSIS_SETTINGS.preEmphasis;
+const HAMMING_A=TABLES.HAMMING_A;
+const HAMMING_B=TABLES.HAMMING_B;
+const ROOT_START_RADIUS=VOICE_ANALYSIS_SETTINGS.rootStartRadius;
+const ROOT_START_TURN=VOICE_ANALYSIS_SETTINGS.rootStartTurn;
+const ROOT_SWEEPS=VOICE_ANALYSIS_SETTINGS.rootSweeps;
+const FORMANT_MIN_HZ=VOICE_ANALYSIS_SETTINGS.formantMinHz;
+const FORMANT_MAX_BANDWIDTH_HZ=VOICE_ANALYSIS_SETTINGS.formantMaxBandwidthHz;
 // ---- the linear-prediction envelope: read at this many frequencies, from the lowest a formant is looked for at to the
 // fit's Nyquist frequency; a level is 20 log10 of an amplitude ----
-const ENVELOPE_POINTS=512;
-const DB_PER_AMPLITUDE_DECADE=20;
+const ENVELOPE_POINTS=VOICE_ANALYSIS_SETTINGS.envelopePoints;
 // A harmonic's level is the spectrum's highest within this share of the fundamental either side of its multiple.
-const HARMONIC_SEARCH=0.25;
+const HARMONIC_SEARCH=VOICE_ANALYSIS_SETTINGS.harmonicSearch;
 // ---- the formant track's defaults: a 30 ms window every 10 ms, four formants, frames within 30 dB of the loudest ----
-const FORMANT_WINDOW_SECONDS=0.03;
-const FORMANT_HOP_SECONDS=0.01;
-const FORMANT_COUNT=4;
-const VOICED_WITHIN_DB=30;
+const FORMANT_WINDOW_SECONDS=VOICE_ANALYSIS_SETTINGS.formantWindowSeconds;
+const FORMANT_HOP_SECONDS=VOICE_ANALYSIS_SETTINGS.formantHopSeconds;
+const FORMANT_COUNT=VOICE_ANALYSIS_SETTINGS.formantCount;
+const VOICED_WITHIN_DB=VOICE_ANALYSIS_SETTINGS.voicedWithinDb;
 // ---- YIN: a 40 ms window every 10 ms, 60 to 1200 Hz, its absolute threshold 0.15 (de Cheveigné and Kawahara's 0.1 to
 // 0.15) ----
-const F0_WINDOW_SECONDS=0.04;
-const F0_HOP_SECONDS=0.01;
-const F0_MIN_HZ=60;
-const F0_MAX_HZ=1200;
-const YIN_THRESHOLD=0.15;
+const F0_WINDOW_SECONDS=VOICE_ANALYSIS_SETTINGS.f0WindowSeconds;
+const F0_HOP_SECONDS=VOICE_ANALYSIS_SETTINGS.f0HopSeconds;
+const F0_MIN_HZ=VOICE_ANALYSIS_SETTINGS.f0MinHz;
+const F0_MAX_HZ=VOICE_ANALYSIS_SETTINGS.f0MaxHz;
+const YIN_THRESHOLD=VOICE_ANALYSIS_SETTINGS.yinThreshold;
 // The period is the first dip under the threshold that is within this of the deepest such dip: a dip at a harmonic's
 // period is shallower than the fundamental's by the share of the voice's power its other harmonics hold (0.1 and more
 // where it passes the threshold at all), while the fundamental's own dip and those at its multiples differ by far less.
-const NEAR_DEEPEST=0.03;
+const NEAR_DEEPEST=VOICE_ANALYSIS_SETTINGS.nearDeepest;
 
 const decibels=power=>DB_PER_POWER_DECADE*Math.log10(Math.max(POWER_FLOOR,power));
 const powerOfTwoAtLeast=n=>TWO**Math.ceil(Math.log2(Math.max(TWO,n)));

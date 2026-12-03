@@ -1,0 +1,6 @@
+{
+ "about": "The measured font's tables' span and its design units (public/voice-fx/text-measure.js): the first character code they start at, the printable ASCII characters they hold, and the font's units an em.",
+ "FIRST_CODE": 32,
+ "ASCII_COUNT": 95,
+ "PER_EM": 1000
+}

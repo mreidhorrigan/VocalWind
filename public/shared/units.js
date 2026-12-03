@@ -9,8 +9,11 @@ export const PERCENT=100;
 export const DB_PER_BEL=10;
 export const DB_AMPLITUDE=20;
 // (A level in decibels and the ratio it stands for: of amplitude, 10^(dB/20) and 20 log10; of power, 10^(dB/10) and
-// 10 log10 -- each the one operation, in the one order, wherever it is done; a bel's logarithm is to base ten.)
-const BEL_BASE=10;
+// 10 log10 -- each the one operation, in the one order, wherever it is done; a bel's logarithm is to base ten, a
+// decade's.)
+// (A decade: the ratio of ten, a log axis's step and the base of a power of ten.)
+export const DECADE=10;
+const BEL_BASE=DECADE;
 export const amplitudeOfDb=db=>BEL_BASE**(db/DB_AMPLITUDE);
 export const powerOfDb=db=>BEL_BASE**(db/DB_PER_BEL);
 export const dbOfAmplitude=ratio=>DB_AMPLITUDE*Math.log10(ratio);
@@ -28,9 +31,19 @@ export const DPA_PER_KPA=1e4;
 export const SECONDS_PER_MINUTE=60,SECONDS_PER_HOUR=3600,SECONDS_PER_DAY=86400;
 // (A full turn in degrees: an angle's, a hue's.)
 export const DEGREES_PER_TURN=360;
+// (A radian's degrees: a turn's 360 over its 2 pi radians.)
+export const DEGREES_PER_RADIAN=DEGREES_PER_TURN/(2*Math.PI);
 // (A cubic metre's litres.)
 export const LITRES_PER_CUBIC_METRE=1000;
 // (A second's nanoseconds.)
 export const NS_PER_SECOND=1e9;
+// (A millisecond's nanoseconds.)
+export const NS_PER_MS=NS_PER_SECOND/MS_PER_SECOND;
 // (A kilopascal's pascals.)
 export const PA_PER_KPA=1000;
+// (The international inch's millimetres, and the desktop publishing point's share of an inch: type's and a staff's sizes.)
+export const MM_PER_INCH=25.4,POINTS_PER_INCH=72;
+// (A whole note's quarters: a meter's denominator divides a whole note, and a tempo is mostly in quarters.)
+export const QUARTERS_PER_WHOLE=4;
+// (Stereo's channels: a mix's two, left and right.)
+export const STEREO_CHANNELS=2;

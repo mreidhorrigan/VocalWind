@@ -1,0 +1,5 @@
+{
+ "about": "The Hamming window's coefficients (R. W. Hamming; 0.54 - 0.46 cos), a definition read by public/voice-fx/voice-analysis.js.",
+ "HAMMING_A": 0.54,
+ "HAMMING_B": 0.46
+}

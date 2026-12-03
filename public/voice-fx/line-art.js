@@ -20,64 +20,72 @@ import {median} from './voice-analysis.js';
 import {layoutWidth} from './text-measure.js';
 import {SHARED_WORDS,filled,wordsOf} from '../shared/drawn-words.js';
 import {placeLabel,segmentsOf} from './label-place.js';
-import {CENTS_PER_OCTAVE,CENTS_PER_SEMITONE as SEMITONE_CENTS} from '../shared/units.js';
+import {CENTS_PER_OCTAVE,CENTS_PER_SEMITONE as SEMITONE_CENTS,DEGREES_PER_RADIAN,DECADE,MIDI_A4 as A4_KEY} from '../shared/units.js';
+import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'json'};
+import {settingsIn,constantIn} from '../../registry/area.js';
+import TABLES from './line-art.json' with {type:'json'};
+import {deepFrozen} from '../shared/frozen.js';
+import PHYSICS_CONSTANTS from '../../registry/physics/constants.json' with {type:'json'};
+// Its choices, the registry's (registry/method/vocalwind.json: line-art).
+export const LINE_ART_SETTINGS=settingsIn(VOCALWIND_AREA,'line-art');
 
 // ---- the page: 720 by 360 points, margins for the axes' labels ----
-const WIDTH=720;
-const HEIGHT=360;
-const MARGIN=Object.freeze({left:56,right:16,top:28,bottom:40});
+const WIDTH=LINE_ART_SETTINGS.width;
+const HEIGHT=LINE_ART_SETTINGS.height;
+const MARGIN=LINE_ART_SETTINGS.margin;
 // Where a drawing begins when its title is not drawn.
-const UNTITLED_TOP=8;
-const FONT_SIZE=10;
-const TITLE_SIZE=12;
-const TICK_LENGTH=4;
-const LABEL_GAP=4;
-const AXIS_LABEL_GAP=30;
+const UNTITLED_TOP=LINE_ART_SETTINGS.untitledTop;
+const FONT_SIZE=LINE_ART_SETTINGS.fontSize;
+const TITLE_SIZE=LINE_ART_SETTINGS.titleSize;
+const TICK_LENGTH=LINE_ART_SETTINGS.tickLength;
+const LABEL_GAP=LINE_ART_SETTINGS.labelGap;
+// (The title two label gaps over the plot, a marker two ticks into it, an arrow's entry two label gaps clear of a title.)
+const TITLE_GAPS=LINE_ART_SETTINGS.titleGaps,MARKER_TICKS=LINE_ART_SETTINGS.markerTicks,ENTRY_CLEAR_GAPS=LINE_ART_SETTINGS.entryClearGaps;
+const AXIS_LABEL_GAP=LINE_ART_SETTINGS.axisLabelGap;
 // Coordinates to a tenth of a point.
-const PRECISION=10;
+const PRECISION=LINE_ART_SETTINGS.precision;
 // ---- strokes: the level lines thin, the tracks heavier; each later voice or level its own dash ----
-const CONTOUR_STROKE=0.5;
-const TRACK_STROKE=1.25;
+const CONTOUR_STROKE=LINE_ART_SETTINGS.contourStroke;
+const TRACK_STROKE=LINE_ART_SETTINGS.trackStroke;
 const CURVE_STROKE=1;
 const DASHES=Object.freeze(['', '6 3', '2 2', '8 3 2 3', '1 3', '12 4']);
 // ---- the spectrogram's level lines: every 10 dB from -20 down to -70 (re a full-scale sine), to 5 kHz ----
-const CONTOUR_LEVELS_DB=Object.freeze([-20,-30,-40,-50,-60,-70]);
-const SPECTROGRAM_MAX_HZ=5000;
+const CONTOUR_LEVELS_DB=LINE_ART_SETTINGS.contourLevelsDb;
+const SPECTROGRAM_MAX_HZ=LINE_ART_SETTINGS.spectrogramMaxHz;
 // ---- the spectrum's view: 50 Hz to 5 kHz on a log axis, 70 dB from the top curve's peak ----
-const SPECTRUM_MIN_HZ=50;
-const SPECTRUM_MAX_HZ=5000;
-const SPECTRUM_RANGE_DB=70;
-const SPECTRUM_TICKS_HZ=Object.freeze([50,100,200,500,1000,2000,5000]);
-const DB_TICK_STEP=10;
-const HZ_TICK_STEP=1000;
-const TIME_TICKS=6;
+const SPECTRUM_MIN_HZ=LINE_ART_SETTINGS.spectrumMinHz;
+const SPECTRUM_MAX_HZ=LINE_ART_SETTINGS.spectrumMaxHz;
+const SPECTRUM_RANGE_DB=LINE_ART_SETTINGS.spectrumRangeDb;
+const SPECTRUM_TICKS_HZ=LINE_ART_SETTINGS.spectrumTicksHz;
+const DB_TICK_STEP=LINE_ART_SETTINGS.dbTickStep;
+const HZ_TICK_STEP=LINE_ART_SETTINGS.hzTickStep;
+const TIME_TICKS=LINE_ART_SETTINGS.timeTicks;
 // ---- the tract's profile: a centimetre's bar, the panels' gap and the room under each for its label (points) ----
 const SCALE_BAR_CM=1;
-const PANEL_GAP=16;
-const PANEL_LABEL_ROOM=18;
+const PANEL_GAP=LINE_ART_SETTINGS.panelGap;
+const PANEL_LABEL_ROOM=LINE_ART_SETTINGS.panelLabelRoom;
 // A panel at most this high, where no head is drawn (points; a figure's 360, less its margins), and panels at most three across.
 const PROFILE_PANEL_HEIGHT=HEIGHT-MARGIN.top-MARGIN.bottom;
-const PROFILE_COLUMNS=3;
+const PROFILE_COLUMNS=LINE_ART_SETTINGS.profileColumns;
 // ---- the signal flow: boxes' padding and text, the gaps between them and between modules, the arrows' heads (points) ----
-const FLOW_PAD=6;
-const FLOW_LINE=12;
-const FLOW_GAP=22;
-const FLOW_ROW_GAP=30;
-const FLOW_HEADER=16;
-const FLOW_SIDE_GAP=18;
-const ARROW_HEAD=5;
+const FLOW_PAD=LINE_ART_SETTINGS.flowPad;
+const FLOW_LINE=LINE_ART_SETTINGS.flowLine;
+const FLOW_GAP=LINE_ART_SETTINGS.flowGap;
+const FLOW_ROW_GAP=LINE_ART_SETTINGS.flowRowGap;
+const FLOW_HEADER=LINE_ART_SETTINGS.flowHeader;
+const FLOW_SIDE_GAP=LINE_ART_SETTINGS.flowSideGap;
+const ARROW_HEAD=LINE_ART_SETTINGS.arrowHead;
 const MODULE_DASH='4 3';
 const PROFILE_PARTS=Object.freeze(['upper','lower','tongue','epiglottis']);
 // A curve through its points, as Catmull-Rom's: each segment's handles a sixth of the way to its neighbours' points.
-const CATMULL_ROM=6;
+const CATMULL_ROM=TABLES.CATMULL_ROM;
 // ---- an outline of the tract is the model's own: straight where the model is (a tooth's edges, the larynx's walls, the
 // tongue's front dropping to the mouth's floor), curved only through points that stand close and turn gently. A point
 // where the outline turns more than 40 degrees is a corner; a stretch longer than 1.2 cm is straight; a curved
 // stretch's handles reach a third of its own length along its ends' tangents (so that unequal spacing bows nothing) ----
-const CORNER_DEGREES=40;
-const STRAIGHT_OVER_CM=1.2;
-const HANDLE_SHARE=1/3;
-const DEGREES_PER_RADIAN=180/Math.PI;
+const CORNER_DEGREES=LINE_ART_SETTINGS.cornerDegrees;
+const STRAIGHT_OVER_CM=LINE_ART_SETTINGS.straightOverCm;
+const HANDLE_SHARE=LINE_ART_SETTINGS.handleShare;
 // ---- a head around the tract (headAround): the tract's upper incisor is drawn by its upper outline's points 21 to 27
 // and its lower incisor by its lower outline's points 15 to 21 (VocalTractLab's outlines: the gum, the tooth's
 // corners, the gum again), the upper one's edge its front and lowest corner, the lower one's its front and highest; the
@@ -87,18 +95,18 @@ const DEGREES_PER_RADIAN=180/Math.PI;
 // forward and down as little as gives that room, found in steps of a millimetre up to 6 cm forward and 3 cm down. The
 // head is drawn whole or from the bridge of its nose down (HEAD_SHOWN: its face, with no skull, crown or nape), cut
 // 1 cm under the tract's lowest point ----
-const TOOTH_POINTS=Object.freeze([21,28]);
-const LOWER_TOOTH_POINTS=Object.freeze([15,22]);
-const FLOOR_POINT=8;
-const NECK_TISSUE_CM=1.4;
-const NECK_STEP_CM=0.1;
-const NECK_FORWARD_CM=6;
-const NECK_DOWN_CM=3;
+const TOOTH_POINTS=deepFrozen(TABLES.TOOTH_POINTS);
+const LOWER_TOOTH_POINTS=deepFrozen(TABLES.LOWER_TOOTH_POINTS);
+const FLOOR_POINT=TABLES.FLOOR_POINT;
+const NECK_TISSUE_CM=LINE_ART_SETTINGS.neckTissueCm;
+const NECK_STEP_CM=LINE_ART_SETTINGS.neckStepCm;
+const NECK_FORWARD_CM=LINE_ART_SETTINGS.neckForwardCm;
+const NECK_DOWN_CM=LINE_ART_SETTINGS.neckDownCm;
 const HEAD_BELOW_CM=1;
 // How much of a head a profile may draw around its tract: all of it, or its face alone (below, faceFrom).
 export const HEAD_SHOWN=Object.freeze(['whole','face']);
 // Far under the drawing (cm): where the head's two lines are joined, for asking what lies inside it.
-const FAR_BELOW_CM=100;
+const FAR_BELOW_CM=LINE_ART_SETTINGS.farBelowCm;
 // ---- the tract's parts named on its first profile (profileSvg, `labels`): each name where it belongs -- the hard
 // palate's 0.7 cm over the palate's highest point, the soft palate's 0.4 cm over the velum (point 12 of the upper
 // outline), the tongue's in the tongue, the lips' 0.4 cm before them, the pharynx's and the vocal folds' 0.4 cm behind
@@ -106,19 +114,17 @@ const FAR_BELOW_CM=100;
 // -- or as near as stands clear of every line (label-place.js). The view keeps room for them, 3.5 cm behind the tract,
 // 2.2 before it and 1.4 over it ----
 export const PART_NAMES=Object.freeze({hardPalate:'hard palate',softPalate:'soft palate',tongue:'tongue',lips:'lips',pharynx:'pharynx',epiglottis:'epiglottis',vocalFolds:'vocal folds'});
-const NAME_CLEAR_CM=0.4;
-const NAME_OVER_PALATE_CM=0.7;
-const NAME_ROOM_CM=Object.freeze({behind:3.5,before:2.2,over:1.4});
-const WALL_POINT=7;
-const VELUM_POINT=12;
+const NAME_CLEAR_CM=LINE_ART_SETTINGS.nameClearCm;
+const NAME_OVER_PALATE_CM=LINE_ART_SETTINGS.nameOverPalateCm;
+const NAME_ROOM_CM=LINE_ART_SETTINGS.nameRoomCm;
+const WALL_POINT=TABLES.WALL_POINT;
+const VELUM_POINT=TABLES.VELUM_POINT;
 // A name may move this far from where it belongs to stand clear (cm).
-const NAME_REACH_CM=1.2;
+const NAME_REACH_CM=LINE_ART_SETTINGS.nameReachCm;
 // ---- the centimetre's bar: a rule with a tick at each end this high (points), so that it is not read as a line of the legend ----
-const SCALE_TICK=5;
+const SCALE_TICK=LINE_ART_SETTINGS.scaleTick;
 // A time axis's step: 1, 2 or 5 times a power of ten.
-const NICE_STEPS=Object.freeze([1,2,5,10]);
-const DECADE=10;
-const TWO=2;
+const NICE_STEPS=LINE_ART_SETTINGS.niceSteps;
 // Formants are counted from F1.
 const ORDINALS_FROM=1;
 // ---- the pitch drawing: a tuning's steps a half step beyond the tracks, cents ticked every step ----
@@ -126,7 +132,7 @@ const STEP_DASH='1 2';
 const TOLERANCE_DASH='5 3';
 // The view holds the tracks from their 2nd to their 98th hundredth: a few frames a tracker reads far off (a glide's
 // jump, a voice's first frame) are not drawn, and do not stretch the view.
-const VIEW_QUANTILE=0.02;
+const VIEW_QUANTILE=LINE_ART_SETTINGS.viewQuantile;
 // A twelve-tone step's name (noteNames): the pitch classes from C, a semitone 100 cents, A4 the 69th key at 440 Hz.
 const NOTE_NAMES=Object.freeze(['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B']);
 // The words these drawings write besides a figure's own labels, each registered here once and each a figure's own to
@@ -134,19 +140,18 @@ const NOTE_NAMES=Object.freeze(['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb'
 // {hz} and {cm} stand for the number drawn there.
 export const LINE_ART_WORDS=Object.freeze({time:SHARED_WORDS.time,frequency:SHARED_WORDS.frequency,level:SHARED_WORDS.level,levelFromPeak:'level (dB re peak)',
   pitch:'pitch',cents:'cents from {hz} Hz',scaleBar:'{cm} cm',notes:NOTE_NAMES});
-// (A4, the registry's 440 Hz at MIDI's 69th key, written here: this file is VocalWind's public copy's, which stands alone
-// without the registry -- scripts/lib/vocalwind-files.mjs.)
-const A4_KEY=69;
-const A4_HZ=440;
+// (A4: its 440 Hz the registry's physical constant, read by registry/area.js as VocalWind's public copy carries them --
+// scripts/lib/vocalwind-files.mjs; its key, 69, MIDI's, units.js's MIDI_A4.)
+const A4_HZ=constantIn(PHYSICS_CONSTANTS,'a4');
 // The view reaches half a step beyond the highest and lowest steps the tracks come near.
-const HALF_STEP=0.5;
+const HALF_STEP=LINE_ART_SETTINGS.halfStep;
 // The legend's sample line and its rows' pitch: under the plot's time or frequency axis, its entries side by side.
-const LEGEND_LINE=24;
+const LEGEND_LINE=LINE_ART_SETTINGS.legendLine;
 const LEGEND_ROW=FONT_SIZE+LABEL_GAP;
 
 const round=v=>Math.round(v*PRECISION)/PRECISION;
 const topOf=titled=>titled?MARGIN.top:UNTITLED_TOP;
-const titleText=(title,titled)=>titled?`<text x="${MARGIN.left}" y="${MARGIN.top-LABEL_GAP*TWO}" font-size="${TITLE_SIZE}" fill="black" stroke="none">${escape(title)}</text>`:'';
+const titleText=(title,titled)=>titled?`<text x="${MARGIN.left}" y="${MARGIN.top-LABEL_GAP*TITLE_GAPS}" font-size="${TITLE_SIZE}" fill="black" stroke="none">${escape(title)}</text>`:'';
 const escape=text=>String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const dash=index=>DASHES[index%DASHES.length]?` stroke-dasharray="${DASHES[index%DASHES.length]}"`:'';
 function niceStep(span,count){
@@ -165,12 +170,12 @@ function frame({title,width,height,titled=true,below=0}){
 function xTicks(plot,ticks,x,label,name){
   const marks=ticks.map(value=>{const at=round(x(value));return `<line x1="${at}" y1="${plot.bottom}" x2="${at}" y2="${plot.bottom+TICK_LENGTH}"/>`+
     `<text x="${at}" y="${plot.bottom+TICK_LENGTH+FONT_SIZE}" text-anchor="middle" fill="black" stroke="none">${escape(label(value))}</text>`}).join('');
-  return `<g class="x-axis">${marks}<text x="${round((plot.left+plot.right)/TWO)}" y="${plot.bottom+AXIS_LABEL_GAP}" text-anchor="middle" fill="black" stroke="none">${escape(name)}</text></g>`;
+  return `<g class="x-axis">${marks}<text x="${round((plot.left+plot.right)/2)}" y="${plot.bottom+AXIS_LABEL_GAP}" text-anchor="middle" fill="black" stroke="none">${escape(name)}</text></g>`;
 }
 function yTicks(plot,ticks,y,label,name){
   const marks=ticks.map(value=>{const at=round(y(value));return `<line x1="${plot.left-TICK_LENGTH}" y1="${at}" x2="${plot.left}" y2="${at}"/>`+
-    `<text x="${plot.left-TICK_LENGTH-LABEL_GAP}" y="${round(at+FONT_SIZE/TWO-1)}" text-anchor="end" fill="black" stroke="none">${escape(label(value))}</text>`}).join('');
-  const middle=round((plot.top+plot.bottom)/TWO);
+    `<text x="${plot.left-TICK_LENGTH-LABEL_GAP}" y="${round(at+FONT_SIZE/2-1)}" text-anchor="end" fill="black" stroke="none">${escape(label(value))}</text>`}).join('');
+  const middle=round((plot.top+plot.bottom)/2);
   return `<g class="y-axis">${marks}<text x="${MARGIN.left-AXIS_LABEL_GAP-TICK_LENGTH-LABEL_GAP}" y="${middle}" text-anchor="middle" fill="black" stroke="none" `+
     `transform="rotate(-90 ${MARGIN.left-AXIS_LABEL_GAP-TICK_LENGTH-LABEL_GAP} ${middle})">${escape(name)}</text></g>`;
 }
@@ -182,8 +187,8 @@ function legendBelow(left,right,top,entries){
   let at=left,row=0;
   const placed=entries.map(entry=>{const wide=LEGEND_LINE+LABEL_GAP+layoutWidth(entry.label,FONT_SIZE);
     if(at>left&&at+wide>right){row++;at=left}
-    const spot={...entry,left:at,row};at+=wide+LEGEND_LINE/TWO;return spot});
-  const svg=placed.map(entry=>{const baseline=round(top+(entry.row+1)*LEGEND_ROW-LABEL_GAP),mid=round(baseline-FONT_SIZE/TWO+1),x=round(entry.left);
+    const spot={...entry,left:at,row};at+=wide+LEGEND_LINE/2;return spot});
+  const svg=placed.map(entry=>{const baseline=round(top+(entry.row+1)*LEGEND_ROW-LABEL_GAP),mid=round(baseline-FONT_SIZE/2+1),x=round(entry.left);
     return `<g class="legend-entry"><line x1="${x}" y1="${mid}" x2="${round(x+LEGEND_LINE)}" y2="${mid}" stroke-width="${entry.width}"${entry.dash}/>`+
       `<text x="${round(x+LEGEND_LINE+LABEL_GAP)}" y="${baseline}" fill="black" stroke="none">${escape(entry.label)}</text></g>`}).join('');
   return {room:placed.length?(row+1)*LEGEND_ROW:0,svg};
@@ -207,7 +212,7 @@ export function spectrogramSvg({spec,formants=null,f0=null,title='Spectrogram',l
   const said=wordsOf(LINE_ART_WORDS,words);
   const {plot,open}=frame({title,width,height,titled});
   const bins=Math.min(spec.bins,Math.floor(maxHz/spec.binHz)+1),columns=spec.frames.length;
-  const duration=spec.times.length?spec.times.at(-1)+spec.hopSeconds/TWO:0,start=spec.times.length?spec.times[0]-spec.hopSeconds/TWO:0;
+  const duration=spec.times.length?spec.times.at(-1)+spec.hopSeconds/2:0,start=spec.times.length?spec.times[0]-spec.hopSeconds/2:0;
   const x=t=>plot.left+(t-start)/Math.max(duration-start,Number.EPSILON)*(plot.right-plot.left);
   const y=hz=>plot.bottom-hz/maxHz*(plot.bottom-plot.top);
   // The grid, time along x and frequency along y: d3-contour's value at (i, j) is values[i + j columns], its
@@ -264,8 +269,8 @@ export function spectrumSvg({curves,markers=[],title='Spectrum',minHz=SPECTRUM_M
       ` stroke-width="${CURVE_STROKE}"${dash(index)} d="${trackPath(curve.hz,ys,x,y,()=>true)}"/>`;
   }).join('');
   const marks=markers.filter(m=>inView(m.hz)).map(m=>{const at=round(x(m.hz));
-    return `<g class="marker" data-label="${escape(m.label)}" data-hz="${round(m.hz)}"><line x1="${at}" y1="${plot.top}" x2="${at}" y2="${plot.top+TICK_LENGTH*TWO}"/>`+
-      `<text x="${at}" y="${plot.top+TICK_LENGTH*TWO+FONT_SIZE}" text-anchor="middle" fill="black" stroke="none">${escape(m.label)}</text></g>`}).join('');
+    return `<g class="marker" data-label="${escape(m.label)}" data-hz="${round(m.hz)}"><line x1="${at}" y1="${plot.top}" x2="${at}" y2="${plot.top+TICK_LENGTH*MARKER_TICKS}"/>`+
+      `<text x="${at}" y="${plot.top+TICK_LENGTH*MARKER_TICKS+FONT_SIZE}" text-anchor="middle" fill="black" stroke="none">${escape(m.label)}</text></g>`}).join('');
   const dbTicks=[];for(let db=top;db>=bottom;db-=DB_TICK_STEP)dbTicks.push(db);
   return `${open}<g class="curves">${clipped}</g><g class="markers">${marks}</g><g class="legend">${legend.svg}</g>`+
     xTicks(plot,SPECTRUM_TICKS_HZ.filter(inView),x,hz=>hz,said.frequency)+yTicks(plot,dbTicks,y,db=>round(db),normalize?said.levelFromPeak:said.level)+'</svg>';
@@ -311,7 +316,7 @@ export function pitchSvg({tracks,referenceHz,stepCents,toleranceCents=null,toler
     (toleranceCents&&toleranceLines?steps.flatMap(c=>[c-toleranceCents,c+toleranceCents]).filter(c=>c>low&&c<high).map(c=>`<line class="tolerance" data-cents="${round(c)}" x1="${plot.left}" y1="${round(y(c))}" x2="${plot.right}" y2="${round(y(c))}" stroke-width="${CONTOUR_STROKE}" stroke-dasharray="${TOLERANCE_DASH}"/>`).join(''):'');
   const paths=shown.map((track,index)=>{
     const {rmsCents:rms,within:share}=offStep(track.hz,{referenceHz,stepCents,toleranceCents});
-    const within=toleranceCents?` data-within-tolerance="${Number(share.toFixed(TWO))}"`:'';
+    const within=toleranceCents?` data-within-tolerance="${Number(share.toFixed(2))}"`:'';
     return `<path class="pitch" data-label="${escape(track.label)}" data-median-hz="${round(median(track.hz.filter(hz=>Number.isFinite(hz)&&hz>0))??NaN)}"`+
       ` data-rms-off-step-cents="${round(rms)}"${within} stroke-width="${TRACK_STROKE}"${dash(index)} d="${trackPath(track.times,track.cents,x,y,c=>c>=low&&c<=high)}"/>`;
   }).join('');
@@ -324,10 +329,10 @@ export function pitchSvg({tracks,referenceHz,stepCents,toleranceCents=null,toler
 /** A smooth path through points (Catmull-Rom as cubic Beziers), mapped by `at` ([x, y] cm -> [x, y] points). */
 function smoothPath(points,at){
   const p=points.map(at);
-  if(p.length<TWO)return '';
+  if(p.length<=1)return '';
   let d=`M${round(p[0][0])},${round(p[0][1])}`;
   for(let i=0;i<p.length-1;i++){
-    const a=p[Math.max(0,i-1)],b=p[i],c=p[i+1],e=p[Math.min(p.length-1,i+TWO)];
+    const a=p[Math.max(0,i-1)],b=p[i],c=p[i+1],next=Math.min(p.length-1,i+1),e=p[Math.min(p.length-1,next+1)];
     const h1=[b[0]+(c[0]-a[0])/CATMULL_ROM,b[1]+(c[1]-a[1])/CATMULL_ROM],h2=[c[0]-(e[0]-b[0])/CATMULL_ROM,c[1]-(e[1]-b[1])/CATMULL_ROM];
     d+=`C${round(h1[0])},${round(h1[1])} ${round(h2[0])},${round(h2[1])} ${round(c[0])},${round(c[1])}`;
   }
@@ -341,7 +346,7 @@ function smoothPath(points,at){
  */
 export function outlinePath(points,at){
   const p=points.filter((q,i)=>i===0||q[0]!==points[i-1][0]||q[1]!==points[i-1][1]);
-  if(p.length<TWO)return '';
+  if(p.length<=1)return '';
   const length=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
   // A point is smooth where the outline passes through it turning gently, between stretches short enough to curve.
   const smooth=p.map((q,i)=>{
@@ -507,7 +512,7 @@ export function profileSvg({profiles,title='Vocal tract',layout='overlay',column
   const highest=panelHeight??(aroundHead?Infinity:PROFILE_PANEL_HEIGHT);
   const scale=Math.min(room/(maxX-minX),highest/(maxY-minY));
   const panelWidth=(maxX-minX)*scale,tall=(maxY-minY)*scale,label=layout==='panels'?PANEL_LABEL_ROOM:0;
-  const first=MARGIN.left+(inner-(across*panelWidth+(across-1)*PANEL_GAP))/TWO,bottom=head+rows*(tall+label)+(rows-1)*PANEL_GAP;
+  const first=MARGIN.left+(inner-(across*panelWidth+(across-1)*PANEL_GAP))/2,bottom=head+rows*(tall+label)+(rows-1)*PANEL_GAP;
   const height=round(bottom+MARGIN.bottom);
   const open=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" `+
     `font-family="Helvetica, Arial, sans-serif" font-size="${FONT_SIZE}" fill="none" stroke="black">`+
@@ -531,7 +536,7 @@ export function profileSvg({profiles,title='Vocal tract',layout='overlay',column
     // (What the shapes share of the head is drawn solid, with the first; what each moves, in its own dash.)
     const h=heads[index],around=h?[...(!shared||index===0?[...h.skull,...h.neck].map(run=>[run,'']):[]),...[...h.lips,...h.chin].map(run=>[run,style])]
       .map(([run,how])=>{lines.push(run.map(at));return `<path class="head" stroke-width="${CONTOUR_STROKE}"${how} d="${outlinePath(run,at)}"/>`}).join(''):'';
-    const name=layout==='panels'?`<text x="${round(left+panelWidth/TWO)}" y="${round(top+tall+label)}" text-anchor="middle" fill="black" stroke="none">${escape(profile.label)}</text>`:'';
+    const name=layout==='panels'?`<text x="${round(left+panelWidth/2)}" y="${round(top+tall+label)}" text-anchor="middle" fill="black" stroke="none">${escape(profile.label)}</text>`:'';
     return `<g class="profile" data-label="${escape(profile.label)}" data-front-cm="${round(Math.max(...mine.map(q=>q[0])))}" data-lowest-cm="${round(Math.min(...mine.map(q=>q[1])))}">${around}${outlines}${centre}${name}</g>`;
   }).join('');
   // The tract's parts named on the first profile: each name where it belongs, or as near as stands clear of the lines
@@ -543,39 +548,39 @@ export function profileSvg({profiles,title='Vocal tract',layout='overlay',column
     const bounds=[0,0,width,height];
     const name=(key,[x,y],anchor)=>{
       if(!said[key])return '';
-      const [px,py]=at([x,y]),spot=placeLabel(said[key],{x:px,y:py+FONT_SIZE/TWO-1,size:FONT_SIZE,anchor,segments,taken,bounds,reach:NAME_REACH_CM*scale});
+      const [px,py]=at([x,y]),spot=placeLabel(said[key],{x:px,y:py+FONT_SIZE/2-1,size:FONT_SIZE,anchor,segments,taken,bounds,reach:NAME_REACH_CM*scale});
       taken.push(spot.box);
       return `<text class="part-name" data-part="${key}" x="${round(spot.x)}" y="${round(spot.y)}" text-anchor="${anchor}" fill="black" stroke="none">${escape(said[key])}</text>`;
     };
     const top=one.upper.reduce((m,q)=>q[1]>m[1]?q:m),velum=one.upper[VELUM_POINT],wall=one.upper[WALL_POINT];
     const centre=[one.tongue.reduce((sum,q)=>sum+q[0],0)/one.tongue.length,one.tongue.reduce((sum,q)=>sum+q[1],0)/one.tongue.length];
-    const lipsAt=[Math.max(one.upper.at(-1)[0],one.lower.at(-1)[0])+NAME_CLEAR_CM,(one.upper.at(-1)[1]+one.lower.at(-1)[1])/TWO];
+    const lipsAt=[Math.max(one.upper.at(-1)[0],one.lower.at(-1)[0])+NAME_CLEAR_CM,(one.upper.at(-1)[1]+one.lower.at(-1)[1])/2];
     const tip=one.epiglottis?.length?one.epiglottis.reduce((m,q)=>q[1]>m[1]?q:m):null,folds=one.upper[0];
     const behind=Math.min(...one.upper.map(q=>q[0]))-NAME_CLEAR_CM;
     // (The epiglottis's stroke first, so that the names stand clear of it too.)
     let leader='';
     if(tip&&said.epiglottis){
       const from=at([behind,tip[1]]),to=at(tip);
-      leader=`<line class="part-leader" data-part="epiglottis" x1="${round(from[0]+LABEL_GAP/TWO)}" y1="${round(from[1])}" x2="${round(to[0])}" y2="${round(to[1])}" stroke-width="${CONTOUR_STROKE}"/>`;
+      leader=`<line class="part-leader" data-part="epiglottis" x1="${round(from[0]+LABEL_GAP/2)}" y1="${round(from[1])}" x2="${round(to[0])}" y2="${round(to[1])}" stroke-width="${CONTOUR_STROKE}"/>`;
       names+=name('epiglottis',[behind,tip[1]],'end');
-      segments.push([from[0]+LABEL_GAP/TWO,from[1],to[0],to[1]]);
+      segments.push([from[0]+LABEL_GAP/2,from[1],to[0],to[1]]);
     }
     names+=leader+name('hardPalate',[top[0],top[1]+NAME_OVER_PALATE_CM],'middle')+name('softPalate',[velum[0],velum[1]+NAME_CLEAR_CM],'end')+name('tongue',centre,'middle')+
       name('lips',lipsAt,'start')+name('pharynx',[behind,wall[1]],'end')+name('vocalFolds',[Math.min(behind,folds[0]-NAME_CLEAR_CM),folds[1]],'end');
   }
   // Under the drawing: the centimetre's bar, a tick at each end, its length under it; then (overlaid) each profile's
   // dash and label, and the centre line's where it is drawn.
-  const barY=round(bottom+MARGIN.bottom/TWO-FONT_SIZE/TWO),barEnd=round(first+scaleBarCm*scale);
-  const bar=`<g class="scale-bar" data-cm="${scaleBarCm}"><path stroke-width="${CURVE_STROKE}" d="M${round(first)},${round(barY-SCALE_TICK/TWO)}V${round(barY+SCALE_TICK/TWO)}M${round(first)},${barY}H${barEnd}M${barEnd},${round(barY-SCALE_TICK/TWO)}V${round(barY+SCALE_TICK/TWO)}"/>`+
-    `<text x="${round((first+barEnd)/TWO)}" y="${round(barY+SCALE_TICK/TWO+FONT_SIZE)}" text-anchor="middle" fill="black" stroke="none">${escape(barSaid)}</text></g>`;
+  const barY=round(bottom+MARGIN.bottom/2-FONT_SIZE/2),barEnd=round(first+scaleBarCm*scale);
+  const bar=`<g class="scale-bar" data-cm="${scaleBarCm}"><path stroke-width="${CURVE_STROKE}" d="M${round(first)},${round(barY-SCALE_TICK/2)}V${round(barY+SCALE_TICK/2)}M${round(first)},${barY}H${barEnd}M${barEnd},${round(barY-SCALE_TICK/2)}V${round(barY+SCALE_TICK/2)}"/>`+
+    `<text x="${round((first+barEnd)/2)}" y="${round(barY+SCALE_TICK/2+FONT_SIZE)}" text-anchor="middle" fill="black" stroke="none">${escape(barSaid)}</text></g>`;
   // (Each entry after the one before, as wide as its line and its label.)
-  let legendAt=Math.max(barEnd,(first+barEnd)/TWO+layoutWidth(barSaid,FONT_SIZE)/TWO)+LEGEND_LINE;
+  let legendAt=Math.max(barEnd,(first+barEnd)/2+layoutWidth(barSaid,FONT_SIZE)/2)+LEGEND_LINE;
   const entries=[...(layout==='panels'?[]:profiles.map((profile,index)=>({label:profile.label,width:TRACK_STROKE,dash:dash(index)}))),
     ...(centreLine&&profiles.some(p=>p.centreLine?.length)?[{label:'centre line',width:CONTOUR_STROKE,dash:` stroke-dasharray="${STEP_DASH}"`}]:[])];
   const legend=entries.map(entry=>{const left=round(legendAt),mid=barY;
-    legendAt+=LEGEND_LINE+LABEL_GAP+layoutWidth(entry.label,FONT_SIZE)+LEGEND_LINE/TWO;
+    legendAt+=LEGEND_LINE+LABEL_GAP+layoutWidth(entry.label,FONT_SIZE)+LEGEND_LINE/2;
     return `<g class="legend-entry"><line x1="${left}" y1="${mid}" x2="${left+LEGEND_LINE}" y2="${mid}" stroke-width="${entry.width}"${entry.dash}/>`+
-      `<text x="${left+LEGEND_LINE+LABEL_GAP}" y="${round(mid+FONT_SIZE/TWO-1)}" fill="black" stroke="none">${escape(entry.label)}</text></g>`}).join('');
+      `<text x="${left+LEGEND_LINE+LABEL_GAP}" y="${round(mid+FONT_SIZE/2-1)}" fill="black" stroke="none">${escape(entry.label)}</text></g>`}).join('');
   return `${open}<g class="profiles" data-layout="${layout}" data-points-per-cm="${round(scale)}"${neck?` data-neck-cm="${round(neck.dx)},${round(neck.dy)}" data-head="${headShown}"`:''}>${drawn}</g><g class="part-names">${names}</g>${bar}<g class="legend">${legend}</g></svg>`;
 }
 
@@ -591,7 +596,7 @@ function wrapped(text,room){
 const arrow=(d,from,to)=>`<path class="flow" data-from="${escape(from)}" data-to="${escape(to)}" stroke-width="${CURVE_STROKE}" d="${d}"/>`;
 // An arrow's head at (x, y), pointing along (dx, dy), filled.
 function head(x,y,dx,dy){
-  const n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n,back=[x-ux*ARROW_HEAD,y-uy*ARROW_HEAD],side=ARROW_HEAD/TWO;
+  const n=Math.hypot(dx,dy)||1,ux=dx/n,uy=dy/n,back=[x-ux*ARROW_HEAD,y-uy*ARROW_HEAD],side=ARROW_HEAD/2;
   return `<path class="arrow-head" fill="black" stroke="none" d="M${round(x)},${round(y)}L${round(back[0]-uy*side)},${round(back[1]+ux*side)}L${round(back[0]+uy*side)},${round(back[1]-ux*side)}Z"/>`;
 }
 
@@ -607,21 +612,21 @@ export function flowSvg({modules,title='Signal flow',output='out',width=WIDTH,ti
   let y=topOf(titled),body='';
   const ends=[];
   modules.forEach((module,m)=>{
-    const n=module.stages.length,boxWidth=(inner-(n-1)*FLOW_GAP-TWO*FLOW_PAD)/n;
-    const room=boxWidth-TWO*FLOW_PAD;
+    const n=module.stages.length,boxWidth=(inner-(n-1)*FLOW_GAP-FLOW_PAD-FLOW_PAD)/n;
+    const room=boxWidth-FLOW_PAD-FLOW_PAD;
     const texts=module.stages.map(t=>wrapped(t,room));
     const sideText=module.side?wrapped(module.side.text,room):null;
-    const sideHeight=sideText?sideText.length*FLOW_LINE+TWO*FLOW_PAD:0;
-    const boxHeight=Math.max(...texts.map(t=>t.length))*FLOW_LINE+TWO*FLOW_PAD;
+    const sideHeight=sideText?sideText.length*FLOW_LINE+FLOW_PAD+FLOW_PAD:0;
+    const boxHeight=Math.max(...texts.map(t=>t.length))*FLOW_LINE+FLOW_PAD+FLOW_PAD;
     const top=y,boxesTop=top+FLOW_HEADER+(sideText?sideHeight+FLOW_SIDE_GAP:0),bottom=boxesTop+boxHeight+FLOW_PAD;
     const left=i=>MARGIN.left+FLOW_PAD+i*(boxWidth+FLOW_GAP);
     const box=(x,yy,w,h,lines,attrs)=>`<g ${attrs}><rect x="${round(x)}" y="${round(yy)}" width="${round(w)}" height="${round(h)}" stroke-width="${CURVE_STROKE}"/>`+
-      lines.map((line,k)=>`<text x="${round(x+FLOW_PAD)}" y="${round(yy+FLOW_PAD+(k+1)*FLOW_LINE-LABEL_GAP/TWO)}" fill="black" stroke="none">${escape(line)}</text>`).join('')+'</g>';
+      lines.map((line,k)=>`<text x="${round(x+FLOW_PAD)}" y="${round(yy+FLOW_PAD+(k+1)*FLOW_LINE-LABEL_GAP/2)}" fill="black" stroke="none">${escape(line)}</text>`).join('')+'</g>';
     // (The title, and where the arrow from the module before enters its first stage: clear of each other.)
     const subtitle=module.subtitle?`\u00a0(${module.subtitle})`:'';
     const titleWidth=layoutWidth(module.title,FONT_SIZE,{bold:true})+(subtitle?layoutWidth(subtitle,FONT_SIZE):0);
-    const firstLeft=left(0),firstRight=left(0)+boxWidth,frameRight=MARGIN.left+inner-FLOW_PAD,clear=LABEL_GAP*TWO;
-    let titleAt=MARGIN.left+FLOW_PAD,entry=(firstLeft+firstRight)/TWO;
+    const firstLeft=left(0),firstRight=left(0)+boxWidth,frameRight=MARGIN.left+inner-FLOW_PAD,clear=LABEL_GAP*ENTRY_CLEAR_GAPS;
+    let titleAt=MARGIN.left+FLOW_PAD,entry=(firstLeft+firstRight)/2;
     if(m>0&&titleAt+titleWidth+clear>entry){
       if(entry+clear+titleWidth<=frameRight)titleAt=entry+clear;
       else entry=Math.min(firstRight-FLOW_PAD,titleAt+titleWidth+clear);
@@ -632,31 +637,31 @@ export function flowSvg({modules,title='Signal flow',output='out',width=WIDTH,ti
       (subtitle?`<tspan font-weight="normal">${escape(subtitle)}</tspan>`:'')+'</text>';
     texts.forEach((lines,i)=>{body+=box(left(i),boxesTop,boxWidth,boxHeight,lines,`class="stage" data-module="${escape(module.kind)}" data-stage="${i}"`)});
     for(let i=0;i+1<n;i++){
-      const x0=left(i)+boxWidth,x1=left(i+1),yy=round(boxesTop+boxHeight/TWO);
+      const x0=left(i)+boxWidth,x1=left(i+1),yy=round(boxesTop+boxHeight/2);
       body+=arrow(`M${round(x0)},${yy}H${round(x1)}`,`${module.kind}.${i}`,`${module.kind}.${i+1}`)+head(x1,yy,1,0);
     }
     if(sideText){
       const into=Math.min(module.side.into??0,n-1),x=left(into),sideTop=top+FLOW_HEADER;
       body+=box(x,sideTop,boxWidth,sideHeight,sideText,`class="side" data-module="${escape(module.kind)}" data-into="${into}"`);
-      const cx=round(x+boxWidth/TWO);
+      const cx=round(x+boxWidth/2);
       body+=arrow(`M${cx},${round(sideTop+sideHeight)}V${round(boxesTop)}`,`${module.kind}.side`,`${module.kind}.${into}`)+head(cx,boxesTop,0,1);
     }
     body+='</g>';
     const overFirst=sideText&&Math.min(module.side.into??0,n-1)===0;
-    ends.push({first:overFirst?{x:left(0),y:boxesTop+boxHeight/TWO,fromLeft:true}:{x:entry,y:boxesTop},last:{x:left(n-1)+boxWidth/TWO,y:boxesTop+boxHeight},kind:module.kind,n,top});
+    ends.push({first:overFirst?{x:left(0),y:boxesTop+boxHeight/2,fromLeft:true}:{x:entry,y:boxesTop},last:{x:left(n-1)+boxWidth/2,y:boxesTop+boxHeight},kind:module.kind,n,top});
     y=bottom+FLOW_ROW_GAP;
   });
   // Each module's last stage down into the next one's first: down, across, down.
   for(let m=0;m+1<ends.length;m++){
-    const a=ends[m].last,b=ends[m+1].first,mid=round(ends[m+1].top-FLOW_ROW_GAP/TWO),aside=round(MARGIN.left+FLOW_PAD/TWO);
+    const a=ends[m].last,b=ends[m+1].first,mid=round(ends[m+1].top-FLOW_ROW_GAP/2),aside=round(MARGIN.left+FLOW_PAD/2);
     body+=b.fromLeft?arrow(`M${round(a.x)},${round(a.y)}V${mid}H${aside}V${round(b.y)}H${round(b.x)}`,`${ends[m].kind}.${ends[m].n-1}`,`${ends[m+1].kind}.0`)+head(b.x,b.y,1,0):
       arrow(`M${round(a.x)},${round(a.y)}V${mid}H${round(b.x)}V${round(b.y)}`,`${ends[m].kind}.${ends[m].n-1}`,`${ends[m+1].kind}.0`)+head(b.x,b.y,0,1);
   }
   // The last stage out.
-  const last=ends.at(-1).last,outY=round(y-FLOW_ROW_GAP/TWO+FLOW_LINE);
+  const last=ends.at(-1).last,outY=round(y-FLOW_ROW_GAP/2+FLOW_LINE);
   body+=arrow(`M${round(last.x)},${round(last.y)}V${outY}`,`${ends.at(-1).kind}.${ends.at(-1).n-1}`,'out')+head(last.x,outY,0,1)+
     `<text class="output" x="${round(last.x)}" y="${round(outY+FLOW_LINE)}" text-anchor="middle" fill="black" stroke="none">${escape(output)}</text>`;
-  const height=round(outY+FLOW_LINE+MARGIN.bottom/TWO);
+  const height=round(outY+FLOW_LINE+MARGIN.bottom/2);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" `+
     `font-family="Helvetica, Arial, sans-serif" font-size="${FONT_SIZE}" fill="none" stroke="black">`+
     `<title>${escape(title)}</title>${titleText(title,titled)}`+
