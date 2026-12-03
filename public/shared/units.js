@@ -8,6 +8,13 @@ export const PERCENT=100;
 // (Decibels: of power, ten to a bel; of amplitude, twenty to a tenfold, 20 log10 of a ratio of amplitudes.)
 export const DB_PER_BEL=10;
 export const DB_AMPLITUDE=20;
+// (A level in decibels and the ratio it stands for: of amplitude, 10^(dB/20) and 20 log10; of power, 10^(dB/10) and
+// 10 log10 -- each the one operation, in the one order, wherever it is done; a bel's logarithm is to base ten.)
+const BEL_BASE=10;
+export const amplitudeOfDb=db=>BEL_BASE**(db/DB_AMPLITUDE);
+export const powerOfDb=db=>BEL_BASE**(db/DB_PER_BEL);
+export const dbOfAmplitude=ratio=>DB_AMPLITUDE*Math.log10(ratio);
+export const dbOfPower=ratio=>DB_PER_BEL*Math.log10(ratio);
 // (The equal-tempered octave's semitones and a semitone's cents: pitch's units, public/shared/pitch-course.js re-exporting
 // them beside its reference, A4.)
 export const SEMITONES_PER_OCTAVE=12;

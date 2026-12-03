@@ -55,5 +55,5 @@ or that give their contents away; no recording is here:
   by its plane of symmetry.
 
 The other measures -- of vocal tracts, singers, children and the air -- are numbers read from the papers and
-recordings each file cites. `public/voice-fx/text-widths.js` holds the widths of Times New Roman's and Arial's
+recordings each file cites. `public/voice-fx/text-widths.json` holds the widths of Times New Roman's and Arial's
 characters, read from the fonts: numbers, no font.
