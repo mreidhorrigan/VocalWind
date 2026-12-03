@@ -18,6 +18,11 @@ export const amplitudeOfDb=db=>BEL_BASE**(db/DB_AMPLITUDE);
 export const powerOfDb=db=>BEL_BASE**(db/DB_PER_BEL);
 export const dbOfAmplitude=ratio=>DB_AMPLITUDE*Math.log10(ratio);
 export const dbOfPower=ratio=>DB_PER_BEL*Math.log10(ratio);
+// (A share, 0 to 1, as a signed share, -1 to 1, and back: a bipolar control's or a pan's, a noise's sample drawn from a
+// uniform draw -- each the one operation wherever it is done; a signed share spans two.)
+const SIGNED_SPAN=2;
+export const signedOfShare=share=>share*SIGNED_SPAN-1;
+export const shareOfSigned=signed=>(1+signed)/SIGNED_SPAN;
 // (The equal-tempered octave's semitones and a semitone's cents: pitch's units, public/shared/pitch-course.js re-exporting
 // them beside its reference, A4.)
 export const SEMITONES_PER_OCTAVE=12;
@@ -54,3 +59,5 @@ export const MM_PER_INCH=25.4,POINTS_PER_INCH=72;
 export const QUARTERS_PER_WHOLE=4;
 // (Stereo's channels: a mix's two, left and right.)
 export const STEREO_CHANNELS=2;
+// (A mebibyte's bytes, 2^20: IEC 80000-13.)
+export const BYTES_PER_MIB=1048576;
