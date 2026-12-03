@@ -26,8 +26,15 @@ export const CENTS_PER_OCTAVE=SEMITONES_PER_OCTAVE*CENTS_PER_SEMITONE;
 // (MIDI's number for A4, the key its standard tuning frequency is given at: a format's definition; the frequency is the
 // registry's, a4.)
 export const MIDI_A4=69;
+// (MIDI's number for middle C, and its octave in scientific pitch notation, C4: where a staff's steps and a spelled
+// pitch's octaves are counted from.)
+export const MIDI_MIDDLE_C=60,MIDDLE_C_OCTAVE=4;
+// (An octave's letters, C to B: a staff's steps and a spelled pitch's letter.)
+export const LETTERS_PER_OCTAVE=7;
 // (A kilopascal in deci-pascals, the voice's CGS pressures' unit.)
 export const DPA_PER_KPA=1e4;
+// (A centimetre of water, conventional, in deci-pascals: 98.0665 Pa, NIST SP 811 (2008), B.8.)
+export const DPA_PER_CM_H2O=980.665;
 export const SECONDS_PER_MINUTE=60,SECONDS_PER_HOUR=3600,SECONDS_PER_DAY=86400;
 // (A full turn in degrees: an angle's, a hue's.)
 export const DEGREES_PER_TURN=360;
