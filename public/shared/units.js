@@ -43,6 +43,8 @@ export const DPA_PER_CM_H2O=980.665;
 export const SECONDS_PER_MINUTE=60,SECONDS_PER_HOUR=3600,SECONDS_PER_DAY=86400;
 // (A full turn in degrees: an angle's, a hue's.)
 export const DEGREES_PER_TURN=360;
+// (A full turn's radians, as so many pi: an angular frequency's 2 pi f.)
+export const PI_PER_TURN=2;
 // (A radian's degrees: a turn's 360 over its 2 pi radians.)
 export const DEGREES_PER_RADIAN=DEGREES_PER_TURN/(2*Math.PI);
 // (A cubic metre's litres.)
@@ -63,5 +65,10 @@ export const STEREO_CHANNELS=2;
 export const RENDER_QUANTUM=128;
 // (The largest unsigned 32-bit integer: a 32-bit word's range -- a seed's, a random state's -- and MIDI 2.0's full scale.)
 export const UINT32_MAX=0xffffffff;
+// (The largest signed 32-bit integer: a seed drawn below it stays a positive int32; an event's voice and generation.)
+export const INT32_MAX=0x7fffffff;
+// (The largest finite 32-bit float: an audio parameter's range where it has none of its own, the Web Audio API's
+// most-positive-single-float.)
+export const FLOAT32_MAX=3.4028234663852886e38;
 // (A mebibyte's bytes, 2^20: IEC 80000-13.)
 export const BYTES_PER_MIB=1048576;
