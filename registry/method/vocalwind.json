@@ -118,6 +118,13 @@
     "most": {"value": 24, "unit": "workers", "kind": "setting", "reason": "ours: the most Workers a program is made"},
     "room": {"value": 4194304, "unit": "bytes", "kind": "setting", "reason": "ours: a mailbox's room: a phrase's line of pitch is the longest a program is sent, tens of kilobytes"}
    }
+  },
+  "yin-correlation": {
+   "about": "What yin-correlation.js keeps (public/shared/estimation/yin-correlation.js): the most of each record it holds before it drops the oldest -- memory's bounds, never a musical choice.",
+   "home": "public/shared/estimation/yin-correlation.js",
+   "settings": {
+    "keptPlans": {"value": 4, "unit": "entries {the plans kept}", "kind": "setting", "reason": "ours: the most plans it keeps before it drops the oldest -- a memory's bound; what it reads is the latest"}
+   }
   }
  }
 }

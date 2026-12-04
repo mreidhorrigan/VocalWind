@@ -3,13 +3,17 @@
 // The final correlation is linear convolution of reversed x[0:W] and x,
 // at index W-1+t. Float64 transforms are approximate; no universal error bound
 // or crossover claim is made. Very small differences use direct accumulation.
+import VOCALWIND_AREA from '../../../registry/method/vocalwind.json' with {type:'json'};
+import {settingsIn} from '../../../registry/area.js';
+// Its choices, the registry's (registry/method/vocalwind.json: yin-correlation).
+export const YIN_CORRELATION_SETTINGS=settingsIn(VOCALWIND_AREA,'yin-correlation');
 const plans=new Map;
 function plan(size){
   if(plans.has(size))return plans.get(size);
   const bits=Math.log2(size),reverse=new Uint32Array(size),cos=new Float64Array(size/2),sin=new Float64Array(size/2);
   for(let i=0;i<size;i++){let v=i,r=0;for(let j=0;j<bits;j++){r=(r<<1)|(v&1);v>>>=1;}reverse[i]=r;}
   for(let i=0;i<size/2;i++){cos[i]=Math.cos(2*Math.PI*i/size);sin[i]=Math.sin(2*Math.PI*i/size);}
-  const answer={size,reverse,cos,sin};if(plans.size>=4)plans.delete(plans.keys().next().value);plans.set(size,answer);return answer;
+  const answer={size,reverse,cos,sin};if(plans.size>=YIN_CORRELATION_SETTINGS.keptPlans)plans.delete(plans.keys().next().value);plans.set(size,answer);return answer;
 }
 function fft(real,imag,p,inverse=false){
   const n=p.size;for(let i=0;i<n;i++){const j=p.reverse[i];if(i<j){[real[i],real[j]]=[real[j],real[i]];[imag[i],imag[j]]=[imag[j],imag[i]];}}
