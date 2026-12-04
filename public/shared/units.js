@@ -59,5 +59,9 @@ export const MM_PER_INCH=25.4,POINTS_PER_INCH=72;
 export const QUARTERS_PER_WHOLE=4;
 // (Stereo's channels: a mix's two, left and right.)
 export const STEREO_CHANNELS=2;
+// (Web Audio's render quantum, in frames: the block a graph renders at once, W3C Web Audio API 1.0, "render quantum".)
+export const RENDER_QUANTUM=128;
+// (The largest unsigned 32-bit integer: a 32-bit word's range -- a seed's, a random state's -- and MIDI 2.0's full scale.)
+export const UINT32_MAX=0xffffffff;
 // (A mebibyte's bytes, 2^20: IEC 80000-13.)
 export const BYTES_PER_MIB=1048576;
