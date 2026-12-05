@@ -1,6 +1,13 @@
 // An in-place radix-2 FFT (Cooley-Tukey, decimation in time) for the grain route's descriptors (descriptors.js). `re` and
 // `im` are Float64Arrays of one power-of-two length; the transform is unnormalized, e^(-2πikn/N). The same algorithm as
 // render/vocal/pitch-measure.mjs's, here because a page and a worker can import public/ and not render/.
+// The inverse, normalized (1/N, e^(+2πikn/N)): the forward transform of the conjugate, conjugated -- the same butterflies.
+export function inverseFftInPlace(re,im){
+  const n=re.length;
+  for(let i=0;i<n;i++)im[i]=-im[i];
+  fftInPlace(re,im);
+  for(let i=0;i<n;i++){re[i]/=n;im[i]=-im[i]/n}
+}
 export function fftInPlace(re,im){
   const n=re.length;
   if(n&(n-1))throw new RangeError('fftInPlace needs a power-of-two length');

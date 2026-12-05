@@ -123,7 +123,9 @@
    "about": "What yin-correlation.js keeps (public/shared/estimation/yin-correlation.js): the most of each record it holds before it drops the oldest -- memory's bounds, never a musical choice.",
    "home": "public/shared/estimation/yin-correlation.js",
    "settings": {
-    "keptPlans": {"value": 4, "unit": "entries {the plans kept}", "kind": "setting", "reason": "ours: the most plans it keeps before it drops the oldest -- a memory's bound; what it reads is the latest"}
+    "keptPlans": {"value": 4, "unit": "entries {the plans kept}", "kind": "setting", "reason": "ours: the most plans it keeps before it drops the oldest -- a memory's bound; what it reads is the latest"},
+    "transform": {"value": {"least": 2, "unasked": 131072, "most": 262144}, "unit": "samples", "kind": "setting", "reason": "ours: a correlation's transform two samples at least (its radix's), 131,072 where no budget is asked, 262,144 at most"},
+    "directBelowShare": {"value": 1e-10, "unit": "1", "kind": "setting", "reason": "ours: a difference under 1e-10 of its energies summed directly, where the transform's cancellation leaves too little of it"}
    }
   }
  }

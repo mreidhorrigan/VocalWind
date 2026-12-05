@@ -13,6 +13,9 @@ export const DB_AMPLITUDE=20;
 // decade's.)
 // (A decade: the ratio of ten, a log axis's step and the base of a power of ten.)
 export const DECADE=10;
+// (A doubling: the ratio a rise 'per doubling' counts by -- a count's, a length's, a power's; the binary logarithm's
+// base.)
+export const DOUBLING=2;
 const BEL_BASE=DECADE;
 export const amplitudeOfDb=db=>BEL_BASE**(db/DB_AMPLITUDE);
 export const powerOfDb=db=>BEL_BASE**(db/DB_PER_BEL);
@@ -28,6 +31,8 @@ export const shareOfSigned=signed=>(1+signed)/SIGNED_SPAN;
 export const SEMITONES_PER_OCTAVE=12;
 export const CENTS_PER_SEMITONE=100;
 export const CENTS_PER_OCTAVE=SEMITONES_PER_OCTAVE*CENTS_PER_SEMITONE;
+// (The octave's frequency ratio, the base of its binary logarithm: registry/physics/units.json octaves, ISO 80000-8.)
+export const OCTAVE_RATIO=2;
 // (MIDI's number for A4, the key its standard tuning frequency is given at: a format's definition; the frequency is the
 // registry's, a4.)
 export const MIDI_A4=69;
@@ -76,3 +81,6 @@ export const FLOAT32_MAX=3.4028234663852886e38;
 export const BYTES_PER_MIB=1048576;
 // (A ratio's parts a million, as a clock's drift is counted: ppm, 10^-6 -- NIST SP 811, 7.10.3.)
 export const PPM_PER_ONE=1e6;
+// (A text's UTF-8 bytes at most for each of its UTF-16 units: three -- a surrogate pair, two units, takes four: RFC 3629,
+// section 3. A buffer a text is encoded into straight (TextEncoder's encodeInto) is sized so.)
+export const UTF8_BYTES_PER_UNIT_MOST=3;
