@@ -63,6 +63,8 @@ export const QUARTERS_PER_WHOLE=4;
 export const STEREO_CHANNELS=2;
 // (Web Audio's render quantum, in frames: the block a graph renders at once, W3C Web Audio API 1.0, "render quantum".)
 export const RENDER_QUANTUM=128;
+// (The largest unsigned byte: an 8-bit sample's, a byte-scaled spectrum's full scale.)
+export const UINT8_MAX=0xff;
 // (The largest unsigned 32-bit integer: a 32-bit word's range -- a seed's, a random state's -- and MIDI 2.0's full scale.)
 export const UINT32_MAX=0xffffffff;
 // (The largest signed 32-bit integer: a seed drawn below it stays a positive int32; an event's voice and generation.)
@@ -72,3 +74,5 @@ export const INT32_MAX=0x7fffffff;
 export const FLOAT32_MAX=3.4028234663852886e38;
 // (A mebibyte's bytes, 2^20: IEC 80000-13.)
 export const BYTES_PER_MIB=1048576;
+// (A ratio's parts a million, as a clock's drift is counted: ppm, 10^-6 -- NIST SP 811, 7.10.3.)
+export const PPM_PER_ONE=1e6;
