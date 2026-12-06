@@ -79,6 +79,10 @@ export const INT32_MAX=0x7fffffff;
 export const FLOAT32_MAX=3.4028234663852886e38;
 // (A mebibyte's bytes, 2^20: IEC 80000-13.)
 export const BYTES_PER_MIB=1048576;
+// (A kibibyte's bytes, 2^10: IEC 80000-13.)
+export const BYTES_PER_KIB=1024;
+// (SI's kilo and mega, 10^3 and 10^6, for what is shown in kB, MB and kHz: registry/physics/units.json's prefixes k and M.)
+export const KILO=1000,MEGA=1e6;
 // (A ratio's parts a million, as a clock's drift is counted: ppm, 10^-6 -- NIST SP 811, 7.10.3.)
 export const PPM_PER_ONE=1e6;
 // (A text's UTF-8 bytes at most for each of its UTF-16 units: three -- a surrogate pair, two units, takes four: RFC 3629,
