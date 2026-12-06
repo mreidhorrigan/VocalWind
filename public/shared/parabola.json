@@ -1,0 +1,5 @@
+{
+ "about": "The parabola through three equally spaced samples (public/shared/parabola.js), its vertex by quadratic interpolation (J. O. Smith III, Spectral Audio Signal Processing, 2011, \"Quadratic Interpolation of Spectral Peaks\"), definitions: `OFFSET`, the vertex's offset from the middle sample a half of the outer samples' difference over the curvature; `HEIGHT`, its height the middle's less a quarter of that difference times the offset.",
+ "OFFSET": 0.5,
+ "HEIGHT": 0.25
+}

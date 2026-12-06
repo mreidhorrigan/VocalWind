@@ -5,7 +5,7 @@
 //   tractSolver(wasmBytes) -> {answer({name, text, vowels, variants, from, to, step}) -> the answer's JSON, parsed}
 //   singTransfer({hz, db}, {f0, seconds, sampleRate}) -> Float32Array; f0 a frequency, or a contour (f0Contour)
 //   f0Contour({points, vibratoHz, vibratoCents}) -> seconds => Hz: a sung line's pitch, for what corrects one
-import {CENTS_PER_OCTAVE,DB_AMPLITUDE as DB_PER_DECADE} from '../shared/units.js';
+import {CENTS_PER_OCTAVE,DB_AMPLITUDE as DB_PER_DECADE,DECADE} from '../shared/units.js';
 import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'json'};
 import {settingsIn} from '../../registry/area.js';
 // Its choices, the registry's (registry/method/vocalwind.json: tract-spectra).
@@ -24,9 +24,6 @@ const RAMP_SECONDS=TRACT_SPECTRA_SETTINGS.rampSeconds;
 const GLOTTAL_ROLLOFF_POWER=TRACT_SPECTRA_SETTINGS.glottalRolloffPower;
 // Its peak, as a fraction of full scale.
 const PEAK=TRACT_SPECTRA_SETTINGS.peak;
-// Levels in dB to amplitudes.
-const DECADE=10;
-const HALF=0.5;
 const TAU=2*Math.PI;
 // A contour's harmonics are weighed by the transfer once a block of this many samples, at the block's own pitch.
 const CONTOUR_BLOCK=TRACT_SPECTRA_SETTINGS.contourBlock;
@@ -89,7 +86,7 @@ export function f0Contour({points,vibratoHz=0,vibratoCents=0}){
  */
 export function singTransfer({hz,db},{f0,seconds,sampleRate}){
   const frames=Math.round(seconds*sampleRate),out=new Float32Array(frames);
-  const top=Math.min(hz[hz.length-1],HARMONIC_CEILING*sampleRate*HALF);
+  const top=Math.min(hz[hz.length-1],HARMONIC_CEILING*sampleRate/2);
   const ramp=Math.max(1,Math.round(RAMP_SECONDS*sampleRate));
   const amplitudeAt=(k,f)=>k*f>top?0:DECADE**(levelAt(hz,db,k*f)/DB_PER_DECADE)/k**GLOTTAL_ROLLOFF_POWER;
   if(typeof f0==='function'){
@@ -110,7 +107,7 @@ export function singTransfer({hz,db},{f0,seconds,sampleRate}){
   for(const x of out)peak=Math.max(peak,Math.abs(x));
   const scale=peak>0?PEAK/peak:0;
   for(let n=0;n<frames;n++){
-    const edge=Math.min(n,frames-1-n),gain=edge<ramp?HALF*(1-Math.cos(Math.PI*edge/ramp)):1;
+    const edge=Math.min(n,frames-1-n),gain=edge<ramp?(1-Math.cos(Math.PI*edge/ramp))/2:1;
     out[n]*=scale*gain;
   }
   return out;

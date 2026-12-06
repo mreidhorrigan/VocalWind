@@ -17,12 +17,13 @@ import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'js
 import {settingsIn} from '../../registry/area.js';
 import TABLES from './voice-analysis.json' with {type:'json'};
 import {DB_PER_BEL as DB_PER_POWER_DECADE,DB_AMPLITUDE as DB_PER_AMPLITUDE_DECADE} from '../shared/units.js';
+import {parabolicPeak} from '../shared/parabola.js';
+import {median as medianOf} from '../shared/order-statistics.js';
 // Its choices, the registry's (registry/method/vocalwind.json: voice-analysis).
 export const VOICE_ANALYSIS_SETTINGS=settingsIn(VOCALWIND_AREA,'voice-analysis');
 
 // ---- units ----
-const TWO=2;
-const RADIANS_PER_TURN=TWO*Math.PI;
+const RADIANS_PER_TURN=2*Math.PI;
 // A power under this is taken as this (-200 dB), so that silence has a level.
 const POWER_FLOOR=VOICE_ANALYSIS_SETTINGS.powerFloor;
 // ---- the spectrogram's defaults: a 40 ms window every 5 ms, read up to 8 kHz ----
@@ -65,7 +66,8 @@ const YIN_THRESHOLD=VOICE_ANALYSIS_SETTINGS.yinThreshold;
 const NEAR_DEEPEST=VOICE_ANALYSIS_SETTINGS.nearDeepest;
 
 const decibels=power=>DB_PER_POWER_DECADE*Math.log10(Math.max(POWER_FLOOR,power));
-const powerOfTwoAtLeast=n=>TWO**Math.ceil(Math.log2(Math.max(TWO,n)));
+// (A window's transform size: the least power of two at least n, and at least one doubling -- two points.)
+const powerOfTwoAtLeast=n=>2**Math.max(1,Math.ceil(Math.log2(n)));
 
 /**
  * The spectrogram: frames of power in dB (re a full-scale sine's 0 dB), each `hopSeconds` apart, bins up to `maxHz`.
@@ -74,17 +76,17 @@ const powerOfTwoAtLeast=n=>TWO**Math.ceil(Math.log2(Math.max(TWO,n)));
 export function spectrogram(samples,sampleRate,{windowSeconds=WINDOW_SECONDS,hopSeconds=HOP_SECONDS,maxHz=MAX_HZ}={}){
   const length=Math.round(windowSeconds*sampleRate),hop=Math.max(1,Math.round(hopSeconds*sampleRate)),size=powerOfTwoAtLeast(length);
   const window=new Float64Array(length);let sum=0;
-  for(let i=0;i<length;i++){window[i]=(1-Math.cos(RADIANS_PER_TURN*i/(length-1)))/TWO;sum+=window[i]}
+  for(let i=0;i<length;i++){window[i]=(1-Math.cos(RADIANS_PER_TURN*i/(length-1)))/2;sum+=window[i]}
   // A sine of amplitude 1 reads 0 dB at its peak bin: |X| = sum(w) / 2.
-  const reference=(sum/TWO)**TWO,bins=Math.min(size/TWO,Math.floor(maxHz*size/sampleRate))+1;
+  const reference=(sum/2)**2,bins=Math.min(size/2,Math.floor(maxHz*size/sampleRate))+1;
   const re=new Float64Array(size),im=new Float64Array(size),frames=[],times=[];
-  for(let start=-Math.floor(length/TWO);start+length/TWO<=samples.length;start+=hop){
+  for(let start=-Math.floor(length/2);start+length/2<=samples.length;start+=hop){
     re.fill(0);im.fill(0);
     for(let i=0;i<length;i++)re[i]=(samples[start+i]??0)*window[i];
     fftInPlace(re,im);
     const frame=new Float32Array(bins);
     for(let k=0;k<bins;k++)frame[k]=decibels((re[k]*re[k]+im[k]*im[k])/reference);
-    frames.push(frame);times.push((start+length/TWO)/sampleRate);
+    frames.push(frame);times.push((start+length/2)/sampleRate);
   }
   return {sampleRate,size,binHz:sampleRate/size,hopSeconds:hop/sampleRate,windowSeconds:length/sampleRate,times,bins,frames};
 }
@@ -142,7 +144,7 @@ function lpcPredictor(samples,from,to,sourceRate,{rate=LPC_RATE,order=LPC_ORDER}
  * bandwidthHz}: lpcFormants' test), the envelope's peaks.
  */
 export function lpcEnvelope(samples,from,to,sourceRate,{fromHz=FORMANT_MIN_HZ,points=ENVELOPE_POINTS,...lpc}={}){
-  const {a,actual,factor}=lpcPredictor(samples,from,to,sourceRate,lpc),top=actual/TWO,hz=[],db=[];
+  const {a,actual,factor}=lpcPredictor(samples,from,to,sourceRate,lpc),top=actual/2,hz=[],db=[];
   for(let k=0;k<points;k++){
     const f=fromHz+(top-fromHz)*k/(points-1),w=RADIANS_PER_TURN*f/actual;
     let re=0,im=0;
@@ -187,13 +189,16 @@ export function formantTrack(samples,sampleRate,{windowSeconds=FORMANT_WINDOW_SE
     levels.push(decibels(energy/length));starts.push(start);
   }
   const loudest=Math.max(...levels);
-  return {times:starts.map(s=>(s+length/TWO)/sampleRate),formants:starts.map((start,i)=>{
+  return {times:starts.map(s=>(s+length/2)/sampleRate),formants:starts.map((start,i)=>{
     if(levels[i]<loudest-withinDb)return null;
     const found=lpcFormants(samples,start,start+length,sampleRate,lpc).slice(0,count);
     return found.length?found:null;
   })};
 }
 
+// (YIN's normalized differences count from a lag of one: a dip lies below the lag before it, so the first lag a dip can
+// be at is the one after.)
+const FIRST_LAG=1;
 /**
  * The fundamental frame by frame by YIN: {times, hz: [number or null]} -- null where no dip in the cumulative mean
  * normalized difference falls under `threshold`.
@@ -202,7 +207,7 @@ export function f0Track(samples,sampleRate,{windowSeconds=F0_WINDOW_SECONDS,hopS
   const width=Math.round(windowSeconds*sampleRate),hop=Math.round(hopSeconds*sampleRate);
   const maxLag=Math.ceil(sampleRate/minHz),minLag=Math.floor(sampleRate/maxHz),times=[],hz=[];
   for(let start=0;start+width+maxLag<=samples.length;start+=hop){
-    times.push((start+width/TWO)/sampleRate);
+    times.push((start+width/2)/sampleRate);
     const frame=samples.subarray(start,start+width+maxLag);
     let silent=true;for(let i=0;i<width;i++)if(frame[i]!==0){silent=false;break}
     if(silent){hz.push(null);continue}
@@ -216,25 +221,20 @@ export function f0Track(samples,sampleRate,{windowSeconds=F0_WINDOW_SECONDS,hopS
     // 24 November 2026, drawing its pitch for print. The fundamental's own dip is the deepest but for those at its
     // multiples, which come after it and are no deeper: so the first dip as deep as the deepest is the period.)
     const cmnd=new Float64Array(maxLag+1);cmnd[0]=1;let running=0;
-    for(let lag=1;lag<=maxLag;lag++){running+=d[lag];cmnd[lag]=running>0?d[lag]*lag/running:1}
+    for(let lag=FIRST_LAG;lag<=maxLag;lag++){running+=d[lag];cmnd[lag]=running>0?d[lag]*lag/running:1}
     const dips=[];
-    for(let lag=Math.max(TWO,minLag);lag<maxLag;lag++)if(cmnd[lag]<threshold&&cmnd[lag]<cmnd[lag-1]&&cmnd[lag]<=cmnd[lag+1])dips.push(lag);
+    for(let lag=Math.max(FIRST_LAG+1,minLag);lag<maxLag;lag++)if(cmnd[lag]<threshold&&cmnd[lag]<cmnd[lag-1]&&cmnd[lag]<=cmnd[lag+1])dips.push(lag);
     const deepest=Math.min(...dips.map(lag=>cmnd[lag]));
     const found=dips.find(lag=>cmnd[lag]<=deepest+NEAR_DEEPEST)??null;
     if(found===null){hz.push(null);continue}
-    const [a,b,c]=[cmnd[found-1],cmnd[found],cmnd[found+1]],curve=a-TWO*b+c;
-    hz.push(sampleRate/(found+(curve>0?(a-c)/(TWO*curve):0)));
+    const {offset,curvature}=parabolicPeak(cmnd[found-1],cmnd[found],cmnd[found+1]);
+    hz.push(sampleRate/(found+(curvature>0?offset:0)));
   }
   return {times,hz};
 }
 
 /** The median of the numbers among `values` (nulls and non-finite ones left out), or null if there are none. */
-export function median(values){
-  const sorted=values.filter(Number.isFinite).sort((a,b)=>a-b);
-  if(!sorted.length)return null;
-  const middle=Math.floor(sorted.length/TWO);
-  return sorted.length%TWO?sorted[middle]:(sorted[middle-1]+sorted[middle])/TWO;
-}
+export function median(values){return medianOf(values.filter(Number.isFinite))}
 
 /** A voice in a few numbers: its median fundamental, each formant's median, and its length. */
 export function voiceSummary(samples,sampleRate,options={}){

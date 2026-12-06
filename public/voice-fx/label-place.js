@@ -18,8 +18,6 @@ const STEP=LABEL_PLACE_SETTINGS.step;
 const REACH=LABEL_PLACE_SETTINGS.reach;
 // A label stands at least this far from every line and every other label (points).
 const CLEAR=LABEL_PLACE_SETTINGS.clear;
-const TWO=2;
-const THREE=3;
 const FAMILIES=Object.freeze(['times','helvetica']);
 
 /** Each polyline as its segments. */
@@ -29,7 +27,7 @@ export const segmentsOf=lines=>lines.flatMap(points=>points.slice(1).map((p,k)=>
 export function labelBox(content,x,y,{size,anchor='start',bold=false}){
   const boxes=FAMILIES.map(family=>textBox(content,{size,family,bold}));
   const width=Math.max(...boxes.map(b=>b.width)),top=Math.max(...boxes.map(b=>b.top)),bottom=Math.min(...boxes.map(b=>b.bottom));
-  const left=anchor==='middle'?x-width/TWO:anchor==='end'?x-width:x;
+  const left=anchor==='middle'?x-width/2:anchor==='end'?x-width:x;
   return [left,y-top,left+width,y-bottom];
 }
 
@@ -44,7 +42,9 @@ export function distanceToBox([x0,y0,x1,y1],[left,top,right,bottom]){
   for(let k=0;k<corners.length;k++)if(crosses(p,q,corners[k],corners[(k+1)%corners.length]))return 0;
   return Math.min(...corners.map(c=>toSegment(c,p,q)),...[p,q].map(([x,y])=>Math.hypot(Math.max(left-x,0,x-right),Math.max(top-y,0,y-bottom))));
 }
-const boxGap=(a,b)=>Math.max(a[0]-b[TWO],b[0]-a[TWO],a[1]-b[THREE],b[1]-a[THREE]);
+const boxGap=([aLeft,aTop,aRight,aBottom],[bLeft,bTop,bRight,bBottom])=>Math.max(aLeft-bRight,bLeft-aRight,aTop-bBottom,bTop-aBottom);
+// (Whether a box reaches past its bounds on any side.)
+const beyond=([left,top,right,bottom],[boundLeft,boundTop,boundRight,boundBottom])=>left<boundLeft||top<boundTop||right>boundRight||bottom>boundBottom;
 
 /**
  * The nearest place to (x, y) -- within `reach` -- where `content`'s box clears every one of `segments` and every box
@@ -56,9 +56,10 @@ export function placeLabel(content,{x,y,size,anchor='start',bold=false,segments=
   for(let dx=-reach;dx<=reach+Number.EPSILON;dx+=step)for(let dy=-reach;dy<=reach+Number.EPSILON;dy+=step)if(Math.hypot(dx,dy)<=reach+Number.EPSILON)offsets.push([dx,dy]);
   offsets.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
   const room=(box)=>{
-    let least=reach;
+    let least=reach;const [left,top,right,bottom]=box;
     for(const segment of segments){
-      if(Math.min(segment[0],segment[TWO])>box[TWO]+least||Math.max(segment[0],segment[TWO])<box[0]-least||Math.min(segment[1],segment[THREE])>box[THREE]+least||Math.max(segment[1],segment[THREE])<box[1]-least)continue;
+      const [x0,y0,x1,y1]=segment;
+      if(Math.min(x0,x1)>right+least||Math.max(x0,x1)<left-least||Math.min(y0,y1)>bottom+least||Math.max(y0,y1)<top-least)continue;
       least=Math.min(least,distanceToBox(segment,box));
       if(least===0)return 0;
     }
@@ -68,7 +69,7 @@ export function placeLabel(content,{x,y,size,anchor='start',bold=false,segments=
   let best=null;
   for(const [dx,dy] of offsets){
     const box=labelBox(content,x+dx,y+dy,{size,anchor,bold});
-    if(bounds&&(box[0]<bounds[0]||box[1]<bounds[1]||box[TWO]>bounds[TWO]||box[THREE]>bounds[THREE]))continue;
+    if(bounds&&beyond(box,bounds))continue;
     const free=room(box);
     if(free>=clear)return {x:x+dx,y:y+dy,box,moved:Math.hypot(dx,dy),clear:true};
     if(!best||free>best.free)best={x:x+dx,y:y+dy,box,moved:Math.hypot(dx,dy),free};
