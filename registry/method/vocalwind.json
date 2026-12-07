@@ -9,10 +9,10 @@
    "home": "public/voice-fx/tract-spectra.js",
    "settings": {
     "contourBlock": {"value": 64, "unit": "samples", "kind": "setting", "reason": "ours: A contour's harmonics are weighed by the transfer once a block of this many samples, at the block's own pitch."},
-    "peak": {"value": 0.5, "unit": "share of full scale", "kind": "setting", "reason": "ours: Its peak, as a fraction of full scale."},
-    "glottalRolloffPower": {"value": 2, "unit": "power of the harmonic's number", "kind": "setting", "reason": "G. Fant's glottal source: its harmonics fall as 1 / k^2, 12 dB an octave"},
+    "peak": {"value": 0.5, "unit": "share", "unitsInWords": "share of full scale", "kind": "setting", "reason": "ours: Its peak, as a fraction of full scale."},
+    "glottalRolloffPower": {"value": 2, "unit": "1", "unitsInWords": "the power of the harmonic's number", "kind": "setting", "reason": "G. Fant's glottal source: its harmonics fall as 1 / k^2, 12 dB an octave"},
     "rampSeconds": {"value": 0.02, "unit": "s", "kind": "setting", "reason": "ours: Its onset and its ending, each a raised-cosine ramp this long (seconds), so neither clicks."},
-    "harmonicCeiling": {"value": 0.9, "unit": "share of the Nyquist frequency", "kind": "setting", "reason": "ours: A sung vowel's harmonics stop this far short of the Nyquist frequency (as a fraction of it), so the resampling and shifting effects have room above them."}
+    "harmonicCeiling": {"value": 0.9, "unit": "share", "unitsInWords": "share of the Nyquist frequency", "kind": "setting", "reason": "ours: A sung vowel's harmonics stop this far short of the Nyquist frequency (as a fraction of it), so the resampling and shifting effects have room above them."}
    }
   },
   "voice-analysis": {
@@ -29,20 +29,20 @@
     "formantCount": {"value": 4, "unit": "formants", "kind": "setting", "reason": "ours: the formant track's defaults: a 30 ms window every 10 ms, four formants, frames within 30 dB of the loudest"},
     "formantHopSeconds": {"value": 0.01, "unit": "s", "kind": "setting", "reason": "ours: the formant track's defaults: a 30 ms window every 10 ms, four formants, frames within 30 dB of the loudest"},
     "formantWindowSeconds": {"value": 0.03, "unit": "s", "kind": "setting", "reason": "ours: the formant track's defaults: a 30 ms window every 10 ms, four formants, frames within 30 dB of the loudest"},
-    "harmonicSearch": {"value": 0.25, "unit": "share of the fundamental", "kind": "setting", "reason": "ours: A harmonic's level is the spectrum's highest within this share of the fundamental either side of its multiple."},
+    "harmonicSearch": {"value": 0.25, "unit": "share", "unitsInWords": "share of the fundamental", "kind": "setting", "reason": "ours: A harmonic's level is the spectrum's highest within this share of the fundamental either side of its multiple."},
     "envelopePoints": {"value": 512, "unit": "frequencies", "kind": "setting", "reason": "ours: the linear-prediction envelope: read at this many frequencies, from the lowest a formant is looked for at to the fit's Nyquist frequency; a level is 20 log10 of an amplitude"},
     "formantMaxBandwidthHz": {"value": 600, "unit": "Hz", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
     "formantMinHz": {"value": 150, "unit": "Hz", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
     "rootSweeps": {"value": 500, "unit": "sweeps", "kind": "setting", "reason": "ours: the roots' search sweeps at most this many times"},
-    "rootStartTurn": {"value": 0.4, "unit": "share of a turn", "kind": "setting", "reason": "ours: the roots are sought from this angle, a share of a turn"},
-    "rootStartRadius": {"value": 0.9, "unit": "share of the unit circle", "kind": "setting", "reason": "ours: the roots of linear prediction's polynomial are sought from this radius"},
+    "rootStartTurn": {"value": 0.4, "unit": "share", "unitsInWords": "share of a turn", "kind": "setting", "reason": "ours: the roots are sought from this angle, a share of a turn"},
+    "rootStartRadius": {"value": 0.9, "unit": "share", "unitsInWords": "share of the unit circle", "kind": "setting", "reason": "ours: the roots of linear prediction's polynomial are sought from this radius"},
     "preEmphasis": {"value": 0.97, "unit": "share", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
     "lpcOrder": {"value": 12, "unit": "coefficients", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
     "lpcRate": {"value": 11025, "unit": "Hz", "kind": "setting", "reason": "ours: linear prediction (test/lpc.mjs's settings, kept): decimated to 11025 Hz, order 12, pre-emphasis 0.97, a Hamming window; Durand-Kerner's start on a circle of radius 0.9, turned 0.4 rad off the axis, and its 500 sweeps; a pole is a formant above 150 Hz and narrower than 600 Hz"},
     "maxHz": {"value": 8000, "unit": "Hz", "kind": "setting", "reason": "ours: the spectrogram's defaults: a 40 ms window every 5 ms, read up to 8 kHz"},
     "hopSeconds": {"value": 0.005, "unit": "s", "kind": "setting", "reason": "ours: the spectrogram's defaults: a 40 ms window every 5 ms, read up to 8 kHz"},
     "windowSeconds": {"value": 0.04, "unit": "s", "kind": "setting", "reason": "ours: the spectrogram's defaults: a 40 ms window every 5 ms, read up to 8 kHz"},
-    "powerFloor": {"value": 1e-20, "unit": "power (relative)", "kind": "setting", "reason": "ours: a power under this is taken as this (-200 dB), so that silence has a level"}
+    "powerFloor": {"value": 1e-20, "unit": "1", "unitsInWords": "a power, relative", "kind": "setting", "reason": "ours: a power under this is taken as this (-200 dB), so that silence has a level"}
    }
   },
   "label-place": {
@@ -61,7 +61,7 @@
     "legendLine": {"value": 24, "unit": "pt", "kind": "setting", "reason": "ours: the legend's sample line"},
     "halfStep": {"value": 0.5, "unit": "semitones", "kind": "setting", "reason": "ours: the pitch view reaches half a step beyond the highest and lowest steps the tracks come near"},
     "viewQuantile": {"value": 0.02, "unit": "share", "kind": "setting", "reason": "ours: the view holds the tracks from their 2nd to their 98th hundredth: a few frames a tracker reads far off (a glide's jump, a voice's first frame) are not drawn, and do not stretch the view"},
-    "niceSteps": {"value": [1, 2, 5, 10], "unit": "multiples of a power of ten", "kind": "setting", "reason": "ours: a time axis's step 1, 2 or 5 times a power of ten (the usual nice numbers: P. S. Heckbert, \"Nice numbers for graph labels\", Graphics Gems, 1990)"},
+    "niceSteps": {"value": [1, 2, 5, 10], "unit": "multiples", "unitsInWords": "multiples of a power of ten", "kind": "setting", "reason": "ours: a time axis's step 1, 2 or 5 times a power of ten (the usual nice numbers: P. S. Heckbert, \"Nice numbers for graph labels\", Graphics Gems, 1990)"},
     "scaleTick": {"value": 5, "unit": "pt", "kind": "setting", "reason": "ours: the centimetre's bar has a tick at each end this high, so that it is not read as a line of the legend"},
     "nameReachCm": {"value": 1.2, "unit": "cm", "kind": "setting", "reason": "ours: a name may move this far from where it belongs to stand clear of every line (label-place.js)"},
     "nameRoomCm": {"value": {"behind": 3.5, "before": 2.2, "over": 1.4}, "unit": "cm", "kind": "setting", "reason": "ours: the view's room kept for the parts' names, behind the tract, before it and over it"},
@@ -72,7 +72,7 @@
     "neckForwardCm": {"value": 6, "unit": "cm", "kind": "setting", "reason": "ours: the neck moved forward at most this far for the tissue's room"},
     "neckStepCm": {"value": 0.1, "unit": "cm", "kind": "setting", "reason": "ours: the neck and the line under the chin moved in steps of a millimetre, as little as gives the tissue's room"},
     "neckTissueCm": {"value": 1.4, "unit": "cm", "kind": "setting", "reason": "designed: the skin stands at least this far before and under the larynx's and the hyoid's front walls and the epiglottis (no measure of this speaker's neck is in the model)"},
-    "handleShare": {"value": 0.3333333333333333, "unit": "share of the stretch", "kind": "setting", "reason": "ours: a curved stretch's handles reach a third of its own length along its ends' tangents, so that unequal spacing bows nothing"},
+    "handleShare": {"value": 0.3333333333333333, "unit": "share", "unitsInWords": "share of the stretch", "kind": "setting", "reason": "ours: a curved stretch's handles reach a third of its own length along its ends' tangents, so that unequal spacing bows nothing"},
     "straightOverCm": {"value": 1.2, "unit": "cm", "kind": "setting", "reason": "ours: an outline's stretch longer than this is drawn straight, as the model has it (a tooth's edges, the larynx's walls)"},
     "cornerDegrees": {"value": 40, "unit": "°", "kind": "setting", "reason": "ours: an outline of the tract is the model's own: a point where the outline turns more than this is a corner"},
     "arrowHead": {"value": 5, "unit": "pt", "kind": "setting", "reason": "ours: the signal flow: an arrow's head"},
@@ -106,9 +106,9 @@
     "margin": {"value": {"left": 56, "right": 16, "top": 28, "bottom": 40}, "unit": "pt", "kind": "setting", "reason": "ours: the page's margins, room for the axes' labels and the title"},
     "height": {"value": 360, "unit": "pt", "kind": "setting", "reason": "ours: a figure's page, 720 by 360 points"},
     "width": {"value": 720, "unit": "pt", "kind": "setting", "reason": "ours: a figure's page, 720 by 360 points"},
-    "titleGaps": {"value": 2, "unit": "label gaps", "kind": "setting", "reason": "ours: the title stands two label gaps over the plot's top"},
+    "titleGaps": {"value": 2, "unit": "gaps", "unitsInWords": "label gaps", "kind": "setting", "reason": "ours: the title stands two label gaps over the plot's top"},
     "markerTicks": {"value": 2, "unit": "ticks", "kind": "setting", "reason": "ours: a formant's marker reaches two ticks' length into the plot, its label under it"},
-    "entryClearGaps": {"value": 2, "unit": "label gaps", "kind": "setting", "reason": "ours: where the arrow from the module before enters a stage, it stands two label gaps clear of the module's title"}
+    "entryClearGaps": {"value": 2, "unit": "gaps", "unitsInWords": "label gaps", "kind": "setting", "reason": "ours: where the arrow from the module before enters a stage, it stands two label gaps clear of the module's title"}
    }
   },
   "vocalwind-wasi": {
@@ -123,7 +123,7 @@
    "about": "What yin-correlation.js keeps (public/shared/estimation/yin-correlation.js): the most of each record it holds before it drops the oldest -- memory's bounds, never a musical choice.",
    "home": "public/shared/estimation/yin-correlation.js",
    "settings": {
-    "keptPlans": {"value": 4, "unit": "entries {the plans kept}", "kind": "setting", "reason": "ours: the most plans it keeps before it drops the oldest -- a memory's bound; what it reads is the latest"},
+    "keptPlans": {"value": 4, "unit": "entries", "unitsInWords": "the plans kept", "kind": "setting", "reason": "ours: the most plans it keeps before it drops the oldest -- a memory's bound; what it reads is the latest"},
     "transform": {"value": {"least": 2, "unasked": 131072, "most": 262144}, "unit": "samples", "kind": "setting", "reason": "ours: a correlation's transform two samples at least (its radix's), 131,072 where no budget is asked, 262,144 at most"},
     "directBelowShare": {"value": 1e-10, "unit": "1", "kind": "setting", "reason": "ours: a difference under 1e-10 of its energies summed directly, where the transform's cancellation leaves too little of it"}
    }
