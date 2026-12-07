@@ -22,7 +22,9 @@
 // the same core with 2.4's loss laws (VocalFork 3.0: PassiveModel::acoustics), its switches as vtl-sing and vtl-say take
 // them -- losses=, trachea=, cores=, ... -- stepped as its physics asks, or `oversampling` if more, held: adapt=0). A 2.4 voice sings a phrase:
 // `sing at=S pressure=S:DPA,... f0tau=S phones=IPA:S:STRESS[:TOWARD:SHARE],... f0=S:HZ,... [flutter=PERCENT]
-// [gap=S:CM,...] [chink=S:CM2,...] [register=S:SHARE,...]` (its folds opened along the phrase where asked -- what is
+// [gap=S:CM,...] [chink=S:CM2,...] [register=S:SHARE,...] [lead=S]` (its breath begun `lead` s before each run of its
+// phones where asked, as long as its voice takes to arrive, its score the rules' least pause before that, else the
+// rules' leads: LiveVoice::sing_with; its folds opened along the phrase where asked -- what is
 // added to the gap at the vocal processes and to the chink behind them, each a line as the pressure's or one value held,
 // less than nothing pressing them together: LiveVoice::sing_with, stream::Folds, from a closing glottis to a breathy one
 // and between; its register along it, a share from chest, 0, to falsetto and head voice, 1: v24::glottis::REGISTER; a vowel
@@ -82,15 +84,25 @@
 //                                                        share, laid again each step passively: what leaves the plug
 //                                                        takes its energy out, what joins it joins from rest -- the
 //                                                        inferior today, a man's 120 Hz unsteady with it)
-//   vtl-stream JD2.speaker ... masses=classical         (VocalTractLab's classical two-mass model in its place, its edges
-//                                                        parallel: the triangular glottis's witness, 5)
+//   vtl-stream JD2.speaker ... masses=exact medial=steps
+//                                                       (the glottis's air in two even sections, to measure against
+//                                                        the paper's plate it is laid on by default: one straight
+//                                                        medial surface through the two masses, each at the middle
+//                                                        of its region, the column's energy and its losses laid along
+//                                                        its depth, the flow separating past its narrowest -- 1.6,
+//                                                        *Its design*; the better, *Measured behind medial=plate*)
+//   vtl-stream JD2.speaker ... masses=classical         (VocalTractLab's classical two-mass model in its place, its
+//                                                        edges parallel: the triangular glottis's witness, 5)
 //   vtl-stream JD2.speaker ... masses=centred pitchhold=1
 //                                                       (their pitch held, their own cycles moving the pitch their
 //                                                        tension law is told: 1.6)
-//   vtl-stream JD2.speaker ... masses=centred pitchmap=HZ:DPA:CENTS:...,HZ:...
+//   vtl-stream JD2.speaker ... masses=centred pitchmap=HZ:DPA:CENTS:...,HZ/a:DPA:CENTS:...,HZ:...[;SHARE@...]
 //                                                       (the pitch they are told, measured for the body: the cents
-//                                                        at each pitch asked and lung pressure, 1.6 (a); with the hold
-//                                                        or without)
+//                                                        at each pitch asked and lung pressure, 1.6 (a), the vowels'
+//                                                        mean and each vowel corner's own after it, read where the
+//                                                        tract stands among them; in chest and in each other register
+//                                                        measured after its share, read at the register sung; with
+//                                                        the hold or without)
 //   vtl-stream JD2.speaker ... masses=centred tension=measured
 //                                                      (the tension law from measured larynges in 2.4's place: Titze &
 //                                                       Story 2002's rules, v24::masses::MeasuredLaw; 1.6, "The tension
@@ -102,6 +114,12 @@
 //                                                       damping -- 1.6, *The cover as measured*; a note's register
 //                                                       lays its thyroarytenoid's activity; tension=cover, its cover
 //                                                       alone on a body held still, the witness of what the body adds)
+//   vtl-stream JD2.speaker ... masses=exact tension=measured
+//                                                      (the same three masses stepped as one body with the air: the
+//                                                       body's energy in the account with the folds' and the air's,
+//                                                       its contact the spring's -- closure=paper refused, a pressure
+//                                                       no air's energy pays for; 1.6, *Stepped as one body with the
+//                                                       air*)
 //   vtl-stream JD2.speaker ... masses=centred tension=measured covertissue=table
 //                                                      (the same with the paper's Table I's row for its mucosa, the
 //                                                       tissue's measured damping and 2.4's contact, as built until 24
@@ -127,6 +145,17 @@
 //                                                       tissue it runs on into, where the paper's plate ends at the
 //                                                       margin -- 1.6, *The upper margin's wave carried off*;
 //                                                       margin=free the paper's)
+//   vtl-stream JD2.speaker ... masses=exact tension=measured modes=own
+//                                                      (an experiment: the folds stepped on every mode of their
+//                                                       section, where the default steps the two lumped ones --
+//                                                       1.6, *The folds stepped on their modes, and their
+//                                                       section's own carried*; modes=lumped the default)
+//   vtl-stream JD2.speaker ... masses=exact tension=measured posture=instant
+//                                                      (the folds' posture laid by the law at once, its flutter read
+//                                                       through it, as built until 28 November 2026; posture=paced,
+//                                                       the default with a law, moves it no faster than their
+//                                                       muscles and lays the flutter on their own frequency --
+//                                                       research/VOCALWIND_SPEAKING.md 17, *The model's clicks*)
 use musebots_vocaltract::speaker::Speaker;
 use musebots_vocaltract::counters::Counts;
 use musebots_vocaltract::stream::LiveVoice;
@@ -138,6 +167,9 @@ use musebots_vocaltract::tract::VocalTract;
 use musebots_vocaltract::xml::Node;
 use std::io::{BufRead, Write};
 use std::time::Instant;
+
+/// The environment's name for a file the folds' control is traced to (LiveVoice::trace_to): research's.
+const TRACE_FILE: &str = "VOCALWIND_TRACE";
 
 fn json(s: &str) -> String {
     let mut o = String::from("\"");
@@ -171,15 +203,17 @@ fn key(n: &Node) -> &str {
 }
 
 // (Each parameter as the speaker file describes it: its key, and its description -- its name in words where it has no
-// other; its neutral value, or, `own`, the speaker's own value where the file gives one -- a static parameter's.)
+// other; its neutral value, or, `own`, the speaker's own value where the file gives one -- a static parameter's; one
+// that no `set` sets said so, `"set":false` -- the folds moved by the air's own, which are their file's.)
 fn described(n: &Node) -> &str {
     n.attr("description").filter(|d| !d.is_empty()).or_else(|| n.attr("abbr").and(n.attr("name"))).unwrap_or("")
 }
 
-fn params(nodes: &[&Node], own: bool) -> String {
-    let one = |n: &Node| format!("{{\"name\":{},\"description\":{},\"unit\":{},\"min\":{},\"max\":{},\"neutral\":{}}}",
+fn params(nodes: &[&Node], own: bool, set: bool) -> String {
+    let one = |n: &Node| format!("{{\"name\":{},\"description\":{},\"unit\":{},\"min\":{},\"max\":{},\"neutral\":{}{}}}",
         json(key(n)), json(described(n)), json(n.attr("unit").unwrap_or("")),
-        n.num("min").unwrap_or(0.0), n.num("max").unwrap_or(0.0), if own { n.num("value").or(n.num("neutral")) } else { n.num("neutral").or(n.num("default")) }.unwrap_or(0.0));
+        n.num("min").unwrap_or(0.0), n.num("max").unwrap_or(0.0), if own { n.num("value").or(n.num("neutral")) } else { n.num("neutral").or(n.num("default")) }.unwrap_or(0.0),
+        if set { "" } else { ",\"set\":false" });
     format!("[{}]", nodes.iter().map(|n| one(n)).collect::<Vec<_>>().join(","))
 }
 
@@ -420,27 +454,33 @@ fn main() {
             std::process::exit(2)
         }
     };
+    // (Its folds' control traced frame by frame to the file VOCALWIND_TRACE names, where one is named: research's, read
+    // by a probe beside the sound -- what they are told and where they stand -- and never a setting of the voice.)
+    if let Ok(path) = std::env::var(TRACE_FILE) {
+        voice.trace_to(&path).expect("the trace's file, VOCALWIND_TRACE");
+    }
     let model = root.child("vocal_tract_model").expect("a vocal tract");
     let tract_nodes: Vec<&Node> = model.child("anatomy").map(|p| p.children_named("param").collect()).unwrap_or_default();
     let models = root.child("glottis_models").expect("glottis models");
     let selected = models.children.iter().find(|m| m.attr("selected").map(|s| s.trim() == "1").unwrap_or(false)).or_else(|| models.children.first()).expect("a glottis");
     let glottis_nodes: Vec<&Node> = selected.child("control_params").map(|p| p.children_named("param").collect()).unwrap_or_default();
     // (With masses, the static parameters described are theirs, the triangular glottis's as the file gives them, and
-    // none is set by `set s.`: the geometric glottis's are not read by them, and theirs are the file's, a singer's
-    // given its size by vtl-blend (research/VOCALWIND_DEEPER_MODELS.md 1.9).)
+    // none is set by `set s.`, each said so: the geometric glottis's are not read by them, and theirs are the file's,
+    // a singer's given its size by vtl-blend (research/VOCALWIND_DEEPER_MODELS.md 1.9). Their values in force are
+    // theirs too: LiveVoice::statics.)
     let statics_of = if masses { models.children.iter().find(|m| m.attr("type") == Some("Triangular glottis")).expect("a triangular glottis") } else { selected };
     let static_nodes: Vec<&Node> = statics_of.child("static_params").map(|p| p.children_named("param").collect()).unwrap_or_default();
     let static_names: Vec<String> = if masses { Vec::new() } else { static_nodes.iter().map(|n| key(n).to_string()).collect() };
     // (The tract's parameters as its file describes them, their ranges and neutral values as its anatomy now has them.)
     let tract_described = match &ranges {
         Some(r) if r.len() == tract_nodes.len() => params_now(&tract_nodes, r),
-        _ => params(&tract_nodes, false),
+        _ => params(&tract_nodes, false, true),
     };
     // (The glottis's as its file describes them: 2.4's, the model's first in their order, ours after them -- the
-    // register, v24::glottis::REGISTER, which acts only on the sung folds -- described below where they sing.)
+    // register, v24::glottis::REGISTER -- described below where it acts.)
     let glottis_described = match &glottis_ranges {
         Some(r) if r.len() >= glottis_nodes.len() => params_now(&glottis_nodes, r),
-        _ => params(&glottis_nodes, false),
+        _ => params(&glottis_nodes, false, true),
     };
     // (Its larynx, where asked, as every program takes it: the sung folds' law -- sungfolds=SPEAKER:WEIGHT,...,
     // voices/sung-folds.json: the fold law's table with the chink, the folds' rest gap, their contact softness and
@@ -448,15 +488,20 @@ fn main() {
     // src/fold_law.rs; none by default), and said; how softly the folds meet, contact=CM (Glottis2025::contact_cm;
     // 2.4's hard contact by default); their jitter a share of the pitch they sound, jitter=PERCENT_PER_HZ (2.4's
     // percent a hertz, voices/singing.json `jitter`; the speaker's static, one size at every pitch, by default; `set
-    // jitter_share=` changes it as it plays): v24::setup::larynx_asked, LiveVoice::take_larynx. The masses move as
-    // their own physics has them, and the four are refused with them (research/VOCALWIND_DEEPER_MODELS.md 1.4); 2.3's
-    // glottis has none of the sung folds, the contact and the jitter.)
+    // jitter_share=` changes it as it plays); M2's soft end on the sung folds, m2zone=RATIO (SungFolds::m2_zone: each
+    // speaker's own at each pitch, voices/sung-folds.json `m2.zone`, by default; asked, one ratio at every pitch, 0
+    // none, inf no contact at any level):
+    // v24::setup::larynx_asked, LiveVoice::take_larynx. The masses move as their own physics has them, and the five are
+    // refused with them (research/VOCALWIND_DEEPER_MODELS.md 1.4); 2.3's glottis has none of the sung folds, the
+    // contact and the jitter.)
     let larynx = v24::setup::larynx_asked(&args, masses).unwrap_or_else(|e| refused(e));
-    // (The register, where the sung folds sing -- v24::glottis::REGISTER, a share from chest, 0, to falsetto and head
-    // voice, 1, which acts on them alone -- described after the file's parameters by the model's name, its range the
-    // model's, as `set g.Register=` takes it: falsetto played live, on the Studio page as anywhere (the owner, 22
-    // November 2026: "Do our voices yet support falsetto? This is now a priority").)
-    let glottis_described = match (larynx.sung.is_some(), register_range, glottis_names.get(v24::glottis::REGISTER)) {
+    // (The register, where it acts -- v24::glottis::REGISTER, a share from chest, 0, to falsetto and head voice, 1: on
+    // the sung folds, and on the folds moved by the air where the law from measured larynges lays them, whose
+    // thyroarytenoid it lays and, with `muscles=`, whose rows it reads (v24::masses::MeasuredLaw::at_register,
+    // Muscles::at; 2.4's own law reads none of it) -- described after the file's parameters by the model's name, its
+    // range the model's, as `set g.Register=` takes it: falsetto played live, on the Studio page as anywhere (the
+    // owner, 22 November 2026: "Do our voices yet support falsetto? This is now a priority").)
+    let glottis_described = match (larynx.sung.is_some() || folds.law.is_some(), register_range, glottis_names.get(v24::glottis::REGISTER)) {
         (true, Some((min, max, neutral)), Some(name)) => {
             let register = format!("{{\"name\":{},\"description\":{},\"unit\":\"\",\"min\":{min},\"max\":{max},\"neutral\":{neutral}}}", json(name), json(REGISTER_SAID));
             and_one(&glottis_described, &register)
@@ -466,7 +511,7 @@ fn main() {
     let fold_law_described = larynx.fold_law.as_ref().map_or("null".to_string(), |l| format!("{{{}}}", l.weights().iter().map(|(id, w)| format!("{}:{w}", json(id))).collect::<Vec<_>>().join(",")));
     voice.take_larynx(larynx).unwrap_or_else(|e| refused(e));
     let jitter_described = voice.jitter_share().map_or("null".to_string(), |x| x.to_string());
-    let described = format!("\"masses\":{masses},\"masses_classical\":{classical},\"masses_centred\":{centred},\"masses_exact\":{exact},\"film_wave\":{wave},\"inertia_escape\":{escape},\"pitch_held\":{held},\"pitch_map\":{},\"muscles\":{},\"jitter_share\":{jitter_described},\"fold_law\":{fold_law_described},\"tract_params\":{},\"glottis_params\":{},\"glottis_statics\":{},\"anatomy\":{},\"anatomy_params\":{anatomy_described}", folds.pitch_map.as_ref().map_or("null".into(), |m| m.rows().to_string()), folds.muscles.as_ref().map_or("null".into(), |m| m.rows().to_string()), tract_described, glottis_described, params(&static_nodes, true), list(&anatomy(model)));
+    let described = format!("\"masses\":{masses},\"masses_classical\":{classical},\"masses_centred\":{centred},\"masses_exact\":{exact},\"film_wave\":{wave},\"inertia_escape\":{escape},\"pitch_held\":{held},\"pitch_map\":{},\"muscles\":{},\"jitter_share\":{jitter_described},\"fold_law\":{fold_law_described},\"tract_params\":{},\"glottis_params\":{},\"glottis_statics\":{},\"anatomy\":{},\"anatomy_params\":{anatomy_described}", folds.pitch_map.as_ref().map_or("null".into(), |m| m.rows().to_string()), folds.muscles.as_ref().map_or("null".into(), |m| m.rows().to_string()), tract_described, glottis_described, params(&static_nodes, true, !masses), list(&anatomy(model)));
     // (Each parameter set by its key, as described: the glottis's the file describes, the model's first, each by its
     // key, and ours after them by the model's name. Found 22 November 2026: the register made the model's ten to the
     // file's nine, and each was refused by its key -- the Studio page's, held by hand, among them.)
@@ -780,6 +825,7 @@ fn main() {
                 let (mut at, mut tau, mut phones, mut f0, mut pressure) = (None, None, Vec::new(), Vec::new(), Vec::new());
                 let mut openings: Vec<Option<(String, f64)>> = Vec::new();
                 let mut flutter: Option<f64> = None;
+                let mut lead: Option<f64> = None;
                 let mut folds = musebots_vocaltract::stream::Folds::default();
                 let (mut near, mut refused) = (Vec::new(), Vec::new());
                 let mut bad = Vec::new();
@@ -833,6 +879,11 @@ fn main() {
                         }
                         Some(("flutter", v)) => match v.parse::<f64>() {
                             Ok(percent) if (0.0..=100.0).contains(&percent) => flutter = Some(percent),
+                            _ => bad.push(w.to_string()),
+                        },
+                        // (its breath's lead: how long before each run of its phones its lung pressure begins, s)
+                        Some(("lead", v)) => match v.parse::<f64>() {
+                            Ok(s) if s.is_finite() && s >= 0.0 => lead = Some(s),
                             _ => bad.push(w.to_string()),
                         },
                         Some(("lang", _)) => {}
@@ -895,7 +946,7 @@ fn main() {
                 f0.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
                 pressure.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
                 let sung = match (at, tau, pressure.is_empty(), bad.is_empty()) {
-                    (Some(at), Some(tau), false, true) => voice.sing_with(at, &phones, &openings, &f0, &pressure, tau.max(0.0), flutter, &folds),
+                    (Some(at), Some(tau), false, true) => voice.sing_with(at, &phones, &openings, &f0, &pressure, tau.max(0.0), flutter, &folds, lead),
                     _ => Err(format!("sing: at=, pressure=, f0tau=, phones= and f0= are asked for (none is assumed){}", if bad.is_empty() { String::new() } else { format!("; not read: {}", bad.join(" ")) })),
                 };
                 match sung {

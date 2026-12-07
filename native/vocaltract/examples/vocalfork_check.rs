@@ -152,7 +152,7 @@ fn render(sp: &Speaker, v: &Voice, fork: Option<usize>, account: bool) -> (Vec<f
         if std::env::var("FORK_TRACE").map_or(false, |x| t >= x.parse::<f64>().unwrap_or(0.29)) {
             if let Some(a) = synth.passive.as_ref().and_then(|p| p.account.as_ref()) {
                 let (_, area) = synth.glottis.tube_data();
-                println!("  {t:.4} s: glottal areas {:.2e} {:.2e}; energy {:.4e}; summed lungs {:.4e}, sources {:.4e}, volumes {:.4e}, geometry {:.4e}, losses {:.4e}; worst residual {:.2e}; peak out {:.3e}", area[0], area[1], a.energy, a.lungs, a.sources, a.volumes, a.geometry, a.losses, a.worst_residual, out[..made].iter().fold(0.0f64, |m, x| m.max(x.abs())));
+                println!("  {t:.4} s: glottal areas {:.2e} {:.2e}; energy {:.4e}; summed lungs {:.4e}, volumes {:.4e}, geometry {:.4e}, losses {:.4e}; worst residual {:.2e}; peak out {:.3e}", area[0], area[1], a.energy, a.lungs, a.volumes, a.geometry, a.losses, a.worst_residual, out[..made].iter().fold(0.0f64, |m, x| m.max(x.abs())));
             }
         }
         if out[..made].iter().any(|x| !(x.abs() < 1.0)) {
@@ -164,15 +164,6 @@ fn render(sp: &Speaker, v: &Voice, fork: Option<usize>, account: bool) -> (Vec<f
     // (FORK_TIME=1: how long the render took against the sound it made)
     if std::env::var("FORK_TIME").is_ok() {
         eprintln!("  {}: {:.2} s of sound in {:.2} s", if fork.is_some() { "VocalFork" } else { "2.4 at 192 kHz" }, heard.len() as f64 / 48000.0, began.elapsed().as_secs_f64());
-    }
-    if let Some(p) = synth.passive.as_ref() {
-        if p.overwhelmed > 0 {
-            eprintln!("  VocalFork: {} edge-steps where a negative drop outweighed the edge's inertia", p.overwhelmed);
-            let labels = p.edges_now();
-            for &(e, u, c, beta) in &p.overwhelmed_at {
-                eprintln!("    first at {} : flow {u:.3e}, net c {c:.3e}, beta {beta:.3e}", labels[e].0);
-            }
-        }
     }
     let account = synth.passive.as_ref().and_then(|p| p.account.as_ref().map(|a| (**a).clone()));
     (heard, account, fine)
@@ -261,13 +252,12 @@ fn main() {
                 let (x, a, fine) = render(&sp, &Voice { seconds: 0.3, ..sung(vowel) }, Some(n), true);
                 let a = a.unwrap();
                 println!(
-                    "/{vowel}/: {} samples, {}; the identity's worst residual {:.1e} of the peak energy ({:.3e} erg); summed (erg): lungs {:.3e}, sources {:.3e}, volumes {:.3e}, geometry {:.3e}, losses {:.3e}; energy now {:.3e}",
+                    "/{vowel}/: {} samples, {}; the identity's worst residual {:.1e} of the peak energy ({:.3e} erg); summed (erg): lungs {:.3e}, volumes {:.3e}, geometry {:.3e}, losses {:.3e}; energy now {:.3e}",
                     x.len(),
                     if fine { "every sample finite" } else { "NOT finite" },
                     a.worst_residual / a.peak,
                     a.peak,
                     a.lungs,
-                    a.sources,
                     a.volumes,
                     a.geometry,
                     a.losses,

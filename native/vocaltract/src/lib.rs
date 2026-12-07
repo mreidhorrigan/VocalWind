@@ -92,6 +92,7 @@ pub mod iir;
 pub mod inventory;
 pub mod live;
 pub mod lower_tract;
+pub mod manner;
 pub mod npy;
 pub mod phones;
 #[cfg(not(target_arch = "wasm32"))]

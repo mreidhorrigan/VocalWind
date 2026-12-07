@@ -1,7 +1,7 @@
 {
  "about": "The pitch the folds moved by the air are told, measured for each body on the engine itself (research/VOCALWIND_DEEPER_MODELS.md, 1.6 (a); native/vocaltract/masses-pitch.mjs): the cents over the pitch asked at which VocalTractLab 2.4's tension law must be told it for the masses to sound it, at each of a body's pitches and lung pressures -- what the hold (vtl-stream pitchhold=1, src/v24/masses.rs PitchHold) had told them once their own cycles sounded the pitch asked. Read at play by vtl-stream pitchmap= (src/v24/masses.rs PitchMap; public/shared/vocal/sung-voice.js pitchMapText), so that a note begins at its pitch and the hold has only the vowel's share and what is left to take. `measure`: how it is measured; `check`: how it is checked; `bodies`: each body's map, written by the tool.",
  "measure": {
-  "about": "Each body sings each vowel of `vowels` (in `language`, opened as the singer opens it) at pitches `semitones` apart over its range (`ranges`, from its lowest to its highest, both sung), one phonation a pitch, its lung pressure stepped up through `dpa` within it -- each step ramped to in `rampS`, then held `stepCycles` cycles of its pitch (the first `firstStepCycles`: it begins from the pitch asked, some 300 to 430 cents from where the hold settles at a man's lowest pitch at the softest pressure, where the masses' pitch follows what they are told less than one for one; the others from the step before), its last `readCycles` read a cycle at a time -- with the hold on and no map. A step's entry is the mean of the cents told over its last cycles, where their mean error from the pitch asked is within `convergedCents` -- within a cent, the owner's measure of a pitch in tune -- and they were at least half `readCycles`; a body's point at a pitch and pressure is the mean of its vowels' converged entries, each kept. `tailS`: how long the vowel goes on after the last step, longer than the reach before a phone at which the engine begins its gestures (its hello's `rules_reach_s`, 0.1 s), so that the vowel's ending -- its folds drawn apart -- falls after the last step's reading (without it the last step's cycles were 15 to 49 cents from the pitch asked). `leadS`, `ringS`: the stream's time before a phonation and after its last pressure has fallen, so that each begins from rest. `quantiles`: a voice type's body is drawn at these (vtl-blend singer=), the middle of its type, and its folds' size kept with its map. The pressures span, in half octaves, from under the softest the singer's default table asks (some 5,900 dPa) to over its loudest (some 30,600: the tenor's fff at A4), so that a table measured for the masses themselves (1.7) is read within the map; the pitch moves with the pressure by up to 300 cents across them, not always smoothly (research/VOCALWIND_BREATH.md, 12, the ladder). Ours, as the plan's 1.6 (a) asks: a map for a pitch at a pressure (and a rest displacement: the singer's own until 1.8 moves it).",
+  "about": "Each body sings each vowel of `vowels` (in `language`, opened as the singer opens it) at pitches `semitones` apart over its range (`ranges`, from its lowest to its highest, both sung), one phonation a pitch, its lung pressure stepped down through `dpa` within it, from the highest (since 7 December 2026: stepped up from the softest, the folds began from rest at the first step at which they speak, which between chest and head voice came at 11,314 dPa or above, and held too few cycles there to settle -- the alto's [a] at register 0.75 and MIDI 64 to 66 converged at 3 of 21 steps, none from 8,000 to 16,000 dPa, where she sings, and her [u] at 8; stepped down, from the folds already swinging at the step above, as in a sung diminuendo, at 11 and 13, and where both converged within 0.8 cents of each other; her [i] at none either way, pinned at its first resonance: research/RESEARCH_BACKLOG.md, \"The folds moved by the air pinned under a resonance\") -- each step ramped to in `rampS`, then held `stepCycles` cycles of its pitch (the first `firstStepCycles`: it begins from the pitch asked, some 300 to 430 cents from where the hold settles at a man's lowest pitch at the softest pressure, where the masses' pitch follows what they are told less than one for one, a span measured stepping up; the others from the step before), its last `readCycles` read a cycle at a time -- with the hold on and no map. A step's entry is the mean of the cents told over its last cycles, where their mean error from the pitch asked is within `convergedCents` -- within a cent, the owner's measure of a pitch in tune -- and they were at least half `readCycles`; a body's point at a pitch and pressure is the mean of its vowels' converged entries, each kept (`vowels`), and the engine reads each vowel's own at the vowel sung, the mean where a vowel has none (since 7 December 2026: the vowels told apart by 56 to 229 cents on average a body and register; src/v24/masses.rs PitchMap, sung-voice.js pitchMapText). `tailS`: how long the vowel goes on after the last step, longer than the reach before a phone at which the engine begins its gestures (its hello's `rules_reach_s`, 0.1 s), so that the vowel's ending -- its folds drawn apart -- falls after the last step's reading (without it the last step's cycles were 15 to 49 cents from the pitch asked). `leadS`, `ringS`: the stream's time before a phonation and after its last pressure has fallen, so that each begins from rest. `quantiles`: a voice type's body is drawn at these (vtl-blend singer=), the middle of its type, and its folds' size kept with its map. The pressures span, in half octaves, from under the softest the singer's default table asks (some 5,900 dPa) to over its loudest (some 30,600: the tenor's fff at A4), so that a table measured for the masses themselves (1.7) is read within the map; the pitch moves with the pressure by up to 300 cents across them, not always smoothly (research/VOCALWIND_BREATH.md, 12, the ladder). Ours, as the plan's 1.6 (a) asks: a map for a pitch at a pressure (and a rest displacement: the singer's own until 1.8 moves it). `between`: each body sings too at the pitch midway between each two of its grid's, in octaves, so that its rows lie half `semitones` apart (since 7 December 2026: the bass's [a] at some 9,100 dPa was told -42 cents at MIDI 50, 79 at 51, 156 at 52, 260 at 53 and 153 at 54, and the grid's rows at 52 and 54 alone, read straight between, told his slurred 52.4 some 45 cents under what his folds sang). `registers`: each body sings each vowel at each of these registers (0 chest, 1 falsetto and head voice, as the singer's Performer says them: public/shared/vocal/sung-register.js), the register held through the phonation (vtl-stream register=), and its map is read at the register sung, straight in the share between two measured; `mixed`: a voice type whose own way mixes chest and head voice (sung-register.js ownWay) sings too at each of these shares between them, as its singers sing them (since 7 December 2026: read straight between chest's and head voice's, the alto's map at register 0.73 and MIDI 64.7 told 280 cents where her folds needed some 400 at her 9,900 dPa, and her phrase's first note wandered 72 cents in its first 110 ms while her hold made it up); `whereSung`: each register sung where its type's measured singers sing it by their own way (sung-register.js singersSpan): chest from the range's foot to their highest top, head voice from their lowest top (their lowest foot where the type mixes) to the range's top, a share between from their lowest foot to their highest top, each with the pitch beyond its ends; a body of no voice type the singer has at every register over its range (since 7 December 2026: the folds take the register as the law from measured larynges lays their thyroarytenoid and their thickness by it (the plan, 1.12, *The masses' register*), and, measured in chest alone, the map told a soprano's head voice some 600 cents under what her folds sound, which the hold made up cycle by cycle at every note's start and again after every voiced stop; the plan's 1.12, \"They are to be measured, by register and pressure\").",
   "language": "la",
   "vowels": [
    "a",
@@ -10,13 +10,13 @@
   ],
   "semitones": 2,
   "dpa": [
-   4000,
-   5657,
-   8000,
-   11314,
-   16000,
+   32000,
    22627,
-   32000
+   16000,
+   11314,
+   8000,
+   5657,
+   4000
   ],
   "firstStepCycles": 100,
   "stepCycles": 50,
@@ -30,6 +30,19 @@
    0.5,
    0.5
   ],
+  "registers": [
+   0,
+   1
+  ],
+  "mixed": {
+   "shares": [
+    0.25,
+    0.5,
+    0.75
+   ]
+  },
+  "whereSung": true,
+  "between": true,
   "ranges": {
    "about": "Each body's range (MIDI), from its lowest note to its highest: the voice types' as choral parts are usually written for them, a speaker of 2.4's its sex's (research/voice-listening/masses-grid.json `ranges`, the mezzo-soprano's and the baritone's between their neighbours'). A measure's span, not a limit the singer is held to: beyond it the map is held at its first and last rows.",
    "soprano": [

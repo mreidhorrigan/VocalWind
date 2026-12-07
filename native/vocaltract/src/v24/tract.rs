@@ -217,6 +217,13 @@ pub struct CenterLinePoint {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CrossSection {
     pub area: f64,
+    /// Its whole area between its walls (cm^2): the open passage's (`area`) and what a contact across it cuts off
+    /// beside the passage (sections.rs, `whole_area`). The passage's where nothing is cut, to the bit.
+    pub whole: f64,
+    /// Of the whole, the air under the tongue's own top (cm^2; sections.rs, `cut_passage_over`): what lies under a
+    /// tip that overhangs, which opens toward the lips under the tip's face. Never more than the whole holds beside
+    /// the passage.
+    pub under: f64,
     pub circ: f64,
     pub pos: f64,
     pub articulator: Articulator,
@@ -225,6 +232,12 @@ pub struct CrossSection {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TubeSection {
     pub area: f64,
+    /// The air beside a contact (cm^2): its whole area between its walls less its open passage's, each the least
+    /// over the section as the passage's is; nothing where no contact cuts the section.
+    pub cut_off: f64,
+    /// Of the air beside its passage, what lies under the tongue's own top (cm^2; CrossSection::under): the whole's
+    /// least over the section less the least of the whole without that air, so never more than `cut_off`.
+    pub under: f64,
     pub circ: f64,
     pub pos: f64,
     pub length: f64,
@@ -237,6 +250,15 @@ pub struct TubeSection {
 pub struct TractTube {
     pub length_cm: [f64; NUM_TUBE_SECTIONS],
     pub area_cm2: [f64; NUM_TUBE_SECTIONS],
+    /// Each section's air beside a contact (cm^2; TubeSection::cut_off): what lies between its walls beyond its open
+    /// passage. Not 2.4's, whose tube is the passage alone: VocalWind's walls displace air by the whole and its
+    /// sound travels in the passage (src/v24/passive.rs, `cut_q`).
+    pub cut_off_cm2: [f64; NUM_TUBE_SECTIONS],
+    /// Of each section's air beside its passage, what lies under the tongue's own top (cm^2; TubeSection::under):
+    /// the air under a tip that overhangs, which opens toward the lips under the tip's face. Not 2.4's: of what
+    /// its walls displace, VocalWind's passive core sends the passage in front of the tip what would leave its
+    /// account (src/v24/tds.rs, `TubeCoefficients::sent`).
+    pub under_cm2: [f64; NUM_TUBE_SECTIONS],
     pub articulator: [Articulator; NUM_TUBE_SECTIONS],
     /// Each section's wall against its equal-area circle's (VocalTract::section_shapes). Not 2.4's, whose acoustics
     /// take every section as a circle: VocalWind's boundary layer's (src/v24/passive.rs, `own_circumference`).
@@ -258,6 +280,26 @@ pub struct TractTube {
     pub epilarynx_widened: Option<f64>,
     /// The airways below the glottis (Anatomy::airways).
     pub airways: crate::v24::tube::Airways,
+    /// This frame's tissue as the cutting planes of the frame before it lay it, where the frame was made after one
+    /// (`VocalTract::calculate_after`); none where a posture is laid alone. Not 2.4's, which takes every change of
+    /// a section's area for its walls': these are a second ruler's account of what the walls did since that frame
+    /// (v24::tube::Section::anew_cm2, what the frame's sections hold beyond them), and the walls' part of a
+    /// section's change is taken from the two (v24::tube::planes_part); the rest is the planes' own motion, which
+    /// displaces no air.
+    pub held: Option<HeldSections>,
+}
+
+/// A frame's tissue on the cutting planes, and in the sections' spans, of the frame before it (`TractTube::held`;
+/// research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*): each section's length, its
+/// passage and the air beside it, as the frame's own sections give them on its own planes; and whether that laying
+/// found its incisors along those planes (as `TractTube::incisor_found`: where not, it was shaped by the position
+/// its tract held).
+#[derive(Clone, Debug)]
+pub struct HeldSections {
+    pub length_cm: [f64; NUM_TUBE_SECTIONS],
+    pub area_cm2: [f64; NUM_TUBE_SECTIONS],
+    pub cut_off_cm2: [f64; NUM_TUBE_SECTIONS],
+    pub incisor_found: bool,
 }
 
 #[derive(Clone)]
@@ -280,7 +322,8 @@ pub struct VocalTract {
     pub incisor_pos_cm: f64,
     pub incisor_found: bool,
     /// VocalTractLab's bugs in its geometry mended (docs/VOCAL_TRACT.md, "Found in reading"): a cut's P0 bounded, no
-    /// triangle list's tiles dropped, the pharynx's angle normalized in degrees. Off: VocalTractLab's own, to the bit.
+    /// triangle list's tiles dropped, the pharynx's angle normalized in degrees, a cut in a point left out of the
+    /// profiles (`surface::is_line`). Off: VocalTractLab's own, to the bit.
     pub mended: bool,
     pub(crate) upper_gums_inner_edge: [P3; NUM_JAW_RIBS],
     pub(crate) upper_gums_outer_edge: [P3; NUM_JAW_RIBS],
@@ -295,6 +338,18 @@ pub struct VocalTract {
     // Scratch for the cuts, kept to allocate nothing per frame.
     pub(crate) scratch_list: Vec<usize>,
     pub(crate) scratch_cuts: Vec<crate::v24::sections::Cut>,
+    /// The tongue's cuts by the last cutting plane laid (`sections::wall_profiles`, `sections::Crossing`). Kept
+    /// between planes.
+    pub(crate) scratch_crossings: Vec<crate::v24::sections::Crossing>,
+    /// The lower wall the whole between the walls is taken from, at the last cutting plane laid
+    /// (`sections::wall_profiles`): the lower profile, and under it where air lies under the tongue's own surface.
+    pub(crate) whole_lower: [f64; NUM_PROFILE_SAMPLES],
+    /// The frame's tissue on the planes of the frame before, where it was made after one (`calculate_after`), for
+    /// its tube (`TractTube::held`).
+    pub(crate) held: Option<HeldSections>,
+    /// The parameters its geometry now stands on, as bits (none before its first): whether its cutting planes are
+    /// a given frame's (`calculate_after`).
+    pub(crate) laid_for: Vec<u64>,
 }
 
 fn rotate_jaw(a: &Anatomy, jx: f64, cosinus: f64, sinus: f64, v: P3) -> P3 {
@@ -370,6 +425,10 @@ impl VocalTract {
             epiglottis_outline: LineStrip2D::new(),
             scratch_list: Vec::with_capacity(crate::v24::sections::MAX_LIST_ENTRIES),
             scratch_cuts: Vec::with_capacity(crate::v24::sections::MAX_CUTS),
+            scratch_crossings: Vec::new(),
+            whole_lower: [0.0; NUM_PROFILE_SAMPLES],
+            held: None,
+            laid_for: Vec::with_capacity(NUM_PARAMS),
         };
         for s in vt.surface[TONGUE].coord.iter_mut() {
             *s = p3(TONGUE_START_CM[0], TONGUE_START_CM[1], 0.0);
@@ -992,6 +1051,62 @@ impl VocalTract {
         self.calc_center_line();
         self.calc_cross_sections();
         self.cross_sections_to_tube_sections();
+        self.held = None;
+        self.note_laid();
+    }
+
+    /// (the parameters the geometry stands on, kept as bits: `laid_for`)
+    fn note_laid(&mut self) {
+        self.laid_for.clear();
+        self.laid_for.extend(self.param.iter().map(|p| p.x.to_bits()));
+    }
+
+    /// The whole geometry for these parameters as the frame after the frame of `before`'s (research/
+    /// VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*; the owner, 5 December 2026, of the
+    /// designs then waiting: "yes, to the extent that they improve the physics, as always"). VocalTractLab lays its
+    /// cutting planes anew for every frame, through the middle of the airway as it then is, and divides them into
+    /// sections anew: between two frames a section's area changes by its walls' motion and by the planes' own, and
+    /// seven in ten of its leaps are no wall's (`sections::tests::the_planes_motion_is_told_from_the_walls`:
+    /// 2,036 leaps of a section's whole along JD2's postures, 616 of its walls' part). So the frame's tissue is
+    /// laid twice: on the planes and in the spans of the frame before -- a second ruler's account of what its
+    /// walls did, in sections that stood (`TractTube::held`), which has leaps of its own where the tissue's edges
+    /// pass planes that stand; the walls' part is taken from the two, v24::tube::planes_part -- and on its own, as
+    /// `calculate` lays it, to the bit. The planes before are this
+    /// tract's own where it stands on that frame, else laid from its parameters: its surfaces, its centre line and
+    /// its port's place, which are its parameters' alone. The incisors' position, kept from the last frame where a
+    /// laying finds none, is the frame's own laying's to keep: the laying on the planes before leaves it as it was.
+    pub fn calculate_after(&mut self, before: &[f64], params: &[f64]) {
+        if self.laid_for.len() != before.len() || self.laid_for.iter().zip(before).any(|(&bits, x)| bits != x.to_bits()) {
+            for (p, &x) in self.param.iter_mut().zip(before) {
+                p.x = x;
+                p.limited_x = x;
+            }
+            self.calc_surfaces();
+            self.calc_center_line();
+            self.nasal_port_pos_cm = self.port_pos_cm();
+        }
+        let port = self.nasal_port_pos_cm;
+        for (p, &x) in self.param.iter_mut().zip(params) {
+            p.x = x;
+            p.limited_x = x;
+        }
+        self.calc_surfaces();
+        let kept = (self.incisor_pos_cm, self.incisor_found);
+        self.calc_cross_sections();
+        self.nasal_port_pos_cm = port;
+        self.cross_sections_to_tube_sections();
+        let mut held = HeldSections { length_cm: [0.0; NUM_TUBE_SECTIONS], area_cm2: [0.0; NUM_TUBE_SECTIONS], cut_off_cm2: [0.0; NUM_TUBE_SECTIONS], incisor_found: self.incisor_found };
+        for (i, ts) in self.tube_section.iter().enumerate() {
+            held.length_cm[i] = ts.length;
+            held.area_cm2[i] = ts.area;
+            held.cut_off_cm2[i] = ts.cut_off;
+        }
+        (self.incisor_pos_cm, self.incisor_found) = kept;
+        self.calc_center_line();
+        self.calc_cross_sections();
+        self.cross_sections_to_tube_sections();
+        self.held = Some(held);
+        self.note_laid();
     }
 
     fn calc_surfaces(&mut self) {

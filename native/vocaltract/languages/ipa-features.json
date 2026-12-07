@@ -1,0 +1,986 @@
+{
+ "about": "The engine's phones (languages/phones.json) as the IPA factors them, written by native/vocaltract/ipa-features.mjs from the CLTS project's BIPA tables: for each phone, each IPA symbol it is written with -- a consonant's phonation, place and manner, a vowel's roundedness, height and centrality, and what else the symbol carries (duration, airstream); two sounds written together as their `parts`; a symbol the tables do not hold with a `class` of null. `made`: how the engine makes a consonant, in the same words (its voicing, the place its closure's or constriction's shape is named for, its manner). `differs`: where the engine's making is not the symbol's own value. research/VOCALWIND_SPEAKING.md, 1.",
+ "source": "J.-M. List, C. Anderson, T. Tresoldi, C. Rzymski & R. Forkel (2024), \"CLTS. Cross-Linguistic Transcription Systems\", v2.3.0, doi:10.5281/zenodo.10997741, CC BY 4.0: its BIPA tables (pkg/transcriptionsystems/bipa/consonants.tsv, vowels.tsv).",
+ "phones": {
+  "2": {
+   "ipa": [
+    {
+     "ipa": "ø",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "close-mid",
+     "centrality": "front"
+    }
+   ]
+  },
+  "6": {
+   "ipa": [
+    {
+     "ipa": "ɐ",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "near-open",
+     "centrality": "central"
+    }
+   ]
+  },
+  "9": {
+   "ipa": [
+    {
+     "ipa": "œ",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "open-mid",
+     "centrality": "front"
+    }
+   ]
+  },
+  "26": {
+   "ipa": []
+  },
+  "96": {
+   "ipa": []
+  },
+  "a:": {
+   "ipa": [
+    {
+     "ipa": "aː",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "open",
+     "centrality": "front",
+     "duration": "long"
+    }
+   ]
+  },
+  "e:": {
+   "ipa": [
+    {
+     "ipa": "eː",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "close-mid",
+     "centrality": "front",
+     "duration": "long"
+    }
+   ]
+  },
+  "i:": {
+   "ipa": [
+    {
+     "ipa": "iː",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "close",
+     "centrality": "front",
+     "duration": "long"
+    }
+   ]
+  },
+  "o:": {
+   "ipa": [
+    {
+     "ipa": "oː",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "close-mid",
+     "centrality": "back",
+     "duration": "long"
+    }
+   ]
+  },
+  "u:": {
+   "ipa": [
+    {
+     "ipa": "uː",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "close",
+     "centrality": "back",
+     "duration": "long"
+    }
+   ]
+  },
+  "E:": {
+   "ipa": [
+    {
+     "ipa": "ɛː",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "open-mid",
+     "centrality": "front",
+     "duration": "long"
+    }
+   ]
+  },
+  "2:": {
+   "ipa": [
+    {
+     "ipa": "øː",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "close-mid",
+     "centrality": "front",
+     "duration": "long"
+    }
+   ]
+  },
+  "y:": {
+   "ipa": [
+    {
+     "ipa": "yː",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "close",
+     "centrality": "front",
+     "duration": "long"
+    }
+   ]
+  },
+  "a": {
+   "ipa": [
+    {
+     "ipa": "a",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "open",
+     "centrality": "front"
+    }
+   ]
+  },
+  "e": {
+   "ipa": [
+    {
+     "ipa": "e",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "close-mid",
+     "centrality": "front"
+    }
+   ]
+  },
+  "i": {
+   "ipa": [
+    {
+     "ipa": "i",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "close",
+     "centrality": "front"
+    }
+   ]
+  },
+  "o": {
+   "ipa": [
+    {
+     "ipa": "o",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "close-mid",
+     "centrality": "back"
+    }
+   ]
+  },
+  "u": {
+   "ipa": [
+    {
+     "ipa": "u",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "close",
+     "centrality": "back"
+    }
+   ]
+  },
+  "E": {
+   "ipa": [
+    {
+     "ipa": "ɛ",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "open-mid",
+     "centrality": "front"
+    }
+   ]
+  },
+  "y": {
+   "ipa": [
+    {
+     "ipa": "y",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "close",
+     "centrality": "front"
+    }
+   ]
+  },
+  "I": {
+   "ipa": [
+    {
+     "ipa": "ɪ",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "near-close",
+     "centrality": "near-front"
+    }
+   ]
+  },
+  "O": {
+   "ipa": [
+    {
+     "ipa": "ɔ",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "open-mid",
+     "centrality": "back"
+    }
+   ]
+  },
+  "U": {
+   "ipa": [
+    {
+     "ipa": "ʊ",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "near-close",
+     "centrality": "near-back"
+    }
+   ]
+  },
+  "Y": {
+   "ipa": [
+    {
+     "ipa": "ʏ",
+     "class": "vowel",
+     "roundedness": "rounded",
+     "height": "near-close",
+     "centrality": "near-front"
+    }
+   ]
+  },
+  "@": {
+   "ipa": [
+    {
+     "ipa": "ə",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "mid",
+     "centrality": "central"
+    }
+   ]
+  },
+  "aI": {
+   "ipa": [
+    {
+     "ipa": "aɪ",
+     "class": "diphthong",
+     "parts": [
+      {
+       "ipa": "a",
+       "class": "vowel",
+       "roundedness": "unrounded",
+       "height": "open",
+       "centrality": "front"
+      },
+      {
+       "ipa": "ɪ",
+       "class": "vowel",
+       "roundedness": "unrounded",
+       "height": "near-close",
+       "centrality": "near-front"
+      }
+     ]
+    }
+   ]
+  },
+  "aU": {
+   "ipa": [
+    {
+     "ipa": "aʊ",
+     "class": "diphthong",
+     "parts": [
+      {
+       "ipa": "a",
+       "class": "vowel",
+       "roundedness": "unrounded",
+       "height": "open",
+       "centrality": "front"
+      },
+      {
+       "ipa": "ʊ",
+       "class": "vowel",
+       "roundedness": "rounded",
+       "height": "near-close",
+       "centrality": "near-back"
+      }
+     ]
+    }
+   ]
+  },
+  "OY": {
+   "ipa": [
+    {
+     "ipa": "ɔʏ",
+     "class": "diphthong",
+     "parts": [
+      {
+       "ipa": "ɔ",
+       "class": "vowel",
+       "roundedness": "rounded",
+       "height": "open-mid",
+       "centrality": "back"
+      },
+      {
+       "ipa": "ʏ",
+       "class": "vowel",
+       "roundedness": "rounded",
+       "height": "near-close",
+       "centrality": "near-front"
+      }
+     ]
+    },
+    {
+     "ipa": "ɔø",
+     "class": "diphthong",
+     "parts": [
+      {
+       "ipa": "ɔ",
+       "class": "vowel",
+       "roundedness": "rounded",
+       "height": "open-mid",
+       "centrality": "back"
+      },
+      {
+       "ipa": "ø",
+       "class": "vowel",
+       "roundedness": "rounded",
+       "height": "close-mid",
+       "centrality": "front"
+      }
+     ]
+    }
+   ]
+  },
+  "i:6": {
+   "ipa": []
+  },
+  "i6": {
+   "ipa": []
+  },
+  "I6": {
+   "ipa": []
+  },
+  "y:6": {
+   "ipa": []
+  },
+  "y6": {
+   "ipa": []
+  },
+  "Y6": {
+   "ipa": []
+  },
+  "e:6": {
+   "ipa": []
+  },
+  "e6": {
+   "ipa": []
+  },
+  "E6": {
+   "ipa": []
+  },
+  "E:6": {
+   "ipa": []
+  },
+  "2:6": {
+   "ipa": []
+  },
+  "a:6": {
+   "ipa": []
+  },
+  "a6": {
+   "ipa": []
+  },
+  "u:6": {
+   "ipa": []
+  },
+  "u6": {
+   "ipa": []
+  },
+  "U6": {
+   "ipa": []
+  },
+  "o:6": {
+   "ipa": []
+  },
+  "o6": {
+   "ipa": []
+  },
+  "O6": {
+   "ipa": []
+  },
+  "?": {
+   "ipa": [
+    {
+     "ipa": "ʔ",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "glottal",
+     "manner": "stop"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "glottal",
+    "manner": "stop"
+   }
+  },
+  "p": {
+   "ipa": [
+    {
+     "ipa": "p",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "bilabial",
+     "manner": "stop"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "bilabial",
+    "manner": "stop"
+   }
+  },
+  "b": {
+   "ipa": [
+    {
+     "ipa": "b",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "bilabial",
+     "manner": "stop"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "bilabial",
+    "manner": "stop"
+   }
+  },
+  "t": {
+   "ipa": [
+    {
+     "ipa": "t",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "alveolar",
+     "manner": "stop"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "alveolar",
+    "manner": "stop"
+   }
+  },
+  "d": {
+   "ipa": [
+    {
+     "ipa": "d",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "alveolar",
+     "manner": "stop"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "alveolar",
+    "manner": "stop"
+   }
+  },
+  "k": {
+   "ipa": [
+    {
+     "ipa": "k",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "velar",
+     "manner": "stop"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "velar",
+    "manner": "stop"
+   }
+  },
+  "g": {
+   "ipa": [
+    {
+     "ipa": "ɡ",
+     "class": null
+    },
+    {
+     "ipa": "g",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "velar",
+     "manner": "stop"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "velar",
+    "manner": "stop"
+   }
+  },
+  "f": {
+   "ipa": [
+    {
+     "ipa": "f",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "labio-dental",
+     "manner": "fricative"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "labio-dental",
+    "manner": "fricative"
+   }
+  },
+  "v": {
+   "ipa": [
+    {
+     "ipa": "v",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "labio-dental",
+     "manner": "fricative"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "labio-dental",
+    "manner": "fricative"
+   }
+  },
+  "T": {
+   "ipa": [
+    {
+     "ipa": "θ",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "dental",
+     "manner": "fricative"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "dental",
+    "manner": "fricative"
+   }
+  },
+  "D": {
+   "ipa": [
+    {
+     "ipa": "ð",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "dental",
+     "manner": "fricative"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "dental",
+    "manner": "fricative"
+   }
+  },
+  "s": {
+   "ipa": [
+    {
+     "ipa": "s",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "alveolar",
+     "manner": "fricative",
+     "airstream": "sibilant"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "alveolar",
+    "manner": "fricative"
+   }
+  },
+  "z": {
+   "ipa": [
+    {
+     "ipa": "z",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "alveolar",
+     "manner": "fricative",
+     "airstream": "sibilant"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "alveolar",
+    "manner": "fricative"
+   }
+  },
+  "S": {
+   "ipa": [
+    {
+     "ipa": "ʃ",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "post-alveolar",
+     "manner": "fricative",
+     "airstream": "sibilant"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "post-alveolar",
+    "manner": "fricative"
+   }
+  },
+  "Z": {
+   "ipa": [
+    {
+     "ipa": "ʒ",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "post-alveolar",
+     "manner": "fricative",
+     "airstream": "sibilant"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "post-alveolar",
+    "manner": "fricative"
+   }
+  },
+  "C": {
+   "ipa": [
+    {
+     "ipa": "ç",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "palatal",
+     "manner": "fricative",
+     "airstream": "sibilant"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "palatal",
+    "manner": "fricative"
+   }
+  },
+  "j": {
+   "ipa": [
+    {
+     "ipa": "j",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "palatal",
+     "manner": "approximant"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "palatal",
+    "manner": "fricative"
+   },
+   "differs": [
+    "j: manner approximant, made fricative"
+   ]
+  },
+  "x": {
+   "ipa": [
+    {
+     "ipa": "x",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "velar",
+     "manner": "fricative"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "uvular",
+    "manner": "fricative"
+   },
+   "differs": [
+    "x: place velar, made uvular"
+   ]
+  },
+  "r": {
+   "ipa": [
+    {
+     "ipa": "r",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "alveolar",
+     "manner": "trill"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "uvular",
+    "manner": "fricative"
+   },
+   "differs": [
+    "r: place alveolar, made uvular",
+    "r: manner trill, made fricative"
+   ]
+  },
+  "R": {
+   "ipa": [
+    {
+     "ipa": "ʁ",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "uvular",
+     "manner": "fricative"
+    },
+    {
+     "ipa": "ʀ",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "uvular",
+     "manner": "trill"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "uvular",
+    "manner": "fricative"
+   },
+   "differs": [
+    "ʀ: manner trill, made fricative"
+   ]
+  },
+  "h": {
+   "ipa": [
+    {
+     "ipa": "h",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "glottal",
+     "manner": "fricative"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": "glottal",
+    "manner": "fricative"
+   }
+  },
+  "pf": {
+   "ipa": [
+    {
+     "ipa": "pf",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "labio-dental",
+     "manner": "affricate"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": null,
+    "manner": "affricate"
+   }
+  },
+  "ts": {
+   "ipa": [
+    {
+     "ipa": "ts",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "alveolar",
+     "manner": "affricate",
+     "airstream": "sibilant"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": null,
+    "manner": "affricate"
+   }
+  },
+  "tS": {
+   "ipa": [
+    {
+     "ipa": "tʃ",
+     "class": "consonant",
+     "phonation": "voiceless",
+     "place": "post-alveolar",
+     "manner": "affricate",
+     "airstream": "sibilant"
+    }
+   ],
+   "made": {
+    "phonation": "voiceless",
+    "place": null,
+    "manner": "affricate"
+   }
+  },
+  "dZ": {
+   "ipa": [
+    {
+     "ipa": "dʒ",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "post-alveolar",
+     "manner": "affricate",
+     "airstream": "sibilant"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": null,
+    "manner": "affricate"
+   }
+  },
+  "m": {
+   "ipa": [
+    {
+     "ipa": "m",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "bilabial",
+     "manner": "nasal"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "bilabial",
+    "manner": "nasal"
+   }
+  },
+  "n": {
+   "ipa": [
+    {
+     "ipa": "n",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "alveolar",
+     "manner": "nasal"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "alveolar",
+    "manner": "nasal"
+   }
+  },
+  "N": {
+   "ipa": [
+    {
+     "ipa": "ŋ",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "velar",
+     "manner": "nasal"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "velar",
+    "manner": "nasal"
+   }
+  },
+  "l": {
+   "ipa": [
+    {
+     "ipa": "l",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "alveolar",
+     "manner": "approximant",
+     "airstream": "lateral"
+    }
+   ],
+   "made": {
+    "phonation": "voiced",
+    "place": "alveolar",
+    "manner": "approximant"
+   }
+  },
+  "A": {
+   "ipa": [
+    {
+     "ipa": "ɑ",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "open",
+     "centrality": "back"
+    }
+   ]
+  },
+  "V": {
+   "ipa": [
+    {
+     "ipa": "ʌ",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "open-mid",
+     "centrality": "back"
+    }
+   ]
+  },
+  "M": {
+   "ipa": [
+    {
+     "ipa": "ɯ",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "close",
+     "centrality": "back"
+    }
+   ]
+  },
+  "w": {
+   "ipa": [
+    {
+     "ipa": "w",
+     "class": "consonant",
+     "phonation": "voiced",
+     "place": "labio-velar",
+     "manner": "approximant"
+    }
+   ]
+  },
+  "3`": {
+   "ipa": [
+    {
+     "ipa": "ɝ",
+     "class": null
+    },
+    {
+     "ipa": "ɚ",
+     "class": null
+    }
+   ]
+  },
+  "{": {
+   "ipa": [
+    {
+     "ipa": "æ",
+     "class": "vowel",
+     "roundedness": "unrounded",
+     "height": "near-open",
+     "centrality": "front"
+    }
+   ]
+  }
+ }
+}

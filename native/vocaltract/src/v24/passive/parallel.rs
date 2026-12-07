@@ -12,9 +12,10 @@
 //! every element's flow at it in the elements' order, the other part's posted on its board -- twice a step, the
 //! corrected pressure's terms (B^T M_u^-1 B p) and the new flows, each by the step's parity with the count of the steps
 //! posted -- so that each node and edge does the arithmetic it does on one core, in the same order: the same bytes. A
-//! part waits on the parts beside it alone, but for the noise: 2.4's sources step on the main thread, as on one core,
-//! from every part's flows of the step before (each part's posted as soon as they are solved), and every part adds them
-//! just before it solves its own -- its pressures corrected meanwhile.
+//! part waits on the parts beside it alone, but for the noise: its jets' turbulence steps on the main thread, as on one
+//! core, from every part's flows of the step before and what each part's step did to it -- struck where it strikes,
+//! fed where its joins and ends lose -- (each part's posted as soon as its flows are solved), and every part lays it on
+//! the elements of its own it strikes just before it solves them -- its pressures corrected meanwhile.
 //!
 //! Each part's outputs -- the mouth's and the nostrils' flows, and its skin's, summed in the nodes' order part after
 //! part, each a step behind the part before -- are read by the main thread some steps late, a call's last steps' once
@@ -65,12 +66,9 @@ pub const MAIN_COST_WITH_TUBE: f64 = MAIN_COST * 195.0 / 47.0;
 const RECORDS: usize = 4;
 /// Steps of outputs kept (the skin's sums a step behind each part before).
 const RING: usize = 8;
-/// The most elements a part posts, and branch currents it gives the noise (all 2.4's but the trachea's and the
-/// glottis's, at most).
+/// The most elements a part posts, and flows it gives the noise (all the noise takes, at most).
 const BOUNDARY: usize = 8;
-const CURRENTS: usize = 128;
-/// The sections that sound the noise: the pharynx's, the mouth's and the nose's.
-const SOURCES: usize = tube::LAST_NOSE_SECTION - tube::FIRST_PHARYNX_SECTION + 1;
+const CURRENTS: usize = TAKEN_FLOWS;
 /// How long a worker spins for the next call before it sleeps (as the winds' crew's).
 const IDLE: Duration = Duration::from_micros(250);
 /// How long the main thread, waiting on the crew, leaves a stage of an awake worker's part untaken that it could take,
@@ -101,24 +99,39 @@ struct Post {
     values: UnsafeCell<[[f64; 2 * BOUNDARY]; 2]>,
 }
 
-/// The noise's sources a step: (section, monopole, dipole) where either is not 0, in order, and the lips' dipole.
+/// The jets' turbulence a step as the main thread laid it (PassiveModel::jets_terms): each jet's terms, in order.
 #[derive(Clone, Copy)]
-struct Sources {
+struct Terms {
     n: usize,
-    terms: [(usize, f64, f64); SOURCES],
-    lips: f64,
+    terms: [JetTerm; JET_KINDS],
 }
 
-/// The main thread's sources by the step's parity, with the count.
+/// The main thread's terms by the step's parity, with the count.
 struct Noise {
     done: AtomicU64,
-    slots: UnsafeCell<[Sources; 2]>,
+    slots: UnsafeCell<[Terms; 2]>,
 }
 
-/// A part's branch currents for the noise (its `currents`), by parity, with the count.
+/// What a part's step did to the jets' turbulence (PassiveModel::part_jets): by the jet's kind, each of its two
+/// strikes its solve made, and the energy that share then held (PassiveModel::jets_struck); what the glottis's edge's
+/// jet lost, where the part steps the glottis (erg); and what each of the stores its span lists was fed (`stirred`,
+/// in that order; erg -- nothing where a join's narrower side is another part's).
+#[derive(Clone, Copy)]
+struct Jets {
+    struck: [[f64; 4]; JET_KINDS],
+    glottis: f64,
+    fed: [f64; STORES],
+}
+
+/// Nothing done to the jets' turbulence.
+const NO_JETS: Jets = Jets { struck: [[0.0; 4]; JET_KINDS], glottis: 0.0, fed: [0.0; STORES] };
+
+/// A part's branch currents for the noise (its `currents`) and what its step did to the jets' turbulence, by parity,
+/// with the count.
 struct Currents {
     done: AtomicU64,
     values: UnsafeCell<[[f64; CURRENTS]; 2]>,
+    jets: UnsafeCell<[Jets; 2]>,
 }
 
 /// A part's outputs, RING steps of them: the mouth's and the nostrils' flows where it radiates (and the last step
@@ -207,6 +220,9 @@ struct Span {
     lumped: Vec<usize>,
     radiating: Vec<usize>,
     joins: Vec<usize>,
+    /// The jets' turbulence's stores it may feed: its joins' stirred ones' (PassiveModel::join_store) and its
+    /// radiating ends'.
+    stirred: Vec<usize>,
     /// The other parts' elements at its shared nodes, and where each is posted: (element, part, place).
     halo: Vec<usize>,
     reads: Vec<(usize, usize, usize)>,
@@ -416,6 +432,14 @@ fn spans(m: &PassiveModel, parts: usize, main_cost: f64) -> Vec<Span> {
             owner[m.first_element[i]]
         }
     };
+    // (and its flow out through its exit face, the part's that steps its last element)
+    let exit_part = |i: usize| -> usize {
+        if i == tube::LOWER_GLOTTIS_SECTION || i == tube::UPPER_GLOTTIS_SECTION || i >= tube::FIRST_SINUS_SECTION {
+            section_part(i)
+        } else {
+            owner[m.last_element[i]]
+        }
+    };
     let wall_place = |e: usize| e - m.fe_edges - m.walls.first;
     let mut spans: Vec<Span> = (0..parts)
         .map(|p| {
@@ -427,7 +451,8 @@ fn spans(m: &PassiveModel, parts: usize, main_cost: f64) -> Vec<Span> {
             let wall_nodes = walls.iter().map(|&i| acoustic + i).collect();
             let lumped = (0..m.walls.first).filter(|&i| lumped_part(i) == p).map(|i| m.fe_edges + i).collect();
             let radiating: Vec<usize> = (0..2).filter(|&w| owner[m.radiating[w].0] == p).collect();
-            let joins = (0..m.joins.len()).filter(|&j| side_part(&m.joins[j].up) == p || side_part(&m.joins[j].down) == p).collect();
+            let joins: Vec<usize> = (0..m.joins.len()).filter(|&j| side_part(&m.joins[j].up) == p || side_part(&m.joins[j].down) == p).collect();
+            let stirred = joins.iter().map(|&j| m.join_store[j]).filter(|&s| s != NONE).chain(radiating.iter().map(|&w| END_STORES + w)).collect();
             let mut halo = Vec::new();
             for &c in &cut {
                 for &(e, _) in &m.parts[m.parts_from[c]..m.parts_from[c + 1]] {
@@ -443,6 +468,7 @@ fn spans(m: &PassiveModel, parts: usize, main_cost: f64) -> Vec<Span> {
             for &w in &radiating {
                 currents.extend([NUM_SECTIONS + 2 * w, NUM_SECTIONS + 2 * w + 1]);
             }
+            currents.extend((0..NUM_SECTIONS).filter(|&i| exit_part(i) == p).map(|i| NUM_BRANCH_CURRENTS + i));
             // (the main thread's own go to its noise unposted)
             assert!(p == 0 || currents.len() <= CURRENTS, "part {p} of {parts} (elements {:?} of {n_el}) gives {} currents: more than its board holds", bounds[p]..bounds[p + 1], currents.len());
             let skin = m.skin_walls.iter().copied().filter(|&e| laid_by[m.walls.from[wall_place(e)]] == p).collect();
@@ -462,6 +488,7 @@ fn spans(m: &PassiveModel, parts: usize, main_cost: f64) -> Vec<Span> {
                 lumped,
                 radiating,
                 joins,
+                stirred,
                 halo,
                 reads: Vec::new(),
                 beside: Vec::new(),
@@ -509,10 +536,6 @@ impl PassiveModel {
         let own = span.elements.clone();
         self.jpos[own.clone()].iter_mut().for_each(|x| *x = 0.0);
         self.jneg[own.clone()].iter_mut().for_each(|x| *x = 0.0);
-        self.src[2 * own.start..2 * own.end].iter_mut().for_each(|x| *x = 0.0);
-        for &e in &span.lumped {
-            self.src[e] = 0.0;
-        }
         if !ahead {
             self.part_lay_elements(span, k);
         }
@@ -534,8 +557,10 @@ impl PassiveModel {
         // checked an element -- the arithmetic as before, element by element)
         let n = own.len();
         let elements = &self.elements[own.clone()];
-        let (fresh, laid, relaid) = (&mut self.fresh[own.clone()], &mut self.laid[own.clone()], &mut self.relaid[own.clone()]);
+        let (fresh, laid, relaid, held_by) = (&mut self.fresh[own.clone()], &mut self.laid[own.clone()], &mut self.relaid[own.clone()], &mut self.held_by[own.clone()]);
         let (circ, laid_a, laid_j) = (&mut self.circ[own.clone()], &mut self.laid_a[own.clone()], &mut self.laid_j[own.clone()]);
+        let (laid_c, laid_n) = (&mut self.laid_c[own.clone()], &mut self.laid_n[own.clone()]);
+        let laid_s = &mut self.laid_s[own.clone()];
         let (mu, r, branches) = (pairs_mut(&mut self.mu[2 * own.start..2 * own.end], n), pairs_mut(&mut self.r[2 * own.start..2 * own.end], n), &mut self.branches[own.clone()]);
         let (dirty, touched) = (&mut self.dirty, &mut self.touched);
         for i in 0..n {
@@ -543,7 +568,13 @@ impl PassiveModel {
             let a = k.area[el.section].max(MIN_AREA_CM2);
             let j = k.length[el.section] / el.parts as f64 / 2.0;
             let wall = if own_circumference { k.shape[el.section].max(1.0) } else { 1.0 };
-            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws];
+            // (as on one core: the air a contact cuts off beside its passage, and what its planes' own motion has
+            // made of the two together)
+            let cut = k.cut_off[el.section].max(0.0);
+            let anew = k.anew[el.section];
+            // (and as on one core: what the air under a tongue's top behind it has sent its passage)
+            let sent = k.sent[el.section] / el.parts as f64 / 2.0;
+            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws, cut.to_bits(), anew.to_bits(), sent.to_bits()];
             fresh[i] = laid[i] != key;
             if !fresh[i] {
                 continue;
@@ -554,8 +585,21 @@ impl PassiveModel {
                     touched.push(node);
                 }
             }
-            circ[i] = 2.0 * (PI * a).sqrt();
+            // (as on one core: the walls' surface the whole's, with what a contact cuts off beside the passage)
+            circ[i] = 2.0 * (PI * (a + cut)).sqrt();
+            // (as on one core: what its air is to be held by, its stretch and its widening since it was last held,
+            // and the share of its passage that was moving where cut-off air is let back into it -- of what passed
+            // between the two alone)
+            let passed = passed_between(laid_a[i], a, laid_c[i], cut);
+            // (and as on one core: what its planes' own motion made of its passage counted in at rest, or out
+            // with its own speed)
+            let (grown, shrunk) = recounted_shares(laid_a[i], a, laid_c[i], cut, anew - laid_n[i]);
+            let by = if laid_j[i] > 0.0 { [j / laid_j[i], a / laid_a[i], moving_share(a, -passed) * grown, kept_share(laid_a[i], passed) * shrunk] } else { [1.0; HELD_BY] };
+            held_by[i] = if relaid[i] { std::array::from_fn(|x| held_by[i][x] * by[x]) } else { by };
             laid_a[i] = a;
+            laid_c[i] = cut;
+            laid_n[i] = anew;
+            laid_s[i] = sent;
             laid_j[i] = j;
             laid[i] = key;
             relaid[i] = true;
@@ -580,7 +624,10 @@ impl PassiveModel {
             let a = k.area[el.section].max(MIN_AREA_CM2);
             let j = k.length[el.section] / el.parts as f64 / 2.0;
             let wall = if self.own_circumference { k.shape[el.section].max(1.0) } else { 1.0 };
-            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws | HALO];
+            let cut = k.cut_off[el.section].max(0.0);
+            let anew = k.anew[el.section];
+            let sent = k.sent[el.section] / el.parts as f64 / 2.0;
+            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws | HALO, cut.to_bits(), anew.to_bits(), sent.to_bits()];
             if self.laid[e] == key {
                 continue;
             }
@@ -590,8 +637,11 @@ impl PassiveModel {
                     self.touched.push(n);
                 }
             }
-            self.circ[e] = 2.0 * (PI * a).sqrt();
+            self.circ[e] = 2.0 * (PI * (a + cut)).sqrt();
             self.laid_a[e] = a;
+            self.laid_c[e] = cut;
+            self.laid_n[e] = anew;
+            self.laid_s[e] = sent;
             self.laid_j[e] = j;
             self.laid[e] = key;
         }
@@ -601,7 +651,7 @@ impl PassiveModel {
                 let shut = 8.0 * AIR_VISCOSITY_CGS * k.length[tube::FIRST_FOSSA_SECTION] * PI / (MIN_AREA_CM2 * MIN_AREA_CM2);
                 self.r[2 * e] += shut / 2.0;
                 self.r[2 * e + 1] += shut / 2.0;
-                self.laid[e] = [u64::MAX; 5];
+                self.laid[e] = [u64::MAX; LAID_KEYS];
             }
         }
         // (its elements laid anew, the moving and the still, counted where built to count: src/tally.rs)
@@ -666,15 +716,71 @@ impl PassiveModel {
         let (measured, cavity, sinus_mass_factor, tissue) = (self.sinus_walls_measured, self.cavity, self.sinus_mass_factor, self.wall_tissue);
         let (touched, dirty) = (&self.touched, &mut self.dirty[..]);
         let (vol, surf, mp, own) = (&mut self.vol[..], &mut self.surf[..], &mut self.mp[..], &mut self.own[..]);
+        let (surf_turned, cut_vented) = (&mut self.surf_turned[..], &mut self.cut_vented[..]);
         let (parts, parts_from, laid_j, laid_a, circ) = (&self.parts[..], &self.parts_from[..], &self.laid_j[..], &self.laid_a[..], &self.circ[..]);
+        let (moved, stepped_a) = (&mut self.moved[..], &mut self.stepped_a[..]);
+        let (laid_c, stepped_c, cut_vol, cut_stood) = (&self.laid_c[..], &mut self.stepped_c[..], &mut self.cut_vol[..], &mut self.cut_stood[..]);
+        let (laid_n, stepped_n) = (&self.laid_n[..], &mut self.stepped_n[..]);
+        let (laid_s, stepped_s) = (&self.laid_s[..], &mut self.stepped_s[..]);
+        let (again, cut_again, vol_stood) = (&mut self.again[..], &mut self.cut_again[..], &mut self.vol_stood[..]);
+        let surf_again = &mut self.surf_again[..];
         for &n in touched {
             let (mut v, mut s) = (0.0, 0.0);
+            // (as on one core: its volume with its elements' areas as they stood, the rest what its walls displaced;
+            // and the same of the air a contact cuts off beside its passage -- of what its walls displaced, what
+            // falls on that air; and of its wall's surface, what has turned to its passage's air since, or from it)
+            let mut stood = 0.0;
+            let (mut cut, mut was) = (0.0, 0.0);
+            let (mut vented, mut turned) = (0.0, 0.0);
+            // (and as on one core: of its whole's change, what its planes' own motion made, and what of that falls
+            // to the air beside its passage)
+            let (mut anew, mut anew_beside) = (0.0, 0.0);
+            let mut wall_again = 0.0;
+            // (and as on one core: what the air under a tongue's top behind it has sent its passage since)
+            let mut sent = 0.0;
             for &(e, m) in &parts[parts_from[n]..parts_from[n + 1]] {
                 v += GL_W[m] * laid_j[e] * laid_a[e];
-                s += GL_W[m] * laid_j[e] * circ[e];
+                stood += GL_W[m] * laid_j[e] * stepped_a[e];
+                cut += GL_W[m] * laid_j[e] * laid_c[e];
+                was += GL_W[m] * laid_j[e] * stepped_c[e];
+                let planes = laid_n[e] - stepped_n[e];
+                let (walls, beside) = vented_area(stepped_a[e], laid_a[e], stepped_c[e], laid_c[e], planes);
+                vented += GL_W[m] * laid_j[e] * walls;
+                anew += GL_W[m] * laid_j[e] * planes;
+                anew_beside += GL_W[m] * laid_j[e] * beside;
+                sent += GL_W[m] * (laid_s[e] - stepped_s[e]);
+                let part = GL_W[m] * laid_j[e] * circ[e];
+                let faces = facing_share(laid_a[e], laid_c[e]);
+                let faced = facing_share(stepped_a[e], stepped_c[e]);
+                s += part * faces;
+                turned += part * (faces - faced);
+                // (and as on one core: of its wall's surface, what its planes' own motion made)
+                if planes != 0.0 {
+                    wall_again += GL_W[m] * laid_j[e] * surface_again(circ[e], laid_a[e] + laid_c[e], planes) * faced;
+                }
             }
             vol[n] = v;
             surf[n] = s;
+            surf_turned[n] = turned;
+            moved[n] = (if vented == 0.0 { (v + cut) - (stood + was) } else { ((v + cut) - (stood + was)) - vented }) - anew;
+            if sent != 0.0 {
+                moved[n] += sent;
+            }
+            cut_vol[n] = cut;
+            cut_stood[n] = was;
+            cut_vented[n] = vented;
+            again[n] = anew - anew_beside;
+            cut_again[n] = anew_beside;
+            surf_again[n] = wall_again;
+            vol_stood[n] = stood;
+        }
+        for &n in touched {
+            for &(e, _) in &parts[parts_from[n]..parts_from[n + 1]] {
+                stepped_a[e] = laid_a[e];
+                stepped_c[e] = laid_c[e];
+                stepped_n[e] = laid_n[e];
+                stepped_s[e] = laid_s[e];
+            }
         }
         if span.sinuses {
             for n in 0..tube::NUM_SINUS_SECTIONS {
@@ -691,8 +797,26 @@ impl PassiveModel {
             if dirty[mid] {
                 vol[mid] += vol[end];
                 surf[mid] += surf[end];
+                surf_turned[mid] += surf_turned[end];
+                moved[mid] += moved[end];
+                cut_vol[mid] += cut_vol[end];
+                cut_stood[mid] += cut_stood[end];
+                cut_vented[mid] += cut_vented[end];
+                again[mid] += again[end];
+                cut_again[mid] += cut_again[end];
+                surf_again[mid] += surf_again[end];
+                vol_stood[mid] += vol_stood[end];
                 vol[end] = 0.0;
                 surf[end] = 0.0;
+                surf_turned[end] = 0.0;
+                moved[end] = 0.0;
+                cut_vol[end] = 0.0;
+                cut_stood[end] = 0.0;
+                cut_vented[end] = 0.0;
+                again[end] = 0.0;
+                cut_again[end] = 0.0;
+                surf_again[end] = 0.0;
+                vol_stood[end] = 0.0;
             }
         }
         let vol_laid = &mut self.vol_laid[..];
@@ -709,6 +833,34 @@ impl PassiveModel {
         for &w in &span.radiating {
             mp[self.radiating[w].1] = 1.0;
         }
+        // (as on one core: what a contact cut off of each node's air, or let back -- a shared node in each of its
+        // parts' copies alike)
+        if self.started {
+            for &n in touched {
+                // (first what its walls vented of the air beside it, as on one core: `vent_air`)
+                let (vented, was) = (cut_vented[n], cut_stood[n]);
+                if vented != 0.0 {
+                    vent_air(n, vented, was, &mut self.cut_q);
+                }
+                let (passed, was) = if vented == 0.0 { (cut_vol[n] - was, was) } else { ((cut_vol[n] - was) - vented, was + vented) };
+                // (then, as on one core, what its planes' own motion made of the air beside its passage and of
+                // its passage's, each counted again at its own pressure, before the line between the two moves)
+                let beside = cut_again[n];
+                let (passed, was) = if beside == 0.0 {
+                    (passed, was)
+                } else {
+                    let now = count_beside_again(n, beside, was, &mut self.cut_q);
+                    (cut_vol[n] - now, now)
+                };
+                let planes = again[n];
+                if planes != 0.0 && n != LUNGS {
+                    count_again(n, planes, vol_stood[n], vol[n], self.held_at[n], &mut self.q, &mut self.q_prev, &mut self.hold);
+                }
+                if passed != 0.0 && n != LUNGS {
+                    pass_air(n, passed, vol[n], was, self.held_at[n] != 0.0, &mut self.q, &mut self.q_prev, &mut self.cut_q);
+                }
+            }
+        }
         let (mu, r, wall_laid) = (&mut self.mu[..], &mut self.r[..], &mut self.wall_laid[..]);
         let (wall_edge, edges, node_y) = (&self.wall_edge[..], &self.edges[..], &self.node_y[..]);
         for &n in touched {
@@ -718,9 +870,17 @@ impl PassiveModel {
             }
             let (i, to) = (e - fe_edges, edges[e - fe_edges].to);
             let surface = surf[n].max(MIN_AREA_CM2);
-            if wall_laid[i] != surface.to_bits() {
+            // (as on one core: laid again where its surface has changed, or its planes' own motion made some of it)
+            let again = surf_again[n];
+            if wall_laid[i] != surface.to_bits() || again != 0.0 {
                 wall_laid[i] = surface.to_bits();
                 let (mass, damping, stiffness) = tissue_per_area(measured && cavity.contains(&n), sinus_mass_factor, tissue);
+                // (as on one core: its motion carried as its surface changes, with its walls' own and as patches
+                // of it turn)
+                let was = std::mem::replace(&mut self.wall_surface[i], surface);
+                if was > 0.0 && (was != surface || again != 0.0) {
+                    super::carry_surface(surface, was, surf_turned[n], again, n, to, e, &mut self.q, &mut self.q_prev, &mut self.used, &mut self.pi);
+                }
                 mu[e] = mass / surface;
                 r[e] = damping / surface;
                 mp[to] = surface / stiffness;
@@ -743,11 +903,24 @@ impl PassiveModel {
             dirty[n] = false;
         }
         self.touched.clear();
+        // (as on one core: a wall at its strength's limit holds its pressure, at the nodes this part steps -- a
+        // shared node in each of its parts' copies alike)
+        self.lay_press(k);
+        for i in 0..self.pressed.len() {
+            let n = self.pressed[i];
+            if span.held[n] {
+                self.hold_wall(n);
+            }
+        }
         if span.glottis {
             self.lay_glottis(k);
         }
         for &n in &span.joins {
             let jn = self.joins[n];
+            let store = self.join_store[n];
+            if store != NONE {
+                self.stir_lost[store].2 = 0.0;
+            }
             let (au, ad) = (k.area[jn.up.section].max(MIN_AREA_CM2), k.area[jn.down.section].max(MIN_AREA_CM2));
             let key = [au.to_bits(), ad.to_bits()];
             if self.join_laid[n] != key {
@@ -756,80 +929,53 @@ impl PassiveModel {
                 self.join_length[n] = REATTACHMENT_STEP_HEIGHTS * ((au.max(ad) / PI).sqrt() - (au.min(ad) / PI).sqrt());
             }
             let c = self.join_c[n];
-            let (narrow, wide) = if jn.branch {
-                (jn.down, jn.down)
-            } else if ad < au {
-                (jn.down, jn.up)
-            } else {
-                (jn.up, jn.down)
-            };
-            if span.owns(&narrow) {
-                let (pos, neg) = if narrow.count == 2 { (&mut self.jpos[narrow.edge / 2], &mut self.jneg[narrow.edge / 2]) } else { (&mut self.cpos[narrow.edge], &mut self.cneg[narrow.edge]) };
-                if ad < au {
-                    *pos += c;
-                } else {
-                    *neg += c;
-                }
-            }
-            if !span.owns(&wide) {
+            // (as on one core: a jet's loss past a widening, on the flow issuing from the narrower side)
+            let fraction = self.recovered(jn.recovery, au.min(ad), au.max(ad));
+            if fraction >= 1.0 || c <= 0.0 {
                 continue;
             }
-            if self.reattachment {
-                for q in 0..wide.count {
-                    self.src[wide.edge + q] += jn.lagged / wide.count as f64;
-                }
-            } else {
-                let fraction = self.recovered(jn.recovery, au.min(ad), au.max(ad));
-                let (pos, neg) = if wide.count == 2 { (&mut self.jpos[wide.edge / 2], &mut self.jneg[wide.edge / 2]) } else { (&mut self.cpos[wide.edge], &mut self.cneg[wide.edge]) };
-                if ad > au {
-                    *pos -= fraction * c;
-                } else {
-                    *neg -= fraction * c;
-                }
+            let narrow = if jn.branch || ad < au { jn.down } else { jn.up };
+            if !span.owns(&narrow) {
+                continue;
             }
+            let flow = if narrow.count == 2 { 0.5 * (self.u[narrow.edge] + self.u[narrow.edge + 1]) } else { self.u[narrow.edge] };
+            let share = if self.reattachment { recovered_share(fraction, c, jn.lagged.abs(), flow) } else { fraction };
+            let lost = (1.0 - share) * c;
+            if store != NONE {
+                self.stir_lost[store] = (narrow.edge / 2, ad > au, lost);
+            }
+            let (pos, neg) = if narrow.count == 2 { (&mut self.jpos[narrow.edge / 2], &mut self.jneg[narrow.edge / 2]) } else { (&mut self.cpos[narrow.edge], &mut self.cneg[narrow.edge]) };
+            if ad > au {
+                *pos += lost;
+            } else {
+                *neg += lost;
+            }
+        }
+        // (as on one core: a jet into the open air recovers nothing)
+        for &w in &span.radiating {
+            self.lay_end(k, w);
         }
     }
 
-    /// The noise's sources (as the main thread stepped them: `terms`, `lips`) and the volumes' growth, into a part's
-    /// sinks and its edges' sources: `lay`'s last part.
-    fn part_noise(&mut self, span: &Span, terms: &[(usize, f64, f64)], lips: f64) {
+    /// The jets' turbulence (as the main thread laid it: `terms`) on the elements of a part's own it strikes, as on
+    /// one core (`jets_strike`), and the volumes' growth into its sinks: `lay`'s last part.
+    fn part_noise(&mut self, span: &Span, terms: &[JetTerm]) {
         let dt = self.time_step;
         for r in &span.node_runs {
             self.f[r.clone()].fill(0.0);
         }
-        let g = self.glottis_edge;
-        for &(i, monopole, dipole) in terms {
-            if dipole != 0.0 {
-                if i == tube::FIRST_PHARYNX_SECTION {
-                    if span.glottis {
-                        self.src[g] -= dipole;
-                    }
-                } else if span.elements.contains(&self.first_element[i]) {
-                    let e = 2 * self.first_element[i];
-                    self.src[e] -= dipole / 2.0;
-                    self.src[e + 1] -= dipole / 2.0;
-                }
-            }
-            if monopole != 0.0 {
-                let (a, b) = (self.first_element[i], self.last_element[i]);
-                let share = monopole / ((b - a + 1) as f64 * 2.0);
-                for e in a..=b {
-                    let n = self.elements[e].nodes;
-                    for m in 0..3 {
-                        if span.held[n[m]] {
-                            self.f[n[m]] -= share * GL_W[m];
-                        }
-                    }
-                }
-            }
-        }
-        self.end_source = [-lips; 2];
+        self.jets_strike(terms, |e| span.elements.contains(&e));
         let ((l1, l2), (a1, a2)) = ((self.glottis.0[0], self.glottis.0[1]), (self.glottis.1[0], self.glottis.1[1]));
         let glottis_volume = l1 * a1 + l2 * a2;
-        if self.started && self.displaced_volume {
-            for r in &span.node_runs {
-                for ((f, v), w) in self.f[r.clone()].iter_mut().zip(&self.vol[r.clone()]).zip(&self.vol_prev[r.clone()]) {
-                    *f += (v - w) / dt;
+        // (as on one core: the air its nodes' walls displaced, a sink where a node's air grows)
+        let started = self.started;
+        for r in &span.node_runs {
+            for (f, moved) in self.f[r.clone()].iter_mut().zip(self.moved[r.clone()].iter_mut()) {
+                if *moved != 0.0 {
+                    if started {
+                        *f += *moved / dt;
+                    }
+                    *moved = 0.0;
                 }
             }
         }
@@ -838,41 +984,38 @@ impl PassiveModel {
             self.f[self.trachea_top] += half;
             self.f[self.pharynx_bottom] += half;
         }
-        for r in &span.node_runs {
-            self.vol_prev[r.clone()].copy_from_slice(&self.vol[r.clone()]);
-        }
         if span.glottis {
             self.glottis_volume = glottis_volume;
             self.f[self.pharynx_bottom] -= self.injected;
         }
     }
 
-    /// The flows held as the geometry changes (proceed_time_step_with's), for a part's edges.
+    /// The air's velocity held where an element was laid anew (step_laid's), for a part's edges: its momenta by its
+    /// stretch, its viscous branches' flows by its widening and their momenta those flows' on the branches as laid.
     fn part_hold(&mut self, span: &Span) {
-        if !self.glottal_velocity_held && self.started && span.glottis {
-            let g = self.glottis_edge;
-            self.pi[g] = self.mu[g] * self.used[g];
-        }
-        if self.tract_flow_held && self.started {
-            // (every array cut to the part's elements first, an element's two edges a pair: the same products)
-            let own = span.elements.clone();
-            let (n, edges) = (own.len(), 2 * own.start..2 * own.end);
-            // (where the branches step on their flows, held as they are)
-            let momenta = self.viscous_layer && !self.branch_flow;
-            let (relaid, branches) = (&mut self.relaid[own.clone()], &self.branches[own]);
-            let (pi, mu, used) = (pairs_mut(&mut self.pi[edges.clone()], n), pairs(&self.mu[edges.clone()], n), pairs(&self.used[edges.clone()], n));
-            let (vmom, vflow) = (pairs_mut(&mut self.vmom[edges.clone()], n), pairs(&self.vflow[edges], n));
-            for k in 0..n {
-                if !relaid[k] {
-                    continue;
-                }
-                relaid[k] = false;
-                for q in 0..2 {
-                    pi[k][q] = mu[k][q] * used[k][q];
-                    if momenta {
-                        for i in 0..DIFFUSIVE_N {
-                            vmom[k][q][i] = branches[k].l[i] * vflow[k][q][i];
-                        }
+        // (every array cut to the part's elements first, an element's two edges a pair: the same products)
+        let own = span.elements.clone();
+        let (n, edges) = (own.len(), 2 * own.start..2 * own.end);
+        let viscous = self.viscous_layer;
+        let (least_j, laid_j) = (self.least_j, &self.laid_j[own.clone()]);
+        let (relaid, held_by, branches) = (&mut self.relaid[own.clone()], &self.held_by[own.clone()], &self.branches[own]);
+        let pi = pairs_mut(&mut self.pi[edges.clone()], n);
+        let (vmom, vflow) = (pairs_mut(&mut self.vmom[edges.clone()], n), pairs_mut(&mut self.vflow[edges], n));
+        for k in 0..n {
+            if !relaid[k] {
+                continue;
+            }
+            relaid[k] = false;
+            // (as on one core: an element shorter than the step carries refused before it is stepped)
+            assert!(laid_j[k] >= least_j, "an element is {:.4} cm long, shorter than the step carries ({:.4} cm): more steps a sample (oversampling=)", 2.0 * laid_j[k], 2.0 * least_j);
+            // (the fourth, the share kept at a cut, is the thermal layer's, which steps on one core)
+            let [stretch, widening, moving, _] = held_by[k];
+            for q in 0..2 {
+                pi[k][q] *= stretch * moving;
+                if viscous {
+                    for i in 0..DIFFUSIVE_N {
+                        vflow[k][q][i] *= widening * moving;
+                        vmom[k][q][i] = branches[k].l[i] * vflow[k][q][i];
                     }
                 }
             }
@@ -1063,10 +1206,11 @@ impl PassiveModel {
         let (n, edges, viscous, flow) = (own.len(), 2 * own.start..2 * own.end, self.viscous_layer, self.branch_flow);
         // (each element's two edges a pair, every array cut to the part's elements: no bound checked an element --
         // the arithmetic proceed_time_step_with's, edge by edge, as before)
-        let (mu, r, force, src, block) = (pairs(&self.mu[edges.clone()], n), pairs(&self.r[edges.clone()], n), pairs(&self.force[edges.clone()], n), pairs(&self.src[edges.clone()], n), pairs(&self.in_block[edges.clone()], n));
+        let (mu, r, force, block) = (pairs(&self.mu[edges.clone()], n), pairs(&self.r[edges.clone()], n), pairs(&self.force[edges.clone()], n), pairs(&self.in_block[edges.clone()], n));
         let (u, um, pi) = (pairs_mut(&mut self.u[edges.clone()], n), pairs_mut(&mut self.um[edges.clone()], n), pairs_mut(&mut self.pi[edges.clone()], n));
         let (vmom, vflow) = (pairs_mut(&mut self.vmom[edges.clone()], n), pairs_mut(&mut self.vflow[edges.clone()], n));
         let (jpos, jneg, branches) = (&self.jpos[own.clone()], &self.jneg[own.clone()], &self.branches[own.clone()]);
+        let (struck, strike) = (&self.struck[own.clone()], &mut self.strike[own.clone()]);
         for k in 0..n {
             if block[k][0] {
                 continue;
@@ -1080,19 +1224,20 @@ impl PassiveModel {
                 ((b.psi, branches_drive(&b.rk, &vmom[k][0], &b.l)), branches_drive(&b.rk, &vmom[k][1], &b.l))
             };
             let (m, beta) = (mu[k][0], 2.0 * mu[k][0] / dt + r[k][0] + psi);
-            let g0 = 2.0 * m * u[k][0] / dt - force[k][0] - src[k][0] + h0;
-            let g1 = 2.0 * m * u[k][1] / dt - force[k][1] - src[k][1] + h1;
+            let g0 = 2.0 * m * u[k][0] / dt - force[k][0] + h0;
+            let g1 = 2.0 * m * u[k][1] / dt - force[k][1] + h1;
             let sum = g0 + g1;
-            let c = if sum >= 0.0 { jpos[k] } else { jneg[k] };
-            let disc = beta * beta + c * sum.abs();
-            if disc < 0.0 {
-                let e0 = edges.start + 2 * k;
-                self.overwhelmed += 1;
-                if !self.overwhelmed_at.iter().any(|x| x.0 == e0) && self.overwhelmed_at.len() < OVERWHELMED_KEPT {
-                    self.overwhelmed_at.push((e0, 0.5 * (u[k][0] + u[k][1]), c, beta));
-                }
+            // (a jet's turbulence striking here, as on one core: its push on the mean, and what it holds after)
+            let hit = (struck[k] != 0).then(|| Strike { gamma: strike[k][0], held: strike[k][1] });
+            let (with, drive) = hit.map_or((beta, sum), |s| {
+                let (w, p) = s.terms(dt);
+                (beta + w, sum - p)
+            });
+            let c = if drive >= 0.0 { jpos[k] } else { jneg[k] };
+            let mean = drive / (with + (with * with + c * drive.abs()).sqrt());
+            if let Some(s) = hit {
+                strike[k][1] = s.after(mean, dt);
             }
-            let mean = sum / (beta + disc.max(0.0).sqrt());
             let delta = 0.5 * (g0 - g1) / beta;
             let centred = [1.0, -1.0].map(|sign| mean + sign * delta);
             if viscous && flow {
@@ -1110,16 +1255,14 @@ impl PassiveModel {
             }
         }
         let wall_first = self.fe_edges + self.walls.first;
-        let (overwhelmed, at) = (&mut self.overwhelmed, &mut self.overwhelmed_at);
         for &e in &span.lumped {
             if self.in_block[e] {
                 continue;
             }
             let (m, u0) = (self.mu[e], self.u[e]);
-            let one = lumped_flow(dt, m, u0, self.force[e], self.src[e], self.r[e], self.cpos[e], self.cneg[e]);
-            overwhelmed_if(&one, e, u0, overwhelmed, at);
-            self.um[e] = one.um;
-            let u1 = 2.0 * one.um - u0;
+            let one = lumped_flow(dt, m, u0, self.force[e], self.r[e], self.cpos[e], self.cneg[e]);
+            self.um[e] = one;
+            let u1 = 2.0 * one - u0;
             self.pi[e] = m * u1;
             self.u[e] = u1;
         }
@@ -1127,9 +1270,9 @@ impl PassiveModel {
         // in its order, as one at a time -- the compiler free to take the two together; the same bytes)
         for run in &span.wall_runs {
             let edges = wall_first + run.start..wall_first + run.end;
-            let (n, first) = (edges.len(), edges.start);
+            let n = edges.len();
             let h = n / 2;
-            let (mu, force, src, r) = (pairs(&self.mu[edges.clone()], h), pairs(&self.force[edges.clone()], h), pairs(&self.src[edges.clone()], h), pairs(&self.r[edges.clone()], h));
+            let (mu, force, r) = (pairs(&self.mu[edges.clone()], h), pairs(&self.force[edges.clone()], h), pairs(&self.r[edges.clone()], h));
             let (cpos, cneg, block) = (pairs(&self.cpos[edges.clone()], h), pairs(&self.cneg[edges.clone()], h), pairs(&self.in_block[edges.clone()], h));
             let (u, um, pi) = (pairs_mut(&mut self.u[edges.clone()], h), pairs_mut(&mut self.um[edges.clone()], h), pairs_mut(&mut self.pi[edges.clone()], h));
             for k in 0..h {
@@ -1138,35 +1281,28 @@ impl PassiveModel {
                         if block[k][q] {
                             continue;
                         }
-                        let one = lumped_flow(dt, mu[k][q], u[k][q], force[k][q], src[k][q], r[k][q], cpos[k][q], cneg[k][q]);
-                        overwhelmed_if(&one, first + 2 * k + q, u[k][q], overwhelmed, at);
-                        um[k][q] = one.um;
-                        let u1 = 2.0 * one.um - u[k][q];
+                        let one = lumped_flow(dt, mu[k][q], u[k][q], force[k][q], r[k][q], cpos[k][q], cneg[k][q]);
+                        um[k][q] = one;
+                        let u1 = 2.0 * one - u[k][q];
                         pi[k][q] = mu[k][q] * u1;
                         u[k][q] = u1;
                     }
                     continue;
                 }
                 let u0 = u[k];
-                let two = [0, 1].map(|q| lumped_flow(dt, mu[k][q], u0[q], force[k][q], src[k][q], r[k][q], cpos[k][q], cneg[k][q]));
-                let u1 = [2.0 * two[0].um - u0[0], 2.0 * two[1].um - u0[1]];
-                um[k] = [two[0].um, two[1].um];
+                let two = [0, 1].map(|q| lumped_flow(dt, mu[k][q], u0[q], force[k][q], r[k][q], cpos[k][q], cneg[k][q]));
+                let u1 = [2.0 * two[0] - u0[0], 2.0 * two[1] - u0[1]];
+                um[k] = two;
                 pi[k] = [mu[k][0] * u1[0], mu[k][1] * u1[1]];
                 u[k] = u1;
-                if two[0].disc < 0.0 || two[1].disc < 0.0 {
-                    for q in 0..2 {
-                        overwhelmed_if(&two[q], first + 2 * k + q, u0[q], overwhelmed, at);
-                    }
-                }
             }
             if n % 2 == 1 {
                 let e = edges.end - 1;
                 if !self.in_block[e] {
                     let (m, u0) = (self.mu[e], self.u[e]);
-                    let one = lumped_flow(dt, m, u0, self.force[e], self.src[e], self.r[e], self.cpos[e], self.cneg[e]);
-                    overwhelmed_if(&one, e, u0, overwhelmed, at);
-                    self.um[e] = one.um;
-                    let u1 = 2.0 * one.um - u0;
+                    let one = lumped_flow(dt, m, u0, self.force[e], self.r[e], self.cpos[e], self.cneg[e]);
+                    self.um[e] = one;
+                    let u1 = 2.0 * one - u0;
                     self.pi[e] = m * u1;
                     self.u[e] = u1;
                 }
@@ -1177,28 +1313,26 @@ impl PassiveModel {
         }
     }
 
-    /// A part's branch currents as 2.4's (proceed_time_step_with's `flows`), into its `flows`.
+    /// What a part's step did to the jets' turbulence (`Jets`), as one core books it (step_laid): its strikes, by the
+    /// jet's kind (`jets_struck`); what the glottis's edge's jet lost, the part's that steps the glottis; and what its
+    /// stores were fed (`store_fed`, its span's `stirred`).
+    fn part_jets(&mut self, span: &Span, terms: &[JetTerm]) -> Jets {
+        let mut jets = NO_JETS;
+        if span.glottis {
+            self.glottis_jet = self.glottis_jet_lost();
+            jets.glottis = self.glottis_jet;
+        }
+        jets.struck = self.jets_struck(terms, |e| span.elements.contains(&e));
+        for (f, &s) in jets.fed.iter_mut().zip(&span.stirred) {
+            *f = self.store_fed(s);
+        }
+        jets
+    }
+
+    /// A part's flows for the noise as one core takes them (step_laid's `flows`, `current`), into its `flows`.
     fn part_currents(&mut self, span: &Span) {
         for &i in &span.currents {
-            self.flows[i] = if i < NUM_SECTIONS {
-                if i == tube::LOWER_GLOTTIS_SECTION || i == tube::UPPER_GLOTTIS_SECTION || i == tube::FIRST_PHARYNX_SECTION {
-                    self.u[self.glottis_edge]
-                } else if i >= tube::FIRST_SINUS_SECTION {
-                    self.u[self.neck[i - tube::FIRST_SINUS_SECTION]]
-                } else {
-                    let e = 2 * self.first_element[i];
-                    0.5 * (self.u[e] + self.u[e + 1])
-                }
-            } else {
-                let w = (i - NUM_SECTIONS) / 2;
-                let e = self.radiating[w].0;
-                let out = D[0][2] * self.u[2 * e] + D[1][2] * self.u[2 * e + 1];
-                if (i - NUM_SECTIONS) % 2 == 0 {
-                    out - self.u[self.radiation[w]]
-                } else {
-                    self.u[self.radiation[w]]
-                }
-            };
+            self.flows[i] = self.current(i);
         }
     }
 
@@ -1346,8 +1480,6 @@ fn read(shared: &Shared, span: &Span, s: u64, flows: bool, y: &mut [f64]) {
     }
 }
 
-/// A lumped edge's step as solved (proceed_time_step_with's): its centred flow `um`, and the Bernoulli term `c`, the
-/// `beta` and the discriminant `disc` its root was taken of, which the account of an edge overwhelmed keeps.
 /// An element's two edges' viscous branches stepped from their centred flows `um` (`branches_step`'s, without the
 /// losses), lane by lane: the compiler free to take the two edges together.
 #[inline(always)]
@@ -1362,35 +1494,15 @@ fn branches_step_pair(um: [f64; 2], b: &Branches, mom: &mut [[f64; DIFFUSIVE_N];
     }
 }
 
-struct LumpedFlow {
-    um: f64,
-    c: f64,
-    beta: f64,
-    disc: f64,
-}
-
-/// A lumped edge's flow solved from its mass `m`, its flow `u0`, its drives (`force`, `src`), its resistance `r` and its
-/// Bernoulli terms for a flow either way: proceed_time_step_with's arithmetic, in its order.
-#[allow(clippy::too_many_arguments)]
+/// A lumped edge's centred flow solved from its mass `m`, its flow `u0`, the pressures' drive `force`, its resistance
+/// `r` and its jet's loss for a flow either way (never negative: the root real): step_laid's arithmetic, in its
+/// order. Nothing else acts on it.
 #[inline(always)]
-fn lumped_flow(dt: f64, m: f64, u0: f64, force: f64, src: f64, r: f64, cpos: f64, cneg: f64) -> LumpedFlow {
-    let g = 2.0 * m * u0 / dt - force - src;
+fn lumped_flow(dt: f64, m: f64, u0: f64, force: f64, r: f64, cpos: f64, cneg: f64) -> f64 {
+    let g = 2.0 * m * u0 / dt - force;
     let beta = 2.0 * m / dt + r;
     let c = if g >= 0.0 { cpos } else { cneg };
-    let disc = beta * beta + 4.0 * c * g.abs();
-    LumpedFlow { um: 2.0 * g / (beta + disc.max(0.0).sqrt()), c, beta, disc }
-}
-
-/// An edge `e` whose root's discriminant fell below 0 counted, and the first of them kept (OVERWHELMED_KEPT) with the
-/// flow it had, its term and its beta.
-#[inline(always)]
-fn overwhelmed_if(one: &LumpedFlow, e: usize, u0: f64, overwhelmed: &mut u64, at: &mut Vec<(usize, f64, f64, f64)>) {
-    if one.disc < 0.0 {
-        *overwhelmed += 1;
-        if !at.iter().any(|x| x.0 == e) && at.len() < OVERWHELMED_KEPT {
-            at.push((e, u0, one.c, one.beta));
-        }
-    }
+    2.0 * g / (beta + (beta * beta + 4.0 * c * g.abs()).sqrt())
 }
 
 /// A part's step's first stage: its elements laid (but where they were laid `ahead`), its pressures' terms at its shared
@@ -1421,26 +1533,31 @@ fn corrected(m: &mut PassiveModel, span: &Span, shared: &Shared, s: u64) {
     counted(s, p, Piece::PartForce, || m.part_force(span));
 }
 
-/// Its third, once the step's noise is posted: the noise's sources added, its flows solved and posted, its currents
-/// made (`m.flows`; a worker's posted on `currents`), its own flows scattered.
-#[allow(clippy::too_many_arguments)]
-fn solved(m: &mut PassiveModel, span: &Span, shared: &Shared, s: u64, sources: &[(usize, f64, f64)], lips: f64, currents: Option<&Currents>) {
+/// Its third, once the step's noise is posted: the jets' turbulence laid where it strikes in it, its flows solved and
+/// posted, its currents made (`m.flows`) and what its step did to the jets (`part_jets`) -- a worker's posted on
+/// `currents`, the main thread's part's returned --, its own flows scattered.
+fn solved(m: &mut PassiveModel, span: &Span, shared: &Shared, s: u64, terms: &[JetTerm], currents: Option<&Currents>) -> Jets {
     let p = span.part;
-    counted(s, p, Piece::PartNoise, || m.part_noise(span, sources, lips));
+    counted(s, p, Piece::PartNoise, || m.part_noise(span, terms));
     counted(s, p, Piece::PartSolve, || m.part_solve(span));
     counted(s, p, Piece::PostFlows, || post(&shared.boards[span.part].x2.0, s, &span.boundary, &m.u));
-    counted(s, p, Piece::PartCurrents, || {
+    let jets = counted(s, p, Piece::PartCurrents, || {
         m.part_currents(span);
+        let jets = m.part_jets(span, terms);
         if let Some(board) = currents {
             // SAFETY: as `post`'s.
             let slot = unsafe { &mut (*board.values.get())[(s & 1) as usize] };
             for (j, &i) in span.currents.iter().enumerate() {
                 slot[j] = m.flows[i];
             }
+            // SAFETY: as `post`'s.
+            unsafe { (*board.jets.get())[(s & 1) as usize] = jets };
             board.done.store(s, Ordering::Release);
         }
+        jets
     });
     counted(s, p, Piece::ScatterFlows, || m.part_scatter(span, true));
+    jets
 }
 
 /// The next step's elements laid where its record is posted (a step ahead within a call: `Crew::post`), once the part
@@ -1575,8 +1692,8 @@ unsafe fn stage(shared: &Shared, spans: &[Span], p: usize, g: u64) {
         }
         SOLVED => {
             // (Posted, and not written again until every part has solved its flows: Shared.)
-            let sources = &(*shared.noise.0.slots.get())[(s & 1) as usize];
-            solved(&mut seat.m, span, shared, s, &sources.terms[..sources.n], sources.lips, Some(&shared.boards[p].currents.0));
+            let terms = &(*shared.noise.0.slots.get())[(s & 1) as usize];
+            solved(&mut seat.m, span, shared, s, &terms.terms[..terms.n], Some(&shared.boards[p].currents.0));
             if lay_ahead(&mut seat.m, span, shared, s) {
                 seat.ahead = s + 1;
             }
@@ -1709,15 +1826,18 @@ pub struct Crew {
     shared: Arc<Shared>,
     workers: Vec<JoinHandle<()>>,
     spans: Arc<Vec<Span>>,
-    // (The steps stepped; the call's first; the last step whose flows the noise has taken; the step whose elements the
-    // main thread's part has laid ahead; the call's totals; a step's noise's sources; the main thread's part's skin's
-    // flows kept.)
+    // (The steps stepped; the call's first; the last step whose flows the noise has taken; the glottis's areas as laid
+    // for the last step stepped, which the noise divides that step's flows by (the next step's laid before they are
+    // taken); the step whose elements the main thread's part has laid ahead; the call's totals; a step's jets' terms,
+    // and what the main thread's part's step did to them; the main thread's part's skin's flows kept.)
     n: u64,
     first: u64,
     fed: u64,
+    glottis_laid: [f64; 2],
     ahead: u64,
     totals: Vec<f64>,
-    sources: Vec<(usize, f64, f64)>,
+    terms: Vec<JetTerm>,
+    jets: Jets,
     kept: Vec<f64>,
 }
 
@@ -1761,7 +1881,7 @@ impl Crew {
             .map(|_| Boards {
                 x1: Line(Post { done: AtomicU64::new(0), values: UnsafeCell::new([[0.0; 2 * BOUNDARY]; 2]) }),
                 x2: Line(Post { done: AtomicU64::new(0), values: UnsafeCell::new([[0.0; 2 * BOUNDARY]; 2]) }),
-                currents: Line(Currents { done: AtomicU64::new(0), values: UnsafeCell::new([[0.0; CURRENTS]; 2]) }),
+                currents: Line(Currents { done: AtomicU64::new(0), values: UnsafeCell::new([[0.0; CURRENTS]; 2]), jets: UnsafeCell::new([NO_JETS; 2]) }),
                 outputs: Line(Outputs {
                     done: AtomicU64::new(0),
                     summed: AtomicU64::new(0),
@@ -1773,7 +1893,7 @@ impl Crew {
                 turn: Line(Turn { taken: AtomicU64::new(0), staged: AtomicU64::new(0), late: AtomicBool::new(false) }),
             })
             .collect();
-        let empty = Sources { n: 0, terms: [(0, 0.0, 0.0); SOURCES], lips: 0.0 };
+        let empty = Terms { n: 0, terms: [JetTerm::NO_TERM; JET_KINDS] };
         let shared = Arc::new(Shared {
             ready: Line(AtomicU64::new(0)),
             last: Line(AtomicU64::new(0)),
@@ -1798,7 +1918,7 @@ impl Crew {
             })
             .collect();
         let kept = vec![0.0; RING * spans[0].skin.len()];
-        Crew { shared, workers, spans, n: 0, first: 1, fed: 0, ahead: 0, totals: Vec::new(), sources: Vec::with_capacity(SOURCES), kept }
+        Crew { shared, workers, spans, n: 0, first: 1, fed: 0, glottis_laid: main.glottis.1, ahead: 0, totals: Vec::new(), terms: Vec::with_capacity(JET_KINDS), jets: NO_JETS, kept }
     }
 
     /// Its parts: each one's elements and its cost a step (the main thread's work counted in the first's).
@@ -1872,29 +1992,25 @@ impl Crew {
         let counted = Bracket::at(s);
         laid(main, span, k, shared, s, self.ahead == s);
         counted.end(Piece::Laid, 0);
-        // the noise, as one core steps it: from every part's flows a step before, for every part to add before it
-        // solves its own
+        // the noise, as one core steps it: from every part's flows a step before, and its jets' turbulence as every
+        // part's step left it, for every part to lay before it solves its own
         if self.fed + 1 < s {
-            Self::take(shared, spans, main, s - 1, s);
+            Self::take(shared, spans, main, &self.jets, self.glottis_laid, s - 1, s);
             self.fed = s - 1;
         }
+        self.glottis_laid = main.glottis.1;
         let counted = Bracket::at(s);
         main.noise.step_noise(k);
-        self.sources.clear();
-        for i in tube::FIRST_PHARYNX_SECTION..=tube::LAST_NOSE_SECTION {
-            let (monopole, dipole) = main.noise.noise_source(i);
-            if monopole != 0.0 || dipole != 0.0 {
-                self.sources.push((i, monopole, dipole));
-            }
-        }
-        let lips = main.noise.noise_source(NUM_SECTIONS).1;
+        // (no account on several cores: what decayed goes untold)
+        main.jets_terms(k);
+        self.terms.clear();
+        self.terms.extend_from_slice(&main.jet_terms);
         {
             let noise = &shared.noise.0;
-            // SAFETY: every part has read this parity's sources of two steps back (it solved its flows since).
+            // SAFETY: every part has read this parity's terms of two steps back (it solved its flows since).
             let slot = unsafe { &mut (*noise.slots.get())[(s & 1) as usize] };
-            slot.n = self.sources.len();
-            slot.terms[..slot.n].copy_from_slice(&self.sources);
-            slot.lips = lips;
+            slot.n = self.terms.len();
+            slot.terms[..slot.n].copy_from_slice(&self.terms);
             noise.done.store(s, Ordering::Release);
         }
         counted.end(Piece::Noise, 0);
@@ -1906,7 +2022,7 @@ impl Crew {
         corrected(main, span, shared, s);
         counted.end(Piece::Corrected, 0);
         let counted = Bracket::at(s);
-        solved(main, span, shared, s, &self.sources, lips, None);
+        self.jets = solved(main, span, shared, s, &self.terms, None);
         if lay_ahead(main, span, shared, s) {
             self.ahead = s + 1;
         }
@@ -1930,8 +2046,15 @@ impl Crew {
         self.n + 1
     }
 
-    /// The noise given every part's flows at step `t` (the main thread's own already in its `flows`); at step `now`.
-    fn take(shared: &Shared, spans: &[Span], main: &mut PassiveModel, t: u64, now: u64) {
+    /// The noise given every part's flows at step `t` (the main thread's own already in its `flows`) over the glottis's
+    /// areas as laid for it (`glottis_cm2`), and its jets' turbulence after that step, as one core keeps it
+    /// (step_laid, `jets_settle`): as the parts' strikes left it -- what the main thread's part's step did `own` --,
+    /// then fed what the jets' losses took; at step `now`.
+    fn take(shared: &Shared, spans: &[Span], main: &mut PassiveModel, own: &Jets, glottis_cm2: [f64; 2], t: u64, now: u64) {
+        let (mut struck, mut glottis, mut fed) = (own.struck, own.glottis, [0.0; STORES]);
+        for (f, &s) in own.fed.iter().zip(&spans[0].stirred) {
+            fed[s] += f;
+        }
         for p in 1..spans.len() {
             let board = &shared.boards[p].currents.0;
             tally::spun(Piece::WaitCurrents, 0, until(shared, spans, &board.done, t, stage_at(t, SOLVED)));
@@ -1940,9 +2063,25 @@ impl Crew {
             for (j, &i) in spans[p].currents.iter().enumerate() {
                 main.flows[i] = slot[j];
             }
+            // SAFETY: as the currents'. (An element is struck, a loss laid and the glottis stepped in one part alone:
+            // the others' nothing, added exactly.)
+            let jets = unsafe { &(*board.jets.get())[(t & 1) as usize] };
+            for (kind, j) in jets.struck.iter().enumerate() {
+                for i in 0..2 {
+                    if j[2 * i] != 0.0 {
+                        struck[kind][2 * i] = j[2 * i];
+                        struck[kind][2 * i + 1] = j[2 * i + 1];
+                    }
+                }
+            }
+            glottis += jets.glottis;
+            for (f, &s) in jets.fed.iter().zip(&spans[p].stirred) {
+                fed[s] += f;
+            }
         }
+        main.jets_settle(&struck, &mut fed, glottis);
         let counted = Bracket::at(now);
-        main.noise.take_flows(&main.flows);
+        main.noise.take_flows(&main.flows, glottis_cm2);
         counted.end(Piece::Take, 0);
     }
 
@@ -1976,14 +2115,16 @@ impl Crew {
             self.totals[(t - self.first) as usize] = Self::total(shared, spans, t, stage_at(s, FINISHED));
         }
         if self.fed < s {
-            Self::take(shared, spans, main, s, s);
+            Self::take(shared, spans, main, &self.jets, self.glottis_laid, s, s);
             self.fed = s;
         }
         std::mem::swap(&mut self.totals, totals);
     }
 
     /// The whole network's state as one core holds it, into the main thread's model (between calls): each worker's
-    /// part's nodes' contents and pressures, its edges' flows and momenta, its joins' recoveries.
+    /// part's nodes' contents and pressures -- with what a wall at its strength's limit holds its node by
+    /// (`PassiveModel::hold_wall`) --, its edges' flows and momenta, the surface each of its walls' motion is carried
+    /// on (`carry_wall`), its joins' recoveries.
     pub fn gather(&self, main: &mut PassiveModel) {
         let (fe, wall_first) = (main.fe_edges, main.fe_edges + main.walls.first);
         for p in 1..self.spans.len() {
@@ -1995,6 +2136,22 @@ impl Crew {
                 main.q_prev[n] = m.q_prev[n];
                 main.p[n] = m.p[n];
                 main.pt[n] = m.pt[n];
+            }
+            // (and the air a contact cuts off beside each node's passage: its volume and what it holds)
+            for &n in &span.nodes {
+                main.cut_vol[n] = m.cut_vol[n];
+                main.cut_q[n] = m.cut_q[n];
+            }
+            for &n in &span.nodes {
+                if m.held_at[n] != 0.0 || main.held_at[n] != 0.0 {
+                    main.held_at[n] = m.held_at[n];
+                    main.hold[n] = m.hold[n];
+                    main.mp[n] = m.mp[n];
+                    main.own[n] = m.own[n];
+                }
+            }
+            for &i in &span.walls {
+                main.wall_surface[main.walls.first + i] = m.wall_surface[main.walls.first + i];
             }
             let own = span.elements.clone();
             for e in (2 * own.start..2 * own.end).chain(span.lumped.iter().copied()).chain(span.walls.iter().map(|&i| wall_first + i)) {

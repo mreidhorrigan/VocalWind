@@ -10,6 +10,11 @@ pub const MAX_TILES_Y: usize = 15;
 pub const MAX_TILE_TRIANGLES: usize = 150000 / (MAX_TILES_X * MAX_TILES_Y);
 pub const STANDARD_TILE_WIDTH: f64 = 0.5;
 pub const STANDARD_TILE_HEIGHT: f64 = 0.5;
+/// The cutting's tolerance (cm; prepareIntersection's EPSILON): a vertex nearer the cutting plane than this is on it.
+pub const CUT_TOLERANCE_CM: f64 = 0.000001;
+
+/// The corners of a triangle on the cutting plane that put an edge of it there (`Surface::triangle_met_along_an_edge`).
+const CORNERS_OF_AN_EDGE: usize = 2;
 /// Two triangles at a vertex whose planes turn further apart than a surface's crease angle keep their own normals
 /// there, an edge seen sharp: this one where its owner sets none (STANDARD_CREASE_ANGLE_DEGREE).
 pub const STANDARD_CREASE_ANGLE_DEGREE: f64 = 70.0;
@@ -18,6 +23,15 @@ const CREASE_PI: f64 = 3.1415;
 const DEGREES_A_HALF_TURN: f64 = 180.0;
 /// A triangle's area over the length of its two sides' cross product.
 const TRIANGLE_AREA_OF_CROSS: f64 = 0.5;
+
+/// Whether a triangle's cut (`Surface::triangle_intersection`) is a line: its two ends further apart than the cutting's
+/// tolerance. A triangle of no area -- two of a surface's points in one place -- or one that touches the plane at a
+/// corner is cut in a point, which has neither a direction to be sampled along nor a facing. VocalTractLab samples it
+/// all the same, a tenth of a millimetre each way along the direction its rounding leaves, facing as its rounding
+/// says (insertLowerProfileLine and its siblings; mended in src/v24/sections.rs, `cross_profiles`).
+pub fn is_line(p0: P2, p1: P2) -> bool {
+    (p1 - p0).square_magnitude() > CUT_TOLERANCE_CM * CUT_TOLERANCE_CM
+}
 
 /// A surface's normals as calculateNormals leaves them in its triangles (Surface.cpp): each triangle's corners'
 /// normals, and at each vertex the triangles that meet it and the corner each meets it at, in the triangles' order (the
@@ -267,7 +281,7 @@ impl Surface {
 
     /// The line of the cutting plane: q and its direction v (normalized here).
     pub fn prepare_intersection(&mut self, q: P2, mut v: P2) {
-        const EPSILON: f64 = 0.000001;
+        const EPSILON: f64 = CUT_TOLERANCE_CM;
         self.cut = self.cut.wrapping_add(1);
         if self.cut == 0 {
             // (After 2^32 cuts the stamps start again: every one cleared once.)
@@ -468,5 +482,41 @@ impl Surface {
         } else {
             Some((q[2], q[0], nn))
         }
+    }
+
+    /// Whether the cutting plane meets triangle i along an edge: two of its corners on the plane, within the
+    /// cutting's tolerance (`side`). Asked once its cut has been (`triangle_intersection`, which finds its corners'
+    /// sides). Such a cut is the edge itself -- a rib of the surface seen edge on, or a fold of it -- and which of
+    /// the triangles at that edge report it is their rounding's to say.
+    pub fn triangle_met_along_an_edge(&self, i: usize) -> bool {
+        self.triangle_vertex[i].iter().filter(|&&v| self.vertex_tested_at[v] == self.cut && self.reserved[v] == 0).count() >= CORNERS_OF_AN_EDGE
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::geometry::p3;
+
+    /// A cut in a point is no line. A strip between two ribs of three points each, cut half way between them: its
+    /// triangles are cut in lines, but for the one between two points of a rib that are in one place to a few
+    /// roundings -- a triangle of no area, whose two long sides the plane meets at one point. That cut's two ends are
+    /// not the same to the bit, so VocalTractLab's own check (insertLowerProfileLine's P0.x == P1.x) lets it through.
+    #[test]
+    fn a_cut_in_a_point_is_no_line() {
+        const ROUNDINGS: f64 = 4.0;
+        let mut strip = Surface::new(2, 3);
+        let ribs = [[p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 1.0), p3(0.0, 0.0, 1.0 + ROUNDINGS * f64::EPSILON)], [p3(1.0, 0.0, 0.0), p3(1.0, 0.0, 1.0), p3(1.0, 0.0, 2.0)]];
+        for (rib, points) in ribs.iter().enumerate() {
+            for (point, at) in points.iter().enumerate() {
+                strip.set(rib, point, *at);
+            }
+        }
+        strip.prepare_intersection(p2(0.5, -1.0), p2(0.0, 1.0));
+        let cuts: Vec<(P2, P2)> = (0..strip.num_triangles()).map(|t| strip.triangle_intersection(t).map(|(p0, p1, _)| (p0, p1)).expect("every triangle of the strip is cut")).collect();
+        let lines: Vec<bool> = cuts.iter().map(|(p0, p1)| is_line(*p0, *p1)).collect();
+        assert_eq!(lines, [true, true, false, true], "the cuts: {cuts:?}");
+        let (p0, p1) = cuts[2];
+        assert!(p0 != p1, "the cut in a point has its two ends the same to the bit ({p0:?}): VocalTractLab's own check would have left it out");
     }
 }

@@ -442,7 +442,22 @@
       ],
       "why": "3.9 tolerances from its targets, between its pitch's softest and loudest"
      }
-    ]
+    ],
+    "zone": {
+     "db": 3,
+     "midi": [
+      60,
+      62,
+      66,
+      71
+     ],
+     "ratio": [
+      1.065,
+      1.169,
+      1.387,
+      1.659
+     ]
+    }
    }
   },
   "M01": {
@@ -860,7 +875,22 @@
       ],
       "why": "3.1 tolerances from its targets, between its pitch's softest and loudest"
      }
-    ]
+    ],
+    "zone": {
+     "db": 3,
+     "midi": [
+      60,
+      62,
+      66,
+      71
+     ],
+     "ratio": [
+      1.229,
+      1.311,
+      1.524,
+      1.579
+     ]
+    }
    }
   },
   "W02": {
@@ -1514,12 +1544,35 @@
       ]
      }
     ],
-    "leftOut": []
+    "leftOut": [],
+    "zone": {
+     "db": 7.5,
+     "midi": [
+      57,
+      62,
+      67,
+      72,
+      76,
+      79
+     ],
+     "ratio": [
+      1.555,
+      2.432,
+      2.213,
+      1.516,
+      2.034,
+      1.325
+     ]
+    }
    }
   }
  },
  "secondMechanism": {
   "about": "The second laryngeal mechanism's own table (research/VOCALWIND_DEEPER_MODELS.md 1.12, *M2's own law*): each speaker's `m2`, its four controls at a register of 1 (falsetto, head voice) at each pitch and lung pressure over threshold, as the register fit found them (native/vocaltract/source-fit.mjs --register) on the folds as the glottis lays M2's contact, thickness and lag (voices/measured-singing.json `register`): until M2 less M1 stood at what was measured of the two mechanisms (`register.spectrum`), each against M1 where its comparison was made and on the pitches it was made on (`h1h2Midi`, `bandsMidi`) -- the flow's H1-H2 by the slope over both registers, the singer's formant's band on each of [a], [i] and [o] within its group's singers' (`register.spectrum.singersDb`) and the band over it no higher, each against M1 as loud on the same vowel (Lamesch 2010), a man's alpha on [i] at D4 against M1 as loud within the measured voices' span (`register.spectrum.alpha`) -- and M2's open quotient the measured singers' at its pitch, within their spread (`register.openByPitch`); its level at a pressure the engine's own, but for rising with the pressure on each pitch (a dip over M1's level tolerance a miss). A note at a register r takes (1 - r) of M1's controls and r of M2's, the amplitude in dB (src/fold_law.rs); a speaker with no `m2` sings M1's in either register. `within` and `leftOut` as M1's.",
-  "fitted": "the source fits --register of 26 November 2026, 24 November 2026 (claude-scratch/source-fit/: 20261126T091636-register, 20261126T100235-register-JD2, 20261126T100235-register-M01, 20261124T145715-register (M01's MIDI 71); written here by native/vocaltract/sung-folds.mjs --m2)"
+  "fitted": "the source fits --register of 26 November 2026, 24 November 2026 (claude-scratch/source-fit/: 20261126T091636-register, 20261126T100235-register-JD2, 20261126T100235-register-M01, 20261124T145715-register (M01's MIDI 71); written here by native/vocaltract/sung-folds.mjs --m2)",
+  "zone": {
+   "about": "M2's soft end (research/VOCALWIND_DEEPER_MODELS.md 1.12, *M2's soft end*): each speaker's `m2.zone`, at each pitch of its M2 table (`midi`) the ratio of lung pressures from M2's floor -- the least a trained singer sings at -- over which its folds come to meet (`ratio`: not at all at the floor, its contact straight in the log of the pressure to the level-free plateau of `register.openByPitch` at its end; its log straight in MIDI between the pitches and held beyond them: src/v24/glottis.rs SoftEnd, SungFolds::m2_contact), read on the engine so that its M2 there stands `db` over its M2 at the floor sung without contact, the measured singers' zone (voices/measured-singing.json `register.contactZone`). Read on the table it is laid with (native/vocaltract/m2-zone.mjs): read again when the table is.",
+   "read": "native/vocaltract/m2-zone.mjs, claude-scratch/m2-zone/20261126T134135"
+  }
  }
 }

@@ -269,10 +269,11 @@ impl PassiveModel {
     /// The network the still tube `k` lays, with the glottis's sections as set, for its response in frequency
     /// (Network::response): laid as a step lays it, the model's motion left as it was.
     pub fn network(&mut self, k: &TubeCoefficients) -> Network {
-        let (vol_prev, glottis_volume, started) = (self.vol_prev.clone(), self.glottis_volume, self.started);
+        // (the areas its walls' displaced air is counted from kept as its last step left them)
+        let (stepped_a, stepped_c, glottis_volume, started) = (self.stepped_a.clone(), self.stepped_c.clone(), self.glottis_volume, self.started);
         self.started = false;
         self.lay(k, None);
-        (self.vol_prev, self.glottis_volume, self.started) = (vol_prev, glottis_volume, started);
+        (self.stepped_a, self.stepped_c, self.glottis_volume, self.started) = (stepped_a, stepped_c, glottis_volume, started);
         let dt = self.time_step;
         let n_nodes = self.mp.len();
         // (the lungs' node is held, the radiating ends hold no air: neither is an unknown)

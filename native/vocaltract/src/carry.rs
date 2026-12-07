@@ -178,6 +178,8 @@ pub fn laid(on: &TractTube, source: &Profile) -> TractTube {
     for (i, a) in mean_areas(&lengths, &areas, &edges).into_iter().enumerate() {
         t.area_cm2[i] = a;
     }
+    // (a measured area function is its passage: nothing of the target's own contacts lies beside it)
+    t.cut_off_cm2 = [0.0; crate::v24::tract::NUM_TUBE_SECTIONS];
     t
 }
 

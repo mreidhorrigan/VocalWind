@@ -12,8 +12,9 @@
 // amplitude), moving over one frame; <phoneme> (ipa, or x-sampa in VocalTractLab's German SAMPA) in place of eSpeak's
 // phones for its text. Where the caller asks, eSpeak NG's
 // own intonation rides on the document's pitches: each vowel's F0 in eSpeak's own audio, in semitones from their mean,
-// at the vowel's middle, a line between them (docs/VOCAL_TRACT.md, "Intonation": of the models compared on natural
-// speech, the nearest it), eSpeak then given no <prosody pitch> or <prosody contour>, which are the reader's. Otherwise no
+// at the vowel's middle, and each phrase's at its voice's end, a line between them (docs/VOCAL_TRACT.md, "Intonation":
+// of the models compared on natural speech, the nearest it), eSpeak then given no <prosody pitch> or <prosody contour>,
+// which are the reader's. Otherwise no
 // intonation is added that the document does not ask for. <prosody range> and <prosody duration> are not read (each
 // said where met).
 use crate::espeak::{self, Event};
@@ -25,6 +26,18 @@ use crate::yin::Yin;
 /// each utterance's score begins with (2.3's).
 pub const RULES_REACH_S: f64 = 0.065;
 pub use crate::phones::{phones_begun, phones_in, RULES_REACH_24_S};
+
+/// The pause that parts two phrases (s): shorter ones are a phrase's own -- the brief pauses, under 200 ms, of E.
+/// Campione & J. Véronis 2002, "A large-scale multilingual study of silent pause duration", Speech Prosody, 199-202.
+const PHRASE_PAUSE_S: f64 = 0.2;
+/// The most of the phone before it a plosive takes for the time it lacks: a share.
+const PLOSIVE_TAKES_MOST: f64 = 0.5;
+/// A phrase's end in eSpeak NG's intonation: the median of this many of its last voiced frames, the least whose median
+/// outvotes one frame misread as the voice stops. Ours.
+const F0_END_FRAMES: usize = 3;
+/// The period of the frames that intonation is read on (ms): the F0 estimator's own step (src/yin.rs TIME_STEP_S,
+/// acoustics/tract.json "f0Estimator").
+const F0_FRAME_MS: f64 = crate::yin::TIME_STEP_S * 1000.0;
 
 /// What the caller decides: none is assumed.
 #[derive(Clone, Debug)]
@@ -39,6 +52,9 @@ pub struct Settings {
     pub f0_tau_s: f64,
     /// eSpeak NG's own intonation over the document's pitches (else the document's pitches alone).
     pub intonation: bool,
+    /// The manner it is spoken in, where one is asked (crate::manner: 2.4's scores'): its pitch here, its vowels'
+    /// reach and its lung pressure on each score as it is made; its lengths by `Reading::retime`.
+    pub manner: Option<crate::manner::Manner>,
 }
 
 /// A <prosody> or <phoneme>: its characters in the text eSpeak is given (one-based, end excluded), and the time its
@@ -90,11 +106,14 @@ pub struct Reading {
     pub utterances: Vec<(usize, usize)>,
     pub marks: Vec<(String, f64)>,
     pub warnings: Vec<String>,
-    /// eSpeak NG's intonation where asked: each vowel's middle (ms, eSpeak's time line) and its F0 there, in semitones
-    /// from the document's mean.
+    /// eSpeak NG's intonation where asked: each vowel's middle (ms, eSpeak's time line) and its F0 there, and each
+    /// phrase's voice's end and its F0 there, in semitones from the document's mean.
     pub intonation: Vec<(f64, f64)>,
     spans: Vec<Span>,
     volume_levels_db: [f64; 5],
+    /// How long before its first phone each 2.4 score begins (s): the rules' least pause, RULES_REACH_24_S, and with a
+    /// manner's breath's lead that pause before the breath begins (`retime`).
+    pub reach_s: f64,
 }
 
 impl Phone {
@@ -245,11 +264,215 @@ impl Reading {
                 p = pitch_value(v, p, s)?;
             }
         }
-        Ok(p + self.intonation_at(ms))
+        // (A manner's pitch: the intonation's departures by its span, then its level, its tilt over the utterance and
+        // its end's move over the last nucleus -- crate::manner.)
+        match &s.manner {
+            None => Ok(p + self.intonation_at(ms)),
+            Some(manner) => {
+                let at = self.utterance_at(ms);
+                // (In a fry the pitch is the fry's own.)
+                if let Some(from) = at.and_then(|(spoken, _)| manner.fry_from(spoken)) {
+                    if ms / 1000.0 >= from {
+                        return Ok(f0_st(manner.fry_hz));
+                    }
+                }
+                let added = at.map_or(manner.level_st, |(spoken, last)| manner.pitch_added(ms / 1000.0, spoken, last));
+                Ok(p + manner.span * self.intonation_at(ms) + added)
+            }
+        }
     }
 
-    /// eSpeak NG's intonation at `ms` (semitones): a line between its vowels' middles, held before the first and after
-    /// the last; nothing where none was asked.
+    /// The phrase nearest `ms` on eSpeak's time line: where it is spoken (its first phone's start and its last's end,
+    /// s) and where its last nucleus begins. A phrase is the utterances that no pause of `PHRASE_PAUSE_S` parts: a
+    /// manner's pitch and its fry are a phrase's, where eSpeak cuts a sentence at pauses of a few hundredths of a second.
+    fn utterance_at(&self, ms: f64) -> Option<((f64, f64), f64)> {
+        let t = ms / 1000.0;
+        let phrases = self.phrases();
+        let (first, end, begin, finish) = phrases.into_iter().min_by(|a, b| {
+            let away = |x: &(usize, usize, f64, f64)| (x.2 - t).max(t - x.3).max(0.0);
+            away(a).partial_cmp(&away(b)).unwrap()
+        })?;
+        let nucleus = self.phones[first..end].iter().rev().find(|p| segments::is_vowel(&p.sampa) || segments::is_diphthong(&p.sampa));
+        Some(((begin, finish), nucleus.map_or(finish, |p| p.start_s)))
+    }
+
+    /// Its phrases: each the phones no pause of `PHRASE_PAUSE_S` parts (first, one past its last, and where it is spoken, s).
+    fn phrases(&self) -> Vec<(usize, usize, f64, f64)> {
+        let mut phrases: Vec<(usize, usize, f64, f64)> = Vec::new();
+        let mut parted = true;
+        for (k, p) in self.phones.iter().enumerate() {
+            if p.ipa.is_empty() {
+                parted = parted || p.duration_s >= PHRASE_PAUSE_S;
+                continue;
+            }
+            match phrases.last_mut() {
+                Some(phrase) if !parted => {
+                    phrase.1 = k + 1;
+                    phrase.3 = p.start_s + p.duration_s;
+                }
+                _ => phrases.push((k, k + 1, p.start_s, p.start_s + p.duration_s)),
+            }
+            parted = false;
+        }
+        phrases
+    }
+
+    /// Where each phrase's fry begins and its speech ends, on the line of the score that begins at `origin_s` on
+    /// eSpeak's (s): one a phrase, where a fry is asked.
+    pub fn fries(&self, origin_s: f64, manner: &crate::manner::Manner) -> Vec<(f64, f64)> {
+        self.phrases().iter().filter_map(|&(_, _, begin, finish)| manner.fry_from((begin, finish)).map(|from| (from - origin_s, finish - origin_s))).collect()
+    }
+
+    /// Where the phrase holding the utterance whose score begins at `origin_s` on eSpeak's time line is spoken, on that
+    /// score's own line (s): its first phone's start and its last's end, either perhaps beyond the score.
+    pub fn spoken_on(&self, origin_s: f64) -> Option<(f64, f64)> {
+        self.utterance_at((origin_s + self.reach_s) * 1000.0).map(|(spoken, _)| (spoken.0 - origin_s, spoken.1 - origin_s))
+    }
+
+    /// Its phones' lengths given a manner's factors (crate::manner): a stressed vowel's, an unstressed one's, the last
+    /// nucleus's before a pause, a consonant's and a pause's -- every phone moved so that they follow one another as
+    /// they did, and with them all that is timed by them: the marks, each <prosody>'s and <phoneme>'s span and the
+    /// intonation's points, each kept at its place within the phone it lay in.
+    pub fn retime(&mut self, manner: &crate::manner::Manner) {
+        let nucleus = |p: &Phone| segments::is_vowel(&p.sampa) || segments::is_diphthong(&p.sampa);
+        // (The breath's lead, where stated: each score begins the rules' least pause before its breath does, so that
+        // the lung pressure rises from none as the rules' own does -- a tier's first gesture stands at its target
+        // from the start.)
+        if let Some(lead) = manner.breath_lead_s {
+            self.reach_s = RULES_REACH_24_S + lead;
+        }
+        // (Spoken whole: pauses in a row made one; each within the speech and under a phrase's pause is no pause of the
+        // breath -- before a vowel a glottal stop, as a word begins on a vowel, elsewhere the phone before held through
+        // it -- and the reading is one utterance, from its first phone to its last.)
+        if manner.whole {
+            let mut k = 0;
+            while k + 1 < self.phones.len() {
+                if self.phones[k].ipa.is_empty() && self.phones[k + 1].ipa.is_empty() {
+                    self.phones[k].duration_s += self.phones[k + 1].duration_s;
+                    self.phones.remove(k + 1);
+                } else {
+                    k += 1;
+                }
+            }
+            let mut k = 1;
+            while k + 1 < self.phones.len() {
+                let (pause, length) = (self.phones[k].ipa.is_empty(), self.phones[k].duration_s);
+                if !pause || length >= PHRASE_PAUSE_S || self.phones[k - 1].ipa.is_empty() {
+                    k += 1;
+                } else if length > 0.0 && nucleus(&self.phones[k + 1]) {
+                    let (start_s, text) = (self.phones[k].start_s, self.phones[k + 1].text);
+                    self.phones[k] = Phone { sampa: "?".into(), start_s, duration_s: length, stress: 0, ipa: "ʔ".into(), text, stand_in: None };
+                    k += 1;
+                } else {
+                    self.phones[k - 1].duration_s += length;
+                    self.phones.remove(k);
+                }
+            }
+            let spoken: Vec<usize> = (0..self.phones.len()).filter(|&k| !self.phones[k].ipa.is_empty()).collect();
+            if let (Some(&first), Some(&last)) = (spoken.first(), spoken.last()) {
+                self.utterances = vec![(first, last + 1)];
+            }
+        }
+        // (A plosive's least length: what it lacks taken from the phone before it, no more than half of that. After a
+        // pause -- a phrase's first sound -- it is taken from the pause, all of it if need be, and what the pause has
+        // not is added, everything after it that much later: its closure is formed before its breath has risen, and a
+        // plosive begun at its release, as the reader's phones begin one, has no pressure behind it to release.)
+        for k in 0..self.phones.len() {
+            // (A glottal stop closes no tract: it keeps its own time.)
+            if !segments::is_plosive(&self.phones[k].sampa) || self.phones[k].sampa == "?" {
+                continue;
+            }
+            let least = if segments::is_voiced(&self.phones[k].sampa) { manner.voiced_plosive_s } else { manner.voiceless_plosive_s };
+            let lacks = least - self.phones[k].duration_s;
+            if lacks <= 0.0 {
+                continue;
+            }
+            let after_pause = k == 0 || self.phones[k - 1].ipa.is_empty();
+            let take = if k == 0 { 0.0 } else if after_pause { lacks.min(self.phones[k - 1].duration_s) } else { lacks.min(PLOSIVE_TAKES_MOST * self.phones[k - 1].duration_s) };
+            if take > 0.0 {
+                self.phones[k - 1].duration_s -= take;
+                self.phones[k].start_s -= take;
+                self.phones[k].duration_s += take;
+            }
+            let more = lacks - take;
+            if after_pause && more > 0.0 {
+                let from = self.phones[k].start_s + self.phones[k].duration_s;
+                self.phones[k].duration_s += more;
+                for later in self.phones[k + 1..].iter_mut() {
+                    later.start_s += more;
+                }
+                for mark in self.marks.iter_mut().filter(|mark| mark.1 >= from) {
+                    mark.1 += more;
+                }
+                for span in self.spans.iter_mut() {
+                    span.begin_ms = span.begin_ms.map(|ms| if ms >= from * 1000.0 { ms + more * 1000.0 } else { ms });
+                    span.end_ms = span.end_ms.map(|ms| if ms >= from * 1000.0 { ms + more * 1000.0 } else { ms });
+                }
+                for point in self.intonation.iter_mut().filter(|point| point.0 >= from * 1000.0) {
+                    point.0 += more * 1000.0;
+                }
+            }
+        }
+        let n = self.phones.len();
+        // (Every factor 1: nothing moves, and no time is made again from its parts.)
+        if n == 0 || [manner.stressed, manner.unstressed, manner.last, manner.consonant, manner.pause].iter().all(|x| *x == 1.0) {
+            return;
+        }
+        let factors: Vec<f64> = (0..n)
+            .map(|k| {
+                let p = &self.phones[k];
+                if p.ipa.is_empty() {
+                    manner.pause
+                } else if nucleus(p) {
+                    let last = !self.phones[k + 1..].iter().take_while(|q| !q.ipa.is_empty()).any(nucleus);
+                    manner.vowel(p.stress) * if last { manner.last } else { 1.0 }
+                } else {
+                    manner.consonant
+                }
+            })
+            .collect();
+        // (Knots: each phone's old start and end against its new ones, s; a time between two keeps its share of the way.)
+        let mut knots: Vec<(f64, f64)> = vec![(self.phones[0].start_s, self.phones[0].start_s)];
+        for k in 0..n {
+            let (old_start, old_end) = (self.phones[k].start_s, self.phones[k].start_s + self.phones[k].duration_s);
+            let (last_old, last_new) = *knots.last().unwrap();
+            let start = last_new + (old_start - last_old).max(0.0);
+            if old_start > last_old {
+                knots.push((old_start, start));
+            }
+            self.phones[k].start_s = start;
+            self.phones[k].duration_s *= factors[k];
+            knots.push((old_end, start + self.phones[k].duration_s));
+        }
+        let moved = |t: f64| -> f64 {
+            let k = knots.partition_point(|knot| knot.0 <= t);
+            if k == 0 {
+                return t + knots[0].1 - knots[0].0;
+            }
+            if k == knots.len() {
+                return t + knots[k - 1].1 - knots[k - 1].0;
+            }
+            let ((a, x), (b, y)) = (knots[k - 1], knots[k]);
+            if b > a {
+                x + (y - x) * (t - a) / (b - a)
+            } else {
+                x
+            }
+        };
+        for mark in self.marks.iter_mut() {
+            mark.1 = moved(mark.1);
+        }
+        for span in self.spans.iter_mut() {
+            span.begin_ms = span.begin_ms.map(|ms| moved(ms / 1000.0) * 1000.0);
+            span.end_ms = span.end_ms.map(|ms| moved(ms / 1000.0) * 1000.0);
+        }
+        for point in self.intonation.iter_mut() {
+            point.0 = moved(point.0 / 1000.0) * 1000.0;
+        }
+    }
+
+    /// eSpeak NG's intonation at `ms` (semitones): a line between its points (its vowels' middles and its phrases'
+    /// ends), held before the first and after the last; nothing where none was asked.
     fn intonation_at(&self, ms: f64) -> f64 {
         let n = &self.intonation;
         match n.iter().position(|p| p.0 > ms) {
@@ -417,7 +640,10 @@ pub fn read(doc: &str, s: &Settings) -> Result<Reading, String> {
         }
     }
     // eSpeak NG's intonation: each vowel's F0 in eSpeak's own audio -- the median of its voiced 10 ms frames over the
-    // vowel's middle half, by VocalTractLab's estimator, as the comparison measured it -- in semitones from their mean.
+    // vowel's middle half, by VocalTractLab's estimator, as the comparison measured it -- in semitones from their mean;
+    // and each phrase's end, the median of its last voiced frames before the pause after it. eSpeak lays a phrase's
+    // boundary there, after its last vowel's middle: its English question "good?" falls to 88 Hz and rises to 99 in
+    // its last 50 ms, through the [d], so that read at the vowels' middles alone it ended 1.9 st under the statement.
     let mut intonation: Vec<(f64, f64)> = Vec::new();
     if s.intonation {
         let samples: Vec<f64> = audio.iter().map(|&x| x as f64).collect();
@@ -429,11 +655,26 @@ pub fn read(doc: &str, s: &Settings) -> Result<Reading, String> {
             }
             let end = raw.get(k + 1).map(|r| r.1).unwrap_or(last_ms) as f64;
             let (a, b) = (*ms as f64 + 0.25 * (end - *ms as f64), *ms as f64 + 0.75 * (end - *ms as f64));
-            let (lo, hi) = ((a / 10.0) as usize, ((b / 10.0).ceil() as usize + 1).min(f0.len()));
+            let (lo, hi) = ((a / F0_FRAME_MS) as usize, ((b / F0_FRAME_MS).ceil() as usize + 1).min(f0.len()));
             let mut v: Vec<f64> = if lo < hi { f0[lo..hi].iter().cloned().filter(|&x| x > 0.0).collect() } else { Vec::new() };
             if v.len() >= 2 {
                 v.sort_by(|x, y| x.partial_cmp(y).unwrap());
                 intonation.push(((a + b) / 2.0, f0_st(v[v.len() / 2])));
+            }
+            // (The last nucleus before a pause, or before the reading's end: its phrase's end read from its middle to
+            // that pause, through whatever is voiced after it, at the middle of the frames read.)
+            let pause = raw[k + 1..].iter().position(|r| r.0.is_empty()).map_or(raw.len(), |j| k + 1 + j);
+            if raw[k + 1..pause].iter().any(|r| crate::phones::has_vowel_letter(&r.0)) {
+                continue;
+            }
+            let till = raw.get(pause).map(|r| r.1).unwrap_or(last_ms) as f64;
+            let (lo, hi) = (((a + b) / (2.0 * F0_FRAME_MS)).ceil() as usize, ((till / F0_FRAME_MS) as usize).min(f0.len()));
+            let voiced: Vec<usize> = (lo..hi).filter(|&i| f0[i] > 0.0).collect();
+            if voiced.len() >= F0_END_FRAMES {
+                let last = &voiced[voiced.len() - F0_END_FRAMES..];
+                let mut v: Vec<f64> = last.iter().map(|&i| f0[i]).collect();
+                v.sort_by(|x, y| x.partial_cmp(y).unwrap());
+                intonation.push((last[F0_END_FRAMES / 2] as f64 * F0_FRAME_MS, f0_st(v[F0_END_FRAMES / 2])));
             }
         }
         let mean = intonation.iter().map(|p| p.1).sum::<f64>() / intonation.len().max(1) as f64;
@@ -531,14 +772,15 @@ pub fn read(doc: &str, s: &Settings) -> Result<Reading, String> {
         }
         utterances.push((first, k));
     }
-    Ok(Reading { phones, utterances, marks, warnings, intonation, spans, volume_levels_db: s.volume_levels_db })
+    Ok(Reading { phones, utterances, marks, warnings, intonation, spans, volume_levels_db: s.volume_levels_db, reach_s: RULES_REACH_24_S })
 }
 
 impl Reading {
     /// Each utterance's 2.3 score and where it begins on eSpeak's time line: its segments from RULES_REACH_S before its
     /// first phone, made by 2.3's rules (`vt`, the speaker's tract, its geometry used by their searches), its F0 from
-    /// the document's pitches.
-    pub fn scores(&self, s: &Settings, vt: &mut crate::tract::VocalTract) -> Result<Vec<(f64, GesturalScore)>, String> {
+    /// the document's pitches, within those its voice has (`pitches`, Hz: its glottis's pitch control's least and
+    /// most; f0_targets::range).
+    pub fn scores(&self, s: &Settings, vt: &mut crate::tract::VocalTract, pitches: (f64, f64)) -> Result<Vec<(f64, GesturalScore)>, String> {
         let mut out = Vec::new();
         for &(first, end) in &self.utterances {
             let mut segs = vec![Segment { name: String::new(), duration_s: RULES_REACH_S, labels: Vec::new() }];
@@ -553,31 +795,51 @@ impl Reading {
             }
             let origin_ms = self.phones[first].start_s * 1000.0 - RULES_REACH_S * 1000.0;
             let slopes = (score.seq[F0].min_slope, score.seq[F0].max_slope);
-            score.seq[F0].gestures = self.f0_tier(s, origin_ms, duration, self.spoken(first, end, origin_ms), slopes)?;
+            let values = crate::f0_targets::range(&score.seq[F0], pitches)?;
+            score.seq[F0].gestures = self.f0_tier(s, origin_ms, duration, self.spoken(first, end, origin_ms), slopes, values)?;
             out.push((origin_ms / 1000.0, score));
         }
         Ok(out)
     }
 
-    /// The same for 2.4: its segments from RULES_REACH_24_S before its first phone (its rules' least pause), made by
-    /// 2.4's rules, which end it with 100 ms of pause.
-    pub fn scores_v24(&self, s: &Settings, vt: &mut crate::v24::tract::VocalTract) -> Result<Vec<(f64, crate::v24::gestural::GesturalScore)>, String> {
+    /// The same for 2.4: its segments from `reach_s` before its first phone (its rules' least pause, or a manner's
+    /// breath's lead), made by 2.4's rules, which end it with 100 ms of pause.
+    pub fn scores_v24(&self, s: &Settings, vt: &mut crate::v24::tract::VocalTract, pitches: (f64, f64)) -> Result<Vec<(f64, crate::v24::gestural::GesturalScore, crate::v24::segments::Laid)>, String> {
         let mut out = Vec::new();
         for &(first, end) in &self.utterances {
-            let mut segs = vec![Segment { name: String::new(), duration_s: RULES_REACH_24_S, labels: Vec::new() }];
+            let mut segs = vec![Segment { name: String::new(), duration_s: self.reach_s, labels: Vec::new() }];
             for p in &self.phones[first..end] {
                 segs.push(Segment { name: p.on(|x| vt.shape(x).is_some()), duration_s: p.duration_s, labels: vec![("stress".into(), p.stress.to_string())] });
             }
             let mut score = crate::v24::gestural::GesturalScore::new();
-            score.from_segments(&segs, vt);
+            let mut laid = crate::v24::segments::Laid::default();
+            match &s.manner {
+                None => score.from_segments(&segs, vt),
+                // (A manner's reach given each vowel as the rules lay it, before they seek a closure in it; its lung
+                // pressure once the score is made.)
+                Some(manner) => {
+                    let mut begin_s = self.reach_s;
+                    let spoken: Vec<crate::manner::Spoken> = self.phones[first..end]
+                        .iter()
+                        .map(|p| {
+                            let at = crate::manner::Spoken { begin_s, end_s: begin_s + p.duration_s, nucleus: segments::is_vowel(&p.sampa) || segments::is_diphthong(&p.sampa), stress: p.stress };
+                            begin_s += p.duration_s;
+                            at
+                        })
+                        .collect();
+                    laid = score.from_segments_with(&segs, vt, &mut |score, vt| manner.lay_reach(score, vt, &spoken), manner.onset, manner.breath_lead_s, manner.breath_hold_s);
+                    manner.lay_pressure(&mut score);
+                }
+            }
             let duration = score.duration_s();
             if duration <= 0.0 {
                 continue;
             }
-            let origin_ms = self.phones[first].start_s * 1000.0 - RULES_REACH_24_S * 1000.0;
+            let origin_ms = self.phones[first].start_s * 1000.0 - self.reach_s * 1000.0;
             let slopes = (score.seq[F0].min_slope, score.seq[F0].max_slope);
-            score.seq[F0].gestures = self.f0_tier(s, origin_ms, duration, self.spoken(first, end, origin_ms), slopes)?;
-            out.push((origin_ms / 1000.0, score));
+            let values = crate::f0_targets::range(&score.seq[F0], pitches)?;
+            score.seq[F0].gestures = self.f0_tier(s, origin_ms, duration, self.spoken(first, end, origin_ms), slopes, values)?;
+            out.push((origin_ms / 1000.0, score, laid));
         }
         Ok(out)
     }
@@ -590,13 +852,16 @@ impl Reading {
     }
 
     /// An utterance's F0 tier, its score beginning at `origin_ms` on eSpeak's time line and lasting `duration`, its
-    /// phones `spoken` (s from the score's start, its first's start to its last's end): breakpoints where a pitch begins,
-    /// ends or turns (eSpeak's vowels' middles among them) and where the phones begin and end, the F0 a line between --
-    /// the contour as heard, each of its pieces one target, those whose approach on the engine passes nearest it while it
-    /// is spoken, their slopes in the tier's range `slopes` (f0_targets; the owner, 15 November 2026: "Targets fitted").
-    fn f0_tier(&self, s: &Settings, origin_ms: f64, duration: f64, spoken: (f64, f64), slopes: (f64, f64)) -> Result<Vec<Gesture>, String> {
+    /// phones `spoken` (s from the score's start, its first's start to its last's end): breakpoints where a pitch
+    /// begins, ends or turns (eSpeak's vowels' middles and phrases' ends among them) and where the phones begin and
+    /// end, the F0 a line between -- the contour as heard, each of its pieces one target, those whose approach on the
+    /// engine passes nearest it while it is spoken, their slopes in the tier's range `slopes` and their lines within
+    /// the pitches the voice has, `values` (f0_targets; the owner, 15 November 2026: "Targets fitted").
+    fn f0_tier(&self, s: &Settings, origin_ms: f64, duration: f64, spoken: (f64, f64), slopes: (f64, f64), values: (f64, f64)) -> Result<Vec<Gesture>, String> {
         let mut cuts: Vec<f64> = vec![0.0, duration];
-        for t in [spoken.0, spoken.1] {
+        // (A fry's beginning is a breakpoint too.)
+        let fry = s.manner.as_ref().and_then(|m| m.fry_from(spoken));
+        for t in [Some(spoken.0), Some(spoken.1), fry].into_iter().flatten() {
             if t > 0.0 && t < duration {
                 cuts.push(t);
             }
@@ -630,8 +895,10 @@ impl Reading {
             let (a, b) = (w[0], w[1]);
             let pa = self.pitch_at(origin_ms + (a + EDGE) * 1000.0, s)?;
             let pb = self.pitch_at(origin_ms + (b - EDGE) * 1000.0, s)?;
-            tier.push(Gesture { duration_s: b - a, d_val: pa, slope: (pb - pa) / (b - a), s_val: String::new(), tau_s: s.f0_tau_s, neutral: false });
+            // (A manner's steepness: the pitch approaches each target that much faster.)
+            let tau_s = s.f0_tau_s / s.manner.as_ref().map_or(1.0, |m| m.steepness);
+            tier.push(Gesture { duration_s: b - a, d_val: pa, slope: (pb - pa) / (b - a), s_val: String::new(), tau_s, neutral: false });
         }
-        Ok(crate::f0_targets::fitted(&tier, slopes, spoken))
+        Ok(crate::f0_targets::fitted(&tier, slopes, values, spoken))
     }
 }

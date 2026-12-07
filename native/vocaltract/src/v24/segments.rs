@@ -69,12 +69,34 @@ impl Plain {
     }
 }
 
+/// What the rules laid that a manner's folds read (crate::manner Manner::partings), on the score's own time (s): each
+/// voiceless plosive's closure -- its beginning, its release, its voice onset time -- and each run of sounds' last
+/// one -- its beginning, its end, whether it is voiceless.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Laid {
+    pub releases: Vec<(f64, f64, f64)>,
+    pub run_ends: Vec<(f64, f64, bool)>,
+}
+
 impl GesturalScore {
     /// The score for a segment sequence, as 2.4 makes it (createFromSegmentSequence); its F0 tier the segments' where
     /// they give any F0, else as it was. The tract is the speaker's, its geometry computed by the searches.
     pub fn from_segments(&mut self, original: &[Segment], vt: &mut VocalTract) {
+        let _ = self.from_segments_with(original, vt, &mut |_, _| {}, 1.0, None, None);
+    }
+
+    /// `from_segments`, its vowels given to `vowels_laid` once they are laid and before any consonant is placed: what
+    /// changes a vowel's target there (a manner's reach, crate::manner) is the vowel each closure is then sought in, so
+    /// that every closure still closes when its segment says. `onset`: a factor on each voiceless plosive's voice onset
+    /// time, the rules' own at 1 (a manner's aspiration). `breath_lead`: how long before each run of sounds its lung
+    /// pressure begins (s), where stated -- whatever the run's first sound, and no sooner than the score's start or
+    /// the run before allows -- in the place of the rules' own leads, which are made for a glottis that swings by
+    /// formula (crate::manner, "the breath's lead"). `breath_hold`: how long after each run's last sound has ended
+    /// its lung pressure begins to fall (s), where stated, in the place of the rules' fall. With a hook that changes
+    /// nothing, an onset of 1 and neither stated, the score 2.4 makes. -> what it laid that a manner's folds read.
+    pub fn from_segments_with(&mut self, original: &[Segment], vt: &mut VocalTract, vowels_laid: &mut dyn FnMut(&mut GesturalScore, &mut VocalTract), onset: f64, breath_lead: Option<f64>, breath_hold: Option<f64>) -> Laid {
         if original.is_empty() {
-            return;
+            return Laid::default();
         }
         for t in [VOWEL, LIP, TONGUE_TIP, TONGUE_BODY, VELIC, GLOTTAL_SHAPE, LUNG_PRESSURE] {
             self.seq[t].gestures.clear();
@@ -150,6 +172,10 @@ impl GesturalScore {
         // Lung pressure: none throughout, then 800 Pa over each run of phones between pauses.
         let l = &r.lungs;
         self.seq[LUNG_PRESSURE].gestures.push(gesture(sq.total(), 0.0, "", l.offset_tau_s, false));
+        // (Where the breath is free to begin: the score's start, then the end of the run before. And each run's last
+        // sound with where its breath began, for the folds' parting after it where the breath is held.)
+        let mut breath_free = 0.0;
+        let mut runs: Vec<(usize, f64)> = Vec::new();
         let mut i = 0;
         while i < n {
             while i < n && sq.name[i].is_empty() {
@@ -164,7 +190,9 @@ impl GesturalScore {
                 let (first_name, last_name) = (sq.name[first].clone(), sq.name[last as usize].clone());
                 let mut begin = sq.begin(first as i64);
                 let mut end = sq.end(last);
-                if manner(&first_name) == Some(Manner::GlottalFricative) {
+                if let Some(lead) = breath_lead {
+                    begin = (begin - lead).max(breath_free);
+                } else if manner(&first_name) == Some(Manner::GlottalFricative) {
                     begin -= l.lead_taus_glottal_fricative * l.onset_tau_s;
                 } else if is_plosive(&first_name) && !is_voiced(&first_name) {
                     begin = 0.5 * (sq.begin(first as i64) + sq.end(first as i64)) - l.lead_taus_voiceless_plosive_from_middle * l.onset_tau_s;
@@ -180,10 +208,15 @@ impl GesturalScore {
                 } else {
                     l.end_dpa_other
                 };
-                end -= time_to_step_response_value_s((l.pressure_dpa - target) / l.pressure_dpa, l.offset_tau_s);
+                match breath_hold {
+                    Some(hold) => end = (end + hold).min(sq.total()),
+                    None => end -= time_to_step_response_value_s((l.pressure_dpa - target) / l.pressure_dpa, l.offset_tau_s),
+                }
                 let duration = end - begin;
                 if duration > r.min_gesture_s {
                     put(&mut self.seq[LUNG_PRESSURE], gesture(duration, l.pressure_dpa, "", l.onset_tau_s, false), begin);
+                    breath_free = end;
+                    runs.push((last as usize, begin));
                 }
             }
         }
@@ -194,8 +227,11 @@ impl GesturalScore {
         }
         self.seq[VOWEL].gestures.push(gesture(sq.total(), 0.0, &r.neutral_vowel, DEFAULT_TIME_CONSTANT_S, false));
         self.vowels(&sq, vt);
+        vowels_laid(self, vt);
         self.fricatives_and_laterals(&sq, &post);
-        self.plosives_and_nasals(&sq, &post, vt);
+        let releases = self.plosives_and_nasals(&sq, &post, vt, onset);
+        let run_ends = runs.iter().map(|&(last, _)| (sq.begin(last as i64), sq.end(last as i64), phone(&sq.name[last]).is_some_and(|p| p.voiced == Some(false)))).collect();
+        Laid { releases, run_ends }
     }
 
     /// Each vowel's gesture, and each diphthong's two, timed from the previous vowel and what lies between.
@@ -371,7 +407,8 @@ impl GesturalScore {
 
     /// The plosives and nasals: their closing gestures (and the nasals' velic openings) placed by the searches, the
     /// plosives' glottal gestures from their voice onset times (Birkholz's regressions on the segment's duration).
-    fn plosives_and_nasals(&mut self, sq: &Plain, post: &[bool], vt: &mut VocalTract) {
+    fn plosives_and_nasals(&mut self, sq: &Plain, post: &[bool], vt: &mut VocalTract, onset: f64) -> Vec<(f64, f64, f64)> {
+        let mut releases = Vec::new();
         let r = rules24();
         let (pl, na) = (&r.plosives, &r.nasals);
         let n = sq.len();
@@ -431,6 +468,10 @@ impl GesturalScore {
                         }
                         _ => v.vot_s.unwrap_or(0.0),
                     };
+                    // (A manner's aspiration: a voiceless plosive's voice onset time by its factor.)
+                    if ph.voiced != Some(true) {
+                        vot *= onset;
+                    }
                     short_release = v.short_release_before.iter().any(|x| *x == next);
                 } else {
                     nasal = true;
@@ -480,6 +521,9 @@ impl GesturalScore {
                 let glottal_begin = glottal_begin.max(0.0);
                 let glottal_end = glottal_end.max(0.0);
                 put(&mut self.seq[GLOTTAL_SHAPE], gesture(glottal_end - glottal_begin, 0.0, glottal, DEFAULT_TIME_CONSTANT_S, false), glottal_begin);
+                if ph.voiced == Some(false) {
+                    releases.push((closure_begin, closure_end, vot));
+                }
             } else if nasal {
                 let closure_begin = mod_begin.max(0.0);
                 let closure_end = mod_end;
@@ -510,6 +554,7 @@ impl GesturalScore {
             }
             prev_oral = oral;
         }
+        releases
     }
 
     /// The F0 tier from the segments' f0_20%_Hz, f0_50%_Hz and f0_80%_Hz (createPitchGestures): their nodes, those

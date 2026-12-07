@@ -159,6 +159,8 @@ impl Drop for Pipeline {
 #[allow(clippy::too_many_arguments)]
 fn front(rx: Receiver<Frame>, heard: SyncSender<TractTube>, tract: &VocalTract, stepper: &mut Stepper, over: usize, ring: &Ring, workers: usize, lookahead: usize) {
     let mut pool = GeometryPool::new(tract, workers);
+    // (each frame made after the one before it where the stepper's acoustics read its planes' own motion)
+    pool.told = stepper.smooth;
     let mut waiting: std::collections::VecDeque<Frame> = std::collections::VecDeque::with_capacity(lookahead + 2);
     let mut head = 0usize;
     let mut tube = Tube::new();

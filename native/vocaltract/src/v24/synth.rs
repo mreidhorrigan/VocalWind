@@ -17,7 +17,7 @@ use super::passive::PassiveModel;
 use super::pipeline::Records;
 use super::tds::{Radiation, TdsModel, TubeCoefficients};
 use super::tract::{TractTube, VocalTract};
-use super::tube::{Tube, FIRST_PHARYNX_SECTION, FIRST_TRACHEA_SECTION, LAST_TRACHEA_SECTION, LOWER_GLOTTIS_SECTION, UPPER_GLOTTIS_SECTION};
+use super::tube::{planes_part, Tube, FIRST_PHARYNX_SECTION, FIRST_TRACHEA_SECTION, LAST_TRACHEA_SECTION, LOWER_GLOTTIS_SECTION, NUM_PHARYNX_MOUTH_SECTIONS, UPPER_GLOTTIS_SECTION};
 use crate::iir::IirFilter;
 use crate::tally::{self, Bracket, Piece};
 
@@ -91,11 +91,29 @@ pub struct Stepper {
     prev_glottis: [f64; NUM_CONTROL_PARAMS],
     started: bool,
     steps: u64,
+    /// The frames joined smoothly (the passive core's, `Synthesizer::use_vocalfork`): the tube and the glottis's
+    /// controls on the cubic spline through four frames (Tube::spline) -- the two before the last kept here -- a
+    /// frame behind where straight lines play them (`lag_steps`), and 2.4's slowing of the areas near a closure
+    /// left out: the spline reaches an area's least and leaves it with no speed, where a rate's limit, met again as
+    /// the area catches its frames up, has a corner the air a wall displaces would sound. Off, 2.4's straight lines
+    /// and its limit, for its own network.
+    pub smooth: bool,
+    before: [Tube; 2],
+    before_glottis: [[f64; NUM_CONTROL_PARAMS]; 2],
+    frame_steps: usize,
+    /// Each section of the pharynx and the mouth's whole's change by its cutting planes' own motion (v24::tube::
+    /// planes_part, of a frame's tube and the tube of the frame before it), summed along the frames up to the
+    /// one the steps now stand on most -- the second of the spline's four. The stepped tube's is counted from it
+    /// on the frames' own spline, so that between two steps its change is the planes' share of the whole's
+    /// (research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*). Where the frames are
+    /// joined smoothly alone: on straight lines, 2.4's own network's, whose limit slows the areas it is told,
+    /// every change is taken for the walls', as 2.4 takes it, and the stepped tube's stays nothing.
+    anew: [f64; NUM_PHARYNX_MOUTH_SECTIONS],
 }
 
 impl Stepper {
     pub fn new(tds: &TdsModel) -> Stepper {
-        Stepper { tds: tds.clone(), prev_tube: Tube::new(), tube: Tube::new(), prev_glottis: [0.0; NUM_CONTROL_PARAMS], started: false, steps: 0 }
+        Stepper { tds: tds.clone(), prev_tube: Tube::new(), tube: Tube::new(), prev_glottis: [0.0; NUM_CONTROL_PARAMS], started: false, steps: 0, smooth: false, before: [Tube::new(), Tube::new()], before_glottis: [[0.0; NUM_CONTROL_PARAMS]; 2], frame_steps: 0, anew: [0.0; NUM_PHARYNX_MOUTH_SECTIONS] }
     }
 
     /// As made (its tube's state and the steps counted from nothing), stepped at `rate_hz`.
@@ -111,31 +129,81 @@ impl Stepper {
             return false;
         }
         self.prev_tube = tube.clone();
+        // (the first frame has none before it: no plane of it has moved)
+        self.prev_tube.section.iter_mut().for_each(|s| s.anew_cm2 = 0.0);
+        self.anew = [0.0; NUM_PHARYNX_MOUTH_SECTIONS];
+        self.tds.forget_sent();
         take_glottis(&mut self.prev_glottis, glottis);
+        // (joined smoothly, the first frame stands for those before it)
+        if self.smooth {
+            self.before = [self.prev_tube.clone(), self.prev_tube.clone()];
+            self.before_glottis = [self.prev_glottis; 2];
+        }
         self.started = true;
         true
+    }
+
+    /// How far behind its frames it plays them, in steps: a frame where they are joined smoothly, none on straight
+    /// lines (as the last frame taken was stepped; `frame` steps where none has been).
+    pub fn lag_steps(&self, frame: usize) -> usize {
+        if !self.smooth {
+            0
+        } else if self.frame_steps > 0 {
+            self.frame_steps
+        } else {
+            frame
+        }
     }
 
     /// Step `index` of `count` between the last frame and `new_tube`, `new_glottis`, into `record`.
     pub fn step(&mut self, index: usize, count: usize, new_tube: &Tube, new_glottis: &[f64], record: &mut StepRecord) {
         let ratio = index as f64 / count as f64;
         let ratio1 = 1.0 - ratio;
-        self.tube.interpolate(&self.prev_tube, new_tube, ratio, self.tds.options.still_sections);
         let mut next = [0.0; NUM_CONTROL_PARAMS];
         take_glottis(&mut next, new_glottis);
-        for k in 0..NUM_CONTROL_PARAMS {
-            record.glottis[k] = ratio1 * self.prev_glottis[k] + ratio * next[k];
+        if self.smooth {
+            self.frame_steps = count;
+            self.tube.spline([&self.before[0], &self.before[1], &self.prev_tube, new_tube], ratio);
+            let weights = crate::v24::tube::spline_weights(ratio);
+            for k in 0..NUM_CONTROL_PARAMS {
+                record.glottis[k] = crate::v24::tube::splined(&weights, [self.before_glottis[0][k], self.before_glottis[1][k], self.prev_glottis[k], next[k]]);
+            }
+            // (the planes' own motion summed along the frames on the same spline, `anew`: the sum at the second of
+            // the four frames, and each other's difference from it by its weight -- the first's the second's own
+            // back, the third's its own, the fourth's the third's and its own; each frame's the planes' part of
+            // its change from the frame before it, `planes_part`)
+            for (i, sum) in self.anew.iter().enumerate() {
+                let s = FIRST_PHARYNX_SECTION + i;
+                let frames = [&self.before[0].section[s], &self.before[1].section[s], &self.prev_tube.section[s], &new_tube.section[s]];
+                let (second, third, fourth) = (planes_part(frames[0], frames[1]), planes_part(frames[1], frames[2]), planes_part(frames[2], frames[3]));
+                self.tube.section[s].anew_cm2 = sum + (weights[1] * third + weights[2] * (third + fourth) - weights[0] * second);
+            }
+        } else {
+            self.tube.interpolate(&self.prev_tube, new_tube, ratio, self.tds.options.still_sections);
+            for k in 0..NUM_CONTROL_PARAMS {
+                record.glottis[k] = ratio1 * self.prev_glottis[k] + ratio * next[k];
+            }
         }
         // (The positions laid as the glottis's sections are set each step: those of the trachea and glottis, which
         // follow the glottis's lengths, are not read past here.)
         self.tube.calc_positions();
-        self.tds.set_tube(&self.tube, self.steps != 0);
+        self.tds.set_tube(&self.tube, self.steps != 0 && !self.smooth);
         self.tds.tube_coefficients(&mut record.tube);
         self.steps += 1;
     }
 
     /// The frame done: the next begins from it.
     pub fn finish(&mut self, new_tube: &Tube, new_glottis: &[f64]) {
+        if self.smooth {
+            // (the planes' own motion's sum moves on to the frame the next steps stand on most: `anew`)
+            for (i, sum) in self.anew.iter_mut().enumerate() {
+                let s = FIRST_PHARYNX_SECTION + i;
+                *sum += planes_part(&self.before[1].section[s], &self.prev_tube.section[s]);
+            }
+            self.before.swap(0, 1);
+            std::mem::swap(&mut self.before[1], &mut self.prev_tube);
+            self.before_glottis = [self.before_glottis[1], self.prev_glottis];
+        }
         self.prev_tube = new_tube.clone();
         take_glottis(&mut self.prev_glottis, new_glottis);
     }
@@ -170,8 +238,19 @@ pub struct Synthesizer {
     totals: Vec<f64>,
 }
 
+/// The pitches a voice has (Hz): its glottis's pitch control's range, and where the passive core plays it (`passive`:
+/// Synthesizer::use_vocalfork) no ceiling: whatever pitch it is given. What a reader may ask of it
+/// (f0_targets::range).
+pub fn pitches(glottis: &Glottis2025, passive: bool) -> (f64, f64) {
+    let pitch = &glottis.control[FREQUENCY];
+    (pitch.min, if passive { f64::INFINITY } else { pitch.max })
+}
+
 impl Synthesizer {
-    pub fn new(glottis: Glottis2025, tds: TdsModel) -> Synthesizer {
+    pub fn new(glottis: Glottis2025, mut tds: TdsModel) -> Synthesizer {
+        // (its network's noise mended where its glottis is -- one word mends VocalTractLab's bugs, each program's
+        // `mended=1`: a constriction's noise is then its jet's own, tds::Options::jet_sources)
+        tds.options.jet_sources |= glottis.mended;
         let mut output_pressure_filter = IirFilter::default();
         output_pressure_filter.create_chebyshev(SYNTHETIC_SPEECH_BANDWIDTH_HZ / AUDIO_SAMPLING_RATE_HZ as f64, false, 8);
         assert_eq!(glottis.control.len(), NUM_CONTROL_PARAMS);
@@ -225,15 +304,18 @@ impl Synthesizer {
     /// where trained women's ranges reach 1,320 Hz on the mean (Sulter, Schutte & Miller 1995, voices/
     /// measured-singing.json); above it the folds' length and thickness go on by 2.4's law (the length as the square root
     /// of f0 over the rest f0) past what it was made for (research/RESEARCH_BACKLOG.md, "The folds above 600 Hz").
+    /// The reader asks of it no pitch it has not (`pitches`; f0_targets::range).
     pub fn use_vocalfork(&mut self, model: PassiveModel) {
         // (The synthesizer's options the model's from here on -- its own as the model was built from them, with the
         // switches the model took: reset gives the model's noise the synthesizer's options, and until 16 November 2026
         // undid every noise=0 asked of vtl-sing, vtl-say and vtl-stream, their noise on whatever was asked.)
         self.tds.options = model.noise.options;
         self.passive = Some(Box::new(model));
+        // (its frames joined smoothly: the air a wall displaces goes as the wall's speed -- Stepper::smooth)
+        self.stepper.smooth = true;
         self.glottis.jitter_band_limited = true;
         self.glottis.control[PRESSURE].max = f64::INFINITY;
-        self.glottis.control[FREQUENCY].max = f64::INFINITY;
+        self.glottis.control[FREQUENCY].max = pitches(&self.glottis, true).1;
         self.reset();
     }
 
@@ -278,18 +360,28 @@ impl Synthesizer {
         }
     }
 
-    /// The delay the bringing back to 48 kHz adds (samples at 48 kHz).
+    /// The delay the bringing back to 48 kHz adds, and the frame its frames are played behind where they are joined
+    /// smoothly (Stepper::lag_steps), in samples at 48 kHz.
     pub fn latency_samples(&self) -> f64 {
+        let behind = self.stepper.lag_steps(NUM_CHUNK_SAMPLES * self.oversampling) as f64 / self.oversampling as f64;
         if self.decimator.is_empty() {
-            0.0
+            behind
         } else {
-            (self.decimator.len() - 1) as f64 / 2.0 / self.oversampling as f64
+            behind + (self.decimator.len() - 1) as f64 / 2.0 / self.oversampling as f64
         }
     }
 
     /// A chunk from the tract's parameters: its geometry made and laid into a tube (Synthesizer::addChunk).
     pub fn add_tract(&mut self, tract: &mut VocalTract, tract_params: &[f64], new_glottis: &[f64], out: &mut [f64]) {
-        tract.calculate(tract_params);
+        // (for the passive core, made after the frame its tract stands on, its planes' own motion told from its
+        // walls' -- the first frame's, which has none before it, is left out where the stepping starts:
+        // Stepper::start; 2.4's own network, which takes every change for the walls', has it laid alone)
+        if self.stepper.smooth {
+            let before: Vec<f64> = tract.param.iter().map(|p| p.x).collect();
+            tract.calculate_after(&before, tract_params);
+        } else {
+            tract.calculate(tract_params);
+        }
         self.add_geometry(&tract.tube(), new_glottis, out);
     }
 
@@ -468,10 +560,11 @@ impl Synthesizer {
             let moved = glottis.step_exchange(passive.time_step, &air, passive.section_pressure(FIRST_PHARYNX_SECTION));
             let (length, area) = glottis.tube_data();
             passive.set_glottis_sections(&length, &area);
+            passive.set_glottis_openings(&moved.geometry.openings, moved.geometry.least);
             passive.set_folds_length(glottis.derived.length);
             passive.set_folds_contact(glottis.derived.contact_cm2);
             passive.set_pressure_source(glottis.control[PRESSURE].x, FIRST_TRACHEA_SECTION as i32);
-            let books = [moved.energy, moved.lost, moved.muscles[0], moved.muscles[1], moved.given, moved.residual, moved.beyond[0], moved.beyond[1], moved.escaped];
+            let books = [moved.energy, moved.lost, moved.muscles[0], moved.muscles[1], moved.given, moved.residual, moved.beyond, moved.escaped];
             return passive.end_exchange(&record.tube, moved.sunk, moved.edge, books).total;
         }
         // (each piece counted on a sampled step, where built to count: src/tally.rs)
@@ -577,4 +670,233 @@ impl Synthesizer {
             self.output_pressure[k] * 1e-7
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The planes' own motion is summed along the frames on the frames' own spline (research/
+    /// VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*). Twelve frames whose pharynx and
+    /// mouth change -- each section's passage some other share of its own from frame to frame, up to two fifths
+    /// either way -- are stepped as the passive core steps them, each frame's tissue told to have stood on the
+    /// planes before it (`Section::anew_cm2` the whole of its change: all of it the planes'), then to have made
+    /// three quarters of the change there too (a quarter of it the planes', `planes_part`). At every step each
+    /// section's sum is that share of its passage's change since the first frame, to rounding: between any two
+    /// steps the planes' share of a section's change is the frames'. The same frames telling no plane's motion
+    /// step to none, to the bit; and on straight lines, 2.4's own network's, none is told whatever the frames
+    /// say.
+    #[test]
+    fn the_planes_motion_is_summed_on_the_frames_spline() {
+        const FRAMES: usize = 12;
+        const STEPS: usize = crate::stream::FRAME;
+        const MOST: f64 = 0.4;
+        const ROUNDING_CM2: f64 = 1e-12;
+        /// The share of each change the planes are told to have made, where not all of it.
+        const SHARE: f64 = 0.25;
+        let sections = FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS;
+        let (first, glottis) = (Tube::new(), [0.0; NUM_CONTROL_PARAMS]);
+        let mut rng = crate::rng::Mt19937::new(1);
+        let mut frames = vec![first.clone()];
+        for _ in 0..FRAMES {
+            let mut tube = first.clone();
+            for s in sections.clone() {
+                let area = first.section[s].area_cm2 * (1.0 + MOST * (2.0 * rng.canonical() - 1.0));
+                tube.section[s].anew_cm2 = area - frames.last().unwrap().section[s].area_cm2;
+                tube.section[s].area_cm2 = area;
+                tube.section[s].volume_cm3 = area * tube.section[s].length_cm;
+            }
+            frames.push(tube);
+        }
+        for (smooth, told) in [(true, 1.0), (true, SHARE), (true, 0.0), (false, 1.0)] {
+            let mut stepper = Stepper::new(&TdsModel::new());
+            stepper.smooth = smooth;
+            let mut record = StepRecord::default();
+            let (mut furthest, mut moved) = (0.0f64, 0.0f64);
+            assert!(stepper.start(&frames[0], &glottis));
+            for frame in &frames[1..] {
+                let mut frame = frame.clone();
+                frame.section.iter_mut().for_each(|s| s.anew_cm2 *= told);
+                for i in 0..STEPS {
+                    stepper.step(i, STEPS, &frame, &glottis, &mut record);
+                    for s in sections.clone() {
+                        let (summed, changed) = (record.tube.anew[s], record.tube.area[s] - first.section[s].area_cm2);
+                        if smooth && told != 0.0 {
+                            furthest = furthest.max((summed - told * changed).abs());
+                            moved = moved.max(changed.abs());
+                        } else {
+                            assert_eq!(summed, 0.0, "smooth {smooth}, told {told}: section {s}'s planes summed to {summed} cm2");
+                        }
+                    }
+                }
+                stepper.finish(&frame, &glottis);
+            }
+            if smooth && told != 0.0 {
+                eprintln!("the planes told {told} of each change: the passages moved by up to {moved:.3} cm2, their planes' sums within {furthest:.2e} cm2 of that share of them");
+                assert!(moved > MOST * MOST && furthest <= ROUNDING_CM2, "the planes' sums were to be {told} of the passages' changes: {furthest:e} cm2 apart, the passages moved by {moved}");
+            }
+        }
+    }
+
+    /// A silent voice's walls send out what the tissue swept, not what the planes did (research/
+    /// VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*). JD2 with no breath goes through
+    /// every seventh of its stored postures, from each to the next in 24 frames, each frame made after the one
+    /// before it (`VocalTract::calculate_after`) and stepped by VocalWind: as made, and with every frame's
+    /// account of its planes struck out -- the walls given the whole of each change, as they were until 6
+    /// December 2026. With no breath the air the walls displace is the only sound there is.
+    #[test]
+    fn a_silent_voices_walls_send_out_what_the_tissue_swept() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::v24::speaker::Speaker;
+        /// Every which of the stored postures the way goes through; the frames from one to the next; the frames
+        /// the last is held; and the least of a silent voice's sound that the planes' motion, given the walls, made.
+        const PLANES_SHARE_OF_A_SILENT_SOUND: f64 = 0.1;
+        const EVERY: usize = 7;
+        const FRAMES: usize = 24;
+        const HELD: usize = 8;
+        const SAMPLES: usize = crate::stream::FRAME;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: {file} is not there");
+            return;
+        }
+        let speaker = Speaker::read(&file).unwrap();
+        let mut glottis: Vec<f64> = speaker.glottis.control.iter().map(|p| p.neutral).collect();
+        glottis[PRESSURE] = 0.0;
+        let mut tract = speaker.tract.clone();
+        let stations: Vec<Vec<f64>> = tract.shapes.iter().step_by(EVERY).map(|(_, p)| p.to_vec()).collect();
+        let mut frames = vec![stations[0].clone()];
+        for pair in stations.windows(2) {
+            for k in 1..=FRAMES {
+                frames.push(pair[0].iter().zip(&pair[1]).map(|(a, b)| a + (b - a) * k as f64 / FRAMES as f64).collect());
+            }
+        }
+        for _ in 0..HELD {
+            frames.push(frames.last().unwrap().clone());
+        }
+        let tube_of = |tract: &VocalTract| {
+            let mut tube = Tube::new();
+            tube.set_from_tract(&tract.tube());
+            tube
+        };
+        tract.calculate(&frames[0]);
+        let mut tubes = vec![tube_of(&tract)];
+        for pair in frames.windows(2) {
+            tract.calculate_after(&pair[0], &pair[1]);
+            tubes.push(tube_of(&tract));
+        }
+        // -> the sound's root mean square and its peak
+        let sound = |told: bool| -> (f64, f64) {
+            let mut synth = Synthesizer::new(speaker.glottis.clone(), TdsModel::new());
+            let (model, needed) = crate::v24::setup::vocalwind(&speaker.tract, &speaker.glottis, synth.tds.options, &[]);
+            synth.use_vocalfork(model);
+            synth.set_oversampling(needed);
+            let mut out = [0.0; SAMPLES];
+            let (mut sum, mut peak) = (0.0, 0.0f64);
+            for (i, tube) in tubes.iter().enumerate() {
+                let mut tube = tube.clone();
+                if !told {
+                    tube.section.iter_mut().for_each(|s| s.anew_cm2 = 0.0);
+                }
+                synth.add_tube(&glottis, &tube, &mut out);
+                if i > 0 {
+                    assert!(out.iter().all(|x| x.is_finite()));
+                    sum += out.iter().map(|x| x * x).sum::<f64>();
+                    peak = out.iter().fold(peak, |m, x| m.max(x.abs()));
+                }
+            }
+            ((sum / ((tubes.len() - 1) * SAMPLES) as f64).sqrt(), peak)
+        };
+        let (told, untold) = (sound(true), sound(false));
+        println!("{} postures, {} frames: the walls' sound's root mean square {:.3e} and peak {:.3e} with the planes told; {:.3e} and {:.3e} with the walls given the whole", stations.len(), tubes.len() - 1, told.0, told.1, untold.0, untold.1);
+        // (6 December 2026: 2.173e-3 against 2.983e-3, the peaks 1.980e-2 and 1.935e-2 -- the planes' motion, given the
+        // walls, had made over a quarter of a silent voice's sound; held here to a tenth)
+        assert!(told.0 > 0.0 && told.0 < (1.0 - PLANES_SHARE_OF_A_SILENT_SOUND) * untold.0, "the walls' sound {:.3e} with the planes told, {:.3e} with the walls given the whole", told.0, untold.0);
+    }
+    /// A constriction's noise is its jet's own (tds::Options::jet_sources; docs/VOCAL_TRACT.md, "Found in
+    /// reading"). JD2's tongue slides from its palatal fricative's place to its uvular fricative's, its glottis held
+    /// open on a speaker's breath and making no noise of its own: the constriction's obstacle passes from section
+    /// to section while its noise sounds. As 2.4 is, each section's source is its own, stopped at once as the
+    /// obstacle leaves it: where the sections sounding change, the sources' sum bends -- its second difference, which
+    /// a low-passed noise keeps small and a stop does not -- by more than it bends at any other step. With the noise
+    /// its jet's own the sum bends there as it bends anywhere: no more than elsewhere.
+    #[test]
+    fn a_constrictions_noise_does_not_stop_as_its_place_steps_a_section() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::v24::speaker::Speaker;
+        use crate::v24::tube::NUM_SECTIONS;
+        /// The glottis's two sections' length (cm) and area (cm2), held open as a fricative's, and the lungs'
+        /// pressure (dPa); the steps the first shape is held -- the noise judged from half of them on, its flow
+        /// then risen --, the slide's frames, each frame's steps, and the steps the last shape is held.
+        const GLOTTIS_CM: f64 = 0.3;
+        const GLOTTIS_CM2: f64 = 0.3;
+        const LUNGS_DPA: f64 = 8000.0;
+        const HELD_FIRST: usize = 4800;
+        const FRAMES: usize = 60;
+        const STEPS: usize = crate::stream::FRAME;
+        const HELD_LAST: usize = 2400;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: {file} is not there");
+            return;
+        }
+        let speaker = Speaker::read(&file).unwrap();
+        let mut tract = speaker.tract.clone();
+        let (from, to) = (tract.shape("tb-palatal-fricative(i)").unwrap(), tract.shape("tb-uvular-fricative(a)").unwrap());
+        let tubes: Vec<Tube> = (0..=FRAMES)
+            .map(|k| {
+                let posture: Vec<f64> = from.iter().zip(&to).map(|(a, b)| a + (b - a) * k as f64 / FRAMES as f64).collect();
+                tract.calculate(&posture);
+                let mut tube = Tube::new();
+                tube.set_from_tract(&tract.tube());
+                tube
+            })
+            .collect();
+        // -> the sources' sum's greatest second difference (dPa) where the sections sounding changed -- at that
+        // step or the next, which the change bends too -- and at any other step, the changes counted, and the
+        // sum's root mean square
+        let moved = |jets: bool| -> (f64, f64, usize, f64) {
+            let mut tds = TdsModel::new();
+            tds.options.jet_sources = jets;
+            tds.options.aspiration_gain = 0.0;
+            let mut tube = Tube::new();
+            let (mut at_changes, mut elsewhere, mut changes, mut squares, mut judged) = (0.0f64, 0.0f64, 0, 0.0, 0);
+            let (mut sums_before, mut sounding_before, mut changed_before) = ([0.0; 2], Vec::new(), false);
+            for n in 0..HELD_FIRST + FRAMES * STEPS + HELD_LAST {
+                let slid = n.saturating_sub(HELD_FIRST).min(FRAMES * STEPS);
+                let frame = (slid / STEPS).min(FRAMES - 1);
+                tube.interpolate(&tubes[frame], &tubes[frame + 1], (slid - frame * STEPS) as f64 / STEPS as f64, false);
+                tube.set_glottis_sections(&[GLOTTIS_CM; 2], &[GLOTTIS_CM2; 2]);
+                tube.calc_positions();
+                tds.set_tube(&tube, n != 0);
+                tds.set_flow_source(0.0, -1);
+                tds.set_pressure_source(LUNGS_DPA, FIRST_TRACHEA_SECTION as i32);
+                let radiated = tds.proceed_time_step();
+                assert!(radiated.total.is_finite(), "step {n}");
+                let sources: Vec<f64> = (0..=NUM_SECTIONS).map(|i| tds.noise_source(i).1).collect();
+                let sounding: Vec<usize> = (0..=NUM_SECTIONS).filter(|&i| sources[i] != 0.0).collect();
+                let sum: f64 = sources.iter().sum();
+                let changed = sounding != sounding_before;
+                if n > HELD_FIRST / 2 {
+                    let by = (sum - sums_before[1] - (sums_before[1] - sums_before[0])).abs();
+                    if changed || changed_before {
+                        at_changes = at_changes.max(by);
+                    } else {
+                        elsewhere = elsewhere.max(by);
+                    }
+                    changes += changed as usize;
+                    squares += sum * sum;
+                    judged += 1;
+                }
+                (sums_before, sounding_before, changed_before) = ([sums_before[1], sum], sounding, changed);
+            }
+            (at_changes, elsewhere, changes, (squares / judged as f64).sqrt())
+        };
+        let (own, jets) = (moved(false), moved(true));
+        println!("as 2.4 is: the sections sounding change at {} steps, the sources' sum bending {:.3} dPa there at the most and {:.3} at any other step, its root mean square {:.3}; the noise its jet's own: at {} steps, {:.3} and {:.3}, {:.3}", own.2, own.0, own.1, own.3, jets.2, jets.0, jets.1, jets.3);
+        assert!(own.2 > 0 && jets.2 > 0, "no section's sounding changed: as 2.4 is at {} steps, the jet's own at {}", own.2, jets.2);
+        assert!(own.0 > own.1, "as 2.4 is, the sources' sum bends {:.3} dPa where the sections sounding change and {:.3} elsewhere: this slide shows no source stopped", own.0, own.1);
+        assert!(jets.0 <= jets.1, "the noise its jet's own: the sources' sum bends {:.3} dPa where the sections sounding change, {:.3} at the most elsewhere", jets.0, jets.1);
+    }
+
 }

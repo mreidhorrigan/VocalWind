@@ -15,14 +15,17 @@
 //     A_above the tube's above it -- and its spectrum is a function of the Strouhal number on the tube's width,
 //     f D / U, alone: level under where the experiments begin, falling as 1/f from there to a corner, and as 1/f^3
 //     beyond: brighter the faster the jet and the narrower the tube;
-//   - the walls' force's noise, while the glottis widens upward (its upper edges further apart than its lower, as
-//     they are while the folds close): the flow parts from the walls unsteadily inside it, and the glottis's own
+//   - the walls' force's noise, while the glottis widens upward past its narrowest (its upper edges further apart than
+//     its lower, as they are while the folds close): the flow parts from the walls unsteadily inside it, and its own
 //     pressure drop is unsteady with it -- the folds' drag's broadband part. Its pressure goes as rho U^2 (or, the
 //     first law built and a choice still, as what the jet recovers above the folds, rho U^2 A / A_above: `wall_share`),
 //     and its spectrum is a band about a Strouhal number of the glottis's own hydraulic diameter (twice the slit's
 //     width): as the slit narrows the band climbs -- the high frequencies are made as the folds close;
 //   - and neither is there at once: the turbulence takes a time to be established as the jet strengthens, and what
-//     is made takes a time to die away.
+//     is made takes a time to die away -- as what it was made as: the turbulence held keeps the frequencies the jet
+//     gave it, and what a weakened jet makes joins it by its share of the power. (Voiced at the present jet's
+//     frequencies whatever made it, the noise a closing glottis left was voiced again at its chink's: the walls'
+//     noise, made far over what is heard, swept down through it after every closing at the level it had beyond.)
 // Each part's noise is white noise drawn anew each step, shaped by filters whose frequencies follow the jet: the
 // mixing noise's through sections that make its 1/f from where it begins to fall (each a first-order low-pass mixed
 // with what it is given: a pole and, a quarter decade above, a zero, each half decade) and a first-order low-pass at
@@ -46,7 +49,8 @@ pub struct JetLaw {
     pub mixing_strouhal_from: f64,
     /// f d / U at the walls' noise's peak, d the glottis's hydraulic diameter.
     pub wall_strouhal: f64,
-    /// How much wider the glottis's upper area than its lower for the walls' noise to be whole (a share of the lower).
+    /// How much wider the glottis's exit than its least opening for the walls' noise to be whole (a share of the least:
+    /// of two even sections, its upper area than its lower).
     pub widening: f64,
     /// The turbulence's time to be established, and to die away (s).
     pub rise_s: f64,
@@ -122,13 +126,17 @@ pub struct Jet {
     fall: f64,
     mixing_power: f64,
     wall_power: f64,
+    /// The frequency each part's turbulence was made at, as it is held (the natural logarithm of Hz: the mixing
+    /// noise's corner, the walls' noise's peak): each step's new power comes at the jet's own, the power held keeps
+    /// its own, the two by their shares of the power.
+    tuned: [f64; 2],
     pub mixing: f64,
     pub wall: f64,
 }
 
 impl Jet {
     pub fn new(law: JetLaw, rate_hz: f64) -> Jet {
-        let mut jet = Jet { law, rate_hz, pink: Vec::new(), pink_level: 1.0, laid_for: 0.0, corner_share: 0.0, corner: 0.0, band: [0.0; 2], rise: 0.0, fall: 0.0, mixing_power: 0.0, wall_power: 0.0, mixing: 0.0, wall: 0.0 };
+        let mut jet = Jet { law, rate_hz, pink: Vec::new(), pink_level: 1.0, laid_for: 0.0, corner_share: 0.0, corner: 0.0, band: [0.0; 2], rise: 0.0, fall: 0.0, mixing_power: 0.0, wall_power: 0.0, tuned: [0.0; 2], mixing: 0.0, wall: 0.0 };
         jet.set_rate(rate_hz);
         jet
     }
@@ -176,32 +184,47 @@ impl Jet {
         self.band = [0.0; 2];
         self.mixing_power = 0.0;
         self.wall_power = 0.0;
+        self.tuned = [0.0; 2];
         self.mixing = 0.0;
         self.wall = 0.0;
     }
 
-    /// One step: the flow up through the glottis (cm^3/s; none taken where it flows down), its lower and upper areas
-    /// (cm^2), the folds' length (cm; 0 where it is not known: the glottis then taken as round) and the area of the
-    /// tube above them (cm^2) -> `mixing` and `wall`, each part's pressure (dPa). Two draws from `rng`.
-    pub fn step(&mut self, flow: f64, lower: f64, upper: f64, folds_length: f64, above: f64, rng: &mut Mt19937) {
-        let area = lower.min(upper).max(MIN_AREA_CM2);
+    /// One step: the flow up through the glottis (cm^3/s; none taken where it flows down), its least opening and its
+    /// upper area, its exit's (cm^2: of two even sections, the lesser of their areas and the upper's; of the folds'
+    /// plate, its narrowest height's, which may lie within it, and its upper margin's), the folds' length (cm; 0 where
+    /// it is not known: the glottis then taken as round) and the area of the tube above them (cm^2) -> `mixing` and
+    /// `wall`, each part's pressure (dPa). Two draws from `rng`.
+    pub fn step(&mut self, flow: f64, least: f64, upper: f64, folds_length: f64, above: f64, rng: &mut Mt19937) {
+        let area = least.max(MIN_AREA_CM2);
         let speed = if flow > 0.0 { (flow / area).min(SOUND_VELOCITY_CGS) } else { 0.0 };
         // (the jet's share of the tube above it, never more than the whole)
         let share = area / above.max(area);
         let dynamic = AMBIENT_DENSITY_CGS * speed * speed;
-        let widening = ((upper - lower) / (self.law.widening * lower.max(MIN_AREA_CM2))).clamp(0.0, 1.0);
+        let widening = ((upper - least) / (self.law.widening * area)).clamp(0.0, 1.0);
         let (mixing, wall) = (self.law.mixing * dynamic * share * speed / SOUND_VELOCITY_CGS, self.law.wall * dynamic * share.powf(self.law.wall_share) * widening);
-        // The turbulence's own time: each part's power toward what the jet would make steadily.
-        for (power, target) in [(&mut self.mixing_power, mixing * mixing), (&mut self.wall_power, wall * wall)] {
-            *power += (target - *power) * if target > *power { self.rise } else { self.fall };
-        }
+        // The frequencies this step's jet makes its noise at: the mixing noise's corner, f = S U / D, D the width of the
+        // tube above; the walls' noise's peak, f = S U / d, d the glottis's hydraulic diameter -- twice a slit's width,
+        // the area over the folds' length.
         let (most, least) = (JET_NYQUIST_SHARE * self.rate_hz, JET_CORNER_LEAST_HZ);
-        let (white_mixing, white_wall) = rng.polar_pair();
-        // The mixing noise: level, then 1/f, then a first-order low-pass besides at its corner, f = S U / D, D the width
-        // of the tube above -- every filter's frequency the corner's times its own place, laid again where the corner
-        // has moved by JET_RETUNE of itself.
         let width = (4.0 * above.max(area) / PI).sqrt();
-        let corner = (self.law.mixing_strouhal * speed / width).clamp(least, most);
+        let diameter = if folds_length > 0.0 { 2.0 * area / folds_length } else { (4.0 * area / PI).sqrt() };
+        let made_at = [(self.law.mixing_strouhal * speed / width).clamp(least, most), (self.law.wall_strouhal * speed / diameter).max(least)];
+        // The turbulence's own time: each part's power toward what the jet would make steadily -- what is held dying
+        // away, what the jet makes this step joining it -- and its frequency with it: what is held keeps the frequency
+        // it was made at, what is made comes at the jet's own, by their shares of the power.
+        let [tuned_mixing, tuned_wall] = &mut self.tuned;
+        for ((power, tuned), (target, at)) in [(&mut self.mixing_power, tuned_mixing), (&mut self.wall_power, tuned_wall)].into_iter().zip([(mixing * mixing, made_at[0]), (wall * wall, made_at[1])]) {
+            let share = if target > *power { self.rise } else { self.fall };
+            let made = target * share;
+            *power += (target - *power) * share;
+            if made > 0.0 && *power > 0.0 {
+                *tuned += (at.ln() - *tuned) * (made / *power).min(1.0);
+            }
+        }
+        let (white_mixing, white_wall) = rng.polar_pair();
+        // The mixing noise: level, then 1/f, then a first-order low-pass besides at its corner -- every filter's
+        // frequency the corner's times its own place, laid again where the corner has moved by JET_RETUNE of itself.
+        let corner = self.tuned[0].exp().clamp(least, most);
         if (corner - self.laid_for).abs() > JET_RETUNE * self.laid_for {
             self.laid_for = corner;
             let share = |hz: f64| 1.0 - (-2.0 * PI * hz / self.rate_hz).exp();
@@ -224,11 +247,10 @@ impl Jet {
         }
         self.corner += (y - self.corner) * self.corner_share;
         self.mixing = self.mixing_power.sqrt() * self.corner;
-        // The walls' noise: a second-order band about f = S U / d, d the glottis's hydraulic diameter -- twice a slit's
-        // width, the area over the folds' length -- its rms the law's. (A state-variable filter in its trapezoidal
-        // form, which stays itself as its frequency moves: V. Zavalishin 2012, "The Art of VA Filter Design".)
-        let diameter = if folds_length > 0.0 { 2.0 * area / folds_length } else { (4.0 * area / PI).sqrt() };
-        let peak = (self.law.wall_strouhal * speed / diameter).max(least);
+        // The walls' noise: a second-order band about its peak, its rms the law's. (A state-variable filter in its
+        // trapezoidal form, which stays itself as its frequency moves: V. Zavalishin 2012, "The Art of VA Filter
+        // Design".)
+        let peak = self.tuned[1].exp().max(least);
         let held = peak.min(most);
         let (g, k) = ((PI * held / self.rate_hz).tan(), 1.0 / JET_WALL_QUALITY);
         // (a band of unit peak passes pi f / 2 Q of white noise's hertz; one held under its true peak is heard by its
@@ -258,19 +280,19 @@ mod tests {
             let mut jet = Jet::new(law, rate);
             let mut rng = Mt19937::new(7);
             // (4,000 cm/s through 0.1 cm^2 of a glottis 1.4 cm long, widening upward, under a tube of 1.2 cm^2)
-            let (flow, lower, upper, length, above) = (400.0, 0.1, 0.13, 1.4, 1.2);
+            let (flow, least, upper, length, above) = (400.0, 0.1, 0.13, 1.4, 1.2);
             let n = rate as usize;
             let (mut mixing, mut wall) = (Vec::with_capacity(n), Vec::with_capacity(n));
             for _ in 0..n / 10 {
-                jet.step(flow, lower, upper, length, above, &mut rng);
+                jet.step(flow, least, upper, length, above, &mut rng);
             }
             for _ in 0..n {
-                jet.step(flow, lower, upper, length, above, &mut rng);
+                jet.step(flow, least, upper, length, above, &mut rng);
                 mixing.push(jet.mixing);
                 wall.push(jet.wall);
             }
-            let speed = flow / lower;
-            let share = lower / above;
+            let speed = flow / least;
+            let share = least / above;
             let expected_mixing = law.mixing * AMBIENT_DENSITY_CGS * speed.powi(3) / SOUND_VELOCITY_CGS * share;
             let expected_wall = law.wall * AMBIENT_DENSITY_CGS * speed * speed * share.powf(wall_share);
             // (the mixing noise in the octave about 500 Hz, well under its corner at 4.9 kHz and over where its 1/f
@@ -297,14 +319,15 @@ mod tests {
             let want = expected_mixing * expected_mixing * 2f64.ln();
             assert!((got / want).log10().abs() < 0.12, "at {rate} Hz the mixing noise's octave about 500 Hz holds {got:.3e}, the law {want:.3e}");
             // (the walls' noise within a tenth of its peak either way, where its band passes 0.99 of what its peak does)
-            let peak = law.wall_strouhal * speed / (2.0 * lower / length);
+            let peak = law.wall_strouhal * speed / (2.0 * least / length);
             let (got, near) = (band_power(&wall[..(rate as usize / 4)], 0.9 * peak, 1.1 * peak), 0.99);
             let want = near * expected_wall * expected_wall * 0.2 * peak / (PI * peak / (2.0 * JET_WALL_QUALITY));
             assert!((got / want).log10().abs() < 0.12, "at {rate} Hz the walls' noise about its peak holds {got:.3e}, the law {want:.3e}");
         }
     }
 
-    // No flow, no noise; a flow downward, none; and a glottis narrowing upward makes no walls' noise.
+    // No flow, no noise; a flow downward, none; a glottis narrowing upward, narrowest at its exit, makes no walls'
+    // noise; and one narrowest within, its exit wider, makes it as one widening upward from its entrance does.
     #[test]
     fn no_jet_no_noise() {
         let mut jet = Jet::new(JetLaw::default(), 48_000.0);
@@ -316,31 +339,87 @@ mod tests {
             assert_eq!((jet.mixing, jet.wall), (0.0, 0.0));
         }
         for _ in 0..2_000 {
-            jet.step(400.0, 0.13, 0.1, 1.4, 1.2, &mut rng);
+            jet.step(400.0, 0.1, 0.1, 1.4, 1.2, &mut rng);
         }
         assert!(jet.mixing != 0.0 && jet.wall == 0.0);
+        for _ in 0..2_000 {
+            jet.step(400.0, 0.08, 0.1, 1.4, 1.2, &mut rng);
+        }
+        assert!(jet.mixing != 0.0 && jet.wall != 0.0);
     }
 
-    // A jet stopped -- the folds closed -- leaves its noise to die away, never greater than it was: its filters, laid
-    // again at the least frequency, do not scale what they hold (research/VOCALWIND_BREATH.md, 11). At either rate, a
-    // steady jet widening upward, then none, its noise's largest after the stop against its largest while it flowed.
+    // What a jet's turbulence sounds as it dies away is what it was made as: a fast jet through a narrowing slit makes
+    // its walls' noise far over what is heard, and its mixing noise's corner high; stopped but for a chink's slow
+    // flow -- the folds shut -- neither is voiced again at the chink's own low frequencies. Read under 20 kHz for the
+    // walls' and under 500 Hz for the mixing noise, each over the millisecond after the stop against the 5 ms before
+    // it: never more after than before. (Voiced again at the stopped jet's band, the walls' noise swept down through
+    // what is heard at the level it had beyond it: a burst after every closing of the folds, the model's click at the
+    // loudest; research/VOCALWIND_SPEAKING.md 17.)
+    #[test]
+    fn a_dying_noise_keeps_the_band_it_was_made_in() {
+        let rate = 240_000.0;
+        let mut jet = Jet::new(JetLaw::default(), rate);
+        let mut rng = Mt19937::new(7);
+        let (flowing, before, after) = ((rate * 0.05) as usize, (rate * 0.005) as usize, (rate * 0.001) as usize);
+        let (mut mixing, mut wall) = (Vec::new(), Vec::new());
+        for _ in 0..flowing {
+            // (20,000 cm/s through a slit of 0.02 cm^2, 1.4 cm long, widening upward, under a tube of 1.2 cm^2)
+            jet.step(400.0, 0.02, 0.03, 1.4, 1.2, &mut rng);
+            mixing.push(jet.mixing);
+            wall.push(jet.wall);
+        }
+        for _ in 0..after {
+            // (the folds shut but for a chink of 0.0057 cm^2, 2 cm^3/s through it, no wider above)
+            jet.step(2.0, 0.0057, 0.0057, 1.4, 1.2, &mut rng);
+            mixing.push(jet.mixing);
+            wall.push(jet.wall);
+        }
+        // (what is heard of it under a frequency: a first-order low-pass there, its mean square over a stretch)
+        let heard = |x: &[f64], under_hz: f64, from: usize, to: usize| {
+            let share = 1.0 - (-2.0 * PI * under_hz / rate).exp();
+            let (mut held, mut sum) = (0.0, 0.0);
+            for (i, v) in x.iter().enumerate() {
+                held += (v - held) * share;
+                if i >= from && i < to {
+                    sum += held * held;
+                }
+            }
+            (sum / (to - from) as f64).sqrt()
+        };
+        for (name, x, under_hz) in [("walls'", &wall, 20_000.0), ("mixing", &mixing, 500.0)] {
+            let (was, dying) = (heard(x, under_hz, flowing - before, flowing), heard(x, under_hz, flowing, flowing + after));
+            assert!(was > 0.0 && dying <= was, "the {name} noise under {under_hz} Hz: {dying:.3e} dPa as it dies away, {was:.3e} while the jet flowed");
+        }
+    }
+
+    // A jet stopped -- the folds closed -- leaves its noise to die away, never stronger than it was: its filters do
+    // not scale what they hold (research/VOCALWIND_BREATH.md, 11), and what they hold keeps its band, a noise still,
+    // whose power falls. At either rate, a steady jet widening upward, then none for 10 ms: each part's turbulence
+    // falls every step; its noise's mean square over those 10 ms is under a tenth of what it was while the jet
+    // flowed, and over the last half millisecond of them under a millionth.
     #[test]
     fn a_stopped_jets_noise_dies_away() {
         for rate in [48_000.0, 240_000.0] {
             let mut jet = Jet::new(JetLaw::default(), rate);
             let mut rng = Mt19937::new(7);
-            let (flowing, stopped) = ((rate * 0.05) as usize, (rate * 0.01) as usize);
+            let (flowing, stopped, last) = ((rate * 0.05) as usize, (rate * 0.01) as usize, (rate * 0.0005) as usize);
             let (mut mixing, mut wall) = (0.0f64, 0.0f64);
             for _ in 0..flowing {
                 jet.step(400.0, 0.1, 0.13, 1.4, 1.2, &mut rng);
-                (mixing, wall) = (mixing.max(jet.mixing.abs()), wall.max(jet.wall.abs()));
+                (mixing, wall) = (mixing + jet.mixing * jet.mixing / flowing as f64, wall + jet.wall * jet.wall / flowing as f64);
             }
-            let (mut mixing_after, mut wall_after) = (0.0f64, 0.0f64);
-            for _ in 0..stopped {
+            let (mut mixing_after, mut wall_after, mut mixing_last, mut wall_last) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+            for n in 0..stopped {
+                let held = (jet.mixing_power, jet.wall_power);
                 jet.step(0.0, 0.0, 0.0, 1.4, 1.2, &mut rng);
-                (mixing_after, wall_after) = (mixing_after.max(jet.mixing.abs()), wall_after.max(jet.wall.abs()));
+                assert!(jet.mixing_power < held.0 && jet.wall_power < held.1, "at {rate} Hz, {n} steps after the jet stopped, its turbulence does not fall");
+                (mixing_after, wall_after) = (mixing_after + jet.mixing * jet.mixing / stopped as f64, wall_after + jet.wall * jet.wall / stopped as f64);
+                if n + last >= stopped {
+                    (mixing_last, wall_last) = (mixing_last + jet.mixing * jet.mixing / last as f64, wall_last + jet.wall * jet.wall / last as f64);
+                }
             }
-            assert!(mixing_after <= mixing && wall_after <= wall, "at {rate} Hz, after the jet stopped: mixing {mixing_after:.3e} (flowing {mixing:.3e}), walls {wall_after:.3e} (flowing {wall:.3e})");
+            assert!(mixing_after < 0.1 * mixing && wall_after < 0.1 * wall, "at {rate} Hz, over the 10 ms after the jet stopped: mixing {mixing_after:.3e} dPa^2 (flowing {mixing:.3e}), walls {wall_after:.3e} (flowing {wall:.3e})");
+            assert!(mixing_last < 1e-6 * mixing && wall_last < 1e-6 * wall, "at {rate} Hz, 10 ms after the jet stopped: mixing {mixing_last:.3e} dPa^2 (flowing {mixing:.3e}), walls {wall_last:.3e} (flowing {wall:.3e})");
         }
     }
 }

@@ -75,6 +75,23 @@ fn main() {
     if let (Some(cycles), Some(clock)) = (geometry.performance_cycles(), clock) {
         println!("v24_bench:   so {:.2} times real time on one performance core", audio_s / (cycles / clock));
     }
+    // (and as VocalWind's frames are made, each after the frame before it, its tissue laid on that frame's cutting
+    // planes too: VocalTract::calculate_after -- here on a tract that stands on the frame before, as one thread's
+    // does; a worker of several lays that frame's surfaces and centre line besides)
+    let mut tract = speaker.tract.clone();
+    tract.calculate(&frames[0].0);
+    let c0 = Counts::now().unwrap();
+    for pair in frames.windows(2) {
+        tract.calculate_after(&pair[0].0, &pair[1].0);
+        let mut t = Tube::new();
+        t.set_from_tract(&tract.tube());
+        std::hint::black_box(&t);
+    }
+    let after = Counts::now().unwrap().since(&c0);
+    println!("v24_bench: geometry, each frame after the one before: {}", after.report((frames.len() - 1) as f64, "frame", clock));
+    if let (Some(cycles), Some(clock)) = (after.performance_cycles(), clock) {
+        println!("v24_bench:   so {:.2} times real time on one performance core", audio_s / (cycles / clock));
+    }
     for &n in &rates {
         let mut synth = Synthesizer::new(speaker.glottis.clone(), TdsModel::new());
         synth.tds.options.solver = solver;

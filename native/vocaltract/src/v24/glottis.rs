@@ -54,6 +54,9 @@ pub const NUM_STATIC_PARAMS: usize = 5;
 /// wider by its own shape, keeps its own (the fold law's rule: a phrase's controls take it as far as its glottis is
 /// in the modal shape).
 /// `m2`: the second mechanism, reached at a register (REGISTER) of 1 and laid between by the share.
+/// `softest`: the least lung pressure a trained singer sings at, over the threshold (voices/measured-singing.json
+/// `threshold.softest_over_threshold`) -- M2's floor.
+/// `m2_zone`: M2's soft end (SoftEnd), where its folds come to meet.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SungFolds {
     pub k2: f64,
@@ -61,10 +64,123 @@ pub struct SungFolds {
     pub f0_mean_hz: f64,
     pub gap_cm: f64,
     pub m2: SecondMechanism,
+    pub softest: f64,
+    pub m2_zone: SoftEnd,
+}
+
+/// The most pitches M2's soft end may be laid at (SungFolds is Copy: its points a fixed array).
+pub const M2_ZONE_POINTS: usize = 12;
+
+/// M2's soft end, as measured (S. Lamesch 2010, thesis, 5.4 and Table 5.4: from a singer's softest M2 on a pitch to
+/// where the electroglottograph first finds the folds touching, men's 0 to 14 dB, women's 0 to 18, in it the flow
+/// nearly sinusoidal and the harmonics over 1.5 kHz fallen, Fig. 5.6): the ratio of lung pressures from M2's floor (the
+/// least a trained singer sings at, `SungFolds::softest`) to where its contact reaches its level-free plateau
+/// (`SecondMechanism::quotient`), the folds meeting not at all at the floor and under it, more straight in the log of
+/// the pressure up to it -- each speaker's read on the engine at each pitch of its M2 table, so that its M2 there
+/// stands the measured singers' zone over its floor sung without contact (native/vocaltract/m2-zone.mjs,
+/// voices/sung-folds.json `m2.zone`). Its log at each of the first `points` pitches (`midi`, ascending), straight in
+/// MIDI between them and held beyond; none (no points, or a ratio of 1 or less) the plateau at every level (until 26
+/// November 2026), an infinite one no contact at any level.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SoftEnd {
+    pub midi: [f64; M2_ZONE_POINTS],
+    pub ln_ratio: [f64; M2_ZONE_POINTS],
+    pub points: usize,
+}
+
+impl SoftEnd {
+    /// The soft end at each of `zone`'s pitches (MIDI, ascending, M2_ZONE_POINTS at most) at its ratio there (1 or more).
+    pub fn new(zone: &[(f64, f64)]) -> Result<SoftEnd, String> {
+        if zone.len() > M2_ZONE_POINTS || !zone.windows(2).all(|w| w[0].0 < w[1].0) || !zone.iter().all(|&(_, r)| r >= 1.0) {
+            return Err(format!("M2's soft end: {M2_ZONE_POINTS} pitches at the most, ascending, each a ratio of 1 or more: {zone:?}"));
+        }
+        let mut end = SoftEnd { points: zone.len(), ..SoftEnd::default() };
+        for (k, &(midi, ratio)) in zone.iter().enumerate() {
+            end.midi[k] = midi;
+            end.ln_ratio[k] = ratio.ln();
+        }
+        Ok(end)
+    }
+
+    /// One ratio at every pitch: 1 or less none, infinite no contact at any level.
+    pub fn uniform(ratio: f64) -> SoftEnd {
+        let mut end = SoftEnd { points: 1, ..SoftEnd::default() };
+        end.ln_ratio[0] = ratio.max(1.0).ln();
+        end
+    }
+
+    /// The log of its ratio at `midi`: straight between its points, held beyond them; 0 where it has none.
+    pub fn ln_ratio_at(&self, midi: f64) -> f64 {
+        let (x, y) = (&self.midi[..self.points], &self.ln_ratio[..self.points]);
+        if self.points == 0 {
+            return 0.0;
+        }
+        if midi <= x[0] {
+            return y[0];
+        }
+        match x.windows(2).position(|w| midi < w[1]) {
+            Some(i) if y[i].is_finite() && y[i + 1].is_finite() => y[i] + (y[i + 1] - y[i]) * (midi - x[i]) / (x[i + 1] - x[i]),
+            Some(i) => y[i].max(y[i + 1]),
+            None => y[self.points - 1],
+        }
+    }
+
+    /// Several soft ends weighed (`parts`: each a weight and a soft end, the weights summing to 1): a body's, of its
+    /// speakers' -- laid at every pitch any of them has, the log of the ratio weighed, one with none at 1. None: more
+    /// pitches than M2_ZONE_POINTS.
+    pub fn blend(parts: &[(f64, SoftEnd)]) -> Option<SoftEnd> {
+        let mut at: Vec<f64> = parts.iter().filter(|(w, _)| *w > 0.0).flat_map(|(_, e)| e.midi[..e.points].iter().copied()).collect();
+        at.sort_by(f64::total_cmp);
+        at.dedup();
+        if at.len() > M2_ZONE_POINTS {
+            return None;
+        }
+        let mut end = SoftEnd { points: at.len(), ..SoftEnd::default() };
+        for (k, &midi) in at.iter().enumerate() {
+            end.midi[k] = midi;
+            end.ln_ratio[k] = parts.iter().filter(|(w, _)| *w > 0.0).map(|(w, e)| w * e.ln_ratio_at(midi)).sum();
+        }
+        Some(end)
+    }
+}
+
+/// The least pressure a logarithm is taken of (dPa): none is no pressure at all.
+const LEAST_PRESSURE_DPA: f64 = 1e-6;
+
+impl SungFolds {
+    /// The phonation threshold at `f0_hz` (dPa): the law as it is written once (`crate::fold_law::threshold_dpa`).
+    pub fn threshold_dpa(&self, f0_hz: f64) -> f64 {
+        crate::fold_law::threshold_dpa(self.kpa, self.f0_mean_hz, f0_hz)
+    }
+
+    /// M2's share of its contact at `f0_hz` and a lung pressure of `pressure_dpa`: none at its floor and under it, all
+    /// from the top of its soft end (`m2_zone`), straight in the log of the pressure between.
+    pub fn m2_contact(&self, f0_hz: f64, pressure_dpa: f64) -> f64 {
+        let ln_ratio = self.m2_zone.ln_ratio_at(midi_of(f0_hz));
+        if !(ln_ratio > 0.0) {
+            return 1.0;
+        }
+        let floor = self.softest * self.threshold_dpa(f0_hz);
+        ((pressure_dpa.max(LEAST_PRESSURE_DPA) / floor).ln() / ln_ratio).clamp(0.0, 1.0)
+    }
+
+    /// The open quotient asked at `f0_hz`, a lung pressure of `pressure_dpa` and a register of `register`: (1 - r) of
+    /// Titze & Sundberg's and r of M2's, M2's its plateau as far as its contact reaches it.
+    pub fn quotient(&self, f0_hz: f64, pressure_dpa: f64, register: f64) -> f64 {
+        let threshold = self.threshold_dpa(f0_hz);
+        let first = self.k2 + (1.0 - self.k2) * threshold / pressure_dpa.max(threshold);
+        let second = 1.0 - self.m2_contact(f0_hz, pressure_dpa) * (1.0 - self.m2.quotient(f0_hz));
+        (1.0 - register) * first + register * second
+    }
 }
 
 /// The most points M2's open quotient's law may have (SungFolds is Copy: its points a fixed array).
 pub const M2_LAW_POINTS: usize = 8;
+
+/// A pitch's MIDI number (A4, MIDI 69, at 440 Hz; twelve to the octave).
+fn midi_of(f0_hz: f64) -> f64 {
+    69.0 + 12.0 * (f0_hz.max(1.0) / 440.0).log2()
+}
 
 /// The sung folds in the second laryngeal mechanism, as measured (voices/measured-singing.json `register`): their open
 /// quotient by the pitch, with no level in it -- M2's contact the same at every level (N. Henrich et al. 2005,
@@ -115,7 +231,7 @@ impl SecondMechanism {
 
     /// The open quotient at `f0_hz`.
     pub fn quotient(&self, f0_hz: f64) -> f64 {
-        self.quotient_at_midi(69.0 + 12.0 * (f0_hz.max(1.0) / 440.0).log2())
+        self.quotient_at_midi(midi_of(f0_hz))
     }
 
     /// Several laws weighed (`parts`: each a weight and a law, the weights summing to 1): a body's, of its speakers'
@@ -155,7 +271,9 @@ pub struct Derived {
     /// The folds' contact area (cm^2): each mass's length in contact times its thickness, summed -- what an
     /// electroglottograph's current crosses, the closing and opening instants singers' open quotients are read by
     /// lying at its fastest rise and fall (Henrich et al. 2005's DECOM). Where the folds move themselves (the masses,
-    /// the classical two-mass model); none for edges laid by a formula.
+    /// the classical two-mass model), and for edges laid by a formula the part of each edge's length its formula
+    /// shuts, times that edge's section (each where its displacement is at or under nothing, before any soft contact
+    /// rounds it). For the trace alone (PassiveModel::set_folds_contact): what a click is judged by.
     pub contact_cm2: f64,
 }
 
@@ -633,9 +751,7 @@ impl Glottis2025 {
         // closure beyond the cosine's, by up to a third of it: closing_level.)
         let closing = match &self.sung {
             Some(law) if amplitude > 0.0 => {
-                let threshold = crate::fold_law::threshold_dpa(law.kpa, law.f0_mean_hz, c(FREQUENCY));
-                let quotient = law.k2 + (1.0 - law.k2) * threshold / c(PRESSURE).max(threshold);
-                let quotient = (1.0 - register) * quotient + register * law.m2.quotient(c(FREQUENCY));
+                let quotient = law.quotient(c(FREQUENCY), c(PRESSURE), register);
                 lag = lag.min(PI * (1.0 - quotient));
                 Some(closing_level((1.0 - quotient - lag / (2.0 * PI)).max(0.0), pulse_shape))
             }
@@ -701,6 +817,8 @@ impl Glottis2025 {
         let end_x = [c(LOWER_END_X), c(UPPER_END_X)];
         let mut area = [0.0; 2];
         let mut apart = true;
+        // (each edge's length its formula shuts: the samples at or under nothing, before a soft contact rounds them)
+        let mut shut = [0.0; 2];
         for i in 0..2 {
             let mut prev_x = 0.0;
             area[i] = chink_area;
@@ -709,6 +827,9 @@ impl Glottis2025 {
                 let mut x = end_x[i] * t + displacement[i] * self.sines[k as usize];
                 if k == 1 && x <= 0.0 {
                     apart = false;
+                }
+                if x <= 0.0 {
+                    shut[i] += delta_length;
                 }
                 if self.contact_cm > 0.0 {
                     // (soft contact: within thirty of its lengths of touching; beyond, itself or nothing)
@@ -732,7 +853,7 @@ impl Glottis2025 {
             chink_length = LEAST_CHINK_LENGTH_CM;
         }
         let h = thickness * 0.5;
-        self.derived = Derived { length, thickness, amplitude, lower_cord_x: displacement[0], upper_cord_x: displacement[1], lower_area: area[0], upper_area: area[1], chink_width: chink_area / chink_length, sections: [h, h], contact_cm2: 0.0 };
+        self.derived = Derived { length, thickness, amplitude, lower_cord_x: displacement[0], upper_cord_x: displacement[1], lower_area: area[0], upper_area: area[1], chink_width: chink_area / chink_length, sections: [h, h], contact_cm2: (shut[0] + shut[1]) * h };
     }
 
     /// macOS's rand(): Park and Miller's minimal standard generator, from 1.
@@ -760,6 +881,7 @@ impl Glottis2025 {
             m.lung_dpa = self.control[PRESSURE].x;
             m.register = self.control[REGISTER].x;
             m.asked_hz = self.control[FREQUENCY].x;
+            m.traced_dpa = [pressure_dpa[0], pressure_dpa[3]];
             let rest = m.rested([self.control[LOWER_END_X].x, self.control[UPPER_END_X].x]);
             if m.centred {
                 m.step_centred(dt, f0, flutter_percent, rest, pressure_dpa);
@@ -807,12 +929,14 @@ impl Glottis2025 {
         let supraglottal = if own { self.supraglottal_pressure_filter.output_sample(supraglottal_dpa) } else { self.supraglottal_pressure_sections.output_sample(supraglottal_dpa) };
         self.supraglottal_pressure_dpa = supraglottal.clamp(-SUPRAGLOTTAL_BOUND_DPA, SUPRAGLOTTAL_BOUND_DPA);
         let (f0, flutter_percent) = (self.control[FREQUENCY].x, self.control[FLUTTER].x);
-        let rest = [self.control[LOWER_END_X].x, self.control[UPPER_END_X].x];
         let chink_area = self.control[CHINK_AREA].x;
         let m = self.masses.as_mut().expect("folds moved by the air");
         m.lung_dpa = self.control[PRESSURE].x;
         m.register = self.control[REGISTER].x;
         m.asked_hz = f0;
+        m.traced_dpa = air.now;
+        // (their rest as the other steppings lay it: the law's own posture at the note wherever the law lays them)
+        let rest = m.rested([self.control[LOWER_END_X].x, self.control[UPPER_END_X].x]);
         let moved = m.step_exchange(dt, f0, flutter_percent, rest, chink_area, air);
         let (g, back) = (moved.geometry, m.back(rest));
         self.open_steps.0 += 1;
@@ -878,8 +1002,7 @@ mod tests {
             g.calc_geometry();
             g.inc_time(dt, &[0.0; 4]);
         }
-        let asked = (1.0 - register) * (folds.k2 + (1.0 - folds.k2) * threshold / pressure) + register * folds.m2.quotient(f0);
-        (g.open_steps.1 as f64 / g.open_steps.0 as f64, asked)
+        (g.open_steps.1 as f64 / g.open_steps.0 as f64, folds.quotient(f0, pressure, register))
     }
 
     #[test]
@@ -921,5 +1044,34 @@ mod tests {
             }
         }
         assert!(missed.is_empty(), "{}", missed.join("\n"));
+    }
+
+    #[test]
+    fn m2s_contact_comes_from_none_at_its_floor_to_its_plateau_at_its_soft_ends_top() {
+        // (a soft end of 1.5 at MIDI 60 and of 2 at 72: none at the floor and under it, half at the root of the ratio,
+        // all from it up, the ratio's log straight in MIDI between the pitches and held beyond them; a body's speakers'
+        // weighed in the log, one with none at 1; the switch's one ratio at every pitch)
+        let law = FoldLaw::read_sung("JD2:1").expect("the sung folds' law");
+        let (_, _, folds) = law.sung().expect("its sung folds");
+        let folds = SungFolds { m2_zone: SoftEnd::new(&[(60.0, 1.5), (72.0, 2.0)]).expect("a soft end"), ..folds };
+        let hz = |midi: f64| 440.0 * 2f64.powf((midi - 69.0) / 12.0);
+        for (midi, ratio) in [(60.0, 1.5f64), (66.0, 3f64.sqrt()), (72.0, 2.0), (50.0, 1.5), (80.0, 2.0)] {
+            let floor = folds.softest * folds.threshold_dpa(hz(midi));
+            for (over, share) in [(0.5, 0.0), (1.0, 0.0), (ratio.sqrt(), 0.5), (ratio, 1.0), (2.0 * ratio, 1.0)] {
+                let contact = folds.m2_contact(hz(midi), floor * over);
+                assert!((contact - share).abs() < 1e-9, "MIDI {midi}, {over} times the floor: contact {contact}, not {share}");
+            }
+            assert_eq!(folds.quotient(hz(midi), floor, 1.0), 1.0, "MIDI {midi}: M2 open throughout at its floor");
+            assert!((folds.quotient(hz(midi), floor * ratio, 1.0) - folds.m2.quotient(hz(midi))).abs() < 1e-9, "MIDI {midi}: M2's plateau at its soft end's top");
+        }
+        let blended = SoftEnd::blend(&[(0.5, SoftEnd::new(&[(60.0, 2.0)]).expect("a soft end")), (0.5, SoftEnd::default())]).expect("a blend");
+        assert!((blended.ln_ratio_at(60.0) - 0.5 * 2f64.ln()).abs() < 1e-12 && (blended.ln_ratio_at(80.0) - 0.5 * 2f64.ln()).abs() < 1e-12);
+        for (ratio, share) in [(0.0, 1.0), (1.0, 1.0), (f64::INFINITY, 0.0)] {
+            let one = SungFolds { m2_zone: SoftEnd::uniform(ratio), ..folds };
+            for midi in [50.0, 66.0, 80.0] {
+                let floor = one.softest * one.threshold_dpa(hz(midi));
+                assert_eq!(one.m2_contact(hz(midi), floor * 100.0), share, "m2zone={ratio} at MIDI {midi}");
+            }
+        }
     }
 }

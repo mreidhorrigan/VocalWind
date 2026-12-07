@@ -29,6 +29,19 @@ fn tract24(id: &str) -> v24::tract::VocalTract {
     v24::speaker::Speaker::read(file.to_str().unwrap()).expect("2.4 speaker").tract
 }
 
+/// The pitches a 2.3 speaker's voice has (Hz): its glottis's pitch control's least and most.
+fn pitches23(path: &Path) -> (f64, f64) {
+    let speaker = musebots_vocaltract::speaker::Speaker::read(path.to_str().unwrap()).expect("2.3 speaker");
+    let pitch = &speaker.glottis.control[musebots_vocaltract::glottis::FREQUENCY];
+    (pitch.min, pitch.max)
+}
+
+/// The same of a 2.4 speaker, on 2.4's own acoustics.
+fn pitches24(id: &str) -> (f64, f64) {
+    let file = synthesis_home().join("vocaltractlab-2.4").join(format!("{id}.speaker"));
+    v24::synth::pitches(&v24::speaker::Speaker::read(file.to_str().unwrap()).expect("2.4 speaker").glottis, false)
+}
+
 fn by23(segs: &[Segment], vt: &mut VocalTract) -> String {
     let mut score = GesturalScore::new();
     score.from_segments(segs, vt);
@@ -49,6 +62,7 @@ fn main() {
     let write = |name: &str, text: &str| std::fs::write(out.join(name), text).expect("written");
     let home = synthesis_home();
     let mut jd3 = tract23(&home.join("vocaltractlab-src/resources/JD3.speaker"));
+    let (pitches_jd3, pitches_jd2) = (pitches23(&home.join("vocaltractlab-src/resources/JD3.speaker")), pitches24("JD2"));
     let mut v24s: Vec<(&str, v24::tract::VocalTract)> = ["JD2", "M01", "W02"].iter().map(|id| (*id, tract24(id))).collect();
     let mut count = 0;
     // VocalTractLab's own sequences.
@@ -93,7 +107,7 @@ fn main() {
         }
     }
     // The reader's SSML in four languages, by both rule sets.
-    let settings = Settings { base_hz: 110.0, pitch_levels_st: [-6.0, -3.0, 0.0, 3.0, 6.0], volume_levels_db: [-12.0, -6.0, 0.0, 4.0, 8.0], f0_tau_s: 0.01, intonation: true };
+    let settings = Settings { base_hz: 110.0, pitch_levels_st: [-6.0, -3.0, 0.0, 3.0, 6.0], volume_levels_db: [-12.0, -6.0, 0.0, 4.0, 8.0], f0_tau_s: 0.01, intonation: true, manner: None };
     let docs = [
         ("de", "Die Apfelsine liegt im Schatten, und zwei kleine Vögel singen leise über der Brücke."),
         ("en-us", "The quick brown fox jumps over the lazy dog, while thirty singers rehearse a measured choral hymn."),
@@ -110,11 +124,11 @@ fn main() {
                 continue;
             }
         };
-        for (k, (_, score)) in reading.scores(&settings, &mut jd3).expect("2.3 scores").iter().enumerate() {
+        for (k, (_, score)) in reading.scores(&settings, &mut jd3, pitches_jd3).expect("2.3 scores").iter().enumerate() {
             write(&format!("ssml23-{lang}-{k}.ges"), &score.to_xml());
             count += 1;
         }
-        for (k, (_, score)) in reading.scores_v24(&settings, &mut v24s[0].1).expect("2.4 scores").iter().enumerate() {
+        for (k, (_, score, _)) in reading.scores_v24(&settings, &mut v24s[0].1, pitches_jd2).expect("2.4 scores").iter().enumerate() {
             write(&format!("ssml24-{lang}-{k}.ges"), &score.to_xml());
             count += 1;
         }

@@ -13,6 +13,8 @@
 //   jet                     -- the glottis's breath noise by its jet's own laws, where asked in 2.4's rule's place
 //   lf_pulse                -- its glottal pulse by Liljencrants and Fant's model (LfPulse.cpp)
 //   voice_quality           -- its voice-quality estimator, Kane and Gobl's peak slope (VoiceQualityEstimator.cpp)
+//   section                 -- VocalWind's own: the folds' section as a continuum, and the two masses its modes lay
+//   pace                    -- VocalWind's own: the folds' length as their muscles move it
 //   two_mass                -- VocalTractLab's classical two-mass model (its backend's TwoMassModel.cpp), the
 //                              triangular glottis's witness
 //   vowel_lf                -- the vowel on that pulse, a still tube played by it (its backend's VowelLf.cpp)
@@ -32,8 +34,11 @@ pub mod glottis;
 pub mod jet;
 pub mod lf_pulse;
 pub mod masses;
+pub mod pace;
 pub mod passive;
 pub mod pipeline;
+pub mod plate;
+pub mod section;
 pub mod sections;
 pub mod segments;
 pub mod setup;

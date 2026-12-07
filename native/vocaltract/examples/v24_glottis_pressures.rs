@@ -9,9 +9,13 @@
 //    they are closed;
 //  - the folds moved by each: the masses on each network, free; their cycle's period, each mass's swing, the share of
 //    steps the folds stand apart and the glottis's largest flow, compared.
-// Each with VocalFork on 2.4's assumptions (velocity=0 tract=1 walls=0 folds=0 losses=2.4 sinuswalls=2.4, as
-// test/audio/vocaltract compares their vowels) and as it is; the turbulence noise off in both networks, 2.4's network as 2.4 has it (its
-// parity's options).
+// Each with VocalFork on 2.4's own laws for its losses and its sinuses' walls and its folds displacing no air
+// (folds=0 losses=2.4 sinuswalls=2.4, as test/audio/vocaltract compares their vowels) and as it is; the turbulence
+// noise off in both networks, 2.4's network as 2.4 has it (its parity's options) but for its glottis's air, held as
+// one body as VocalFork's is (TdsModel's hold_glottis_momentum): 2.4's flow held as an area changes is not to be had
+// of VocalFork (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism"), and with it, as the folds close, the two
+// networks' flows part by an eighth and the pressures at the masses by a sixth of the lungs'. Nothing moves in the
+// tract, so the walls' air is none in either.
 //   cargo run --release --example v24_glottis_pressures -- JD2.speaker [vowel a] [f0 Hz, the modal shape's]
 //     [lungs dPa, 8000] [steps a sample, VocalFork's need]
 use musebots_vocaltract::v24::glottis::{Glottis2025, FREQUENCY, PRESSURE};
@@ -28,8 +32,8 @@ const NOTE_S: f64 = 0.6;
 const RISE_S: f64 = 0.012;
 /// A share as a percent.
 const PERCENT: f64 = 100.0;
-/// The switches that put VocalFork on 2.4's assumptions (test/audio/vocaltract's comparison of their vowels).
-const ON_24S_ASSUMPTIONS: &str = "velocity=0 tract=1 walls=0 folds=0 losses=2.4 sinuswalls=2.4 noise=0";
+/// The switches that put VocalFork on 2.4's own laws (test/audio/vocaltract's comparison of their vowels).
+const ON_24S_ASSUMPTIONS: &str = "folds=0 losses=2.4 sinuswalls=2.4 noise=0";
 /// How many rows of one cycle are printed.
 const ROWS: usize = 24;
 
@@ -71,6 +75,7 @@ fn run(speaker: &Speaker, vowel: &str, network: Network, controls: &[f64], dpa: 
     tds.options.bound_noise_velocity = false;
     tds.options.recover_at_branches = false;
     tds.options.passive_bernoulli = false;
+    tds.options.hold_glottis_momentum = true;
     let mut synth = Synthesizer::new(glottis.clone(), tds);
     if let Network::Fork(switches) = network {
         let switches: Vec<String> = switches.split_whitespace().map(String::from).collect();
@@ -179,7 +184,7 @@ fn main() {
     let tds = run(&speaker, vowel, Network::Tds, &controls, dpa, n, None);
     let (period, swing, apart, flow) = measures(&tds, rate);
     println!("2.4's network, free: period {:.3} ms ({:.2} Hz), swings {:.4} {:.4} cm, apart {:.1}% of steps, largest flow {:.1} cm3/s", period * 1e3, 1.0 / period, swing[0], swing[1], apart * PERCENT, flow);
-    for (label, switches) in [("on 2.4's assumptions", ON_24S_ASSUMPTIONS), ("as it is", "noise=0")] {
+    for (label, switches) in [("on 2.4's laws", ON_24S_ASSUMPTIONS), ("as it is", "noise=0")] {
         let laid = run(&speaker, vowel, Network::Fork(switches), &controls, dpa, n, Some(&tds));
         let half = tds.len() / 2;
         for (edge, k) in [("lower", 1usize), ("upper", 2)] {

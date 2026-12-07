@@ -27,6 +27,14 @@ pub struct Curves {
     pub glottis: Vec<Vec<f64>>,
 }
 
+/// A score's every parameter taken up at one moment (`GesturalScore::curves_from`): the tract's, and the glottis's
+/// controls (F0's in semitones, as its targets are: `f0_st`).
+#[derive(Clone, Debug)]
+pub struct Joined {
+    pub tract: Vec<Taken>,
+    pub glottis: Vec<Taken>,
+}
+
 #[derive(Clone, Debug)]
 pub struct GesturalScore {
     pub seq: Vec<GestureSequence>,
@@ -191,6 +199,24 @@ impl GesturalScore {
             }
         }
         d
+    }
+
+    /// Where along its vowel tier the tract is at `t_s` on the score's time line: the gesture `t_s` falls in, the one
+    /// before it, and the share of the way from that one's target toward its own the tract has come since it began
+    /// (`step_response` at its time constant, as each of the tract's parameters approaches its target); none before
+    /// the tier's start or past its end. Each gesture by its place in the tier.
+    pub fn vowels_at(&self, t_s: f64) -> Option<(Option<usize>, usize, f64)> {
+        let mut begun = 0.0;
+        for (k, g) in self.seq[VOWEL].gestures.iter().enumerate() {
+            if t_s < begun {
+                return None;
+            }
+            if t_s < begun + g.duration_s {
+                return Some((k.checked_sub(1), k, step_response(t_s - begun, g.tau_s)));
+            }
+            begun += g.duration_s;
+        }
+        None
     }
 
     /// The tract's targets (calcTractParamTargets).
@@ -385,6 +411,12 @@ impl GesturalScore {
 
     /// The parameter curves at 400 Hz, 60 s long (calcCurves).
     pub fn curves(&self, vt: &VocalTract, glottis: &Glottis2025) -> Curves {
+        self.curves_from(vt, glottis, None)
+    }
+
+    /// `curves`, every parameter taken up where `from` says -- the state the voice is in where the score begins -- in
+    /// place of VocalTractLab's start, at rest on the first targets (src/stream.rs, a phrase's first frame).
+    pub fn curves_from(&self, vt: &VocalTract, glottis: &Glottis2025, from: Option<&Joined>) -> Curves {
         let mut final_index = ((self.duration_s() + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         if final_index >= MAX_CURVE_SAMPLES {
             final_index = MAX_CURVE_SAMPLES - 1;
@@ -393,16 +425,26 @@ impl GesturalScore {
         let mut curves: Vec<Vec<f64>> = glottis.control.iter().enumerate().map(|(i, p)| vec![if i == FREQUENCY { f0_st(p.neutral) } else { p.neutral }; MAX_CURVE_SAMPLES]).collect();
         let mut tt = self.tract_targets(vt);
         let mut gt = self.glottis_targets(glottis);
-        for (t, c) in tt.iter_mut().zip(tract.iter_mut()) {
-            param_curve(t, c, final_index);
+        for (k, (t, c)) in tt.iter_mut().zip(tract.iter_mut()).enumerate() {
+            param_curve_from(t, c, final_index, from.map(|j| j.tract[k]));
         }
-        for (t, c) in gt.iter_mut().zip(curves.iter_mut()) {
-            param_curve(t, c, final_index);
+        for (k, (t, c)) in gt.iter_mut().zip(curves.iter_mut()).enumerate() {
+            param_curve_from(t, c, final_index, from.map(|j| j.glottis[k]));
         }
         for x in curves[FREQUENCY].iter_mut() {
             *x = f0_hz(*x);
         }
         Curves { tract, glottis: curves }
+    }
+
+    /// Every parameter's state `t_s` into the score, on the way `curves_from` gives it (none: a parameter with no
+    /// target): the tract's, then the glottis's controls (F0's in semitones). What takes the voice up where it leaves
+    /// the score begins from them.
+    pub fn states_at(&self, vt: &VocalTract, glottis: &Glottis2025, from: Option<&Joined>, t_s: f64) -> (Vec<Option<Taken>>, Vec<Option<Taken>>) {
+        let (mut tt, mut gt) = (self.tract_targets(vt), self.glottis_targets(glottis));
+        let tract = tt.iter_mut().enumerate().map(|(k, t)| param_state(t, from.map(|j| j.tract[k]), t_s)).collect();
+        let controls = gt.iter_mut().enumerate().map(|(k, t)| param_state(t, from.map(|j| j.glottis[k]), t_s)).collect();
+        (tract, controls)
     }
 
     /// The frames 2.4 synthesizes the score from (Synthesizer::synthesizeGesturalScore): the curves read at 0 and then
@@ -444,77 +486,171 @@ pub fn params_at(c: &Curves, pos_s: f64) -> (Vec<f64>, Vec<f64>) {
     (c.tract.iter().map(|v| s1 * v[i] + s * v[i + 1]).collect(), c.glottis.iter().map(|v| s1 * v[i] + s * v[i + 1]).collect())
 }
 
+/// The order of the approach to a target: a parameter's value and its first four derivatives.
+pub const APPROACH_ORDER: usize = 5;
+
+/// Where a parameter is taken up on its way (`param_curve_from`, `param_state`): the time on the score's clock (s;
+/// before the score's start where less than nothing), its value and its first four derivatives there (a second, ...),
+/// and the time constant it was moving with (s; none, at rest).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Taken {
+    pub at_s: f64,
+    pub state: [f64; APPROACH_ORDER],
+    pub tau_s: f64,
+}
+
+/// A parameter on its way through its targets (calcParamCurve's own state): the target it is in, where that target
+/// began on the score's clock (s), and within it the fifth-order critically damped approach -- minus one over its
+/// time constant, and its coefficients.
+struct Approaching {
+    ti: usize,
+    target_pos: f64,
+    a: f64,
+    c: [f64; APPROACH_ORDER],
+}
+
+impl Approaching {
+    /// At rest on its first target at the score's start, as VocalTractLab begins a curve; or taken up where `from`
+    /// says, in the target that moment falls in -- the rest of that target a target of its own from there, entered as
+    /// a target is.
+    fn begin(targets: &mut [Target], from: Option<Taken>) -> Approaching {
+        const EPSILON: f64 = 0.000000001;
+        if targets[0].tau_s.abs() < EPSILON {
+            targets[0].tau_s = EPSILON;
+        }
+        let mut now = Approaching { ti: 0, target_pos: 0.0, a: -1.0 / targets[0].tau_s, c: [0.0; APPROACH_ORDER] };
+        let Some(Taken { at_s, state, tau_s }) = from else { return now };
+        let n = targets.len();
+        while at_s > now.target_pos + targets[now.ti].duration && now.ti < n - 1 {
+            now.target_pos += targets[now.ti].duration;
+            now.ti += 1;
+        }
+        let passed = at_s - now.target_pos;
+        targets[now.ti].value += passed * targets[now.ti].slope;
+        targets[now.ti].duration -= passed;
+        now.target_pos = at_s;
+        now.enter(targets, state, tau_s);
+        now
+    }
+
+    /// Its value `t` s into its target.
+    fn value(&self, tg: Target, t: f64) -> f64 {
+        let (a, [c0, c1, c2, c3, c4]) = (self.a, self.c);
+        let t2 = t * t;
+        let t3 = t2 * t;
+        let t4 = t3 * t;
+        (a * t).exp() * ((c0) + (c1) * t + (c2) * t2 + (c3) * t3 + (c4) * t4) + (tg.value + t * tg.slope)
+    }
+
+    /// Its value and its first four derivatives `t` s into its target.
+    fn state(&self, tg: Target, t: f64) -> [f64; APPROACH_ORDER] {
+        let (a, [c0, c1, c2, c3, c4]) = (self.a, self.c);
+        let a2 = a * a;
+        let a3 = a2 * a;
+        let a4 = a3 * a;
+        let t2 = t * t;
+        let t3 = t2 * t;
+        let t4 = t3 * t;
+        let f0 = (a * t).exp() * ((c0) + (c1) * t + (c2) * t2 + (c3) * t3 + (c4) * t4) + (tg.value + t * tg.slope);
+        let f1 = (a * t).exp() * ((c0 * a + c1) + (c1 * a + 2.0 * c2) * t + (c2 * a + 3.0 * c3) * t2 + (c3 * a + 4.0 * c4) * t3 + (c4 * a) * t4) + tg.slope;
+        let f2 = (a * t).exp() * ((c0 * a2 + 2.0 * c1 * a + 2.0 * c2) + (c1 * a2 + 4.0 * c2 * a + 6.0 * c3) * t + (c2 * a2 + 6.0 * c3 * a + 12.0 * c4) * t2 + (c3 * a2 + 8.0 * c4 * a) * t3 + (c4 * a2) * t4);
+        let f3 = (a * t).exp() * ((c0 * a3 + 3.0 * c1 * a2 + 6.0 * c2 * a + 6.0 * c3) + (c1 * a3 + 6.0 * c2 * a2 + 18.0 * c3 * a + 24.0 * c4) * t + (c2 * a3 + 9.0 * c3 * a2 + 36.0 * c4 * a) * t2 + (c3 * a3 + 12.0 * c4 * a2) * t3 + (c4 * a3) * t4);
+        let f4 = (a * t).exp() * ((c0 * a4 + 4.0 * c1 * a3 + 12.0 * c2 * a2 + 24.0 * c3 * a + 24.0 * c4) + (c1 * a4 + 8.0 * c2 * a3 + 36.0 * c3 * a2 + 96.0 * c4 * a) * t + (c2 * a4 + 12.0 * c3 * a3 + 72.0 * c4 * a2) * t2 + (c3 * a4 + 16.0 * c4 * a3) * t3 + (c4 * a4) * t4);
+        [f0, f1, f2, f3, f4]
+    }
+
+    /// The target it stands at entered with the state the way before it leaves, which moved with the time constant
+    /// `before`: continuous in value and four derivatives, those derivatives scaled down by the ratio of the time
+    /// constants where the new target is the slower.
+    fn enter(&mut self, targets: &mut [Target], [f0, mut f1, mut f2, mut f3, mut f4]: [f64; APPROACH_ORDER], before: f64) {
+        const EPSILON: f64 = 0.000000001;
+        let ti = self.ti;
+        if targets[ti].tau_s > before {
+            let ratio1 = before / targets[ti].tau_s;
+            let ratio2 = ratio1 * ratio1;
+            let ratio3 = ratio2 * ratio1;
+            let ratio4 = ratio3 * ratio1;
+            f1 *= ratio1;
+            f2 *= ratio2;
+            f3 *= ratio3;
+            f4 *= ratio4;
+        }
+        if targets[ti].tau_s.abs() < EPSILON {
+            targets[ti].tau_s = EPSILON;
+        }
+        let tg = targets[ti];
+        let a = -1.0 / tg.tau_s;
+        let a2 = a * a;
+        let a3 = a2 * a;
+        let a4 = a3 * a;
+        let c0 = f0 - tg.value;
+        let c1 = f1 - c0 * a - tg.slope;
+        let c2 = (f2 - c0 * a2 - c1 * a * 2.0) / 2.0;
+        let c3 = (f3 - c0 * a3 - c1 * a2 * 3.0 - c2 * a * 6.0) / 6.0;
+        let c4 = (f4 - c0 * a4 - c1 * a3 * 4.0 - c2 * a2 * 12.0 - c3 * a * 24.0) / 24.0;
+        self.a = a;
+        self.c = [c0, c1, c2, c3, c4];
+    }
+
+    /// Passed on to the target `t_s` falls in, each one between left at its end and the next entered there.
+    fn pass(&mut self, targets: &mut [Target], t_s: f64) {
+        let n = targets.len();
+        while t_s > self.target_pos + targets[self.ti].duration && self.ti < n - 1 {
+            let tg = targets[self.ti];
+            let left = self.state(tg, tg.duration);
+            self.target_pos += tg.duration;
+            self.ti += 1;
+            self.enter(targets, left, tg.tau_s);
+        }
+    }
+}
+
 /// The targets approached by a fifth-order critically damped system, solved analytically target by target and sampled
 /// at 400 Hz (calcParamCurve): each target's start continuous in value and four derivatives with the last's end, those
 /// derivatives scaled down by the ratio of the time constants where the new target is the slower. (f0_targets fits a
 /// read contour's targets on it.)
 pub(crate) fn param_curve(targets: &mut [Target], curve: &mut [f64], final_index: usize) {
-    const EPSILON: f64 = 0.000000001;
+    param_curve_from(targets, curve, final_index, None)
+}
+
+/// `param_curve`, the parameter taken up where `from` says in place of VocalTractLab's start, at rest on its first
+/// target: the curve from that moment on, its samples before it the value taken up. A voice already in a posture
+/// begins a score from that posture, as a body does (src/stream.rs, a phrase's first frame).
+pub(crate) fn param_curve_from(targets: &mut [Target], curve: &mut [f64], final_index: usize, from: Option<Taken>) {
     if targets.is_empty() {
         return;
     }
-    let n = targets.len();
-    let mut ti = 0;
-    let mut target_pos = 0.0;
-    if targets[0].tau_s.abs() < EPSILON {
-        targets[0].tau_s = EPSILON;
-    }
-    let mut a = -1.0 / targets[0].tau_s;
-    let mut a2 = a * a;
-    let mut a3 = a2 * a;
-    let mut a4 = a3 * a;
-    let (mut c0, mut c1, mut c2, mut c3, mut c4) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    for i in 0..=final_index {
+    let first = from.map_or(0, |taken| (taken.at_s * CURVE_SAMPLING_RATE as f64).floor().max(0.0) as usize);
+    let mut now = Approaching::begin(targets, from);
+    for i in first..=final_index {
         let t_s = i as f64 / CURVE_SAMPLING_RATE as f64;
-        while t_s > target_pos + targets[ti].duration && ti < n - 1 {
-            let tg = targets[ti];
-            let t = tg.duration;
-            let t2 = t * t;
-            let t3 = t2 * t;
-            let t4 = t3 * t;
-            let f0 = (a * t).exp() * ((c0) + (c1) * t + (c2) * t2 + (c3) * t3 + (c4) * t4) + (tg.value + tg.duration * tg.slope);
-            let mut f1 = (a * t).exp() * ((c0 * a + c1) + (c1 * a + 2.0 * c2) * t + (c2 * a + 3.0 * c3) * t2 + (c3 * a + 4.0 * c4) * t3 + (c4 * a) * t4) + tg.slope;
-            let mut f2 = (a * t).exp() * ((c0 * a2 + 2.0 * c1 * a + 2.0 * c2) + (c1 * a2 + 4.0 * c2 * a + 6.0 * c3) * t + (c2 * a2 + 6.0 * c3 * a + 12.0 * c4) * t2 + (c3 * a2 + 8.0 * c4 * a) * t3 + (c4 * a2) * t4);
-            let mut f3 = (a * t).exp() * ((c0 * a3 + 3.0 * c1 * a2 + 6.0 * c2 * a + 6.0 * c3) + (c1 * a3 + 6.0 * c2 * a2 + 18.0 * c3 * a + 24.0 * c4) * t + (c2 * a3 + 9.0 * c3 * a2 + 36.0 * c4 * a) * t2 + (c3 * a3 + 12.0 * c4 * a2) * t3 + (c4 * a3) * t4);
-            let mut f4 = (a * t).exp() * ((c0 * a4 + 4.0 * c1 * a3 + 12.0 * c2 * a2 + 24.0 * c3 * a + 24.0 * c4) + (c1 * a4 + 8.0 * c2 * a3 + 36.0 * c3 * a2 + 96.0 * c4 * a) * t + (c2 * a4 + 12.0 * c3 * a3 + 72.0 * c4 * a2) * t2 + (c3 * a4 + 16.0 * c4 * a3) * t3 + (c4 * a4) * t4);
-            target_pos += tg.duration;
-            ti += 1;
-            if targets[ti].tau_s > targets[ti - 1].tau_s {
-                let ratio1 = targets[ti - 1].tau_s / targets[ti].tau_s;
-                let ratio2 = ratio1 * ratio1;
-                let ratio3 = ratio2 * ratio1;
-                let ratio4 = ratio3 * ratio1;
-                f1 *= ratio1;
-                f2 *= ratio2;
-                f3 *= ratio3;
-                f4 *= ratio4;
-            }
-            if targets[ti].tau_s.abs() < EPSILON {
-                targets[ti].tau_s = EPSILON;
-            }
-            let tg = targets[ti];
-            a = -1.0 / tg.tau_s;
-            a2 = a * a;
-            a3 = a2 * a;
-            a4 = a3 * a;
-            c0 = f0 - tg.value;
-            c1 = f1 - c0 * a - tg.slope;
-            c2 = (f2 - c0 * a2 - c1 * a * 2.0) / 2.0;
-            c3 = (f3 - c0 * a3 - c1 * a2 * 3.0 - c2 * a * 6.0) / 6.0;
-            c4 = (f4 - c0 * a4 - c1 * a3 * 4.0 - c2 * a2 * 12.0 - c3 * a * 24.0) / 24.0;
+        if let Some(taken) = from.filter(|taken| t_s < taken.at_s) {
+            curve[i] = taken.state[0];
+            continue;
         }
-        let tg = targets[ti];
-        let t = t_s - target_pos;
-        let t2 = t * t;
-        let t3 = t2 * t;
-        let t4 = t3 * t;
-        curve[i] = (a * t).exp() * ((c0) + (c1) * t + (c2) * t2 + (c3) * t3 + (c4) * t4) + (tg.value + t * tg.slope);
+        now.pass(targets, t_s);
+        curve[i] = now.value(targets[now.ti], t_s - now.target_pos);
     }
 }
 
-/// The time a step response (from 0 toward 1) takes to reach `norm`, in steps of a twentieth of its time constant, at
-/// most twelve of them (getTimeToStepResponseValue_s).
-pub fn time_to_step_response_value_s(norm: f64, tau_s: f64) -> f64 {
+/// The parameter's state at `t_s` on the score's clock, on the way `param_curve_from` gives it (none: no target): what
+/// takes it up next begins from.
+pub(crate) fn param_state(targets: &mut [Target], from: Option<Taken>, t_s: f64) -> Option<Taken> {
+    if targets.is_empty() {
+        return None;
+    }
+    let mut now = Approaching::begin(targets, from);
+    now.pass(targets, t_s);
+    let tg = targets[now.ti];
+    Some(Taken { at_s: t_s, state: now.state(tg, t_s - now.target_pos), tau_s: tg.tau_s })
+}
+
+/// The target approximation's order: the terms of its step response's polynomial (getTimeToStepResponseValue_s).
+const RESPONSE_TERMS: usize = 5;
+
+/// A step response's rate (-1 over its time constant, the least kept from nothing) and the coefficients of its
+/// polynomial (getTimeToStepResponseValue_s's): the target approximation's, of the fifth order.
+fn step_response_of(tau_s: f64) -> (f64, [f64; RESPONSE_TERMS]) {
     const EPSILON: f64 = 0.000000001;
     let tau_s = if tau_s.abs() < EPSILON { EPSILON } else { tau_s };
     let a = -1.0 / tau_s;
@@ -526,19 +662,84 @@ pub fn time_to_step_response_value_s(norm: f64, tau_s: f64) -> f64 {
     let c2 = (-c0 * a2 - c1 * a * 2.0) / 2.0;
     let c3 = (-c0 * a3 - c1 * a2 * 3.0 - c2 * a * 6.0) / 6.0;
     let c4 = (-c0 * a4 - c1 * a3 * 4.0 - c2 * a2 * 12.0 - c3 * a * 24.0) / 24.0;
+    (a, [c0, c1, c2, c3, c4])
+}
+
+// (the response `t` after the step, as getTimeToStepResponseValue_s writes it)
+fn step_response_at(a: f64, [c0, c1, c2, c3, c4]: [f64; RESPONSE_TERMS], t: f64) -> f64 {
+    let t2 = t * t;
+    let t3 = t2 * t;
+    let t4 = t3 * t;
+    (a * t).exp() * ((c0) + (c1) * t + (c2) * t2 + (c3) * t3 + (c4) * t4) + 1.0
+}
+
+/// The time a step response (from 0 toward 1) takes to reach `norm`, in steps of a twentieth of its time constant, at
+/// most twelve of them (getTimeToStepResponseValue_s).
+pub fn time_to_step_response_value_s(norm: f64, tau_s: f64) -> f64 {
+    let (a, c) = step_response_of(tau_s);
     let step = RESPONSE_STEP_TAU * tau_s;
     let max_steps = (RESPONSE_SPAN_TAU * tau_s / step) as i32;
     let mut t_s = 0.0;
     for i in 0..=max_steps {
         t_s = i as f64 * step;
-        let t = t_s;
-        let t2 = t * t;
-        let t3 = t2 * t;
-        let t4 = t3 * t;
-        let x = (a * t).exp() * ((c0) + (c1) * t + (c2) * t2 + (c3) * t3 + (c4) * t4) + 1.0;
+        let x = step_response_at(a, c, t_s);
         if x >= norm {
             break;
         }
     }
     t_s
+}
+
+/// How far a step response (from 0 toward 1) has come `t_s` after its step, at the time constant `tau_s`: the target
+/// approximation's of the fifth order, as `time_to_step_response_value_s` reads it; nothing before the step.
+pub fn step_response(t_s: f64, tau_s: f64) -> f64 {
+    if t_s <= 0.0 {
+        return 0.0;
+    }
+    let (a, c) = step_response_of(tau_s);
+    step_response_at(a, c, t_s)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A step response read at a time is nothing before its step and at it, and is a critically damped system's of the
+    /// fifth order -- 1 - e^-x (1 + x + x^2/2 + x^3/6 + x^4/24), x the time over the time constant -- rising to within a
+    /// thousandth of its target by twenty time constants; where it first reaches a value the time
+    /// `time_to_step_response_value_s` gives, and not the step before.
+    #[test]
+    fn a_step_response_read_at_a_time_is_the_one_timed() {
+        const TAU_S: f64 = 0.012;
+        assert_eq!(step_response(0.0, TAU_S), 0.0);
+        assert_eq!(step_response(-1.0, TAU_S), 0.0);
+        for x in [0.5f64, 1.0, 3.0, 7.0, 12.0] {
+            let closed = 1.0 - (-x).exp() * (1.0 + x + x * x / 2.0 + x.powi(3) / 6.0 + x.powi(4) / 24.0);
+            assert!((step_response(x * TAU_S, TAU_S) - closed).abs() < 1e-9, "at {x} time constants: {} against {closed}", step_response(x * TAU_S, TAU_S));
+        }
+        let read: Vec<f64> = (1..=200).map(|k| step_response(k as f64 * TAU_S / 10.0, TAU_S)).collect();
+        assert!(read.windows(2).all(|w| w[1] > w[0]) && read[199] > 0.999 && read[199] <= 1.0, "rising to its target: {} at twenty time constants", read[199]);
+        for norm in [0.1, 0.5, 0.9] {
+            let t = time_to_step_response_value_s(norm, TAU_S);
+            assert!(step_response(t, TAU_S) >= norm && step_response(t - RESPONSE_STEP_TAU * TAU_S, TAU_S) < norm, "{norm}: reached at {t} s and not before");
+        }
+    }
+
+    /// Along a score's vowels: the gesture a time falls in, the one before it, and how far the tract has come from that
+    /// one's target to its own since it began; none before the tier or past it.
+    #[test]
+    fn the_vowel_tier_is_read_where_the_tract_has_come() {
+        const TAU_S: f64 = 0.012;
+        let mut s = GesturalScore::new();
+        for (duration_s, name) in [(0.2, ""), (0.3, "a"), (0.3, "i")] {
+            s.seq[VOWEL].gestures.push(gesture(duration_s, 0.0, name, TAU_S));
+        }
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-12;
+        assert!(matches!(s.vowels_at(0.1), Some((None, 0, x)) if near(x, step_response(0.1, TAU_S))));
+        assert!(matches!(s.vowels_at(0.2), Some((Some(0), 1, x)) if x == 0.0));
+        assert!(matches!(s.vowels_at(0.25), Some((Some(0), 1, x)) if near(x, step_response(0.05, TAU_S))));
+        assert!(matches!(s.vowels_at(0.79), Some((Some(1), 2, x)) if x > 0.99));
+        assert_eq!(s.vowels_at(0.8), None);
+        assert_eq!(s.vowels_at(-0.1), None);
+    }
 }

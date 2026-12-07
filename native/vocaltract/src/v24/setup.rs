@@ -6,7 +6,7 @@
 
 use super::anatomy::{self, NUM_ANATOMY_PARAMS};
 use super::gestural::{Curves, GesturalScore};
-use super::glottis::{Glottis2025, SungFolds, LOWER_END_X, UPPER_END_X};
+use super::glottis::{Glottis2025, SoftEnd, SungFolds, LOWER_END_X, UPPER_END_X};
 use super::masses::{MeasuredLaw, Muscles, PitchHold, PitchMap, OWN_STATICS, REST_LENGTH};
 use super::passive::PassiveModel;
 use super::speaker::Speaker;
@@ -46,6 +46,13 @@ pub struct Masses {
     /// passively (Masses::escape: the inferior, M01's 120 Hz unsteady with it and the other notes 3 to 21 cents
     /// sharper).
     pub escape: bool,
+    /// With the wave law and without the escape law, the glottis's air on the paper's plate by default (Masses::plate;
+    /// research/VOCALWIND_DEEPER_MODELS.md 1.6, *Its design*): one straight medial surface through the two masses, the
+    /// better as measured on 28 November 2026 -- its voice types sounding under 2.5 times people's lung pressure at 28
+    /// of 30 notes where the steps' did at 21, its folds swinging within a wider gap with more breath where the steps'
+    /// did not, its voice arriving sooner at every breath though at the manner's later than at less (*Measured behind
+    /// `medial=plate`*); `medial=steps`, the two even sections, to measure against.
+    pub plate: bool,
     /// `pitchhold=1`: the pitch their tension law is told moved, at each of their own cycles' ends, by its error against
     /// the pitch asked (v24::masses::PitchHold, 1.6); told the pitch asked by default.
     pub held: bool,
@@ -77,6 +84,18 @@ pub struct Masses {
     /// fibres strung between the cartilages*): `fibres=cartilages`, with tension=measured; `fibres=body` the paper's
     /// lumping.
     pub strung_to_wall: bool,
+    /// The folds lumped from their section's own modes (MeasuredLaw::lumped_from_its_section; src/v24/section.rs;
+    /// 1.6, *The lumping from the section's own modes*): tension=measured's own with the cover as measured where the
+    /// folds and the air are stepped as one body (masses=exact), the only stepping that takes the mass its two points
+    /// share -- no setting of its own: there it took the place of the rules' three masses, which sounded a speaker's
+    /// onset 4 to 8 semitones over its pitch (research/VOCALWIND_DEEPER_MODELS.md 1.6, *Measured on the engine*).
+    /// Stepped centred the folds are the rules' three masses, as the authors' code has them; and with
+    /// `fibres=cartilages`, that experiment's.
+    pub sectioned: bool,
+    /// `modes=own`: the folds carrying their section's own modes, every one of each family
+    /// (MeasuredLaw::with_its_section_s_own_modes; 1.6, *The folds as their section's own modes*), where they are
+    /// lumped from their section (`sectioned`); `modes=lumped`, the two lumped modes, one a family.
+    pub own_modes: bool,
     /// `muscles=`: each note's thyroarytenoid and lateral cricoarytenoid activities by the pitch asked and the
     /// register, found for the body on the engine (v24::masses::Muscles; 1.6, *Each note's muscles*), with
     /// tension=measured: the law reads its strain at the first and lays the folds' rest by both (the paper's eqs. 62
@@ -84,8 +103,14 @@ pub struct Masses {
     /// share of the first, and the speaker's shapes.
     pub muscles: Option<Muscles>,
     /// `margin=radiating`: the upper margin's wave carried off (MeasuredLaw::margin_radiates; 1.6, *The upper
-    /// margin's wave carried off*), with tension=measured; `margin=free` the paper's plate, which ends there.
+    /// margin's wave carried off*), with tension=measured on the rules' three masses (stepped centred, or with
+    /// `fibres=cartilages`: lumped from the section's modes the folds have no third mass to carry it to);
+    /// `margin=free` the paper's plate, which ends there.
     pub margin_radiates: bool,
+    /// The folds' strain paced (Masses::paced: a state of their own, moving toward the law's no faster than their
+    /// muscles move them; research/VOCALWIND_SPEAKING.md 17, *The model's clicks*): `posture=paced`, with a law, its
+    /// own; `posture=instant`, the law's at once, as built before.
+    pub paced: bool,
 }
 
 /// The folds moved by the air as `args` ask, each setting checked against the others.
@@ -109,14 +134,21 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
         Some("escape") if wave => true,
         Some(other) => return Err(format!("inertia={other}: escape, with masses=exact and the wave law")),
     };
+    // (the plate's column carries no squeezed air's own inertia: its energy is the edge's momentum's alone)
+    let plate = match last(args, "medial=") {
+        None => wave && !escape,
+        Some("steps") => false,
+        Some("plate") if wave && !escape => true,
+        Some(other) => return Err(format!("medial={other}: steps, or plate with masses=exact and the wave law, the squeezed air's own inertia left out (not inertia=escape)")),
+    };
     let held = match last(args, "pitchhold=") {
         None | Some("0") => false,
         Some("1") if on => true,
-        Some(other) => return Err(format!("pitchhold={other}: 0, or 1 with the masses (masses=1, masses=centred)")),
+        Some(other) => return Err(format!("pitchhold={other}: 0, or 1 with the masses (masses=1, centred or exact)")),
     };
     let pitch_map = match last(args, "pitchmap=") {
         None => None,
-        Some(_) if !on => return Err("pitchmap= is the masses' (masses=1, masses=centred)".to_string()),
+        Some(_) if !on => return Err("pitchmap= is the masses' (masses=1, centred or exact)".to_string()),
         Some(text) => Some(PitchMap::parse(text).map_err(|e| format!("pitchmap: {e}"))?),
     };
     let tension = last(args, "tension=");
@@ -132,10 +164,10 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
     };
     let on_body = law.as_ref().is_some_and(|(body, _)| *body);
     if law.is_some() && !on {
-        return Err("tension= is the masses' (masses=1, masses=centred)".to_string());
+        return Err("tension= is the masses' (masses=1, centred or exact)".to_string());
     }
-    if on_body && !(centred && !exact) {
-        return Err("tension=measured lays the paper's three masses, which are stepped centred (masses=centred); tension=cover, its cover alone on a body held still, is stepped as the masses otherwise are".to_string());
+    if on_body && !centred {
+        return Err("tension=measured lays the paper's three masses, which are stepped centred or as one body with the air (masses=centred, masses=exact); tension=cover, its cover alone on a body held still, is stepped as the masses otherwise are".to_string());
     }
     if let Some(other) = tension.filter(|_| law.is_none()) {
         return Err(format!("tension={other}: measured (the law from measured larynges, its three masses) or cover (its cover on a body held still); 2.4's where neither is asked"));
@@ -146,8 +178,11 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
         Some("measured") if law.is_some() => true,
         Some(other) => return Err(format!("covertissue={other}: table or measured, with tension=measured or tension=cover")),
     };
+    // (The paper's contact presses a closed part with the mean of the pressures below and above it, a push that
+    // no air's energy pays for: where the folds and the air are one body, masses=exact, the contact is its spring's.)
     let paper_contact = match last(args, "closure=") {
-        None => on_body && cover_measured,
+        None => on_body && cover_measured && !exact,
+        Some("paper") if on_body && exact => return Err("closure=paper presses the folds' closed part with a pressure no air's energy pays for: with masses=exact their contact is its spring's (closure=spring)".to_string()),
         Some("paper") if on_body => true,
         Some("spring") if on_body => false,
         Some(other) => return Err(format!("closure={other}: paper or spring, with tension=measured")),
@@ -158,6 +193,12 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
         Some("body") if on_body => false,
         Some(other) => return Err(format!("fibres={other}: cartilages or body, with tension=measured")),
     };
+    let sectioned = on_body && cover_measured && exact && !strung_to_wall;
+    let own_modes = match last(args, "modes=") {
+        None | Some("lumped") => false,
+        Some("own") if sectioned => true,
+        Some(other) => return Err(format!("modes={other}: own or lumped, where the folds are lumped from their section (masses=exact tension=measured)")),
+    };
     let muscles = match last(args, "muscles=") {
         None => None,
         Some(_) if !on_body => return Err("muscles= is the law from measured larynges' (tension=measured)".to_string()),
@@ -165,9 +206,16 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
     };
     let margin_radiates = match last(args, "margin=") {
         None => false,
-        Some("radiating") if on_body => true,
+        Some("radiating") if on_body && !sectioned => true,
         Some("free") if on_body => false,
+        Some("radiating") if sectioned => return Err("margin=radiating is the rules' three masses' (masses=centred, or fibres=cartilages): stepped as one body with the air the folds are lumped from their section's own modes".into()),
         Some(other) => return Err(format!("margin={other}: radiating or free, with tension=measured")),
+    };
+    let paced = match last(args, "posture=") {
+        None => law.is_some(),
+        Some("paced") if law.is_some() => true,
+        Some("instant") if law.is_some() => false,
+        Some(other) => return Err(format!("posture={other}: paced or instant, with tension=measured or tension=cover")),
     };
     if classical && (held || pitch_map.is_some() || law.is_some()) {
         return Err("masses=classical takes none of pitchhold=, pitchmap= and tension=, the triangular glottis's".to_string());
@@ -177,7 +225,7 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
     if exact && (PassiveModel::acoustics(args).is_none() || last(args, "velocity=") == Some("0")) {
         return Err("masses=exact steps the folds and the air as one body on the passive core (acoustics=vocalwind or vocalfork), its glottis's velocity held (not velocity=0)".to_string());
     }
-    Ok(Masses { on, centred, exact, classical, wave, escape, held, pitch_map, law, cover_measured, paper_contact, strung_to_wall, muscles, margin_radiates })
+    Ok(Masses { on, centred, exact, classical, wave, escape, plate, held, pitch_map, law, cover_measured, paper_contact, strung_to_wall, sectioned, own_modes, muscles, margin_radiates, paced })
 }
 
 /// What 2.3's voice cannot take, refused: the masses, 2.4's triangular glottis, and the lower tract, laid on 2.4's larynx.
@@ -284,7 +332,7 @@ pub fn lay_body(speaker: &mut Speaker, args: &[String], masses: &Masses, file: &
         if masses.classical {
             speaker.glottis.attach_classical(super::two_mass::TwoMass::default());
         }
-        // (the modal shape's rest, which the law's own posture stands in the place of where each note's muscles are laid)
+        // (the modal shape's rest, which the law's own posture stands in the place of where the law lays the folds)
         let modal_rest = speaker.glottis.shape("modal").map(|shape| [shape[LOWER_END_X], shape[UPPER_END_X]]);
         if let Some(m) = speaker.glottis.masses.as_mut() {
             m.modal_rest = modal_rest.unwrap_or([0.0; 2]);
@@ -292,52 +340,10 @@ pub fn lay_body(speaker: &mut Speaker, args: &[String], masses: &Masses, file: &
             m.exact = masses.exact;
             m.wave = masses.wave;
             m.escape = masses.escape;
-            m.paper_contact = masses.paper_contact;
+            m.plate = masses.plate;
             m.hold = masses.held.then(PitchHold::default);
             m.map = masses.pitch_map.clone();
-            if let Some((on_body, numbers)) = &masses.law {
-                let size = m.statics[REST_LENGTH] / OWN_STATICS[REST_LENGTH];
-                let mut law = if *on_body { MeasuredLaw::for_size(size) } else { MeasuredLaw::on_a_still_body(size) };
-                // (the cover as measured, with the paper's own damping: an experiment's ratios, below, over them)
-                if masses.cover_measured {
-                    law = law.with_the_cover_as_measured();
-                }
-                // (its fibres strung between the cartilages, with the tissue's own damping: an experiment's)
-                if masses.strung_to_wall {
-                    law = law.strung_between_the_cartilages();
-                }
-                if let Some(&ta) = numbers.first() {
-                    law.ta = ta;
-                }
-                if let Some(&lc) = numbers.get(1) {
-                    law.lc = lc;
-                }
-                // (and, an experiment's, each mass's damping ratio: measured:TA:LC:LOWER:UPPER)
-                if let (Some(&lower), Some(&upper)) = (numbers.get(2), numbers.get(3)) {
-                    law.damping = [lower, upper];
-                }
-                if let Some(&body) = numbers.get(4) {
-                    law.body_damping = body;
-                }
-                if let Some(&stiffens) = numbers.get(5) {
-                    law.mucosa[1] = stiffens;
-                }
-                // (its upper margin's wave carried off: an experiment's)
-                if masses.margin_radiates {
-                    law = law.with_the_margin_radiating();
-                }
-                law.tabulate();
-                // (each note's muscles, their tables made on the law as it now stands; the folds' rest then the
-                // law's own, in the place of the speaker's modal shape's)
-                if let Some(muscles) = &masses.muscles {
-                    law.lay_muscles(muscles.clone());
-                }
-                // (the register's own thinning, from the measured fold's thickness in chest and in head voice: the
-                // folds' at a register of 1, none where no note leaves chest)
-                let (chest, head) = crate::fold_law::measured_thickness()?;
-                law.lay_register_thinning(chest, head);
-                m.measured = Some(law);
-            }
+            lay_law(m, masses)?;
         }
     }
     // (The lower tract laid as the voice type's was fitted: the larynx tube widened to its exit as singers' is, each
@@ -349,6 +355,68 @@ pub fn lay_body(speaker: &mut Speaker, args: &[String], masses: &Masses, file: &
         crate::lower_tract::lay(&mut speaker.tract, &laid).map_err(|e| format!("lower-tract={asked}: {e}"))?;
     }
     Ok(Laid { own, now })
+}
+
+/// The law from measured larynges laid on folds moved by the air as `masses` asks it (`tension=`), for their size,
+/// which their statics carry in the cords' length: its experiments' numbers, the cover as measured, its fibres, its
+/// contact, its upper margin, each note's muscles and the register's own thinning -- as every program lays it, and
+/// the stability sweep beside them (examples/v24_stability_sweep.rs TENSION=). Nothing where no law is asked.
+pub fn lay_law(m: &mut super::masses::Masses, masses: &Masses) -> Result<(), String> {
+    m.paper_contact = masses.paper_contact;
+    let Some((on_body, numbers)) = &masses.law else {
+        return Ok(());
+    };
+    let size = m.statics[REST_LENGTH] / OWN_STATICS[REST_LENGTH];
+    let mut law = if *on_body { MeasuredLaw::for_size(size) } else { MeasuredLaw::on_a_still_body(size) };
+    // (the cover as measured, with the paper's own damping: an experiment's ratios, below, over them)
+    if masses.cover_measured {
+        law = law.with_the_cover_as_measured();
+    }
+    // (its fibres strung between the cartilages, with the tissue's own damping: an experiment's)
+    if masses.strung_to_wall {
+        law = law.strung_between_the_cartilages();
+    }
+    // (the folds lumped from their section's own modes, each damped at the tissue's ratio: an experiment's ratios,
+    // below, over them)
+    if masses.sectioned {
+        law = law.lumped_from_its_section();
+    }
+    if masses.own_modes {
+        law = law.with_its_section_s_own_modes();
+    }
+    if let Some(&ta) = numbers.first() {
+        law.ta = ta;
+    }
+    if let Some(&lc) = numbers.get(1) {
+        law.lc = lc;
+    }
+    // (and, an experiment's, each mass's damping ratio: measured:TA:LC:LOWER:UPPER)
+    if let (Some(&lower), Some(&upper)) = (numbers.get(2), numbers.get(3)) {
+        law.damping = [lower, upper];
+    }
+    if let Some(&body) = numbers.get(4) {
+        law.body_damping = body;
+    }
+    if let Some(&stiffens) = numbers.get(5) {
+        law.mucosa[1] = stiffens;
+    }
+    // (its upper margin's wave carried off: an experiment's)
+    if masses.margin_radiates {
+        law = law.with_the_margin_radiating();
+    }
+    law.tabulate();
+    // (each note's muscles, their tables made on the law as it now stands; the folds' rest then the
+    // law's own posture at their activities, where without them it is at the law's own)
+    if let Some(muscles) = &masses.muscles {
+        law.lay_muscles(muscles.clone());
+    }
+    // (the register's own thinning, from the measured fold's thickness in chest and in head voice: the
+    // folds' at a register of 1, none where no note leaves chest)
+    let (chest, head) = crate::fold_law::measured_thickness()?;
+    law.lay_register_thinning(chest, head);
+    m.measured = Some(law);
+    m.paced = masses.paced;
+    Ok(())
 }
 
 /// VocalWind's acoustics as `switches` ask them (PassiveModel::acoustics's), built for a speaker's tract and glottis as
@@ -372,7 +440,9 @@ pub fn vocalwind(tract: &VocalTract, glottis: &Glottis2025, mut options: Options
 /// open quotient's law), else the fold law (`foldlaw=SPEAKER:WEIGHT,...`, design C, src/fold_law.rs); how softly the
 /// folds meet (`contact=CM`, Glottis2025::contact_cm; 2.4's hard contact by default); their jitter a share of the pitch
 /// they sound (`jitter=PERCENT_PER_HZ`, 2.4's percent a hertz, voices/singing.json `jitter`; the speaker's static, one
-/// size at every pitch, by default).
+/// size at every pitch, by default); M2's soft end on the sung folds (`m2zone=RATIO`, SungFolds::m2_zone: one ratio at
+/// every pitch, 0 none, the plateau at every level, inf no contact at any; each speaker's own at each pitch,
+/// voices/sung-folds.json `m2.zone`, by default).
 pub struct Larynx {
     /// The sung folds' contact softness (cm) and their open quotient's law, where they sing.
     pub sung: Option<(f64, SungFolds)>,
@@ -387,12 +457,18 @@ pub struct Larynx {
 /// them (research/VOCALWIND_DEEPER_MODELS.md 1.4).
 pub fn larynx_asked(args: &[String], masses: bool) -> Result<Larynx, String> {
     if masses {
-        if let Some(a) = args.iter().find(|a| ["sungfolds=", "foldlaw=", "contact=", "jitter="].iter().any(|k| a.starts_with(k))) {
-            return Err(format!("{a} acts on a glottis laid by a formula, not on the masses (masses=1, masses=centred)"));
+        if let Some(a) = args.iter().find(|a| ["sungfolds=", "foldlaw=", "contact=", "jitter=", "m2zone="].iter().any(|k| a.starts_with(k))) {
+            return Err(format!("{a} acts on a glottis laid by a formula, not on the masses (masses=1, centred or exact)"));
         }
     }
     let sung_folds = last(args, "sungfolds=").map(FoldLaw::read_sung).transpose()?;
     let sung = sung_folds.as_ref().and_then(|l| l.sung()).map(|(_, contact_cm, law)| (contact_cm, law));
+    let sung = match (last(args, "m2zone=").map(str::parse::<f64>), sung) {
+        (None, sung) => sung,
+        (Some(Ok(ratio)), Some((contact_cm, law))) if ratio >= 0.0 => Some((contact_cm, SungFolds { m2_zone: SoftEnd::uniform(ratio), ..law })),
+        (Some(Ok(ratio)), None) if ratio >= 0.0 => return Err("m2zone= acts on the sung folds (sungfolds=SPEAKER:WEIGHT,...)".to_string()),
+        _ => return Err("m2zone=RATIO, 0 or more, M2's soft end (inf: no contact at any level)".to_string()),
+    };
     let fold_law = match sung_folds {
         Some(law) => Some(law),
         None => last(args, "foldlaw=").map(FoldLaw::read).transpose()?,
@@ -486,7 +562,15 @@ mod tests {
         let none = masses_asked(&args("version=2.4")).unwrap();
         assert!(!none.on && !none.centred && !none.exact && !none.wave && none.law.is_none());
         let exact = masses_asked(&args("masses=exact acoustics=vocalwind")).unwrap();
-        assert!(exact.on && exact.centred && exact.exact && exact.wave && !exact.escape);
+        assert!(exact.on && exact.centred && exact.exact && exact.wave && !exact.escape && exact.plate);
+        let plated = masses_asked(&args("masses=exact acoustics=vocalwind medial=plate")).unwrap();
+        assert!(plated.exact && plated.wave && !plated.escape && plated.plate);
+        assert!(!masses_asked(&args("masses=exact acoustics=vocalwind medial=steps")).unwrap().plate);
+        assert!(!masses_asked(&args("masses=exact acoustics=vocalwind medial=plate medial=steps")).unwrap().plate, "the later asked holds");
+        // (the plate laid by default only where it can be: with the wave law, the squeezed air's own inertia left out)
+        for asked in ["masses=centred", "masses=exact acoustics=vocalwind film=area", "masses=exact acoustics=vocalwind inertia=escape"] {
+            assert!(!masses_asked(&args(asked)).unwrap().plate, "{asked}: the steps");
+        }
         assert!(!masses_asked(&args("masses=1 masses=0")).unwrap().on, "the later asked holds");
         let measured = masses_asked(&args("masses=centred tension=measured:0.3:0.5 closure=paper")).unwrap();
         assert_eq!(measured.law, Some((true, vec![0.3, 0.5])));
@@ -507,22 +591,42 @@ mod tests {
         let found = masses_asked(&args("masses=centred tension=measured fibres=cartilages margin=radiating muscles=110:0:0.4:0.5:1:0:0.45,220:0:0.3:0.5")).unwrap();
         assert!(found.strung_to_wall && found.margin_radiates && found.muscles.as_ref().is_some_and(|m| m.rows() == 2));
         assert!(!masses_asked(&args("masses=centred tension=measured margin=radiating margin=free")).unwrap().margin_radiates);
+        // (the law's body stepped as one body with the air: the cover as measured, its contact the spring's)
+        let bodied = masses_asked(&args("masses=exact acoustics=vocalwind tension=measured")).unwrap();
+        assert!(bodied.exact && bodied.law.as_ref().is_some_and(|(body, _)| *body) && bodied.cover_measured && !bodied.paper_contact);
+        // (and there lumped from their section's own modes; stepped centred, on a cover held to the table's row or
+        // with its fibres strung between the cartilages, the rules' three masses)
+        assert!(bodied.sectioned && !whole.sectioned && !found.sectioned);
+        assert!(!masses_asked(&args("masses=exact acoustics=vocalwind tension=measured covertissue=table")).unwrap().sectioned);
+        assert!(!masses_asked(&args("masses=exact acoustics=vocalwind tension=measured fibres=cartilages")).unwrap().sectioned);
+        assert!(!masses_asked(&args("masses=exact acoustics=vocalwind tension=cover")).unwrap().sectioned);
+        // (the folds' strain paced wherever a law is laid, at once where asked, and no law's where none is)
+        assert!(bodied.paced && !masses_asked(&args("masses=exact acoustics=vocalwind tension=measured posture=instant")).unwrap().paced);
+        assert!(!masses_asked(&args("masses=exact acoustics=vocalwind")).unwrap().paced);
         for (asked, refused) in [
+            ("masses=centred posture=paced", "posture=paced: paced or instant, with tension=measured or tension=cover"),
+            ("masses=centred tension=measured posture=slow", "posture=slow: paced or instant"),
             ("masses=centred muscles=110:0:0.4:0.5", "muscles= is the law from measured larynges'"),
             ("masses=centred tension=cover muscles=110:0:0.4:0.5", "muscles= is the law from measured larynges'"),
             ("masses=centred tension=measured muscles=110:0:0.4", "muscles: 110:0:0.4: a pitch and one or more registers"),
             ("masses=centred tension=cover margin=radiating", "margin=radiating: radiating or free, with tension=measured"),
             ("masses=centred tension=measured margin=open", "margin=open: radiating or free"),
+            ("masses=exact acoustics=vocalwind tension=measured margin=radiating", "margin=radiating is the rules' three masses'"),
             ("masses=2", "masses=2: 0, 1"),
             ("masses=exact", "on the passive core"),
             ("masses=exact acoustics=vocalwind velocity=0", "not velocity=0"),
             ("masses=1 film=wave", "film=wave: area, or wave"),
+            ("masses=centred medial=plate", "medial=plate: steps, or plate with masses=exact and the wave law"),
+            ("masses=exact acoustics=vocalwind film=area medial=plate", "medial=plate: steps, or plate with masses=exact and the wave law"),
+            ("masses=exact acoustics=vocalwind inertia=escape medial=plate", "not inertia=escape"),
+            ("masses=exact acoustics=vocalwind medial=bent", "medial=bent: steps, or plate"),
             ("pitchhold=1", "pitchhold=1: 0, or 1 with the masses"),
             ("pitchmap=196:1000:0", "pitchmap= is the masses'"),
             ("masses=1 tension=measured", "stepped centred"),
             ("masses=1 tension=tight", "tension=tight: measured"),
             ("masses=centred tension=measured:x", "the activities"),
             ("masses=centred tension=cover closure=paper", "closure=paper: paper or spring, with tension=measured"),
+            ("masses=exact acoustics=vocalwind tension=measured closure=paper", "a pressure no air's energy pays for"),
             ("masses=centred covertissue=measured", "covertissue=measured: table or measured, with tension="),
             ("masses=classical pitchhold=1", "masses=classical takes none"),
         ] {

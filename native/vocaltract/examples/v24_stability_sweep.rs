@@ -35,11 +35,15 @@
 // glottisedge=); STEPS=N, its steps a sample in place of its physics's; MASSES=exact, the folds and the air stepped as
 // one body (vtl-stream masses=exact), the last film between the folds laid by the wave law with it as there, or
 // FILM=area, by the film's designed area (vtl-stream film=area), and INERTIA=escape, the squeezed air's own inertia
-// laid by the wave law's share (vtl-stream inertia=escape); ACCOUNT=1, the energy's account kept and said at each
+// laid by the wave law's share (vtl-stream inertia=escape), the glottis's air otherwise on the paper's plate, or
+// MEDIAL=steps, in two even sections (vtl-stream medial=steps); ACCOUNT=1, the energy's account kept and said at each
 // case's end -- each identity's worst residual a step against the energy's peak, the steps whose move was not found,
 // and the sums; LOSSES=LAW, the passive core's boundary layer (its losses=: zk or thermal lay its thermal half), and
 // AIRWAYS=men|women, the airways as measured below the glottis in 2.4's duct's place (vtl-stream airways=; their heat
-// always laid); SET=KEY=VALUE,..., more of the passive core's switches, as vtl-stream takes them (as branchflow=1).
+// always laid); SET=KEY=VALUE,..., more of the passive core's switches, as vtl-stream takes them (as branchflow=1);
+// TENSION=measured|cover, the law from measured larynges laid on the folds as vtl-stream's tension= lays it (with
+// measured the paper's body under the cover, stepped with the air too where MASSES=exact), told the pitch asked and
+// held there, the map measured on 2.4's law left off.
 //   cargo run --release --example v24_stability_sweep -- <2.4's folder> [threads 3] [seconds 0.3] [only: cases whose
 //   description holds this] [trace: each of them followed to its end, past a runaway, each chunk's pressures and flow
 //   printed -- whether what passed the bound came back under it]
@@ -49,6 +53,7 @@ use musebots_vocaltract::v24::anatomy;
 use musebots_vocaltract::v24::glottis::{Glottis2025, FLUTTER, FREQUENCY, PRESSURE};
 use musebots_vocaltract::v24::masses::{Masses, PitchHold, PitchMap};
 use musebots_vocaltract::v24::passive::PassiveModel;
+use musebots_vocaltract::v24::setup;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::synth::{Synthesizer, NUM_CHUNK_SAMPLES};
 use musebots_vocaltract::v24::tds::{Solver, TdsModel, TubeCoefficients};
@@ -433,8 +438,17 @@ fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, sec
             masses.exact = std::env::var("MASSES").is_ok_and(|v| v == "exact");
             masses.wave = masses.exact && !std::env::var("FILM").is_ok_and(|v| v == "area");
             masses.escape = masses.wave && std::env::var("INERTIA").is_ok_and(|v| v == "escape");
+            masses.plate = masses.wave && !masses.escape && !std::env::var("MEDIAL").is_ok_and(|v| v == "steps");
             masses.hold = Some(PitchHold::default());
             masses.map = Some(map.clone());
+            if let Ok(asked) = std::env::var("TENSION") {
+                let stepping = if masses.exact { "masses=exact" } else { "masses=centred" };
+                let mut asking = vec![stepping.to_string(), "acoustics=vocalwind".to_string(), format!("tension={asked}")];
+                asking.extend(std::env::var("MODES").ok().map(|modes| format!("modes={modes}")));
+                let set = setup::masses_asked(&asking).unwrap_or_else(|e| panic!("TENSION={asked}: {e}"));
+                setup::lay_law(&mut masses, &set).unwrap_or_else(|e| panic!("TENSION={asked}: {e}"));
+                masses.map = None;
+            }
             g.attach_masses(masses);
             let mut synth = Synthesizer::new(g, TdsModel::new());
             let mut acoustics = m.acoustics.clone();
@@ -528,7 +542,7 @@ fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, sec
         let pressed = synth.glottis.masses.as_ref().map_or([f64::NAN; 2], |m| m.pressed);
         let cushioned = synth.glottis.masses.as_ref().map_or([f64::NAN; 2], |m| m.cushioned);
         println!(
-            "ACCOUNT {}, {:.0} dPa: peak {:.4e} erg; worst residual a step over it: the air's {:.1e}, the folds' {:.1e}, the exchange's {:.1e}; {} steps unsettled; lungs {:.4e}, sources {:.4e}, losses {:.4e}, volumes {:.4e}, geometry {:.4e}; the folds' energy {:.4e}, their damping {:.4e}, the air gave them {:.4e}, the muscles {:.4e}, the tract's own {:.4e}; the squeezed air laid again took {:.4e}, the least a step {:.3e}; the walls pushed at the most {:.3} and {:.3} of the lungs' pressure, beyond the pressure they face {:.3} and {:.3}",
+            "ACCOUNT {}, {:.0} dPa: peak {:.4e} erg; worst residual a step over it: the air's {:.1e}, the folds' {:.1e}, the exchange's {:.1e}; {} steps unsettled; lungs {:.4e}, losses {:.4e}, volumes {:.4e}, geometry {:.4e}; the folds' energy {:.4e}, their damping {:.4e}, the air gave them {:.4e}, the muscles {:.4e}, the tract's own {:.4e}; the squeezed air laid again took {:.4e}, the least a step {:.3e}; the walls pushed at the most {:.3} and {:.3} of the lungs' pressure, beyond the pressure they face {:.3} and {:.3}",
             job.what,
             job.pressure,
             a.peak,
@@ -537,7 +551,6 @@ fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, sec
             a.tract_most / a.peak,
             synth.glottis.masses.as_ref().map_or(0, |m| m.unsettled),
             a.lungs,
-            a.sources,
             a.losses,
             a.volumes,
             a.geometry,

@@ -37,6 +37,10 @@ or that give their contents away; no recording is here:
   doi:10.5281/zenodo.15510640; CC BY 4.0): `native/vocaltract/languages/speech2vocaltract.json`,
   `speech2vocaltract-speaker.json`, `speech2vocaltract-JD2.json` and `phones.json` hold its phones, their durations
   and the tract shapes fitted to its frames on this engine (changed: fitted, not copied).
+- **CLTS, Cross-Linguistic Transcription Systems** (J.-M. List, C. Anderson, T. Tresoldi, C. Rzymski & R. Forkel 2024,
+  v2.3.0, doi:10.5281/zenodo.10997741; CC BY 4.0): `native/vocaltract/languages/ipa-features.json` holds the features
+  its BIPA tables give the symbols the engine's phones are written with (changed: those symbols' alone, read into the
+  engine's own phones by `native/vocaltract/ipa-features.mjs`).
 - **Printable 3D vocal tract shapes** (P. Birkholz, S. Kurbis, S. Stone, P. Hasner, R. Blandin & M. Fleischer 2020,
   Scientific Data 7, 255, doi:10.6084/m9.figshare.11897187.v1; CC0) and the resonances' bandwidths measured of printed
   tracts (P. Birkholz, R. Blandin & S. Kürbis 2023, "Bandwidths of vocal tract resonances in physical models compared

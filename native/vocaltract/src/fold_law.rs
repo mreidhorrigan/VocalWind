@@ -25,7 +25,7 @@
 //! M1's table and r of M2's, the amplitude in dB, the glottis laying M2's contact, thickness and lag on them
 //! (Glottis2025::sung). A speaker with none sings M1's table in either register.
 
-use crate::v24::glottis::{SecondMechanism, SungFolds, M2_LAW_POINTS, CHINK_AREA, FREQUENCY, LOWER_END_X, PHASE_LAG, PRESSURE, PULSE_SHAPE, REGISTER, RELATIVE_AMPLITUDE, UPPER_END_X};
+use crate::v24::glottis::{SecondMechanism, SoftEnd, SungFolds, M2_LAW_POINTS, CHINK_AREA, FREQUENCY, LOWER_END_X, PHASE_LAG, PRESSURE, PULSE_SHAPE, REGISTER, RELATIVE_AMPLITUDE, UPPER_END_X};
 use serde_json::Value;
 
 /// The controls the law gives, in the glottis's order: relative amplitude, phase lag, pulse shape.
@@ -52,18 +52,31 @@ struct Table {
 }
 
 /// What the sung folds add to a speaker's table: its voice's second mechanism as measured singers' of that voice among
-/// them.
+/// them, and the speaker's own M2 soft end (SungFolds::m2_zone; none where it has none read) above the least a singer
+/// sings at (`softest`).
 #[derive(Clone, Copy)]
 struct Sung {
     gap_cm: f64,
     contact_cm: f64,
     k2: f64,
     m2: SecondMechanism,
+    softest: f64,
+    m2_zone: SoftEnd,
 }
 
 /// The law for a body: its speakers' tables and their weights (summing to 1).
 pub struct FoldLaw {
     speakers: Vec<(String, f64, Table)>,
+}
+
+/// The least lung pressure a trained singer sings at, over the threshold (voices/measured-singing.json
+/// `threshold.softest_over_threshold`: Titze & Sundberg 1992) -- the floor of a pitch's pressures.
+pub fn softest_over_threshold() -> Result<f64, String> {
+    softest_of(&voices_file("measured-singing.json")?["threshold"])
+}
+
+fn softest_of(threshold: &Value) -> Result<f64, String> {
+    threshold["softest_over_threshold"].as_f64().filter(|x| *x >= 1.0).ok_or_else(|| "voices/measured-singing.json: threshold.softest_over_threshold, 1 or more".to_string())
 }
 
 /// A fold's medial thickness as measured in chest and in head voice (voices/measured-singing.json
@@ -214,6 +227,7 @@ impl FoldLaw {
         let measured = voices_file("measured-singing.json")?;
         let threshold = &measured["threshold"];
         let kpa = numbers(&threshold["kpa"]).filter(|k| k.len() == 2).ok_or("voices/measured-singing.json: threshold.kpa, two numbers")?;
+        let softest = softest_of(threshold)?;
         let mut speakers = Vec::new();
         for part in weights.split(',').filter(|p| !p.is_empty()) {
             let (id, w) = part.split_once(':').ok_or_else(|| format!("{switch}={weights}: SPEAKER:WEIGHT,..."))?;
@@ -229,7 +243,17 @@ impl FoldLaw {
             let m2 = if sung && !none { pitches_of(&s["m2"]["pitches"], name, &format!("{id}'s m2"), width)? } else { Vec::new() };
             let folds = if sung {
                 let number = |v: &Value, what: &str| v.as_f64().filter(|x| *x >= 0.0).ok_or_else(|| format!("{name}: {id}: its {what}"));
-                Some(Sung { gap_cm: number(&s["gap_cm"], "gap_cm")?, contact_cm: number(&s["contact_cm"], "contact_cm")?, k2: number(&law["openQuotient"]["k2"][voice], "voice's k2 (openQuotient.k2)")?, m2: second_mechanism(voice)? })
+                // (its M2 soft end where it has one read: m2.zone, its ratio, 1 or more, at each of its pitches)
+                let zone = &s["m2"]["zone"];
+                let m2_zone = if zone.is_null() {
+                    SoftEnd::default()
+                } else {
+                    match (numbers(&zone["midi"]), numbers(&zone["ratio"])) {
+                        (Some(midi), Some(ratio)) if !midi.is_empty() && midi.len() == ratio.len() => SoftEnd::new(&midi.into_iter().zip(ratio).collect::<Vec<_>>()).map_err(|e| format!("{name}: {id}: its m2.zone: {e}"))?,
+                        _ => return Err(format!("{name}: {id}: its m2.zone, its midi and as many ratios")),
+                    }
+                };
+                Some(Sung { gap_cm: number(&s["gap_cm"], "gap_cm")?, contact_cm: number(&s["contact_cm"], "contact_cm")?, k2: number(&law["openQuotient"]["k2"][voice], "voice's k2 (openQuotient.k2)")?, m2: second_mechanism(voice)?, softest, m2_zone })
             } else {
                 None
             };
@@ -277,9 +301,11 @@ impl FoldLaw {
 
     /// The sung folds' rest gap at the vocal processes (cm) and contact softness (cm), the body's speakers' weighed; and
     /// the open quotient's law on its glottis (k2, the threshold's mean pitch and the second mechanism's, each speaker's
-    /// voice's, weighed alike: `second_mechanism`, SecondMechanism::blend). None: the first law.
+    /// voice's, weighed alike: `second_mechanism`, SecondMechanism::blend), M2's soft end the speakers' weighed in the
+    /// log of its ratio (one with none at 1: SoftEnd::blend). None: the first law.
     pub fn sung(&self) -> Option<(f64, f64, SungFolds)> {
         let (mut gap, mut contact, mut k2, mut f0_mean_hz, mut kpa, mut m2) = (0.0, 0.0, 0.0, 0.0, [0.0; 2], Vec::new());
+        let (mut softest, mut zones) = (0.0, Vec::new());
         for (_, w, table) in &self.speakers {
             let s = table.sung?;
             gap += w * s.gap_cm;
@@ -288,8 +314,10 @@ impl FoldLaw {
             f0_mean_hz += w * table.f0_mean_hz;
             kpa = table.kpa;
             m2.push((*w, s.m2));
+            softest = s.softest;
+            zones.push((*w, s.m2_zone));
         }
-        Some((gap, contact, SungFolds { k2, kpa, f0_mean_hz, gap_cm: gap, m2: SecondMechanism::blend(&m2)? }))
+        Some((gap, contact, SungFolds { k2, kpa, f0_mean_hz, gap_cm: gap, m2: SecondMechanism::blend(&m2)?, softest, m2_zone: SoftEnd::blend(&zones)? }))
     }
 
     /// A phrase's glottis curves (v24::gestural::Curves glottis: F0 in Hz, the lung pressure in dPa, the register as

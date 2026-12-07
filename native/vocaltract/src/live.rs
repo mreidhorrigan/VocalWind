@@ -19,7 +19,18 @@ pub trait Geometry: Clone + Send + 'static {
     type Tube: Clone + Send + 'static;
     /// This frame's geometry from its parameters.
     fn calculate(&mut self, params: &[f64]);
+    /// The same as the frame after the frame of `before`'s, where a version tells its cutting planes' own motion
+    /// from its walls' (2.4's: v24::tract::VocalTract::calculate_after) -- a function of the two frames' parameters
+    /// alone, but where either laying finds no incisors. Else `calculate`.
+    fn calculate_after(&mut self, before: &[f64], params: &[f64]) {
+        let _ = before;
+        self.calculate(params)
+    }
     fn tube(&self) -> Self::Tube;
+    /// A frame's tube given again for a frame that is the last one's to the bit: nothing has moved in it.
+    fn still(tube: &Self::Tube) -> Self::Tube {
+        tube.clone()
+    }
     /// Where the incisors are taken to be: found this frame, or kept from the last.
     fn incisor_pos_cm(&self) -> f64;
     fn set_incisor_pos_cm(&mut self, pos_cm: f64);
@@ -54,8 +65,17 @@ impl Geometry for crate::v24::tract::VocalTract {
     fn calculate(&mut self, params: &[f64]) {
         crate::v24::tract::VocalTract::calculate(self, params)
     }
+    fn calculate_after(&mut self, before: &[f64], params: &[f64]) {
+        crate::v24::tract::VocalTract::calculate_after(self, before, params)
+    }
     fn tube(&self) -> Self::Tube {
         crate::v24::tract::VocalTract::tube(self)
+    }
+    /// (its tissue on the planes before is then its own: no plane of it has moved)
+    fn still(tube: &Self::Tube) -> Self::Tube {
+        let mut t = tube.clone();
+        t.held = None;
+        t
     }
     fn incisor_pos_cm(&self) -> f64 {
         self.incisor_pos_cm
@@ -63,25 +83,30 @@ impl Geometry for crate::v24::tract::VocalTract {
     fn set_incisor_pos_cm(&mut self, pos_cm: f64) {
         self.incisor_pos_cm = pos_cm;
     }
+    /// (in both its layings: its own, and its tissue's on the planes before it -- either shaped by the position
+    /// its tract held where it found none)
     fn incisors_found(tube: &Self::Tube) -> bool {
-        tube.incisor_found
+        tube.incisor_found && tube.held.as_ref().map_or(true, |held| held.incisor_found)
     }
     fn tube_incisor_pos_cm(tube: &Self::Tube) -> f64 {
         tube.incisor_pos_cm
     }
 }
 
-/// A frame made: its ticket, its tube, the incisor position its worker's tract held before it, its parameters.
-type Made<T> = (u64, T, f64, Vec<f64>);
+/// A frame made: its ticket, its tube, the incisor position its worker's tract held before it, its parameters, and
+/// those of the frame before it (none for the first).
+type Made<T> = (u64, T, f64, Vec<f64>, Option<Vec<f64>>);
+/// A frame asked of a worker: its ticket, its parameters, and those of the frame before it.
+type Asked = (u64, Vec<f64>, Option<Vec<f64>>);
 
 /// Geometry made ahead on `workers` threads, handed back in the order asked.
 pub struct GeometryPool<G: Geometry> {
-    senders: Vec<Sender<(u64, Vec<f64>)>>,
+    senders: Vec<Sender<Asked>>,
     results: Receiver<Made<G::Tube>>,
     handles: Vec<JoinHandle<()>>,
     next_seq: u64,
     next_out: u64,
-    ready: BTreeMap<u64, (G::Tube, f64, Vec<f64>)>,
+    ready: BTreeMap<u64, (G::Tube, f64, Vec<f64>, Option<Vec<f64>>)>,
     /// The last frame's incisor position, as the sequential synthesis's tract would hold it, and a tract of its own to
     /// make again a frame made on another.
     last_incisor_pos_cm: f64,
@@ -95,6 +120,11 @@ pub struct GeometryPool<G: Geometry> {
     last_given: Option<G::Tube>,
     pub repeated: u64,
     sent: u64,
+    /// Whether each frame is made after the frame before it, its cutting planes' own motion told from its walls'
+    /// (`Geometry::calculate_after`): where its tubes go to acoustics that read it, the passive core's
+    /// (v24::synth::Stepper::smooth). Off, as made, each is laid alone -- at half the cost a frame, for 2.4's own
+    /// network and 2.3's, which take every change for the walls'.
+    pub told: bool,
 }
 
 impl<G: Geometry> GeometryPool<G> {
@@ -103,17 +133,20 @@ impl<G: Geometry> GeometryPool<G> {
         let mut senders = Vec::new();
         let mut handles = Vec::new();
         for w in 0..workers.max(1) {
-            let (tx, rx) = channel::<(u64, Vec<f64>)>();
+            let (tx, rx) = channel::<Asked>();
             let out = result_tx.clone();
             let mut vt = tract.clone();
             handles.push(
                 std::thread::Builder::new()
                     .name(format!("vocal-tract-geometry-{w}"))
                     .spawn(move || {
-                        while let Ok((seq, params)) = rx.recv() {
+                        while let Ok((seq, params, before)) = rx.recv() {
                             let assumed = vt.incisor_pos_cm();
-                            vt.calculate(&params);
-                            if out.send((seq, vt.tube(), assumed, params)).is_err() {
+                            match &before {
+                                Some(before) => vt.calculate_after(before, &params),
+                                None => vt.calculate(&params),
+                            }
+                            if out.send((seq, vt.tube(), assumed, params, before)).is_err() {
                                 break;
                             }
                         }
@@ -137,6 +170,7 @@ impl<G: Geometry> GeometryPool<G> {
             last_given: None,
             repeated: 0,
             sent: 0,
+            told: false,
         }
     }
 
@@ -150,10 +184,12 @@ impl<G: Geometry> GeometryPool<G> {
             self.repeats.insert(seq);
             return seq;
         }
-        self.last_asked = Some(params.to_vec());
+        // (made after the frame before it, whose parameters go with it, where its planes' motion is to be told:
+        // Geometry::calculate_after, `told`)
+        let before = self.last_asked.replace(params.to_vec()).filter(|_| self.told);
         let w = (self.sent % self.senders.len() as u64) as usize;
         self.sent += 1;
-        self.senders[w].send((seq, params.to_vec())).expect("a geometry thread");
+        self.senders[w].send((seq, params.to_vec(), before)).expect("a geometry thread");
         seq
     }
 
@@ -170,16 +206,19 @@ impl<G: Geometry> GeometryPool<G> {
         if self.repeats.remove(&self.next_out) {
             self.next_out += 1;
             self.repeated += 1;
-            return self.last_given.clone();
+            return self.last_given.as_ref().map(G::still);
         }
         loop {
-            if let Some((mut t, assumed, params)) = self.ready.remove(&self.next_out) {
+            if let Some((mut t, assumed, params, before)) = self.ready.remove(&self.next_out) {
                 self.next_out += 1;
                 // (No incisors found, and its worker's tract held another position than the last frame's: made again on
                 // that one, as the sequential synthesis makes it.)
                 if !G::incisors_found(&t) && assumed.to_bits() != self.last_incisor_pos_cm.to_bits() {
                     self.own.set_incisor_pos_cm(self.last_incisor_pos_cm);
-                    self.own.calculate(&params);
+                    match &before {
+                        Some(before) => self.own.calculate_after(before, &params),
+                        None => self.own.calculate(&params),
+                    }
                     t = self.own.tube();
                     self.remade += 1;
                 }
@@ -189,8 +228,8 @@ impl<G: Geometry> GeometryPool<G> {
             }
             let got = if wait { self.results.recv().ok() } else { self.results.try_recv().ok() };
             match got {
-                Some((seq, t, assumed, params)) => {
-                    self.ready.insert(seq, (t, assumed, params));
+                Some((seq, t, assumed, params, before)) => {
+                    self.ready.insert(seq, (t, assumed, params, before));
                 }
                 None => return None,
             }
@@ -209,9 +248,11 @@ impl<G: Geometry> Drop for GeometryPool<G> {
 
 /// A whole passage (each frame its tract's and glottis's parameters, `frame` samples apart) synthesized with its
 /// geometry made on `workers` other threads, up to `lookahead` frames ahead, each frame's tube and glottis handed to
-/// `add` with the samples it fills (none for the first, which only sets where the synthesis starts).
-pub fn render_with<G: Geometry>(tract: &G, frames: &[(Vec<f64>, Vec<f64>)], frame: usize, workers: usize, lookahead: usize, mut add: impl FnMut(&G::Tube, &[f64], &mut [f64])) -> Vec<f64> {
+/// `add` with the samples it fills (none for the first, which only sets where the synthesis starts). `told`: each
+/// frame made after the one before it, for acoustics that read its planes' own motion (`GeometryPool::told`).
+pub fn render_with<G: Geometry>(tract: &G, frames: &[(Vec<f64>, Vec<f64>)], frame: usize, workers: usize, lookahead: usize, told: bool, mut add: impl FnMut(&G::Tube, &[f64], &mut [f64])) -> Vec<f64> {
     let mut pool = GeometryPool::new(tract, workers);
+    pool.told = told;
     let mut out = vec![0.0; frames.len().saturating_sub(1) * frame];
     let mut asked = 0;
     for (f, (_, glottis)) in frames.iter().enumerate() {
@@ -229,7 +270,7 @@ pub fn render_with<G: Geometry>(tract: &G, frames: &[(Vec<f64>, Vec<f64>)], fram
 /// 2.3: vtlSynthBlock's sound, to the bit.
 pub fn render(tract: &crate::tract::VocalTract, synth: &mut crate::synth::Synthesizer, frames: &[(Vec<f64>, Vec<f64>)], frame: usize, workers: usize, lookahead: usize) -> Vec<f64> {
     synth.reset();
-    render_with(tract, frames, frame, workers, lookahead, |t, g, out| synth.add_geometry(t, g, out))
+    render_with(tract, frames, frame, workers, lookahead, false, |t, g, out| synth.add_geometry(t, g, out))
 }
 
 /// 2.4, at the synthesizer's steps a sample: its sequential synthesis's sound (Synthesizer::add_tract a frame at a
@@ -244,7 +285,8 @@ pub fn render_v24(tract: &crate::v24::tract::VocalTract, synth: &mut crate::v24:
 pub fn render_v24_jittered(tract: &crate::v24::tract::VocalTract, synth: &mut crate::v24::synth::Synthesizer, frames: &[(Vec<f64>, Vec<f64>)], workers: usize, lookahead: usize, share: Option<f64>) -> Vec<f64> {
     use crate::v24::glottis::{FREQUENCY, JITTER};
     synth.reset();
-    render_with(tract, frames, crate::v24::synth::NUM_CHUNK_SAMPLES, workers, lookahead, |t, g, out| {
+    let told = synth.stepper.smooth;
+    render_with(tract, frames, crate::v24::synth::NUM_CHUNK_SAMPLES, workers, lookahead, told, |t, g, out| {
         if let Some(share) = share {
             synth.glottis.statics[JITTER].x = share * g[FREQUENCY];
         }

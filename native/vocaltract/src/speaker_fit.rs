@@ -350,6 +350,13 @@ impl Fit {
 
 /// a x = b for a symmetric positive definite a (n by n, row major; overwritten by its factor).
 pub(crate) fn cholesky_solve(a: &mut [f64], b: &[f64], n: usize) -> Option<Vec<f64>> {
+    cholesky_factor(a, n)?;
+    Some(cholesky_solved(a, b, n))
+}
+
+/// A symmetric positive definite a (n by n, row major) overwritten by its factor, its lower triangle; None where it
+/// is not positive definite.
+pub(crate) fn cholesky_factor(a: &mut [f64], n: usize) -> Option<()> {
     for j in 0..n {
         let mut d = a[j * n + j];
         for k in 0..j {
@@ -368,6 +375,11 @@ pub(crate) fn cholesky_solve(a: &mut [f64], b: &[f64], n: usize) -> Option<Vec<f
             a[i * n + j] = s / d;
         }
     }
+    Some(())
+}
+
+/// a x = b from a's factor (`cholesky_factor`): as many right sides as are wanted of one matrix.
+pub(crate) fn cholesky_solved(a: &[f64], b: &[f64], n: usize) -> Vec<f64> {
     let mut y = b.to_vec();
     for i in 0..n {
         for k in 0..i {
@@ -381,7 +393,7 @@ pub(crate) fn cholesky_solve(a: &mut [f64], b: &[f64], n: usize) -> Option<Vec<f
         }
         y[i] /= a[i * n + i];
     }
-    Some(y)
+    y
 }
 
 #[cfg(test)]

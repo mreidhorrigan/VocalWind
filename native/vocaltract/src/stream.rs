@@ -141,9 +141,13 @@ impl Window {
     }
 }
 
+/// Its synthesizer, and what it is made again from, are held on the heap: a synthesizer is tens of kilobytes, a
+/// voice is handed on through each call that makes it, and held in the voice itself they took its making past the
+/// megabyte of stack a page's program has (6 December 2026: memory access out of bounds as the page's player
+/// began, where the Mac's main thread has eight).
 enum Engine {
-    V23 { synth: Synthesizer, pool: GeometryPool<VocalTract>, queued: VecDeque<Vec<f64>> },
-    V24 { synth: v24::synth::Synthesizer, pipeline: v24::pipeline::Pipeline, sent: u64, queued: VecDeque<(f64, f64)>, auto: Option<Adapt> },
+    V23 { synth: Box<Synthesizer>, pool: GeometryPool<VocalTract>, queued: VecDeque<Vec<f64>> },
+    V24 { synth: Box<v24::synth::Synthesizer>, pipeline: v24::pipeline::Pipeline, sent: u64, queued: VecDeque<(f64, f64, v24::masses::VowelSung)>, auto: Option<Box<Adapt>> },
 }
 
 /// 2.4's steps a sample its own to choose: what it was made from, to make it again, and the count its last reading asks
@@ -175,11 +179,32 @@ pub fn wanted(taken: f64, n: usize) -> usize {
 }
 
 /// A phrase being sung: from `start` s on the voice's clock (its score's beginning, the rules' pause before its first
-/// phone) for `length` s, its score's curves.
+/// phone) for `length` s, its score's curves; what they are made from (`Making`); and, once the voice has come to it,
+/// the state they were taken up from (`taken`). A body begins a phrase from the posture it is in: VocalTractLab
+/// begins a score at rest on its first targets, and a phrase laid on a voice standing elsewhere jumped there in one
+/// frame -- a singer idling on an open vowel shut for a [k] in 2.5 ms, the air in the closing passage squeezed past
+/// the air's own stiffness (research/VOCALWIND_DEEPER_MODELS.md, 1.10, *A phrase begun from where the voice stands*).
 struct Phrase {
     start: f64,
     length: f64,
     curves: v24::gestural::Curves,
+    making: Making,
+    taken: Option<v24::gestural::Joined>,
+    /// The pitch its score begins at (Hz): what the folds are set for before it (`step_asked`).
+    first_hz: f64,
+    /// Each of its vowel tier's gestures as its folds' pitch map names it (`vowels_mapped`).
+    vowels: Vec<Option<usize>>,
+}
+
+/// What a phrase's curves are made from: its score, the tract it is read on (the speaker's shapes and a vowel's opened
+/// ones), its flutter where asked, its folds' lines, and how long its score runs before the phrase's own time begins
+/// (s: the rules' least pause and its breath's lead), on which its folds' lines are laid as its F0 and pressure are.
+struct Making {
+    score: v24::gestural::GesturalScore,
+    tract: v24::tract::VocalTract,
+    flutter_percent: Option<f64>,
+    folds: Folds,
+    reach: f64,
 }
 
 /// What a phrase's score is made with: the speaker's tract and glottis, as the voice plays them.
@@ -198,11 +223,13 @@ pub struct LiveVoice {
     speaker_statics: Vec<f64>,
     engine: Engine,
     /// Its phrases (2.4's speakers alone), and what their scores are made with.
-    scoring: Option<Scoring>,
+    scoring: Option<Box<Scoring>>,
     /// VocalWind's acoustics as asked (its passive core's switches) and its steps a sample: what `first_resonance` lays
     /// its network with (None but for VocalWind).
     passive: Option<(Vec<String>, usize)>,
     phrases: Vec<Phrase>,
+    /// The phrase the last frame was read from, by its start, and how far into its score that frame was (s).
+    sung: Option<(f64, f64)>,
     /// Where its engine's first sample falls on its clock (s): 0, or where its steps a sample were changed.
     origin_s: f64,
     /// Its clock: the seconds of sound it has given.
@@ -218,7 +245,15 @@ pub struct LiveVoice {
     glottis_now: Vec<Approach>,
     pressure_now: Approach,
     pitch_now: Approach,
+    /// Whether its first frame has been asked for: before it, the voice stands at the pitch asked (`step_asked`).
+    asked_once: bool,
+    /// The vowel the last frame asked for sang, as its folds' pitch map reads it (`step_asked`): from its score's vowel
+    /// tier, none where no phrase is being sung.
+    vowel_asked: v24::masses::VowelSung,
     vibrato_phase: f64,
+    /// The last frame's parameters as the model was given them, the tract's and the glottis's: each a number
+    /// (`step`).
+    given: ([f64; NUM_PARAMS], Vec<f64>),
     started: bool,
     buffer: VecDeque<f32>,
     /// The frame last heard.
@@ -226,7 +261,8 @@ pub struct LiveVoice {
     /// What it last read of itself, and the second it is reading.
     pub reading: Option<Reading>,
     window: Window,
-    /// The seconds of sound it has made; the times its model has gone unstable, and the last (s into its sound).
+    /// The seconds of sound it has made; the times its model has gone unstable, and the last (s into its sound):
+    /// VocalTractLab's own acoustics', never the passive core's, which no net stands under (`pull`).
     sound_s: f64,
     pub unstable: (u32, f64),
     /// The most lung pressure a phrase has been sung at (dPa).
@@ -235,6 +271,8 @@ pub struct LiveVoice {
     fold_law: Option<crate::fold_law::FoldLaw>,
     /// Its folds' jitter a share of the pitch they sound, where asked: 2.4's percent a hertz (`set_jitter_share`).
     jitter_share: Option<f64>,
+    /// The file its folds' control is written to frame by frame, where asked (`trace_to`): research's, never a setting.
+    trace: Option<std::io::BufWriter<std::fs::File>>,
 }
 
 /// A model gone unstable on its way to NaN: a section's pressure beyond three times the most lung pressure it is given
@@ -246,33 +284,38 @@ const UNSTABLE_TIMES: f64 = 3.0;
 const PAGE_MOST_DPA: f64 = 20000.0;
 
 /// The pressure (dPa) past which a section's is a model gone unstable, for lungs given at most `most_lungs_dpa`: the
-/// safety net's rule where VocalTractLab's own acoustics are stepped, and what the stability sweep counts a case as
-/// passing on any (examples/v24_stability_sweep.rs).
+/// safety net's rule -- it stands where VocalTractLab's own acoustics are stepped, and nowhere under the passive core
+/// (`LiveVoice::pull`) -- and what the stability sweep counts a case as passing on any
+/// (examples/v24_stability_sweep.rs).
 pub fn unstable_beyond_dpa(most_lungs_dpa: f64) -> f64 {
     UNSTABLE_TIMES * PAGE_MOST_DPA.max(most_lungs_dpa)
 }
 
-/// The air's own stiffness, rho c^2 (dPa, some 1.4 atmospheres): a section's pressure past it is no sound's, the air
-/// squeezed to nothing. The safety net's rule where the acoustics stepped are the passive core's (VocalWind,
-/// VocalFork), with a sound not finite, and nothing short of it. That core keeps its energy, and its glottis's edge is
-/// stepped past no limit (v24::passive `implicit_glottis`: none of 27,360 cases non-finite), so what passes three
-/// times the lungs' pressure on it is a closure on a flow -- Joukowsky's water hammer, rho c times the speed of the
-/// flow it stops: lawful, and under rho c^2 for any flow slower than sound -- and a model started again for one is a
-/// hole in its sound. Found 21 November 2026: from the 20th the net read VocalWind's own pressures against the rule
-/// above (until then a network at rest), and the Missa Automatica's Kyrie had its four singers started again 42 times
-/// in 2:46, where the renders of 18 to 20 November were started again never.
-pub fn left_physics_dpa() -> f64 {
-    v24::constants::AMBIENT_DENSITY_CGS * v24::constants::SOUND_VELOCITY_CGS * v24::constants::SOUND_VELOCITY_CGS
+/// Concert pitch: A4, MIDI's 69, at 440 Hz, twelve equal semitones an octave -- the registry's `a4`
+/// (registry/physics/constants.json, ISO 16) and MIDI's numbering, as native/registry's pitch.rs computes them (a
+/// crate this one does not take: VocalWind's public copy holds this one alone).
+const A4_HZ: f64 = 440.0;
+const A4_MIDI: f64 = 69.0;
+const SEMITONES_PER_OCTAVE: f64 = 12.0;
+
+/// A MIDI number's frequency (Hz).
+fn hz(midi: f64) -> f64 {
+    A4_HZ * 2f64.powf((midi - A4_MIDI) / SEMITONES_PER_OCTAVE)
 }
 
-fn hz(midi: f64) -> f64 {
-    440.0 * 2f64.powf((midi - 69.0) / 12.0)
+/// A frequency's (Hz) MIDI number: `hz`'s inverse.
+fn midi_of(hz: f64) -> f64 {
+    A4_MIDI + SEMITONES_PER_OCTAVE * (hz / A4_HZ).log2()
 }
 
 /// The larynx's time constant: a fifth-order critically damped system fitted to Mandarin's tones and English's
 /// intonation approaches its targets at 50.9 s^-1 (S. Prom-on, Y. Xu & B. Thipakorn 2009, JASA 125(1), 405-424,
 /// doi:10.1121/1.3037222, Table I; docs/VOCAL_TRACT.md, "The F0 time constant").
 pub const F0_TIME_CONSTANT_S: f64 = 0.0196;
+
+/// A phrase's voiceless plosives' voice onset times as the rules lay them: their factor of 1 (v24::segments
+/// from_segments_with `onset`, which a speaker's manner moves; a sung phrase's are the rules' own).
+const NO_ONSET_CHANGE: f64 = 1.0;
 
 // Where a still tube's resonances are looked for (VocalWind::first_resonance, resonances_below): its response's peaks
 // on a grid from RESONANCE_GRID_FROM_HZ to RESONANCE_GRID_TO_HZ every RESONANCE_GRID_STEP_HZ, each refined from a pole
@@ -307,13 +350,31 @@ impl Approach {
         Approach { f: [value, 0.0, 0.0, 0.0, 0.0], tau_s: 0.0 }
     }
 
-    /// Its value, held there: set by a phrase's score, which leaves it at rest.
+    /// Its value, held there: set by a phrase's score, which leaves it at rest. A value that is no number is none
+    /// given, and it stays where it is (`LiveVoice::step`).
     fn hold(&mut self, value: f64) {
-        self.f = [value, 0.0, 0.0, 0.0, 0.0];
+        if value.is_finite() {
+            self.f = [value, 0.0, 0.0, 0.0, 0.0];
+        }
     }
 
-    /// Its value `dt` s on, approaching `target` held over them with the time constant `tau_s` (none: at once).
+    /// Its value `dt` s on, approaching `target` held over them with the time constant `tau_s` (none: at once). A
+    /// target or a time that is no number is none given: it stays as it is. A time constant too short for its own
+    /// arithmetic is none: at once.
     fn toward(&mut self, target: f64, tau_s: f64, dt: f64) -> f64 {
+        if !(target.is_finite() && tau_s.is_finite() && dt.is_finite()) {
+            return self.f[0];
+        }
+        let now = self.approach(target, tau_s, dt);
+        if !self.f.iter().all(|x| x.is_finite()) {
+            self.hold(target);
+            self.tau_s = 0.0;
+            return target;
+        }
+        now
+    }
+
+    fn approach(&mut self, target: f64, tau_s: f64, dt: f64) -> f64 {
         if tau_s <= 0.0 {
             self.hold(target);
             self.tau_s = 0.0;
@@ -400,7 +461,7 @@ impl LiveVoice {
         let pool = GeometryPool::new(&tract, workers);
         let (shapes, glottis_shapes) = (tract.shapes.clone(), glottis.shapes.clone());
         let statics = glottis.statics.iter().map(|p| p.x).collect();
-        let mut synth = Synthesizer::new(glottis, TdsModel::new());
+        let mut synth = Box::new(Synthesizer::new(glottis, TdsModel::new()));
         synth.reset();
         LiveVoice::with(shapes, glottis_shapes, neutral_tract, neutral_glottis, statics, Engine::V23 { synth, pool, queued: VecDeque::new() }, RATE, FRAME, lookahead)
     }
@@ -415,8 +476,8 @@ impl LiveVoice {
         neutral_glottis[FREQUENCY] = glottis.statics[v24::glottis::REST_F0].x;
         let (shapes, glottis_shapes) = (tract.shapes.clone(), glottis.shapes.clone());
         let statics = glottis.statics.iter().map(|p| p.x).collect();
-        let scoring = Scoring { tract: tract.clone(), glottis: glottis.clone() };
-        let mut synth = v24::synth::Synthesizer::new(glottis, v24::tds::TdsModel::new());
+        let scoring = Box::new(Scoring { tract: tract.clone(), glottis: glottis.clone() });
+        let mut synth = Box::new(v24::synth::Synthesizer::new(glottis, v24::tds::TdsModel::new()));
         synth.tds.options.solver = solver;
         synth.set_oversampling(oversampling);
         let pipeline = v24::pipeline::Pipeline::new(&tract, &synth, workers, lookahead);
@@ -570,26 +631,45 @@ impl LiveVoice {
     /// phone's time, given a shape between its own and the more open one's, each parameter so far between them, so that
     /// its movements into and out of it stay its own. Phones none asks of, and any `openings` does not reach, as `sing`.
     pub fn sing_opened(&mut self, at: f64, phones: &[(String, f64, u8)], openings: &[Option<(String, f64)>], f0: &[(f64, f64)], pressure: &[(f64, f64)], f0_tau_s: f64, flutter_percent: Option<f64>) -> Result<(f64, f64, f64), String> {
-        self.sing_with(at, phones, openings, f0, pressure, f0_tau_s, flutter_percent, &Folds::default())
+        self.sing_with(at, phones, openings, f0, pressure, f0_tau_s, flutter_percent, &Folds::default(), None)
     }
 
     /// `sing_opened`, its folds opened along the phrase where asked (`Folds`): the gap at the vocal processes and the
     /// chink behind them moved on the phrase's own lines, after the fold law, as far as the glottis is in its modal
-    /// shape; its register on its own line, throughout.
+    /// shape; its register on its own line, throughout. `breath_lead_s`: how long before each run of its phones its
+    /// lung pressure begins (s), where stated -- as long as the singer's voice takes to arrive from its breath's start,
+    /// read on the engine (public/shared/vocal/sung-line.js; research/VOCALWIND_DEEPER_MODELS.md, 1.13) -- in the place
+    /// of the rules' own leads, made for a glottis that swings by formula (v24::segments from_segments_with, as a
+    /// reading's breath is led: ssml.rs `retime`); its score begun the rules' least pause before its breath, so that its
+    /// folds are set and its pressure rises from none as the rules' own does. None: the rules' leads.
     #[allow(clippy::too_many_arguments)]
-    pub fn sing_with(&mut self, at: f64, phones: &[(String, f64, u8)], openings: &[Option<(String, f64)>], f0: &[(f64, f64)], pressure: &[(f64, f64)], f0_tau_s: f64, flutter_percent: Option<f64>, folds: &Folds) -> Result<(f64, f64, f64), String> {
+    pub fn sing_with(&mut self, at: f64, phones: &[(String, f64, u8)], openings: &[Option<(String, f64)>], f0: &[(f64, f64)], pressure: &[(f64, f64)], f0_tau_s: f64, flutter_percent: Option<f64>, folds: &Folds, breath_lead_s: Option<f64>) -> Result<(f64, f64, f64), String> {
         use crate::phones::RULES_REACH_24_S;
         let Some(scoring) = &self.scoring else { return Err("2.3's voice sings no phrase: 2.4's or VocalWind's does".into()) };
         if phones.is_empty() || f0.is_empty() || pressure.is_empty() {
             return Err("a phrase: its phones, its F0 and its lung pressure".into());
         }
-        let mut segments = vec![Segment { name: String::new(), duration_s: RULES_REACH_24_S, labels: Vec::new() }];
+        // (a phrase's numbers are numbers: one whose times, lengths, pitches, pressures, folds' lines or breath's lead
+        // hold one that is not finite is refused whole, as is a lead under nothing)
+        let lines = [f0, pressure, &folds.gap_cm[..], &folds.chink_cm2[..], &folds.register[..]];
+        let numbers = at.is_finite() && f0_tau_s.is_finite() && flutter_percent.map_or(true, f64::is_finite) && breath_lead_s.map_or(true, |s| s.is_finite() && s >= 0.0) && phones.iter().all(|p| p.1.is_finite()) && openings.iter().flatten().all(|o| o.1.is_finite());
+        if !numbers || !lines.iter().all(|line| line.iter().all(|p| p.0.is_finite() && p.1.is_finite())) {
+            return Err("a phrase's times, lengths, pitches, pressures and breath's lead are numbers, the lead none under nothing: one of them is not".into());
+        }
+        // (Its score's first pause: the rules' least before its breath, and its breath's lead where stated.)
+        let reach = RULES_REACH_24_S + breath_lead_s.unwrap_or(0.0);
+        let mut segments = vec![Segment { name: String::new(), duration_s: reach, labels: Vec::new() }];
         segments.extend(phones.iter().map(|(name, duration_s, stress)| Segment { name: name.clone(), duration_s: *duration_s, labels: vec![("stress".into(), stress.to_string())] }));
         let mut tract = scoring.tract.clone();
         let mut score = v24::gestural::GesturalScore::new();
-        score.from_segments(&segments, &mut tract);
+        match breath_lead_s {
+            Some(lead) => {
+                let _ = score.from_segments_with(&segments, &mut tract, &mut |_, _| {}, NO_ONSET_CHANGE, Some(lead), None);
+            }
+            None => score.from_segments(&segments, &mut tract),
+        }
         // (Each opened phone's vowel: the vowel tier's gesture of its shape across the phone's middle, given the blend.)
-        let mut begin = RULES_REACH_24_S;
+        let mut begin = reach;
         for (j, (name, duration_s, _)) in phones.iter().enumerate() {
             let middle = begin + 0.5 * duration_s;
             begin += duration_s;
@@ -615,7 +695,7 @@ impl LiveVoice {
         // time line, which begins the rules' pause before `at`.)
         let st = |t: f64| -> f64 { crate::gestural::f0_st(line_at(f0, t)) };
         let mut cuts: Vec<f64> = vec![0.0, length];
-        cuts.extend(f0.iter().map(|p| p.0 + RULES_REACH_24_S).filter(|t| *t > 0.0 && *t < length));
+        cuts.extend(f0.iter().map(|p| p.0 + reach).filter(|t| *t > 0.0 && *t < length));
         cuts.sort_by(|a, b| a.partial_cmp(b).unwrap());
         cuts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
         const EDGE: f64 = 1e-9;
@@ -623,20 +703,40 @@ impl LiveVoice {
             .windows(2)
             .map(|w| {
                 let (a, b) = (w[0], w[1]);
-                let (pa, pb) = (st(a + EDGE - RULES_REACH_24_S), st(b - EDGE - RULES_REACH_24_S));
+                let (pa, pb) = (st(a + EDGE - reach), st(b - EDGE - reach));
                 Gesture { duration_s: b - a, d_val: pa, slope: (pb - pa) / (b - a), s_val: String::new(), tau_s: f0_tau_s, neutral: false }
             })
             .collect();
-        score.seq[LUNG_PRESSURE].gestures = pressure_tier(&score.seq[LUNG_PRESSURE].gestures, pressure, RULES_REACH_24_S);
+        score.seq[LUNG_PRESSURE].gestures = pressure_tier(&score.seq[LUNG_PRESSURE].gestures, pressure, reach);
         self.sung_most_dpa = pressure.iter().fold(self.sung_most_dpa, |most, p| most.max(p.1));
-        let mut curves = score.curves(&tract, &scoring.glottis);
-        if let Some(percent) = flutter_percent {
+        let making = Making { score, tract, flutter_percent, folds: folds.clone(), reach };
+        let curves = self.phrase_curves(&making, None);
+        let first_hz = v24::gestural::params_at(&curves, 0.0).1[FREQUENCY];
+        let start = at - reach;
+        let late = self.stepping_at().map_or(0.0, |s| (s - start).max(0.0));
+        let k = self.phrases.partition_point(|p| p.start <= start);
+        let vowels = self.vowels_mapped(&making);
+        self.phrases.insert(k, Phrase { start, length, curves, making, taken: None, first_hz, vowels });
+        Ok((start, length, late))
+    }
+
+    /// A phrase's curves from what they are made from: its score's, taken up where `from` says (none: at rest on its
+    /// first targets, as VocalTractLab begins a score), then its flutter, its register, the fold law and its folds'
+    /// lines laid on them.
+    fn phrase_curves(&self, making: &Making, from: Option<&v24::gestural::Joined>) -> v24::gestural::Curves {
+        let Making { score, tract, flutter_percent, folds, reach } = making;
+        let scoring = self.scoring.as_ref().expect("a phrase's score is made with the speaker's tract and glottis");
+        let mut curves = score.curves_from(tract, &scoring.glottis, from);
+        if let Some(percent) = *flutter_percent {
             curves.glottis[v24::glottis::FLUTTER].iter_mut().for_each(|x| *x = percent);
         }
-        // (The register along the phrase, where asked, before the law, which reads it.)
+        // (The register along the phrase, where asked, before the law, which reads it: on the phrase's own time, which
+        // its score begins its whole reach before -- the rules' pause and its breath's lead -- as its F0 is laid. On the
+        // rules' pause alone, a led phrase's register came its lead early: the alto's head voice 124 ms before her slur
+        // up to it, her first note 30 cents flat at its end, 7 December 2026.)
         if !folds.register.is_empty() {
             for (i, x) in curves.glottis[v24::glottis::REGISTER].iter_mut().enumerate() {
-                *x = line_at(&folds.register, i as f64 / v24::gestural::CURVE_SAMPLING_RATE as f64 - RULES_REACH_24_S).clamp(0.0, 1.0);
+                *x = line_at(&folds.register, i as f64 / v24::gestural::CURVE_SAMPLING_RATE as f64 - *reach).clamp(0.0, 1.0);
             }
         }
         // (The fold law, where asked: the modal shape's controls at each moment's pitch, pressure and register, as far
@@ -645,11 +745,11 @@ impl LiveVoice {
             law.apply(&mut curves.glottis, &score.glottal_shape_weight("modal"), modal);
         }
         // (The folds opened along the phrase, where asked: each line's value at the curve's moment, the score's time
-        // beginning the rules' pause before `at`.)
+        // beginning its whole reach before `at`, as the register's.)
         if !folds.gap_cm.is_empty() || !folds.chink_cm2.is_empty() {
             let modal = score.glottal_shape_weight("modal");
             for i in 0..modal.len().min(curves.glottis[v24::glottis::CHINK_AREA].len()) {
-                let (w, t) = (modal[i].clamp(0.0, 1.0), i as f64 / v24::gestural::CURVE_SAMPLING_RATE as f64 - RULES_REACH_24_S);
+                let (w, t) = (modal[i].clamp(0.0, 1.0), i as f64 / v24::gestural::CURVE_SAMPLING_RATE as f64 - *reach);
                 if w == 0.0 {
                     continue;
                 }
@@ -664,11 +764,46 @@ impl LiveVoice {
                 }
             }
         }
-        let start = at - RULES_REACH_24_S;
-        let late = self.stepping_at().map_or(0.0, |s| (s - start).max(0.0));
-        let k = self.phrases.partition_point(|p| p.start <= start);
-        self.phrases.insert(k, Phrase { start, length, curves });
-        Ok((start, length, late))
+        curves
+    }
+
+    /// The state the voice is in, as its approaches hold it, for a score to be taken up from `at_s` on that score's
+    /// clock: the tract's parameters and the glottis's controls, F0's in the score's semitones.
+    fn standing(&self, at_s: f64) -> v24::gestural::Joined {
+        use v24::gestural::Taken;
+        let taken = |now: &Approach| Taken { at_s, state: now.f, tau_s: now.tau_s };
+        let mut glottis: Vec<Taken> = self.glottis_now.iter().map(taken).collect();
+        glottis[PRESSURE] = taken(&self.pressure_now);
+        glottis[FREQUENCY] = taken(&self.pitch_now);
+        glottis[FREQUENCY].state[0] = crate::gestural::f0_st(hz(self.pitch_now.f[0]));
+        v24::gestural::Joined { tract: self.tract_now.iter().map(taken).collect(), glottis }
+    }
+
+    /// The voice left where a phrase's score has it `t_s` into that score: each approach given the score's state there,
+    /// its value and its derivatives, so that what moves the voice next -- the dial, or another phrase -- takes it up
+    /// moving as it was.
+    fn left_at(&mut self, making: &Making, taken: Option<&v24::gestural::Joined>, t_s: f64) {
+        let Some(scoring) = &self.scoring else { return };
+        let (tract, glottis) = making.score.states_at(&making.tract, &scoring.glottis, taken, t_s);
+        let leave = |now: &mut Approach, left: &Option<v24::gestural::Taken>, held: bool| {
+            let Some(left) = left else { return };
+            // (its value as the phrase's frame gave it -- its curve read between two samples, and what was laid on the
+            // curve after the score -- where it was held; its derivatives the score's)
+            let value = if held { now.f[0] } else { left.state[0] };
+            now.f = left.state;
+            now.f[0] = value;
+            now.tau_s = left.tau_s;
+        };
+        for (now, left) in self.tract_now.iter_mut().zip(&tract) {
+            leave(now, left, true);
+        }
+        for (j, left) in glottis.iter().enumerate() {
+            match j {
+                FREQUENCY => leave(&mut self.pitch_now, left, true),
+                PRESSURE => leave(&mut self.pressure_now, left, true),
+                _ => leave(&mut self.glottis_now[j], left, true),
+            }
+        }
     }
 
     /// The time on its clock of the frame it steps next: where its sound reaches that frame's parameters, its engine's
@@ -687,7 +822,7 @@ impl LiveVoice {
         let (t, g) = (tract.clone(), glottis.clone());
         let mut voice = LiveVoice::new24(tract, glottis, oversampling, solver, workers, lookahead);
         if let Engine::V24 { auto, .. } = &mut voice.engine {
-            *auto = Some(Adapt { tract: t, glottis: g, solver, workers, lookahead, wanted: oversampling, at_once: false });
+            *auto = Some(Box::new(Adapt { tract: t, glottis: g, solver, workers, lookahead, wanted: oversampling, at_once: false }));
         }
         voice
     }
@@ -733,7 +868,7 @@ impl LiveVoice {
             vowel2: String::new(),
             blend: 0.0,
             tract: [None; NUM_PARAMS],
-            pitch: 69.0 + 12.0 * (neutral_glottis[FREQUENCY] / 440.0).log2(),
+            pitch: midi_of(neutral_glottis[FREQUENCY]),
             pressure_dpa: neutral_glottis[PRESSURE],
             glottis: String::new(),
             glottis_values: vec![None; neutral_glottis.len()],
@@ -755,6 +890,7 @@ impl LiveVoice {
             scoring: None,
             passive: None,
             phrases: Vec::new(),
+            sung: None,
             origin_s: 0.0,
             clock_s: 0.0,
             lookahead: lookahead.max(1) as u64,
@@ -764,8 +900,12 @@ impl LiveVoice {
             glottis_now: neutral_glottis.iter().map(|v| Approach::at(*v)).collect(),
             pressure_now: Approach::at(0.0),
             pitch_now: Approach::at(controls.pitch),
+            asked_once: false,
+            vowel_asked: v24::masses::VowelSung::default(),
+            trace: None,
             controls,
             vibrato_phase: 0.0,
+            given: (neutral_tract, neutral_glottis.clone()),
             started: false,
             buffer: VecDeque::new(),
             heard: None,
@@ -818,13 +958,32 @@ impl LiveVoice {
         Ok(())
     }
 
+    /// Its folds' control written to the file at `path` frame by frame from now (research's: vtl-stream's
+    /// VOCALWIND_TRACE): each frame heard, the seconds of its sound, the pitch asked (Hz) and the lungs' pressure (dPa),
+    /// then what the folds moved by the air are told and stand at (v24::masses::Masses::traced). Nothing is written
+    /// where its folds are not theirs.
+    pub fn trace_to(&mut self, path: &str) -> std::io::Result<()> {
+        use std::io::Write;
+        let mut file = std::io::BufWriter::new(std::fs::File::create(path)?);
+        writeln!(file, "s\tasked_hz\tlungs_dpa\ttold_hz\tmap_cents\thold_cents\tstrain_asked\tstrain_stood\tstrain_per_s\tsubglottal_dpa\tsupraglottal_dpa")?;
+        self.trace = Some(file);
+        Ok(())
+    }
+
     pub fn glottis_shapes(&self) -> Vec<String> {
         self.glottis_shapes.iter().map(|(n, _)| n.clone()).collect()
     }
 
     /// The glottis's static parameters in force: each set by itself, else the speaker's -- its jitter, where a share
-    /// of its pitch is asked and none is set by itself, that share of the pitch its controls ask.
+    /// of its pitch is asked and none is set by itself, that share of the pitch its controls ask. Where its folds are
+    /// moved by the air, theirs: the triangular glottis's as its file gives them, which they read and nothing sets
+    /// (until December 2026 the geometric glottis's five were said here beside the masses' sixteen names).
     pub fn statics(&self) -> Vec<f64> {
+        if let Engine::V24 { synth, .. } = &self.engine {
+            if let Some(masses) = &synth.glottis.masses {
+                return masses.statics.to_vec();
+            }
+        }
         let mut statics: Vec<f64> = self.speaker_statics.iter().zip(&self.controls.statics).map(|(own, set)| set.unwrap_or(*own)).collect();
         if let (Some(share), Some(None)) = (self.jitter_share, self.controls.statics.get(v24::glottis::JITTER)) {
             statics[v24::glottis::JITTER] = share * hz(self.controls.pitch);
@@ -888,6 +1047,10 @@ impl LiveVoice {
     /// false where it has none such.
     pub fn set_static(&mut self, j: usize, value: Option<f64>) -> bool {
         let Some(own) = self.speaker_statics.get(j).copied() else { return false };
+        // (a value that is no number is none: refused, as a static it has not is)
+        if value.is_some_and(|v| !v.is_finite()) {
+            return false;
+        }
         self.controls.statics[j] = value;
         let x = value.unwrap_or(own);
         match &mut self.engine {
@@ -918,14 +1081,73 @@ impl LiveVoice {
         (tract, glottis)
     }
 
-    /// The next frame's parameters: the tract's and the glottis's.
+    /// The next frame's parameters, the tract's and the glottis's, each a number. The model's inputs are real
+    /// numbers, and their type holds others: a parameter that is not finite -- a control set to no number, a score
+    /// made from one -- is none given, and the frame takes the one before's (the owner, 5 December 2026: "make sure
+    /// that the possibility of blowups, and thus the need for the 'safety net', is completely eliminated"). From
+    /// numbers the passive core makes numbers (research/VOCALWIND_DEEPER_MODELS.md, 7, "Nothing presses without
+    /// limit"), and nothing watches its sound.
     fn step(&mut self) -> ([f64; NUM_PARAMS], Vec<f64>) {
+        let (mut tract, mut glottis) = self.step_asked();
+        for (x, given) in tract.iter_mut().zip(&mut self.given.0).chain(glottis.iter_mut().zip(&mut self.given.1)) {
+            if x.is_finite() {
+                *given = *x;
+            } else {
+                *x = *given;
+            }
+        }
+        (tract, glottis)
+    }
+
+    /// Each of a phrase's vowel gestures as its folds' pitch map names it (PitchMap::vowels): the vowel whose shape the
+    /// gesture sings, opened or not (its name before its opening's, `own>other@share`), against the shape each of the
+    /// map's vowels is sung on; none where the map has no line of its own for it, or there is no map.
+    fn vowels_mapped(&self, making: &Making) -> Vec<Option<usize>> {
+        let Engine::V24 { synth, .. } = &self.engine else { return Vec::new() };
+        let Some(map) = synth.glottis.masses.as_ref().and_then(|m| m.map.as_ref()) else { return Vec::new() };
+        let shaped: Vec<&str> = map.vowels().iter().map(|v| crate::segments::vowel_shape_on(v, |x| making.tract.shape(x).is_some()).unwrap_or(v.as_str())).collect();
+        making.score.seq[crate::gestural::VOWEL]
+            .gestures
+            .iter()
+            .map(|g| {
+                let own = g.s_val.split('>').next().unwrap_or_default();
+                shaped.iter().position(|s| *s == own)
+            })
+            .collect()
+    }
+
+    /// The next frame's parameters as its score or its controls ask them: the tract's and the glottis's.
+    fn step_asked(&mut self) -> ([f64; NUM_PARAMS], Vec<f64>) {
         let dt = self.frame as f64 / self.rate;
+        let first = !std::mem::replace(&mut self.asked_once, true);
         // (A phrase being sung: the frame its score's, the latest begun of those it falls in; the controls' approaches
         // left where it leaves them, at rest.)
         if let Some(at) = self.stepping_at() {
+            // (The phrase the last frame was read from, left where this frame is another's or the dial's -- ended, or
+            // another begun over it: the voice goes on from the state its score had it in.)
+            let now = self.phrases.iter().rev().find(|p| p.start <= at && at < p.start + p.length).map(|p| p.start);
+            if let Some((start, t_s)) = self.sung.take().filter(|(start, _)| now != Some(*start)) {
+                if let Some(k) = self.phrases.iter().position(|p| p.start == start) {
+                    let p = self.phrases.remove(k);
+                    self.left_at(&p.making, p.taken.as_ref(), t_s);
+                    self.phrases.insert(k, p);
+                }
+            }
             self.phrases.retain(|p| at < p.start + p.length);
+            // (A phrase's first frame: its curves taken up from the state the voice is in, as of the frame before.)
+            if let Some(k) = self.phrases.iter().rposition(|p| p.start <= at).filter(|k| self.phrases[*k].taken.is_none()) {
+                let from = self.standing(at - dt - self.phrases[k].start);
+                let curves = self.phrase_curves(&self.phrases[k].making, Some(&from));
+                let p = &mut self.phrases[k];
+                p.curves = curves;
+                p.taken = Some(from);
+            }
             if let Some(p) = self.phrases.iter().rev().find(|p| p.start <= at) {
+                self.sung = Some((p.start, at - p.start));
+                // (the vowel its folds' map is read at: its score's, from the one before toward the one it falls in, as
+                // far as its tract has come -- as a singer sets its larynx for the vowel it sings)
+                let mapped = |k: usize| p.vowels.get(k).copied().flatten();
+                self.vowel_asked = p.making.score.vowels_at(at - p.start).map_or_else(Default::default, |(before, now, share)| v24::masses::VowelSung { from: before.and_then(mapped), to: mapped(now), share });
                 let (t, g) = v24::gestural::params_at(&p.curves, at - p.start);
                 let tract: [f64; NUM_PARAMS] = std::array::from_fn(|j| t[j]);
                 for (now, v) in self.tract_now.iter_mut().zip(&tract) {
@@ -937,10 +1159,11 @@ impl LiveVoice {
                     }
                 }
                 self.pressure_now.hold(g[PRESSURE]);
-                self.pitch_now.hold(69.0 + 12.0 * (g[FREQUENCY] / 440.0).log2());
+                self.pitch_now.hold(midi_of(g[FREQUENCY]));
                 return (tract, g);
             }
         }
+        self.vowel_asked = v24::masses::VowelSung::default();
         let (target, glottis_target) = self.targets();
         let c = &self.controls;
         let mut tract = [0.0; NUM_PARAMS];
@@ -955,8 +1178,25 @@ impl LiveVoice {
         }
         let want = if c.sounding { c.pressure_dpa } else { 0.0 };
         g[PRESSURE] = self.pressure_now.toward(want, c.ramp_s, dt);
-        self.vibrato_phase = (self.vibrato_phase + 2.0 * std::f64::consts::PI * c.vibrato_hz * dt) % (2.0 * std::f64::consts::PI);
-        g[FREQUENCY] = hz(self.pitch_now.toward(c.pitch, F0_TIME_CONSTANT_S, dt) + c.vibrato_cents / 100.0 * self.vibrato_phase.sin());
+        // (a vibrato whose rate or depth is no number is none: `step`)
+        let phase = (self.vibrato_phase + 2.0 * std::f64::consts::PI * c.vibrato_hz * dt) % (2.0 * std::f64::consts::PI);
+        if phase.is_finite() {
+            self.vibrato_phase = phase;
+        }
+        let vibrato = c.vibrato_cents / 100.0 * self.vibrato_phase.sin();
+        // (Its pitch where no phrase is being sung: the next phrase's first, where one is coming, so that the folds'
+        // muscles set them for it in the rest before it -- a singer's larynx set before the note, its prephonatory set
+        // -- else its controls'; and its first frame standing there, as a singer stands ready before the piece begins.
+        // Begun from the voice's own rest, its muscles brought the folds to a phrase's first pitch only once its breath
+        // had begun (research/VOCALWIND_DEEPER_MODELS.md, 1.13).)
+        let pitch = self
+            .stepping_at()
+            .and_then(|at| self.phrases.iter().filter(|p| p.start > at).min_by(|a, b| a.start.total_cmp(&b.start)))
+            .map_or(c.pitch, |p| midi_of(p.first_hz));
+        if first {
+            self.pitch_now.hold(pitch);
+        }
+        g[FREQUENCY] = hz(self.pitch_now.toward(pitch, F0_TIME_CONSTANT_S, dt) + if vibrato.is_finite() { vibrato } else { 0.0 });
         (tract, g)
     }
 
@@ -1007,7 +1247,7 @@ impl LiveVoice {
         let Engine::V24 { auto, .. } = &mut self.engine else { return };
         let Some(mut a) = auto.take() else { return };
         a.at_once = false;
-        let mut synth = v24::synth::Synthesizer::new(a.glottis.clone(), v24::tds::TdsModel::new());
+        let mut synth = Box::new(v24::synth::Synthesizer::new(a.glottis.clone(), v24::tds::TdsModel::new()));
         synth.tds.options.solver = a.solver;
         synth.set_oversampling(a.wanted);
         let pipeline = v24::pipeline::Pipeline::new(&a.tract, &synth, a.workers, a.lookahead);
@@ -1029,6 +1269,7 @@ impl LiveVoice {
             };
             if ahead {
                 let (t, g) = self.step();
+                let vowel = self.vowel_asked;
                 match &mut self.engine {
                     Engine::V23 { pool, queued, .. } => {
                         pool.submit(&t);
@@ -1037,7 +1278,7 @@ impl LiveVoice {
                     Engine::V24 { pipeline, sent, queued, .. } => {
                         pipeline.send(&t, &g, if *sent == 0 { 0 } else { frame });
                         *sent += 1;
-                        queued.push_back((g[FREQUENCY], g[PRESSURE]));
+                        queued.push_back((g[FREQUENCY], g[PRESSURE], vowel));
                     }
                 }
                 continue;
@@ -1058,7 +1299,11 @@ impl LiveVoice {
                     self.heard = Some(Heard { areas: tube.area_cm2.to_vec(), lengths: tube.length_cm.to_vec(), f0: g[FREQUENCY], pressure: g[PRESSURE] });
                 }
                 Engine::V24 { synth, pipeline, queued, .. } => {
-                    let (f0, pressure) = queued.pop_front().expect("a frame's glottis");
+                    let (f0, pressure, vowel) = queued.pop_front().expect("a frame's glottis");
+                    // (the vowel its folds' map is read at, the frame's own)
+                    if let Some(m) = synth.glottis.masses.as_mut() {
+                        m.vowel = vowel;
+                    }
                     // (Its folds' jitter the share of this frame's pitch it is asked, where none is set by itself.)
                     if let (Some(share), None) = (self.jitter_share, self.controls.statics[v24::glottis::JITTER]) {
                         synth.glottis.statics[v24::glottis::JITTER].x = share * f0;
@@ -1069,35 +1314,50 @@ impl LiveVoice {
                     if let Some(t) = pipeline.heard() {
                         self.heard = Some(Heard { areas: t.area_cm2.to_vec(), lengths: t.length_cm.to_vec(), f0, pressure });
                     }
+                    // (its folds' control after the frame, where traced: `trace_to`)
+                    if let (Some(file), Some(masses)) = (self.trace.as_mut(), synth.glottis.masses.as_ref()) {
+                        use std::io::Write;
+                        let at = self.sound_s + made as f64 / self.rate;
+                        let line: Vec<String> = [at, f0, pressure].iter().chain(masses.traced().iter()).map(|x| x.to_string()).collect();
+                        writeln!(file, "{}", line.join("\t")).and_then(|_| file.flush()).expect("the trace written");
+                    }
                 }
             }
             // (The safety net (the owner, 13 November 2026: "Yes, provide the safety net"): a model gone unstable -- its
             // pressures far beyond its breath's, or its sound not finite -- started again from rest at once, the frame
-            // silent, and said (`unstable`). The cases it was made for -- 2.4's glottis held wide open, or a fricative,
-            // under a strong flow at 144 and 192 kHz -- are mended (v24::tds::Options::passive_bernoulli); it is kept for
-            // whatever else. Its pressures are read in the acoustics stepped -- VocalWind's own where they sound: until
-            // 20 November 2026 2.4's network was read there, which VocalWind leaves at rest, and a runaway on VocalWind
-            // went out at whatever level it reached until its sound was no longer finite. Since 21 November the passive
-            // core's bound is the air's own stiffness -- `left_physics_dpa`, with why: three times the lungs' pressure
-            // is passed there by every hard closure on a strong flow, lawfully.)
+            // silent, and said (`unstable`). It stands where VocalTractLab's own acoustics are stepped (2.3's, and
+            // 2.4's network), which keep no account of their energy: the cases it was made for -- 2.4's glottis held
+            // wide open, or a fricative, under a strong flow at 144 and 192 kHz -- are mended
+            // (v24::tds::Options::passive_bernoulli), and it is kept there for whatever else.
+            // Under the passive core -- VocalWind, VocalFork -- there is none (the owner, 5 December 2026: "make sure
+            // that the possibility of blowups, and thus the need for the 'safety net', is completely eliminated").
+            // That core's every step keeps its energy's account to rounding; what it is given comes from the lungs,
+            // whose pressure is what they are asked, and from its walls, and no wall presses or pulls harder than
+            // its articulator can (v24::passive `hold_wall`, `carry_wall`; research/VOCALWIND_DEEPER_MODELS.md, 7).
+            // So nothing in it runs away, and nothing in it is watched, silenced or started again: from 13 November
+            // to 5 December 2026 the net stood here too, on the air's own stiffness from 21 November, and was itself
+            // a hole in the sound where it took a lawful pressure for a runaway (the Missa Automatica's Kyrie: its
+            // four singers started again 42 times in 2:46).)
             let mut fresh = false;
             let passive = matches!(&self.engine, Engine::V24 { synth, .. } if synth.passive.is_some());
-            let bound_dpa = if passive { left_physics_dpa() } else { unstable_beyond_dpa(self.controls.pressure_dpa.max(self.sung_most_dpa)) };
-            let pressures_bound = |p: &dyn Fn(usize) -> f64, n: usize| (0..n).all(|i| p(i).abs() <= bound_dpa);
-            let inside = match &self.engine {
-                Engine::V23 { synth, .. } => pressures_bound(&|i| synth.tds.section_pressure(i), crate::tube::NUM_SECTIONS),
-                Engine::V24 { synth, .. } => pressures_bound(&|i| synth.section_pressure(i), v24::tube::NUM_SECTIONS),
-            };
-            if !inside || out[..made].iter().any(|x| !x.is_finite()) {
-                out[..made].iter_mut().for_each(|x| *x = 0.0);
-                self.unstable = (self.unstable.0 + 1, self.sound_s);
-                match &mut self.engine {
-                    // (2.3's first frame after its reset only sets where it starts.)
-                    Engine::V23 { synth, .. } => {
-                        synth.reset();
-                        fresh = true;
+            if !passive {
+                let bound_dpa = unstable_beyond_dpa(self.controls.pressure_dpa.max(self.sung_most_dpa));
+                let pressures_bound = |p: &dyn Fn(usize) -> f64, n: usize| (0..n).all(|i| p(i).abs() <= bound_dpa);
+                let inside = match &self.engine {
+                    Engine::V23 { synth, .. } => pressures_bound(&|i| synth.tds.section_pressure(i), crate::tube::NUM_SECTIONS),
+                    Engine::V24 { synth, .. } => pressures_bound(&|i| synth.section_pressure(i), v24::tube::NUM_SECTIONS),
+                };
+                if !inside || out[..made].iter().any(|x| !x.is_finite()) {
+                    out[..made].iter_mut().for_each(|x| *x = 0.0);
+                    self.unstable = (self.unstable.0 + 1, self.sound_s);
+                    match &mut self.engine {
+                        // (2.3's first frame after its reset only sets where it starts.)
+                        Engine::V23 { synth, .. } => {
+                            synth.reset();
+                            fresh = true;
+                        }
+                        Engine::V24 { synth, .. } => synth.reset(),
                     }
-                    Engine::V24 { synth, .. } => synth.reset(),
                 }
             }
             self.sound_s += made as f64 / self.rate;
@@ -1253,15 +1513,18 @@ mod tests {
             eprintln!("skipped: {file} is not there");
             return;
         }
-        let sung = |folds: &super::Folds| -> [Vec<f64>; 4] {
+        let sung_led = |folds: &super::Folds, lead: Option<f64>| -> [Vec<f64>; 4] {
             let speaker = v24::speaker::Speaker::read(&file).unwrap();
             let mut voice = super::LiveVoice::new24(speaker.tract, speaker.glottis, 1, v24::tds::Solver::Envelope, 1, 4);
-            voice.sing_with(1.0, &[("a".to_string(), 2.0, 1)], &[], &[(0.0, 147.0)], &[(0.0, 8000.0)], 0.0, Some(0.0), folds).unwrap();
+            voice.sing_with(1.0, &[("a".to_string(), 2.0, 1)], &[], &[(0.0, 147.0)], &[(0.0, 8000.0)], 0.0, Some(0.0), folds, lead).unwrap();
             let g = &voice.phrases[0].curves.glottis;
             [g[LOWER_END_X].clone(), g[UPPER_END_X].clone(), g[CHINK_AREA].clone(), g[REGISTER].clone()]
         };
-        // (a curve s seconds into the vowel: the score begins the rules' pause before the phrase)
-        let at = |c: &[f64], s: f64| c[((crate::phones::RULES_REACH_24_S + s) * v24::gestural::CURVE_SAMPLING_RATE as f64).round() as usize];
+        let sung = |folds: &super::Folds| sung_led(folds, None);
+        // (a curve s seconds into the vowel: the score begins the rules' pause before the phrase, and a led phrase's
+        // breath's lead before that)
+        let at_led = |c: &[f64], s: f64, lead: f64| c[((crate::phones::RULES_REACH_24_S + lead + s) * v24::gestural::CURVE_SAMPLING_RATE as f64).round() as usize];
+        let at = |c: &[f64], s: f64| at_led(c, s, 0.0);
         const NEAR: f64 = 1e-6;
         let plain = sung(&super::Folds::default());
         assert_eq!(plain, sung(&super::Folds { gap_cm: vec![(0.0, 0.0)], chink_cm2: vec![(0.0, 0.0)], register: vec![(0.0, 0.0)] }), "nothing added: sing's own");
@@ -1278,6 +1541,13 @@ mod tests {
             assert_eq!(at(&rising[2], s), at(&plain[2], s), "its chink its own");
             // (its register the line's, from chest to falsetto: none before, half way at the middle, whole after)
             assert!((at(&rising[3], s) - more / 0.06).abs() < NEAR, "the register at {s} s: {}", at(&rising[3], s));
+        }
+        // (its breath led, as a singer's is: its lines laid on the phrase's own time as its F0 is, not its lead early --
+        // the alto's head voice had come 124 ms before her slur up to it, 7 December 2026)
+        const LEAD: f64 = 0.12;
+        let led = sung_led(&super::Folds { gap_cm: vec![(0.5, 0.0), (1.5, 0.06)], register: vec![(0.5, 0.0), (1.5, 1.0)], ..Default::default() }, Some(LEAD));
+        for (s, more) in [(0.4, 0.0), (1.0, 0.03), (1.6, 0.06)] {
+            assert!((at_led(&led[3], s, LEAD) - more / 0.06).abs() < NEAR, "led: the register at {s} s: {}", at_led(&led[3], s, LEAD));
         }
     }
 
@@ -1320,7 +1590,12 @@ mod tests {
     }
 
     /// VocalWind without its turbulence noise where noise=0 is asked: until 16 November 2026 the synthesizer's reset gave
-    /// the passive core its own options back, the noise on whatever was asked. A held [s] sung with its noise and without.
+    /// the passive core its own options back, the noise on whatever was asked. A held [s] sung with its noise and without,
+    /// the voice mended as every voice that sounds is (vtl-stream's `mended=1`): unmended, VocalTractLab's sampling of
+    /// a cut in a point (`surface::is_line`) has one cross-section behind the incisors 1.73 or 1.38 cm2 at postures a
+    /// rounding apart -- each change a pulse in the silence while what such a contact cuts off was taken as air its
+    /// walls swept out (until 5 December 2026: `v24::passive`,
+    /// `a_tongues_side_crossing_the_rule_leaves_no_pulse_at_the_lips`).
     #[test]
     fn vocalwind_without_its_noise_where_asked() {
         use crate::blend::{synthesis_home, voices_file, Voices};
@@ -1331,7 +1606,9 @@ mod tests {
             return;
         }
         let rms = |switches: &[String]| -> f64 {
-            let speaker = v24::speaker::Speaker::read(&file).unwrap();
+            let mut speaker = v24::speaker::Speaker::read(&file).unwrap();
+            speaker.tract.mended = true;
+            speaker.glottis.mended = true;
             let mut voice = super::LiveVoice::new_vocalwind(speaker.tract, speaker.glottis, switches, 1, v24::tds::Solver::Envelope, 1, 4);
             voice.sing(0.5, &[("s".to_string(), 0.6, 1)], &[(0.0, 120.0)], &[(0.0, 8000.0)], 0.0, None).unwrap();
             let x = voice.pull(57600);
@@ -1404,7 +1681,7 @@ mod tests {
         for _ in 0..400 {
             voice.step();
         }
-        let midi = |hz: f64| 69.0 + 12.0 * (hz / 440.0).log2();
+        let midi = super::midi_of;
         voice.controls.pitch = 67.0;
         for i in 1..=80 {
             let (_, g) = voice.step();
@@ -1417,6 +1694,66 @@ mod tests {
             let want = 8000.0 * (1.0 - step_response(i as f64 * dt, 0.02));
             assert!((g[super::PRESSURE] - want).abs() < 1e-6, "frame {i}: {} for {want}", g[super::PRESSURE]);
         }
+    }
+
+    /// The folds set before a phrase, as a singer's larynx is set before the note (research/VOCALWIND_DEEPER_MODELS.md,
+    /// 1.13): where no phrase is being sung the voice is asked the next one's first pitch, and its first frame stands
+    /// there -- JD2 given a phrase at 220 Hz 0.6 s on its clock, every frame's F0 220 Hz from its first to its phrase's
+    /// score's start; with none coming, its first frame at its controls' pitch at once, never approached from where the
+    /// voice was made.
+    #[test]
+    fn the_folds_are_set_for_the_next_phrase() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::v24;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: JD2's speaker file is not on this machine ({file})");
+            return;
+        }
+        let speaker = v24::speaker::Speaker::read(&file).unwrap();
+        let (hz, near_hz) = (220.0, 0.01);
+        let mut voice = super::LiveVoice::new24(speaker.tract.clone(), speaker.glottis.clone(), 1, v24::tds::Solver::Envelope, 1, 4);
+        let (start, _, _) = voice.sing(0.6, &[("a".to_string(), 0.4, 1)], &[(0.0, hz)], &[(0.0, 8000.0)], 0.0, Some(0.0)).unwrap();
+        let dt = voice.frame as f64 / voice.rate;
+        for i in 0..(start / dt).floor() as usize {
+            let (_, g) = frame_of(&mut voice);
+            assert!((g[super::FREQUENCY] - hz).abs() < near_hz, "frame {i}: {} Hz asked before a phrase at {hz}", g[super::FREQUENCY]);
+        }
+        let mut idle = super::LiveVoice::new24(speaker.tract, speaker.glottis, 1, v24::tds::Solver::Envelope, 1, 4);
+        idle.controls.pitch = 50.0;
+        let (_, g) = frame_of(&mut idle);
+        assert!((g[super::FREQUENCY] - super::hz(50.0)).abs() < near_hz, "its first frame at {} Hz, its controls' {}", g[super::FREQUENCY], super::hz(50.0));
+    }
+
+    /// A phrase's breath led as asked (research/VOCALWIND_DEEPER_MODELS.md, 1.13): its score begun the rules' least
+    /// pause before its breath, which rises from that lead before its first phone -- JD2's [a] led 0.15 s, its lung
+    /// pressure at its first phone within a hundredth of its line's, none before its lead; on the rules' own lead (four
+    /// of its time constants before a vowel) under half its line's there.
+    #[test]
+    fn a_phrases_breath_led_as_asked() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::phones::RULES_REACH_24_S;
+        use crate::v24;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: JD2's speaker file is not on this machine ({file})");
+            return;
+        }
+        let speaker = v24::speaker::Speaker::read(&file).unwrap();
+        let (at, lead, dpa) = (1.0, 0.15, 8000.0);
+        let lungs = |voice: &super::LiveVoice, t: f64| {
+            let p = &voice.phrases[0];
+            v24::gestural::params_at(&p.curves, t - p.start).1[super::PRESSURE]
+        };
+        let mut led = super::LiveVoice::new24(speaker.tract.clone(), speaker.glottis.clone(), 1, v24::tds::Solver::Envelope, 1, 4);
+        let (start, _, _) = led.sing_with(at, &[("a".to_string(), 0.5, 1)], &[], &[(0.0, 147.0)], &[(0.0, dpa)], 0.0, Some(0.0), &super::Folds::default(), Some(lead)).unwrap();
+        assert!((start - (at - RULES_REACH_24_S - lead)).abs() < 1e-12, "its score begun at {start}");
+        assert!((lungs(&led, at) - dpa).abs() < dpa / 100.0, "led: {} dPa at its first phone", lungs(&led, at));
+        assert!(lungs(&led, at - lead - RULES_REACH_24_S / 2.0) == 0.0, "led: no breath before its lead");
+        let mut plain = super::LiveVoice::new24(speaker.tract, speaker.glottis, 1, v24::tds::Solver::Envelope, 1, 4);
+        plain.sing(at, &[("a".to_string(), 0.5, 1)], &[(0.0, 147.0)], &[(0.0, dpa)], 0.0, Some(0.0)).unwrap();
+        assert!(lungs(&plain, at) < dpa / 2.0, "the rules' lead: {} dPa at its first phone", lungs(&plain, at));
+        assert!(led.sing_with(at, &[("a".to_string(), 0.5, 1)], &[], &[(0.0, 147.0)], &[(0.0, dpa)], 0.0, Some(0.0), &super::Folds::default(), Some(-lead)).is_err(), "a lead under nothing refused");
     }
 
     /// A share asked of its folds' jitter: each frame heard has that share of its pitch, a jitter set by itself holds
@@ -1459,6 +1796,28 @@ mod tests {
         assert_eq!(voice.glottis24().unwrap().statics[JITTER].x, own, "the share let go, the speaker's own");
     }
 
+    /// The statics a voice says are those its folds read: the geometric glottis's where it is laid, and, where its
+    /// folds are moved by the air, their own -- the triangular glottis's as its file gives them, every one.
+    #[test]
+    fn the_folds_moved_by_the_air_say_their_own_statics() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::v24;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: JD2's speaker file is not on this machine ({file})");
+            return;
+        }
+        let speaker = v24::speaker::Speaker::read(&file).unwrap();
+        let laid: Vec<f64> = speaker.glottis.statics.iter().map(|p| p.x).collect();
+        assert_eq!(super::LiveVoice::new24(speaker.tract, speaker.glottis, 1, v24::tds::Solver::Envelope, 1, 4).statics(), laid);
+        let mut speaker = v24::speaker::Speaker::read(&file).unwrap();
+        let triangular = speaker.triangular.take().expect("JD2's triangular glottis");
+        triangular.lay_on(&mut speaker.glottis);
+        let moved = super::LiveVoice::new24(speaker.tract, speaker.glottis, 1, v24::tds::Solver::Envelope, 1, 4).statics();
+        assert_eq!(moved, triangular.masses.statics.to_vec());
+        assert_ne!(moved.len(), laid.len(), "the masses' statics are not the laid glottis's");
+    }
+
     #[test]
     fn a_phrase_sung_on_its_pressure_line() {
         let g = |d: f64, v: f64| Gesture { duration_s: d, d_val: v, slope: 0.0, s_val: String::new(), tau_s: 0.01, neutral: false };
@@ -1478,6 +1837,247 @@ mod tests {
         // A rise: one gesture, its slope the line's.
         let rising = shown(&[(0.0, 6000.0), (1.0, 10000.0)]);
         assert!(near(&rising, &[(0.1, 0.0, 0.0, 0.01), (1.0, 6000.0, 4000.0, 0.01), (0.3, 0.0, 0.0, 0.01)]), "{rising:?}");
+    }
+
+    /// One frame of the voice stepped as `make` steps it, its clock moved on by the frame (the frames a phrase is read
+    /// by, without their sound).
+    fn frame_of(voice: &mut super::LiveVoice) -> ([f64; crate::v24::tract::NUM_PARAMS], Vec<f64>) {
+        let made = voice.step();
+        if let super::Engine::V24 { sent, .. } = &mut voice.engine {
+            *sent += 1;
+        }
+        made
+    }
+
+    /// A phrase laid on a voice standing in another posture is taken up from that posture (4 December 2026: until then
+    /// its first frame was its score's, at rest on its first targets, and the voice jumped there in a frame -- a singer
+    /// idling on an open vowel shut for a [k] in 2.5 ms). JD2 sounding [a] at 8,000 dPa, given [k i]: no parameter of
+    /// the tract moves in the phrase's first frame by more than a hundredth of its way to the score's first target,
+    /// nor its lung pressure, which the score begins at nothing; and half a second on the phrase is its score's own,
+    /// within a thousandth of that way.
+    #[test]
+    fn a_phrase_is_taken_up_from_where_the_voice_stands() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::phones::RULES_REACH_24_S;
+        use crate::v24;
+        const FIRST_FRAME: f64 = 0.01;
+        const SETTLED: f64 = 0.001;
+        const SETTLED_S: f64 = 0.5;
+        const FAR_CM: f64 = 0.5;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: JD2's speaker file is not on this machine ({file})");
+            return;
+        }
+        let speaker = v24::speaker::Speaker::read(&file).unwrap();
+        let mut voice = super::LiveVoice::new24(speaker.tract, speaker.glottis, 1, v24::tds::Solver::Envelope, 1, 4);
+        let dt = voice.frame as f64 / voice.rate;
+        voice.controls.vowel = "a".into();
+        voice.controls.pressure_dpa = 8000.0;
+        voice.controls.ramp_s = 0.02;
+        voice.controls.sounding = true;
+        let mut stood = frame_of(&mut voice);
+        for _ in 0..400 {
+            stood = frame_of(&mut voice);
+        }
+        let at = voice.stepping_at().unwrap() + 4.0 * dt + RULES_REACH_24_S;
+        let (start, _, late) = voice.sing(at, &[("k".to_string(), 0.08, 1), ("i".to_string(), 0.8, 0)], &[(0.0, 147.0)], &[(0.0, 8000.0)], 0.01, Some(0.0)).unwrap();
+        assert_eq!(late, 0.0);
+        // (the score as VocalTractLab begins it: at rest on its first targets)
+        let rest: Vec<Vec<f64>> = voice.phrases[0].curves.tract.clone();
+        let way: Vec<f64> = rest.iter().zip(&stood.0).map(|(curve, stood)| (curve[0] - stood).abs()).collect();
+        assert!(way.iter().cloned().fold(0.0, f64::max) > FAR_CM, "the score begins far from where the voice stands: {way:?}");
+        assert!(voice.phrases[0].curves.glottis[super::PRESSURE][0] < 1.0, "the score begins its pressure at nothing");
+        let mut before = stood.clone();
+        while voice.stepping_at().unwrap() < start {
+            before = frame_of(&mut voice);
+        }
+        let first = frame_of(&mut voice);
+        assert!(voice.phrases[0].taken.is_some(), "the phrase's first frame");
+        for j in 0..v24::tract::NUM_PARAMS {
+            assert!((first.0[j] - before.0[j]).abs() <= FIRST_FRAME * way[j] + 1e-12, "parameter {j}: {} then {}, its way {}", before.0[j], first.0[j], way[j]);
+        }
+        assert!((first.1[super::PRESSURE] - before.1[super::PRESSURE]).abs() < FIRST_FRAME * before.1[super::PRESSURE], "its pressure {} then {}", before.1[super::PRESSURE], first.1[super::PRESSURE]);
+        while voice.stepping_at().unwrap() < start + SETTLED_S {
+            frame_of(&mut voice);
+        }
+        let (then, now) = (voice.stepping_at().unwrap() - start, frame_of(&mut voice));
+        let own = v24::gestural::params_at(&v24::gestural::Curves { tract: rest, glottis: Vec::new() }, then).0;
+        for j in 0..v24::tract::NUM_PARAMS {
+            assert!((now.0[j] - own[j]).abs() <= SETTLED * way[j] + 1e-9, "parameter {j} {SETTLED_S} s on: {} for its score's {}", now.0[j], own[j]);
+        }
+    }
+
+    /// A voice leaves a phrase moving as its score had it: where a phrase ends on a phone too short to be reached, the
+    /// frame after it goes on at the pace of the frame before, where until 4 December 2026 it stood still for a frame
+    /// (each approach held at rest). JD2 on [a i], the [i] 30 ms long, the dial quicker than the score so that no pace
+    /// is scaled down (a target slower than the one before it is entered more slowly, VocalTractLab's rule).
+    #[test]
+    fn a_voice_leaves_a_phrase_moving_as_its_score_had_it() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::phones::RULES_REACH_24_S;
+        use crate::v24;
+        const QUICK_S: f64 = 0.004;
+        const MOVING_CM: f64 = 0.01;
+        const PACE_KEPT: f64 = 0.5;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: JD2's speaker file is not on this machine ({file})");
+            return;
+        }
+        let speaker = v24::speaker::Speaker::read(&file).unwrap();
+        let mut voice = super::LiveVoice::new24(speaker.tract, speaker.glottis, 1, v24::tds::Solver::Envelope, 1, 4);
+        let dt = voice.frame as f64 / voice.rate;
+        voice.controls.vowel = "a".into();
+        voice.controls.tau_s = QUICK_S;
+        for _ in 0..40 {
+            frame_of(&mut voice);
+        }
+        let at = voice.stepping_at().unwrap() + 4.0 * dt + RULES_REACH_24_S;
+        let (start, length, _) = voice.sing(at, &[("a".to_string(), 0.3, 1), ("i".to_string(), 0.03, 0)], &[(0.0, 147.0)], &[(0.0, 8000.0)], 0.01, Some(0.0)).unwrap();
+        let mut frames = Vec::new();
+        while voice.stepping_at().unwrap() < start + length + 4.0 * dt {
+            let at = voice.stepping_at().unwrap();
+            frames.push((at < start + length, frame_of(&mut voice).0));
+        }
+        let last = frames.iter().rposition(|(sung, _)| *sung).unwrap();
+        // (the parameter moving most as the phrase ends)
+        let pace = |j: usize, i: usize| frames[i].1[j] - frames[i - 1].1[j];
+        let j = (0..v24::tract::NUM_PARAMS).max_by(|a, b| pace(*a, last).abs().partial_cmp(&pace(*b, last).abs()).unwrap()).unwrap();
+        let (before, after) = (pace(j, last), pace(j, last + 1));
+        assert!(before.abs() > MOVING_CM, "the phrase ends moving: parameter {j} by {before} in its last frame");
+        assert!((after - before).abs() < PACE_KEPT * before.abs(), "parameter {j}: {before} in the phrase's last frame, {after} in the frame after");
+    }
+
+    /// Phrases begun on a closure by a voice standing on an open vowel, with no net under them (the owner, 5 December
+    /// 2026: "make sure that the possibility of blowups, and thus the need for the 'safety net', is completely
+    /// eliminated"): VocalWind's JD2 silent on [a], given [k a], and closures one upon another, [k p k p a], at a
+    /// loud singer's 24,000 dPa and at four times that. Every sample is finite; no section's pressure, read sample
+    /// by sample, passes the air's own stiffness, rho c^2 -- the rule the net stood on there until 5 December 2026
+    /// --; and the model is never started again. (Until 4 December 2026 the tract shut in a frame and the air in the
+    /// closing passage was squeezed to three and four times that stiffness: the Kyrie's first [k], seven sections at
+    /// 2.0e6 to 4.1e6 dPa.) A closure's walls may come to their strength's limit (v24::passive `hold_wall`), the
+    /// sections' pressure then at about the tongue's strength. A single closure's stay at their score: the last
+    /// film of air between the surfaces as they meet is pressed to 3.9e5 dPa, under the tongue's strength, and as
+    /// it opens they are held back by 6e-6 cm3 (measured). Between two closures the air is shut in, and squeezed
+    /// as the second shuts: there they stand off by a hundredth of a cubic centimetre and more (0.014; at four
+    /// times the pressure, 0.074), and are held back by 0.0015 and 0.0031 as it opens. (Until 6 December 2026 the
+    /// walls' motion fell whole on a passage's air where air lay cut off beside it, `PassiveModel::cut_vented`: a
+    /// single closure's walls then stood off by 3.6e-5 cm3 on that film, and two closures' by 0.106 and 0.519.)
+    /// Read every 480 samples, as it was until 5 December 2026, a single closure's walls were never seen at their
+    /// limit, and this test said they never came to it (research/RESEARCH_BACKLOG.md, "A closure's last film is
+    /// squeezed in a frame"). And three cores sing each as one does, to the bit.
+    #[test]
+    fn a_phrase_begun_on_a_closure_squeezes_no_air_past_its_stiffness() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::v24;
+        const LOUD_DPA: f64 = 24000.0;
+        const STANDING: usize = 14400;
+        const SUNG: usize = 28800;
+        /// The samples pulled before the walls are read again: one, so that no wall at its limit goes unread.
+        const PULLED: usize = 1;
+        const CORES: usize = 3;
+        /// The most a closure's walls stand off their score, or are held back from it, on the film of air between
+        /// the surfaces as they meet or part (cm3); the least they stand off where a closure squeezes the air shut
+        /// in between it and the one before, and the most they are held back as that opens.
+        const FILM_CM3: f64 = 1e-3;
+        const SHUT_IN_CM3: f64 = 0.005;
+        const SHUT_IN_BACK_CM3: f64 = 0.01;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: JD2's speaker file is not on this machine ({file})");
+            return;
+        }
+        let stiffness = v24::constants::AMBIENT_DENSITY_CGS * v24::constants::SOUND_VELOCITY_CGS * v24::constants::SOUND_VELOCITY_CGS;
+        // -> the sound; the sections' greatest pressure, and the most the walls stood off their score and were held
+        // back from it (one core's: several cores' main thread holds its own part's alone); the cores it was stepped on
+        let sing = |phones: &[(&str, f64)], lungs: f64, switches: &[String]| {
+            let speaker = v24::speaker::Speaker::read(&file).unwrap();
+            let mut voice = super::LiveVoice::new_vocalwind(speaker.tract, speaker.glottis, switches, 1, v24::tds::Solver::Envelope, 1, 4);
+            voice.controls.vowel = "a".into();
+            voice.pull(STANDING);
+            let at = voice.clock_s + 0.25;
+            let phones: Vec<(String, f64, u8)> = phones.iter().enumerate().map(|(i, (name, s))| (name.to_string(), *s, u8::from(i == 0))).collect();
+            voice.sing(at, &phones, &[(0.0, 147.0)], &[(0.0, lungs)], 0.01, Some(0.0)).unwrap();
+            let (mut sung, mut most, mut stood_off, mut held_back) = (Vec::with_capacity(SUNG), 0.0f64, 0.0f64, 0.0f64);
+            while sung.len() < SUNG {
+                sung.extend(voice.pull(PULLED));
+                let super::Engine::V24 { synth, .. } = &voice.engine else { unreachable!() };
+                most = (0..v24::tube::NUM_SECTIONS).fold(most, |m, i| m.max(synth.section_pressure(i).abs()));
+                let (off, back) = synth.passive.as_ref().unwrap().walls_yield();
+                (stood_off, held_back) = (stood_off.max(off), held_back.max(back));
+            }
+            assert_eq!(voice.unstable.0, 0);
+            assert!(sung.iter().all(|x| x.is_finite()));
+            (sung, most, (stood_off, held_back), voice.cores())
+        };
+        let several = std::thread::available_parallelism().map_or(1, |n| n.get()) >= CORES;
+        let shared = [format!("cores={CORES}")];
+        let closure: &[(&str, f64)] = &[("k", 0.08), ("a", 0.3)];
+        let closures: &[(&str, f64)] = &[("k", 0.03), ("p", 0.03), ("k", 0.03), ("p", 0.03), ("a", 0.2)];
+        for (phones, lungs, shut_in) in [(closure, LOUD_DPA, false), (closures, LOUD_DPA, true), (closures, 4.0 * LOUD_DPA, true)] {
+            let (sung, most, (stood_off, held_back), _) = sing(phones, lungs, &[]);
+            eprintln!("{} phones, the lungs at {lungs} dPa: a section's pressure {most:.3e} dPa at the most; the walls stood off their score by {stood_off:.3e} cm3 and were held back from it by {held_back:.3e}", phones.len());
+            assert!(most <= stiffness, "a section's pressure {most:.3e} dPa, the air's own stiffness {stiffness:.3e}");
+            assert!(most > lungs.min(LOUD_DPA), "the closure held the lungs' pressure and more: {most:.3e} dPa at the most");
+            assert_eq!(stood_off >= SHUT_IN_CM3, shut_in, "the walls stood off their score by {stood_off:.3e} cm3 at the most");
+            assert!(shut_in || stood_off <= FILM_CM3, "a single closure's walls stood off their score by {stood_off:.3e} cm3: more than the film between its surfaces");
+            assert!(held_back <= if shut_in { SHUT_IN_BACK_CM3 } else { FILM_CM3 }, "the walls were held back from their score by {held_back:.3e} cm3 as a closure opened");
+            if several {
+                let (crewed, _, _, cores) = sing(phones, lungs, &shared);
+                assert_eq!(cores, CORES);
+                assert!(sung.iter().zip(&crewed).all(|(a, b)| a.to_bits() == b.to_bits()), "{CORES} cores sing it as one does");
+            }
+        }
+    }
+
+    /// The model's inputs are numbers (the owner, 5 December 2026: "make sure that the possibility of blowups, and
+    /// thus the need for the 'safety net', is completely eliminated"): with no net under VocalWind, a control set to
+    /// what is no number -- not a number, or without end either way -- is none given. JD2 singing [a], every control
+    /// then so set at once: every sample finite; set to numbers again, it sings on as loud as before. A static so
+    /// set is refused, and a phrase holding one in any line.
+    #[test]
+    fn a_control_that_is_no_number_is_none_given() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::v24;
+        const SECOND: usize = 48000;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: JD2's speaker file is not on this machine ({file})");
+            return;
+        }
+        let speaker = v24::speaker::Speaker::read(&file).unwrap();
+        let mut voice = super::LiveVoice::new_vocalwind(speaker.tract, speaker.glottis, &[], 1, v24::tds::Solver::Envelope, 1, 4);
+        voice.controls.vowel = "a".into();
+        voice.controls.pressure_dpa = 8000.0;
+        voice.controls.sounding = true;
+        let level = |sound: &[f32]| (sound.iter().map(|x| (*x as f64).powi(2)).sum::<f64>() / sound.len() as f64).sqrt();
+        voice.pull(SECOND);
+        let before = level(&voice.pull(SECOND / 2));
+        assert!(before > 0.0);
+        let asked = voice.controls.clone();
+        for none in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let c = &mut voice.controls;
+            (c.pressure_dpa, c.pitch, c.blend, c.tau_s, c.ramp_s, c.vibrato_hz, c.vibrato_cents) = (none, none, none, none, none, none, none);
+            c.tract.iter_mut().chain(c.glottis_values.iter_mut()).for_each(|x| *x = Some(none));
+            assert!(voice.pull(SECOND / 4).iter().all(|x| x.is_finite()), "every control {none}");
+            assert!(!voice.set_static(0, Some(none)));
+        }
+        voice.controls = asked;
+        voice.pull(SECOND / 2);
+        let after = level(&voice.pull(SECOND / 2));
+        assert!((after / before - 1.0).abs() < 0.05, "its level {after} once its controls are numbers again, {before} before");
+        let at = voice.clock_s + 0.25;
+        let phones = [("a".to_string(), 0.3, 1)];
+        for none in [f64::NAN, f64::INFINITY] {
+            assert!(voice.sing(at, &[("a".to_string(), none, 1)], &[(0.0, 147.0)], &[(0.0, 8000.0)], 0.01, Some(0.0)).is_err());
+            assert!(voice.sing(at, &phones, &[(0.0, none)], &[(0.0, 8000.0)], 0.01, Some(0.0)).is_err());
+            assert!(voice.sing(at, &phones, &[(0.0, 147.0)], &[(none, 8000.0)], 0.01, Some(0.0)).is_err());
+            assert!(voice.sing(none, &phones, &[(0.0, 147.0)], &[(0.0, 8000.0)], 0.01, Some(0.0)).is_err());
+            assert!(voice.sing(at, &phones, &[(0.0, 147.0)], &[(0.0, 8000.0)], none, Some(none)).is_err());
+        }
+        assert!(voice.sing(at, &phones, &[(0.0, 147.0)], &[(0.0, f64::MAX)], 0.01, Some(0.0)).is_ok());
+        assert!(voice.pull(SECOND).iter().all(|x| x.is_finite()), "a phrase asked the greatest pressure there is");
     }
 
     #[test]

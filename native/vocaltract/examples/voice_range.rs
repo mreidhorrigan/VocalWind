@@ -21,9 +21,13 @@
 // softly the folds meet (Glottis2025::contact_cm); sung=K2:KPA0:KPA1:F0MEAN:VOICE, a singer's open quotient by effort
 // on its folds (Glottis2025::sung), in M2 its voice's as measured (men, women: fold_law::second_mechanism); vowel=NAME, the vowel sung where it is not /a/; the passive core's
 // own switches as a render gives them (tissue=, noise=, losses=, radiation=; and trace=FILE, its glottis each step for
-// diagnosis, v24::passive::Trace: one note, one thread, the file each note's anew); jitter=PERCENT, the glottis's static;
+// diagnosis, v24::passive::Trace: one note, one thread, the file each note's anew); jitter=PERCENT_PER_HZ, the folds'
+// jitter a share of their pitch, as vtl-stream takes it (LiveVoice::set_jitter_share);
 // and sound=FOLDER, each note's measured half second written there raw (<its line's number from 0>.f32, 48 kHz), for
-// one measure to read the engine and a recorded singer alike (research/voice-listening/held-notes.mjs).
+// one measure to read the engine and a recorded singer alike (research/voice-listening/held-notes.mjs); onset=FOLDER,
+// each note's whole sound from its breath's start written there the same way, for when its voice arrives
+// (sung-levels.mjs: a singer's breath led by it). Each note's breath rises as a sung phrase's, and its folds stand at
+// its pitch from its first frame, as a singer's are set before the note.
 // For the second mechanism's own law (source-fit.mjs --register, 23 November 2026): register=SHARE, every note sung at
 // that register (Glottis2025's REGISTER: 0, chest, to 1, falsetto and head voice), a note given no shape taking the
 // sung folds' law's there (FoldLaw::at_register); flow=1, with sound=, each note's glottal flow over the same half
@@ -31,17 +35,30 @@
 // the half second), for the flow's own harmonics; and each line out goes on with the four controls the note was sung
 // with where a line or a law gave them, "... <relative amplitude> <phase lag> <pulse shape> <chink cm2>".
 // For the marks' levels on the folds moved by the air (sung-levels.mjs --masses, research/VOCALWIND_DEEPER_MODELS.md
-// 1.7, 20 November 2026): masses=1, or masses=centred stepped centred, the speaker file's "Triangular glottis" laid on
-// its glottis as vtl-stream lays it (v24::speaker::Triangular::lay_on), their pitch held where pitchhold=1 is given and
-// told by their body's map where pitchmap= is (v24::masses::PitchHold, PitchMap: 1.6); a note's line is then its pitch
-// and pressure alone, and what is the laid glottis's (foldlaw=, sungfolds=, contact=, sung=, jitter=) is refused with
-// them, as vtl-stream refuses it. breath=jet, the glottis's breath by its jet's laws, goes with the passive core's
-// switches; anatomy=singer,... lays a chorister's tract on a voice type's body as vtl-stream lays it.
-//   cargo run --release --example voice_range -- <speaker.speaker> <notes file> [threads] [highest f0] [engine=2.4] [foldlaw=...]
-//     [sungfolds=SPEAKER:WEIGHT,...: the sung folds' law for each note given no shape] [contact=CM] [sung=K2:KPA0:KPA1:F0MEAN:VOICE] [vowel=NAME] [tissue=...] [noise=0] [breath=jet] [jitter=PERCENT] [sound=FOLDER]
-//     [register=SHARE] [flow=1] [ventricle=VOLUME_CM3] [fossa=LENGTH_CM,VOLUME_CM3] [epilarynx=FACTOR] [anatomy=singer,...] [masses=1|centred [pitchhold=1] [pitchmap=HZ:DPA:CENTS:...,...]]
+// 1.7, 20 November 2026): a note's line is then its pitch and pressure alone.
+// Its voice is laid as vtl-stream lays the singer's (the owner, 6 December 2026, of this program's settings fallen
+// behind the singer's: "can you consolidate the tools/engine so that engine program automatically updates with the
+// correct settings?"; "Ok, so, do it"): every setting vtl-stream takes for a 2.4 speaker's body, its folds and its
+// larynx is taken here by the same code -- v24::setup::masses_asked, lay_body and larynx_asked, LiveVoice::take_larynx
+// -- and the passive core takes the settings whole, as vtl-stream gives them (v24::passive::PassiveModel::acoustics:
+// tissue=, noise=, breath=, losses=, radiation=, trace=, airways' and every other switch of its own). So a tool hands it
+// the singer's own settings (public/shared/vocal/sung-voice.js engineSettings), and what the singer gains, it gains.
+// Until 6 December 2026 this program read a list of its own, which had fallen behind: it took neither the law from
+// measured larynges nor each note's muscles, the airways as measured nor the lower tract, refused masses=exact, and read
+// jitter= as the glottis's static where the singer's settings give a share of the pitch. vtl-stream's own settings are
+// taken as it takes them: version=2.4 (2.3's is not this program's), mended= (1 where none is given, as before),
+// oversampling=, solver=, lookahead=, and adapt=0; VocalWind's acoustics where none other is asked (acoustics=vocalwind,
+// as before), and 2.4's own network with engine=2.4. Its own beside them: the notes' file and the positional threads and
+// highest f0, engine=2.4, vowel=, sound=, onset=, flow=, register= (with the masses only where a law lays them, which reads it, as
+// vtl-stream's `set g.Register=`) and sung= (the source fit's trial law, over the larynx's). A notes' file of no notes
+// lays the voice, builds it once and sings nothing: what the settings' check takes (test/audio/tools-sing-as-the-singer.test.mjs).
+//   cargo run --release --example voice_range -- <speaker.speaker> <notes file> [threads] [highest f0] [engine=2.4] [vowel=NAME] [sound=FOLDER] [onset=FOLDER] [flow=1]
+//     [register=SHARE] [sung=K2:KPA0:KPA1:F0MEAN:VOICE] [vtl-stream's settings for a 2.4 speaker: v24::setup, the passive core's switches]
+use musebots_vocaltract::rules::rules24;
 use musebots_vocaltract::stream::LiveVoice;
-use musebots_vocaltract::v24::glottis::{CHINK_AREA, FREQUENCY, JITTER, LOWER_END_X, PHASE_LAG, PRESSURE, PULSE_SHAPE, REGISTER, RELATIVE_AMPLITUDE, UPPER_END_X};
+use musebots_vocaltract::v24::glottis::{CHINK_AREA, FREQUENCY, LOWER_END_X, PHASE_LAG, PRESSURE, PULSE_SHAPE, REGISTER, RELATIVE_AMPLITUDE, UPPER_END_X};
+use musebots_vocaltract::v24::passive::PassiveModel;
+use musebots_vocaltract::v24::setup;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tds::Solver;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -51,6 +68,11 @@ const RATE: f64 = 48000.0;
 /// Each note's length, and its last part measured (s): the breath and the pitch long settled.
 const HELD_S: f64 = 1.2;
 const MEASURED_S: f64 = 0.5;
+/// The frames its pipeline reads ahead where no lookahead= is given, as built before (the singer's is
+/// voices/singing.json `stream.lookahead`, which its settings give).
+const OWN_LOOKAHEAD: usize = 4;
+/// What VocalWind's acoustics are asked by where a tool asks none, as before (v24::passive::PassiveModel::acoustics).
+const OWN_ACOUSTICS: &str = "acoustics=vocalwind";
 
 /// A band's power by the DFT of the windowed signal, bin by bin (Goertzel), from `lo` to `hi` Hz.
 fn band_power(x: &[f64], lo: f64, hi: f64) -> f64 {
@@ -121,41 +143,57 @@ struct Note {
     folds: Option<[f64; 2]>,
 }
 
-/// How every note is sung beyond its own line: the folds' contact softness (cm; none on the masses, which the contact
-/// is not), the vowel, the passive core's switches, the glottis's jitter where it is set, the register where it is,
-/// where each note's measured part is written, and whether its glottal flow is written beside it.
+/// How every note is sung beyond its own line: the settings its voice is laid by (vtl-stream's: v24::setup), the
+/// passive core's switches where VocalWind's or VocalFork's acoustics are asked (none: 2.4's own network, engine=2.4),
+/// whether the folds are moved by the air, how its network is stepped and read ahead, the source fit's trial law where
+/// it is given (over the larynx's sung folds), the vowel, the register where it is, where each note's measured part is
+/// written, and whether its glottal flow is written beside it.
 struct Sung {
-    contact_cm: Option<f64>,
+    settings: Vec<String>,
+    switches: Option<Vec<String>>,
+    masses: bool,
+    oversampling: usize,
+    solver: Solver,
+    lookahead: usize,
     folds: Option<musebots_vocaltract::v24::glottis::SungFolds>,
     vowel: String,
-    switches: Vec<String>,
-    jitter: Option<f64>,
     register: Option<f64>,
     sound: Option<String>,
+    /// Each note's whole sound, from its breath's start, written here (onset=FOLDER): when its voice is heard to
+    /// arrive, read by the singer's own ear (sung-levels.mjs, ness.mjs arrivalOf).
+    onset: Option<String>,
     flow: bool,
 }
 
-fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, own: bool, how: &Sung, index: usize) -> (f64, f64, f64, u32, f64) {
+/// A note's voice, on the laid speaker, built as vtl-stream builds the singer's: VocalWind's acoustics as its switches
+/// ask (LiveVoice::new_vocalwind), or 2.4's own network, its pressure and pitch unbounded but as asked (the fold fit's
+/// coarse pass), and its larynx taken as vtl-stream takes it (v24::setup::larynx_asked, LiveVoice::take_larynx) -- the
+/// source fit's trial law over the sung folds that gives.
+fn voice_of(speaker: &Speaker, highest_hz: Option<f64>, how: &Sung) -> LiveVoice {
     let mut glottis = speaker.glottis.clone();
     if let Some(hz) = highest_hz {
         glottis.control[FREQUENCY].max = hz;
     }
-    let mut voice = if own {
-        glottis.control[PRESSURE].max = f64::INFINITY;
-        if highest_hz.is_none() {
-            glottis.control[FREQUENCY].max = f64::INFINITY;
+    let mut voice = match &how.switches {
+        None => {
+            glottis.control[PRESSURE].max = f64::INFINITY;
+            if highest_hz.is_none() {
+                glottis.control[FREQUENCY].max = f64::INFINITY;
+            }
+            LiveVoice::new24(speaker.tract.clone(), glottis, how.oversampling, how.solver, 1, how.lookahead)
         }
-        LiveVoice::new24(speaker.tract.clone(), glottis, 1, Solver::Envelope, 1, 4)
-    } else {
-        LiveVoice::new_vocalwind(speaker.tract.clone(), glottis, &how.switches, 1, Solver::Envelope, 1, 4)
+        Some(switches) => LiveVoice::new_vocalwind(speaker.tract.clone(), glottis, switches, how.oversampling, how.solver, 1, how.lookahead),
     };
-    if let Some(cm) = how.contact_cm {
-        voice.set_contact(cm);
+    let larynx = setup::larynx_asked(&how.settings, how.masses).expect("its larynx, taken before the first note");
+    voice.take_larynx(larynx).expect("its larynx, taken before the first note");
+    if how.folds.is_some() {
+        voice.set_sung_folds(how.folds);
     }
-    voice.set_sung_folds(how.folds);
-    if let Some(percent) = how.jitter {
-        voice.set_static(JITTER, Some(percent));
-    }
+    voice
+}
+
+fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, how: &Sung, index: usize) -> (f64, f64, f64, u32, f64) {
+    let mut voice = voice_of(speaker, highest_hz, how);
     voice.controls.vowel = how.vowel.clone();
     voice.controls.glottis = "modal".into();
     if let Some([gap, chink]) = note.folds {
@@ -173,6 +211,10 @@ fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, own: bool, how:
     }
     voice.controls.pitch = note.midi;
     voice.controls.pressure_dpa = note.dpa;
+    // (Its breath rising as a sung phrase's does, its pressure's gesture's time constant 2.4's rules' own
+    // (languages/rules-2.4.json `lungs.onset_tau_s`), its folds set at its pitch from its first frame (stream.rs
+    // step_asked): its voice's arrival what a singer's first note's is, from its breath's start.)
+    voice.controls.ramp_s = rules24().lungs.onset_tau_s;
     voice.controls.sounding = true;
     let mut held = voice.pull(((HELD_S - MEASURED_S) * RATE) as usize);
     voice.glottis24().expect("2.4's glottis").open_steps = (0, 0);
@@ -180,6 +222,10 @@ fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, own: bool, how:
         voice.passive24().expect("flow=1: VocalWind's acoustics").trace = musebots_vocaltract::v24::passive::Trace::flow();
     }
     held.extend(voice.pull((MEASURED_S * RATE) as usize));
+    if let Some(folder) = &how.onset {
+        let bytes: Vec<u8> = held.iter().flat_map(|v| v.to_le_bytes()).collect();
+        std::fs::write(format!("{folder}/{index}.f32"), bytes).expect("the note's whole sound");
+    }
     let (steps, open) = voice.glottis24().expect("2.4's glottis").open_steps;
     let open_quotient = open as f64 / steps.max(1) as f64;
     let tail: Vec<f64> = held[held.len() - (MEASURED_S * RATE) as usize..].iter().map(|v| *v as f64).collect();
@@ -200,61 +246,66 @@ fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, own: bool, how:
     (level, f0, alpha, voice.unstable.0, open_quotient)
 }
 
+/// The value last given for `key` (with its `=`): a setting given again holds over the one before it, as vtl-stream
+/// takes its settings -- a tool's own after the singer's.
+fn last<'a>(settings: &'a [String], key: &str) -> Option<&'a str> {
+    settings.iter().rev().find_map(|a| a.strip_prefix(key))
+}
+
+/// A refusal, said in the program's name, as vtl-stream says its own.
+fn refused(e: String) -> ! {
+    eprintln!("voice_range: {e}");
+    std::process::exit(2)
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
-        eprintln!("voice_range <speaker.speaker> <notes file> [threads] [highest f0] [engine=2.4] [foldlaw=SPEAKER:WEIGHT,...]");
+        eprintln!("voice_range <speaker.speaker> <notes file> [threads] [highest f0] [engine=2.4] [vowel=NAME] [sound=FOLDER] [onset=FOLDER] [flow=1] [register=SHARE] [sung=...] [vtl-stream's settings]");
         std::process::exit(2);
     }
-    let mut speaker = Speaker::read(&args[1]).unwrap_or_else(|e| panic!("{}: {e}", args[1]));
-    speaker.tract.mended = true;
-    // (ventricle=VOLUME_CM3 and fossa=LENGTH_CM,VOLUME_CM3: the larynx's ventricle and the piriform fossa laid as
-    // vtl-stream lays them, for the ventricle's fit, ventricle-fit.mjs.)
-    if let Some(v) = args.iter().find_map(|a| a.strip_prefix("ventricle=")) {
-        speaker.tract.anatomy.ventricle_cm3 = v.parse().unwrap_or_else(|_| panic!("ventricle=VOLUME_CM3"));
+    // (Its settings, vtl-stream's as a tool gives them -- the singer's own, sung-voice.js engineSettings -- with
+    // VocalWind's acoustics where none other is asked and 2.4's own network is not, as built before.)
+    let own = args[3..].iter().any(|a| a == "engine=2.4");
+    let mut settings: Vec<String> = args[3..].iter().filter(|a| a.contains('=')).cloned().collect();
+    match (own, last(&settings, "acoustics=")) {
+        (true, Some(a)) => refused(format!("acoustics={a}: engine=2.4 sings 2.4's own network")),
+        (false, None) => settings.insert(0, OWN_ACOUSTICS.to_string()),
+        _ => {}
     }
-    if let Some(v) = args.iter().find_map(|a| a.strip_prefix("fossa=")) {
-        let v: Vec<f64> = v.split(',').map(|x| x.parse().unwrap_or_else(|_| panic!("fossa=LENGTH_CM,VOLUME_CM3"))).collect();
-        speaker.tract.anatomy.piriform_fossa_length_cm = v[0];
-        speaker.tract.anatomy.piriform_fossa_volume_cm3 = v[1];
+    // (vtl-stream's own settings, taken as it takes them: 2.4's speakers alone, its steps held as its physics asks, its
+    // network stepped and solved and its frames read ahead as asked, its speaker mended where nothing says otherwise.)
+    if let Some(v) = last(&settings, "version=").filter(|v| *v != "2.4") {
+        refused(format!("version={v}: this program sings 2.4's speakers (version=2.4)"));
     }
-    // (epilarynx=FACTOR: the epilarynx widened as vtl-stream widens it, v24::setup::lay_body, for an experiment.)
-    if let Some(v) = args.iter().find_map(|a| a.strip_prefix("epilarynx=")) {
-        speaker.tract.anatomy.epilarynx_widened = Some(v.parse().ok().filter(|v: &f64| *v > 0.0).unwrap_or_else(|| panic!("epilarynx=FACTOR")));
+    if let Some(a) = last(&settings, "adapt=").filter(|a| *a != "0") {
+        refused(format!("adapt={a}: its steps held as its physics asks (adapt=0)"));
     }
-    speaker.glottis.mended = true;
-    let asked = |k: &str| args[3..].iter().find_map(|a| a.strip_prefix(&format!("{k}=")));
-    // (A chorister's anatomy, anatomy=singer,... as vtl-stream lays it: its tract's measures laid on its file's -- a
-    // voice type's body, vtl-blend singer= (src/singers.rs) -- before the masses, which its file holds at its size.)
-    if let Some(x) = asked("anatomy").and_then(|text| musebots_vocaltract::v24::anatomy::asked(text).unwrap_or_else(|e| panic!("{e}"))) {
-        x.lay_on(&mut speaker);
+    let whole = |key: &str, unasked: usize| -> usize { last(&settings, key).map_or(unasked, |v| v.parse().unwrap_or_else(|_| refused(format!("{key}{v}: a whole number")))) };
+    let (oversampling, lookahead) = (whole("oversampling=", 1), whole("lookahead=", OWN_LOOKAHEAD));
+    let most = musebots_vocaltract::v24::synth::MOST_OVERSAMPLING;
+    if oversampling == 0 || (!own && oversampling > most) {
+        refused(format!("oversampling={oversampling}: once a sample or more, VocalWind's to {most}"));
     }
-    // (The folds moved by the air, where asked, as vtl-stream lays them: the file's triangular glottis on its glottis,
-    // stepped as 2.4 steps them (masses=1) or centred (masses=centred, Masses::step_centred), their pitch held and
-    // told by their map where asked.)
-    let masses = match asked("masses") {
-        None | Some("0") => false,
-        Some(way @ ("1" | "centred")) => {
-            if let Some(k) = ["foldlaw", "sungfolds", "contact", "sung", "jitter"].into_iter().find(|k| asked(k).is_some()) {
-                panic!("{k}= is the laid glottis's: the masses read none of it");
-            }
-            let Some(triangular) = &speaker.triangular else { panic!("masses: {} has no Triangular glottis", args[1]) };
-            triangular.lay_on(&mut speaker.glottis);
-            let m = speaker.glottis.masses.as_mut().expect("the masses laid");
-            m.centred = way == "centred";
-            m.hold = match asked("pitchhold") {
-                None | Some("0") => None,
-                Some("1") => Some(musebots_vocaltract::v24::masses::PitchHold::default()),
-                Some(other) => panic!("pitchhold={other}: 0 or 1"),
-            };
-            m.map = asked("pitchmap").map(|text| musebots_vocaltract::v24::masses::PitchMap::parse(text).unwrap_or_else(|e| panic!("pitchmap: {e}")));
-            true
-        }
-        Some(other) => panic!("masses={other}: 0, 1 or centred"),
+    let solver = match last(&settings, "solver=") {
+        None | Some("envelope") => Solver::Envelope,
+        Some("tree") => Solver::Tree,
+        Some(other) => refused(format!("solver={other}: envelope (2.4's order) or tree (the tube's own)")),
     };
-    if !masses && (asked("pitchhold").is_some_and(|v| v != "0") || asked("pitchmap").is_some()) {
-        panic!("pitchhold= and pitchmap= are the masses' (masses=1, masses=centred)");
-    }
+    let mended = last(&settings, "mended=").map_or(true, |m| m.parse::<f64>().unwrap_or_else(|_| refused(format!("mended={m}: 0 or 1"))) != 0.0);
+    let mut speaker = Speaker::read(&args[1]).unwrap_or_else(|e| panic!("{}: {e}", args[1]));
+    speaker.tract.mended = mended;
+    speaker.glottis.mended = mended;
+    // (Its body laid as vtl-stream lays it -- its piriform fossa, laryngeal ventricle, epilarynx, subglottal system and
+    // airways, its anatomy, the folds moved by the air with their stepping, their law and each note's muscles, their
+    // pitch held and told, and its lower tract: v24::setup::masses_asked and lay_body, each setting checked against the
+    // others.)
+    let folds = setup::masses_asked(&settings).unwrap_or_else(|e| refused(e));
+    setup::lay_body(&mut speaker, &settings, &folds, &args[1]).unwrap_or_else(|e| refused(e));
+    // (Its larynx as vtl-stream takes it, checked once before any note -- refused on the masses, which move as their
+    // own physics has them -- and taken by each note's voice: voice_of.)
+    let larynx = setup::larynx_asked(&settings, folds.on).unwrap_or_else(|e| refused(e));
+    let masses = folds.on;
     let notes: Vec<Note> = std::fs::read_to_string(&args[2])
         .unwrap_or_else(|e| panic!("{}: {e}", args[2]))
         .lines()
@@ -271,50 +322,59 @@ fn main() {
         .collect();
     // (the masses read none of a shape's three, nor its rest gap and chink as a line gives them)
     if masses && notes.iter().any(|n| n.shape.is_some() || n.folds.is_some()) {
-        panic!("with the masses a note's line is <MIDI> <dPa>: the shape is the laid glottis's");
+        refused("with the masses a note's line is <MIDI> <dPa>: the shape is the laid glottis's".into());
     }
-    let own = args[3..].iter().any(|a| a == "engine=2.4");
-    // (The fold law's shape for each note given none, where asked.)
-    let law = args[3..].iter().find_map(|a| a.strip_prefix("foldlaw=")).map(|w| musebots_vocaltract::fold_law::FoldLaw::read(w).unwrap_or_else(|e| panic!("{e}")));
-    // (Or the sung folds' law, sungfolds=SPEAKER:WEIGHT,... (voices/sung-folds.json): each note given no shape its
-    // four controls and the speaker's sung gap, the glottis its contact softness and open quotient's law.)
-    let sung_law = args[3..].iter().find_map(|a| a.strip_prefix("sungfolds=")).map(|w| musebots_vocaltract::fold_law::FoldLaw::read_sung(w).unwrap_or_else(|e| panic!("{e}")));
-    let sung_folds = sung_law.as_ref().and_then(|l| l.sung());
-    let register: Option<f64> = asked("register").map(|r| r.parse().ok().filter(|r: &f64| (0.0..=1.0).contains(r)).expect("register=SHARE, 0 to 1"));
-    if masses && register.is_some() {
-        panic!("register= is the laid sung folds': the masses read none of it");
+    // (The register every note is sung at, where asked: the sung folds' law's share, and with the masses the law's that
+    // lays them -- 2.4's law reads none of it -- as vtl-stream takes `set g.Register=` where a law is laid.)
+    let register: Option<f64> = last(&settings, "register=").map(|r| r.parse().ok().filter(|r: &f64| (0.0..=1.0).contains(r)).unwrap_or_else(|| refused(format!("register={r}: a share, 0 (chest) to 1 (falsetto and head voice)"))));
+    if masses && register.is_some() && folds.law.is_none() {
+        refused("register= with the masses is read by the law from measured larynges (tension=measured or cover): 2.4's law reads none of it".into());
     }
+    if masses && last(&settings, "sung=").is_some() {
+        refused("sung= acts on a glottis laid by a formula, not on the masses (masses=1, centred or exact)".into());
+    }
+    // (Each note given no shape the larynx's law's at its pitch and pressure: the sung folds' four controls at its
+    // register and their sung gap (sungfolds=, voices/sung-folds.json), else the fold law's three (foldlaw=, design C).)
     let notes: Vec<Note> = notes
         .into_iter()
-        .map(|n| match (&sung_law, &law, n.shape) {
-            (Some(law), _, None) => {
-                let v = law.at_register(440.0 * 2f64.powf((n.midi - 69.0) / 12.0), n.dpa, register.unwrap_or(0.0));
-                Note { shape: Some([v[0], v[1], v[2]]), folds: Some([sung_folds.expect("the sung folds'").0, v[3]]), ..n }
+        .map(|n| {
+            let hz = 440.0 * 2f64.powf((n.midi - 69.0) / 12.0);
+            match (&larynx.fold_law, n.shape) {
+                (Some(law), None) => match law.sung() {
+                    Some((gap, _, _)) => {
+                        let v = law.at_register(hz, n.dpa, register.unwrap_or(0.0));
+                        Note { shape: Some([v[0], v[1], v[2]]), folds: Some([gap, v[3]]), ..n }
+                    }
+                    None => Note { shape: Some(law.at(hz, n.dpa)), ..n },
+                },
+                _ => n,
             }
-            (None, Some(law), None) => Note { shape: Some(law.at(440.0 * 2f64.powf((n.midi - 69.0) / 12.0), n.dpa)), ..n },
-            _ => n,
         })
         .collect();
     let how = Sung {
-        contact_cm: (!masses).then(|| asked("contact").map_or(sung_folds.map_or(0.0, |s| s.1), |c| c.parse().expect("contact=CM"))),
-        folds: asked("sung")
-            .map(|law| {
-                let (numbers, voice) = law.rsplit_once(':').expect("sung=K2:KPA0:KPA1:F0MEAN:VOICE");
-                let v: Vec<f64> = numbers.split(':').map(|x| x.parse().expect("sung=K2:KPA0:KPA1:F0MEAN:VOICE")).collect();
-                let m2 = musebots_vocaltract::fold_law::second_mechanism(voice).unwrap_or_else(|e| panic!("sung=...:{voice}: {e}"));
-                musebots_vocaltract::v24::glottis::SungFolds { k2: v[0], kpa: [v[1], v[2]], f0_mean_hz: v[3], gap_cm: 0.0, m2 }
-            })
-            .or(sung_folds.map(|s| s.2)),
-        vowel: asked("vowel").unwrap_or("a").to_string(),
-        switches: args[3..].iter().filter(|a| ["tissue=", "noise=", "breath=", "losses=", "radiation=", "trace="].iter().any(|k| a.starts_with(k))).cloned().collect(),
-        jitter: asked("jitter").map(|j| j.parse().expect("jitter=PERCENT")),
+        switches: if own { None } else { PassiveModel::acoustics(&settings) },
+        masses,
+        oversampling,
+        solver,
+        lookahead,
+        // (the source fit's trial law, sung=K2:KPA0:KPA1:F0MEAN:VOICE: a singer's open quotient by effort, in M2 its
+        // voice's as measured, over the larynx's sung folds; M2's soft end its own, m2zone= the sung folds')
+        folds: last(&settings, "sung=").map(|law| {
+            let (numbers, voice) = law.rsplit_once(':').expect("sung=K2:KPA0:KPA1:F0MEAN:VOICE");
+            let v: Vec<f64> = numbers.split(':').map(|x| x.parse().expect("sung=K2:KPA0:KPA1:F0MEAN:VOICE")).collect();
+            let m2 = musebots_vocaltract::fold_law::second_mechanism(voice).unwrap_or_else(|e| panic!("sung=...:{voice}: {e}"));
+            musebots_vocaltract::v24::glottis::SungFolds { k2: v[0], kpa: [v[1], v[2]], f0_mean_hz: v[3], gap_cm: 0.0, m2, softest: musebots_vocaltract::fold_law::softest_over_threshold().unwrap_or_else(|e| panic!("{e}")), m2_zone: Default::default() }
+        }),
+        vowel: last(&settings, "vowel=").unwrap_or("a").to_string(),
         register,
-        sound: asked("sound").map(str::to_string),
-        flow: match asked("flow") {
+        sound: last(&settings, "sound=").map(str::to_string),
+        onset: last(&settings, "onset=").map(str::to_string),
+        flow: match last(&settings, "flow=") {
             None | Some("0") => false,
             Some("1") => true,
             Some(other) => panic!("flow={other}: 0 or 1"),
         },
+        settings,
     };
     if how.flow && (how.sound.is_none() || own) {
         panic!("flow=1: each note's glottal flow written beside its sound (sound=FOLDER), on VocalWind's acoustics");
@@ -322,9 +382,20 @@ fn main() {
     if let Some(folder) = &how.sound {
         std::fs::create_dir_all(folder).expect("the sound's folder");
     }
+    // (Each note's whole sound, and how to read it: its rate and its measured part, s from its breath's start.)
+    if let Some(folder) = &how.onset {
+        std::fs::create_dir_all(folder).expect("the onsets' folder");
+        let about = format!("{{\"rate\":{RATE},\"held\":[{},{HELD_S}]}}\n", HELD_S - MEASURED_S);
+        std::fs::write(format!("{folder}/about.json"), about).expect("the onsets' account");
+    }
     let positional: Vec<&String> = args[3..].iter().filter(|a| !a.contains('=')).collect();
     let threads: usize = positional.first().map(|t| t.parse().expect("threads: a number")).unwrap_or(1).max(1);
     let highest_hz: Option<f64> = positional.get(1).map(|h| h.parse().expect("the highest f0: Hz"));
+    // (No notes: its voice laid and built once, nothing sung -- the check that it takes the singer's settings.)
+    if notes.is_empty() {
+        drop(voice_of(&speaker, highest_hz, &how));
+        return;
+    }
     let next = AtomicUsize::new(0);
     let out = Mutex::new(vec![None; notes.len()]);
     std::thread::scope(|s| {
@@ -334,7 +405,7 @@ fn main() {
                 if k >= notes.len() {
                     break;
                 }
-                let made = sung(&speaker, &notes[k], highest_hz, own, &how, k);
+                let made = sung(&speaker, &notes[k], highest_hz, &how, k);
                 out.lock().unwrap()[k] = Some(made);
             });
         }

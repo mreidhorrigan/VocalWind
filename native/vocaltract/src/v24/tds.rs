@@ -19,6 +19,9 @@ use super::jet::{Jet, JetLaw};
 include!(concat!(env!("OUT_DIR"), "/tract-v24-tds.rs"));
 
 pub const NUM_BRANCH_CURRENTS: usize = NUM_SECTIONS + 4;
+/// The flows a model of another kind gives this one's noise a step (`take_flows`): its branch currents, then each
+/// section's flow out through its exit face, which a jet's speed is (src/v24/passive.rs `current`).
+pub const TAKEN_FLOWS: usize = NUM_BRANCH_CURRENTS + NUM_SECTIONS;
 const MAX_ENVELOPE_COLUMNS: usize = 66;
 const MAX_ENVELOPE_ROWS: usize = 10;
 const MAX_CONSTRICTIONS: usize = 8;
@@ -27,6 +30,11 @@ pub const THETA1: f64 = 1.0 - THETA;
 /// 2.4's glottal noise: its gain (a factor of 1 on its 0.2e-6), its cutoff (Hz), and every source's rise (s).
 /// The lips' dipole's place among the noise sources (after every section's two).
 const LIPS_SOURCE: usize = 2 * NUM_SECTIONS;
+
+/// A section's dipole's place among the noise sources: each section's two in turn, its monopole's, then its dipole's.
+const fn dipole_source(section: usize) -> usize {
+    2 * section + 1
+}
 const N: usize = NUM_BRANCH_CURRENTS;
 
 /// How the radiated sound is filtered (the synthesizer's; the model only says which).
@@ -54,6 +62,15 @@ pub struct Options {
     /// near it, and they are its own sample for sample with it. On by default (the owner, 12 November 2026: "You can
     /// deploy this fix by default"); off, 2.4 as it is, as its parity checks run it.
     pub bound_noise_velocity: bool,
+    /// A constriction's noise its jet's own: one source a jet, the same through the steps wherever its constriction
+    /// lies, put into the sections' sources where the jet strikes -- 2.4's obstacle, were the constriction's ends
+    /// where its area crosses 2.4's bound (`constrictions`), so that it moves with the tube -- as the passive core
+    /// takes its noise (`noise_as_jets`). 2.4 gives each section a source of its own, level and filter, and stops
+    /// one at once when its constriction's obstacle passes to the next section: a step in a pressure source in the
+    /// middle of its noise, a click each section the tongue's tip passes (docs/VOCAL_TRACT.md, "Found in reading").
+    /// Off, 2.4 as it is, as its parity checks run it; on wherever VocalTractLab's bugs are mended
+    /// (`Synthesizer::new`).
+    pub jet_sources: bool,
     /// The glottis's breath noise asked otherwise than 2.4 makes it, a trial's (passive.rs `aspiration=`): its
     /// constriction's noise gain a factor on 2.4's 0.2e-6, its second-order low-pass's cutoff (Hz; 2.4's 1 kHz), and
     /// the rise every noise source takes toward its target (s; 2.4's 3 ms, a period of a man's voice). 2.4's by
@@ -112,7 +129,20 @@ pub struct Options {
     /// research/VOCAL_TRACT_REALTIME_PLAN.md, 7, "For the owner"), not anyone's default until they have seen it
     /// measured.
     pub still_sections: bool,
+    /// The glottis's air held as one body as its two sections are laid anew -- its momentum held, the flows of its
+    /// three branches (`GLOTTIS_BRANCHES`) scaled alike by its sections' inertance, before over now -- as VocalFork's
+    /// glottis, one edge, holds its momentum and with it the air's velocity (research/VOCAL_TRACT_PASSIVE_CORE.md, "One
+    /// mechanism"), where 2.4 holds the flow, making speed and energy as an area closes. Off, 2.4 as it is, as its
+    /// parity checks run it; on, 2.4's network, its glottis's sections nodes of their own, the reference VocalFork's
+    /// pressures at the folds are checked against on like physics (examples/v24_glottis_pressures.rs). This network
+    /// is 2.4's reference, not the voice's engine: the physics is VocalFork's, which counts the air the walls displace
+    /// beside the hold.
+    pub hold_glottis_momentum: bool,
 }
+
+/// The glottis's three branches, by the section each flows into (branch i flows into section i: `init_model`): the
+/// trachea's last section into the lower, the lower into the upper, the upper into the pharynx's first.
+const GLOTTIS_BRANCHES: [usize; 3] = [tube::LOWER_GLOTTIS_SECTION, tube::UPPER_GLOTTIS_SECTION, tube::FIRST_PHARYNX_SECTION];
 
 /// The order a step's system is factorized in (research/VOCAL_TRACT_REALTIME_PLAN.md, 1).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -128,7 +158,7 @@ pub enum Solver {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { soft_walls: true, soft_contacts: true, generate_noise_sources: true, radiation_from_skin: true, piriform_fossa: true, inner_length_corrections: false, bound_noise_velocity: true, breath: None, aspiration_gain: ASPIRATION_GAIN_FACTOR, aspiration_cutoff_hz: ASPIRATION_CUTOFF_HZ, noise_rise_s: NOISE_RISE_S, recover_at_branches: false, passive_bernoulli: true, bernoulli_cutoff_hz: BERNOULLI_CUTOFF_HZ, radiation: Radiation::HeadTorso, solver: Solver::Envelope, fork_trachea: crate::v24::passive::Trachea::Sections, still_sections: false }
+        Options { soft_walls: true, soft_contacts: true, generate_noise_sources: true, radiation_from_skin: true, piriform_fossa: true, inner_length_corrections: false, bound_noise_velocity: true, breath: None, aspiration_gain: ASPIRATION_GAIN_FACTOR, aspiration_cutoff_hz: ASPIRATION_CUTOFF_HZ, noise_rise_s: NOISE_RISE_S, recover_at_branches: false, passive_bernoulli: true, bernoulli_cutoff_hz: BERNOULLI_CUTOFF_HZ, radiation: Radiation::HeadTorso, solver: Solver::Envelope, fork_trachea: crate::v24::passive::Trachea::Sections, still_sections: false, hold_glottis_momentum: false, jet_sources: false }
     }
 }
 
@@ -155,6 +185,41 @@ impl NoiseSource {
     }
 }
 
+/// A noise source's draws' standard deviation (a normal distribution's of 1/sqrt 12, kept within +-1), as 2.4 writes
+/// it; what 2.4 keeps of the filtered draw is NOISE_FILTER_GAIN (acoustics/tract.json "tds").
+fn noise_draw_sd() -> f64 {
+    1.0 / 12f64.sqrt()
+}
+
+/// The jets whose noise a tube's constrictions make (`JetNoise::kind`): the glottis's, the velic port's, the
+/// tongue's narrowest place's and a second's, the lips'; and the glottis's jet's walls' noise, where its breath is by
+/// its jet's own laws.
+pub const JET_KINDS: usize = 6;
+pub const GLOTTIS_JET: usize = 0;
+const VELIC_JET: usize = 1;
+const TONGUE_JET: usize = 2;
+const SECOND_TONGUE_JET: usize = 3;
+pub const LIPS_JET: usize = 4;
+pub const GLOTTIS_WALL_JET: usize = 5;
+
+/// A jet's noise a step, for a model that keeps the energy a jet loses as its turbulence and lets that push on the
+/// air where it strikes (`TdsModel::noise_as_jets`, PassiveModel's `jets`): which jet; its constriction's
+/// narrowest section, whence it issues; the sections it strikes in, each with its share (2.4's obstacle -- the
+/// teeth, the wall past the constriction, the first of the nose past the velic port -- shared between the section
+/// it lies in and the next by where in the first it lies, the share past the mouth's last section that section's
+/// own: `ConstrictionGeometry::strikes`), `strike_count` of them; its pressure sample there by its level law (dPa);
+/// and the jet's speed as the law took it (cm/s, smoothed; its sign the flow's) with its section's area (cm^2).
+#[derive(Clone, Copy, Debug)]
+pub struct JetNoise {
+    pub kind: usize,
+    pub narrowest: usize,
+    pub strikes: [(usize, f64); 2],
+    pub strike_count: usize,
+    pub sample: f64,
+    pub speed: f64,
+    pub area: f64,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Constriction {
     first_section: i32,
@@ -162,6 +227,8 @@ struct Constriction {
     narrowest_section: i32,
     obstacle_pos: f64,
     obstacle_section: i32,
+    /// Where its jet strikes, where that is not 2.4's obstacle (`crossing`): a jet's, never 2.4's sources'.
+    strike_pos: Option<f64>,
     cutoff_freq: f64,
     gain: f64,
     articulator: Articulator,
@@ -169,7 +236,7 @@ struct Constriction {
 
 impl Default for Constriction {
     fn default() -> Self {
-        Constriction { first_section: -1, last_section: -1, narrowest_section: -1, obstacle_pos: 0.0, obstacle_section: -1, cutoff_freq: 0.0, gain: 0.0, articulator: Articulator::Other }
+        Constriction { first_section: -1, last_section: -1, narrowest_section: -1, obstacle_pos: 0.0, obstacle_section: -1, strike_pos: None, cutoff_freq: 0.0, gain: 0.0, articulator: Articulator::Other }
     }
 }
 
@@ -193,6 +260,13 @@ struct TubeSection {
     shape: f64,
     airway_wall: f64,
     airway_cartilage: f64,
+    /// (the air beside a contact, v24::tube::Section::cut_off_cm2: carried for the passive core as its shape is)
+    cut_off: f64,
+    /// (its planes' own motion's sum, v24::tube::Section::anew_cm2: carried likewise)
+    anew: f64,
+    /// (of the air beside its passage, the air under the tongue's own top, v24::tube::Section::under_cm2: carried
+    /// for what its walls displace, `TubeCoefficients::sent`)
+    under: f64,
     articulator: Articulator,
     pressure: f64,
     pressure_rate: f64,
@@ -220,6 +294,9 @@ pub enum NoiseTarget {
 
 /// A constriction as the tube alone places it (TdsModel::constrictions): its narrowest section, its noise's gain before
 /// the taper by its area and its cutoff, and the sources it is put into with their shares (None: the whole of it).
+/// And as a jet (`JetNoise`): which it is, and the sections its turbulence strikes in with their shares -- its
+/// sources' own, the one past the lips the mouth's last section, taken with it where that is the other
+/// (`strike_count` of them).
 #[derive(Clone, Copy, Debug)]
 pub struct ConstrictionGeometry {
     pub narrowest: usize,
@@ -227,11 +304,14 @@ pub struct ConstrictionGeometry {
     pub cutoff: f64,
     pub targets: [(NoiseTarget, Option<f64>); 2],
     pub num_targets: usize,
+    pub kind: usize,
+    pub strikes: [(usize, f64); 2],
+    pub strike_count: usize,
 }
 
 impl Default for ConstrictionGeometry {
     fn default() -> Self {
-        ConstrictionGeometry { narrowest: 0, gain: 0.0, cutoff: 0.0, targets: [(NoiseTarget::Lips, None); 2], num_targets: 0 }
+        ConstrictionGeometry { narrowest: 0, gain: 0.0, cutoff: 0.0, targets: [(NoiseTarget::Lips, None); 2], num_targets: 0, kind: 0, strikes: [(0, 0.0); 2], strike_count: 0 }
     }
 }
 
@@ -251,6 +331,32 @@ pub struct TubeCoefficients {
     /// (the passive core's: v24::tube::airway_tree); 0 elsewhere.
     pub airway_wall: [f64; NUM_SECTIONS],
     pub airway_cartilage: [f64; NUM_SECTIONS],
+    /// What each passage of the tongue's tube has been sent of the air the walls of the room under the tongue's
+    /// tip displace, summed since the tube was first read (cm^3; research/VOCALWIND_DEEPER_MODELS.md, 7, *What the
+    /// tongue's tip displaces goes in front of it*). The passive core's: between two of its steps a passage's air
+    /// is displaced by so much more as this has changed by (`PassiveModel::laid_s`). Of a section's walls' motion
+    /// the core has a share fall on the air beside its passage, which leaves its account at rest
+    /// (`passive::vented_area`). Of that, what falls on the air under the tongue's own top -- the room under a tip
+    /// that overhangs, shut behind by the wall under the tip and open toward the lips at the foot of the tip's
+    /// face -- is carried toward the lips and sent into the passages it comes to: each takes of what comes by how
+    /// far it is open (`shut_share`'s rest) and by how little of its own whole lies under the tongue (the cubic
+    /// step's rest) -- nothing where it is shut, so that nothing is pressed into a closure, next to nothing over
+    /// the room itself, all at the first open passage in front of the tip. What passes the mouth's last section
+    /// leaves the account as before. No area is touched, and a tip that only rises or falls, its passage's loss
+    /// its room's gain, displaces nothing, as before. 2.4's own network reads none of it.
+    pub sent: [f64; NUM_SECTIONS],
+    /// The air beside a contact in each section (cm^2; v24::tube::Section::cut_off_cm2): what lies between its walls
+    /// beyond its open passage, `area`. The passive core's: its walls displace air by the two together, and what
+    /// passes from one to the other is no wall's motion (PassiveModel::cut_q).
+    pub cut_off: [f64; NUM_SECTIONS],
+    /// Of each section's whole between its walls -- `area` and `cut_off` together -- what its cutting planes' own
+    /// motion has made of it, summed along the frames (cm^2; v24::tube::Section::anew_cm2). The passive core's:
+    /// between two steps its change is no wall's motion, and the air in it is counted again where it lies
+    /// (PassiveModel::again).
+    pub anew: [f64; NUM_SECTIONS],
+    /// The articulator bounding each section, as the tract's geometry names it (the passive core's: the strength its
+    /// wall presses on the air with, PassiveModel::hold_wall).
+    pub articulator: [Articulator; NUM_SECTIONS],
     pub l: [f64; NUM_SECTIONS],
     pub r: [f64; NUM_SECTIONS],
     pub alpha: [f64; NUM_SECTIONS],
@@ -263,6 +369,23 @@ pub struct TubeCoefficients {
     pub num_constrictions: usize,
 }
 
+/// How shut a passage of `area` cm^2 stands (never under the tube's least): the cubic step of the least area over
+/// it -- 1 at the least area, a half at twice it, next to nothing where a flow passes (0.03 at ten times it).
+#[inline]
+pub fn shut_share(area: f64) -> f64 {
+    super::passive::cubic_step(MIN_AREA_CM2 / area)
+}
+
+/// A section of the tongue's tube as it was last read (`TdsModel::tube_coefficients`): its passage, the air beside
+/// it, of that the air under the tongue's own top, and its planes' own motion's sum (cm^2 each).
+#[derive(Clone, Copy, Debug, Default)]
+struct Seen {
+    area: f64,
+    cut_off: f64,
+    under: f64,
+    anew: f64,
+}
+
 impl Default for TubeCoefficients {
     fn default() -> Self {
         TubeCoefficients {
@@ -272,6 +395,10 @@ impl Default for TubeCoefficients {
             shape: [1.0; NUM_SECTIONS],
             airway_wall: [0.0; NUM_SECTIONS],
             airway_cartilage: [0.0; NUM_SECTIONS],
+            sent: [0.0; NUM_SECTIONS],
+            cut_off: [0.0; NUM_SECTIONS],
+            anew: [0.0; NUM_SECTIONS],
+            articulator: [Articulator::Other; NUM_SECTIONS],
             l: [0.0; NUM_SECTIONS],
             r: [0.0; NUM_SECTIONS],
             alpha: [0.0; NUM_SECTIONS],
@@ -366,17 +493,35 @@ pub struct TdsModel {
     cache_for: Option<(u64, bool)>,
     pub cache_hits: u64,
     pub cache_misses: u64,
+    /// The tongue's tube as it was last read (`tube_coefficients`); what each of its passages has been sent since
+    /// the first reading of the air its tip's room's walls displace (cm^3, `TubeCoefficients::sent`); and whether
+    /// there has been a first.
+    seen: [Seen; tube::NUM_PHARYNX_MOUTH_SECTIONS],
+    sent: [f64; tube::NUM_PHARYNX_MOUTH_SECTIONS],
+    sent_begun: bool,
     position: i32,
     teeth_position: f64,
     tongue_tip_side_elevation: f64,
     rng: Mt19937,
     /// The glottis's jet's noise, where `Options::breath` asks it (made again at each reset); what it puts into each
-    /// section's dipole this step, and the sections it put any into; and the folds' length (cm; 0: not known), for the
-    /// glottis's hydraulic diameter.
+    /// section's dipole this step, and the sections it put any into; the folds' length (cm; 0: not known), for the
+    /// glottis's hydraulic diameter; and the glottis's least opening where it is not the lesser of its two sections'
+    /// areas (cm^2: the folds' plate's narrowest height, `set_glottis_least`), until its sections are laid again.
     jet: Option<Box<Jet>>,
     jet_dipole: Vec<f64>,
     jet_placed: Vec<usize>,
     folds_length_cm: f64,
+    glottis_least: Option<f64>,
+    /// The noise given as jets' (`noise_as_jets`, `jets_now`), as the passive core takes it; off, 2.4's sources.
+    /// With it each section's speed out is kept, smoothed as 2.4 smooths its flows (cm/s); each jet has its own
+    /// source, whichever section its constriction's narrowest is; and this step's jets are listed.
+    jets: bool,
+    speed: Vec<f64>,
+    jet_source: [NoiseSource; JET_KINDS - 1],
+    jets_now: Vec<JetNoise>,
+    /// The narrowest sections of the tongue's two jets as the tube was last laid (TONGUE_JET's, SECOND_TONGUE_JET's;
+    /// None, that jet absent), so that each keeps its place as the two change rank (`constrictions`).
+    tongue_places: [Option<usize>; 2],
 }
 
 impl Default for TdsModel {
@@ -419,6 +564,9 @@ impl TdsModel {
             cache_for: None,
             cache_hits: 0,
             cache_misses: 0,
+            seen: [Seen::default(); tube::NUM_PHARYNX_MOUTH_SECTIONS],
+            sent: [0.0; tube::NUM_PHARYNX_MOUTH_SECTIONS],
+            sent_begun: false,
             position: 0,
             teeth_position: 0.0,
             tongue_tip_side_elevation: 0.0,
@@ -426,7 +574,13 @@ impl TdsModel {
             jet: None,
             jet_dipole: vec![0.0; NUM_SECTIONS],
             jet_placed: Vec::new(),
+            jets: false,
+            speed: vec![0.0; NUM_SECTIONS],
+            jet_source: [NoiseSource { cutoff_freq: 1.0, silent: true, ..NoiseSource::default() }; JET_KINDS - 1],
+            jets_now: Vec::with_capacity(JET_KINDS),
+            tongue_places: [None; 2],
             folds_length_cm: 0.0,
+            glottis_least: None,
         };
         let t = Tube::new();
         m.set_tube(&t, false);
@@ -500,6 +654,13 @@ impl TdsModel {
         self.tree = TreeCholesky::new(&self.system);
     }
 
+    /// What the walls of the room under the tongue's tip have displaced begun again, as the stepper that steps the
+    /// tube begins (`sent`; v24::synth::Stepper::start): the next reading is a first.
+    pub fn forget_sent(&mut self) {
+        self.sent = [0.0; tube::NUM_PHARYNX_MOUTH_SECTIONS];
+        self.sent_begun = false;
+    }
+
     /// Every flow, pressure and source at rest, the noise's generator seeded again (with 10, as the C++).
     pub fn reset_motion(&mut self) {
         self.rng.seed(10);
@@ -522,6 +683,9 @@ impl TdsModel {
         self.lips_dipole.reset();
         self.awake.clear();
         self.targeted.clear();
+        self.jet_source.iter_mut().for_each(NoiseSource::reset);
+        self.jets_now.clear();
+        self.tongue_places = [None; 2];
         for b in self.bc.iter_mut() {
             b.magnitude = 0.0;
             b.magnitude_rate = 0.0;
@@ -535,6 +699,7 @@ impl TdsModel {
         self.per_rate = PerRate::new(self.rate_hz, self.time_step, self.options.noise_rise_s);
         self.jet = self.options.breath.map(|law| Box::new(Jet::new(law, self.rate_hz)));
         self.jet_dipole.iter_mut().for_each(|x| *x = 0.0);
+        self.speed.iter_mut().for_each(|x| *x = 0.0);
         self.jet_placed.clear();
         self.transglottal_pressure_filter.create_chebyshev(TRANSGLOTTAL_CUTOFF_HZ / self.rate_hz, false, TRANSGLOTTAL_POLES);
         self.transglottal_pressure_filter.reset_buffers(0.0);
@@ -564,6 +729,8 @@ impl TdsModel {
         const OPENING_CURVE_FACTOR: f64 = 480e6;
         const MAX_AREA_CHANGE_RATE_CM2_S: f64 = 400.0;
         let constant_limit = MAX_AREA_CHANGE_RATE_CM2_S / self.rate_hz;
+        // (the glottis's sections taken with the rest: its least opening theirs)
+        self.glottis_least = None;
         for i in 0..NUM_SECTIONS {
             let source = &tube.section[i];
             let soft = self.options.soft_contacts
@@ -604,6 +771,9 @@ impl TdsModel {
             target.shape = source.shape;
             target.airway_wall = source.airway_wall_cm;
             target.airway_cartilage = source.airway_cartilage;
+            target.cut_off = source.cut_off_cm2;
+            target.anew = source.anew_cm2;
+            target.under = source.under_cm2;
         }
         let (_, teeth, tts) = tube.aux_params();
         self.teeth_position = teeth;
@@ -625,6 +795,9 @@ impl TdsModel {
             target.shape = source.shape;
             target.airway_wall_cm = source.airway_wall;
             target.airway_cartilage = source.airway_cartilage;
+            target.cut_off_cm2 = source.cut_off;
+            target.anew_cm2 = source.anew;
+            target.under_cm2 = source.under;
         }
         let nasal_port_area_cm2 = self.ts[tube::FIRST_NOSE_SECTION].area;
         tube.set_aux_params(nasal_port_area_cm2, self.teeth_position, self.tongue_tip_side_elevation);
@@ -728,27 +901,58 @@ impl TdsModel {
     }
 
     /// For an acoustic model of another kind (src/v24/passive.rs), which takes its noise from this one: the flows of a
-    /// step it made, branch current by branch current as this model's own would be, smoothed as the noise takes them
-    /// (update_variables), the step counted.
-    pub fn take_flows(&mut self, flows: &[f64]) {
+    /// step it made (TAKEN_FLOWS) -- branch current by branch current as this model's own would be, smoothed as the
+    /// noise takes them (update_variables), then each section's flow out through its exit face --, the step counted.
+    /// `glottis_cm2`: the glottis's two sections' areas as laid for that step (on the folds' plate, the openings at its
+    /// margins: PassiveModel::set_glottis_openings) -- on several cores the next step's are set
+    /// (`set_glottis_sections`) before this one's flows are taken.
+    pub fn take_flows(&mut self, flows: &[f64], glottis_cm2: [f64; 2]) {
+        assert_eq!(flows.len(), TAKEN_FLOWS, "the flows taken: the branch currents, then the sections' out");
         let c = self.per_rate.noise_filter_coeff;
         for (b, &u) in self.bc.iter_mut().zip(flows) {
             b.magnitude = u;
             b.noise_magnitude = (1.0 - c) * u + c * b.noise_magnitude;
         }
+        // (each section's speed out -- the air through its exit face this step over its area of this step --
+        // smoothed as the flows are: a jet's speed, never a flow of one time over an area of another, nor a flow
+        // beyond a section over its own area -- the next section's, which at a closure is the air its walls give up)
+        if self.jets {
+            for (i, (ts, speed)) in self.ts.iter().zip(self.speed.iter_mut()).enumerate() {
+                let out = flows[NUM_BRANCH_CURRENTS + i];
+                let area = if i == tube::LOWER_GLOTTIS_SECTION || i == tube::UPPER_GLOTTIS_SECTION { glottis_cm2[i - tube::LOWER_GLOTTIS_SECTION] } else { ts.area };
+                *speed = (1.0 - c) * out / area.max(MIN_AREA_CM2) + c * *speed;
+            }
+        }
         self.position = self.position.wrapping_add(1);
     }
 
-    /// Its noise sources stepped from the flows taken, as prepare_time_step steps them (calc_noise_sources), the tube's
-    /// areas laid from `k` and the glottis's sections as set: then each section's monopole and dipole, and the lips'
-    /// dipole, as they sound (noise_source).
+    /// Its noise given from here on as jets' (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism"): what a model
+    /// that takes no source asks of this one (`jets_now`). Each constriction's level is then 2.4's law on the speed
+    /// the engine has in it, whichever way it flows, and its sample one jet's own -- no source put into a section.
+    /// Its motion is left as it is.
+    pub fn noise_as_jets(&mut self) {
+        self.jets = true;
+    }
+
+    /// This step's jets and their noise (`noise_as_jets`; none otherwise, nor with the noise off).
+    pub fn jets_now(&self) -> &[JetNoise] {
+        &self.jets_now
+    }
+
+    /// Its steps as a model of another kind takes them: its noise sources stepped from the flows taken, as
+    /// prepare_time_step steps them (calc_noise_sources), the tube's areas laid from `k` and the glottis's sections
+    /// as set.
     pub fn step_noise(&mut self, k: &TubeCoefficients) {
         for i in 0..NUM_SECTIONS {
             if i != tube::LOWER_GLOTTIS_SECTION && i != tube::UPPER_GLOTTIS_SECTION {
                 self.ts[i].area = k.area[i];
             }
         }
-        if self.options.generate_noise_sources {
+        if !self.options.generate_noise_sources {
+            self.jets_now.clear();
+        } else if self.jets {
+            self.calc_jets(k);
+        } else {
             self.calc_noise_sources(k);
         }
     }
@@ -778,6 +982,25 @@ impl TdsModel {
             ts.volume = ts.area * ts.length;
             ts.articulator = Articulator::VocalFolds;
         }
+        self.glottis_least = None;
+    }
+
+    /// The glottis's least opening (cm^2, held to the least the engine holds), after its sections, where it is not the
+    /// lesser of their areas: the folds' plate's narrowest height, which may lie within it (src/v24/plate.rs). Its jet
+    /// takes its speed there, and widens past it as its upper section is wider (`Jet::step`).
+    pub fn set_glottis_least(&mut self, cm2: f64) {
+        self.glottis_least = Some(cm2.max(tube::MIN_AREA_CM2));
+    }
+
+    /// The glottis's least opening as laid (cm^2).
+    fn least_opening(&self) -> f64 {
+        self.glottis_least.unwrap_or_else(|| self.ts[tube::LOWER_GLOTTIS_SECTION].area.min(self.ts[tube::UPPER_GLOTTIS_SECTION].area))
+    }
+
+    /// The glottis's two sections' inertance as last laid (g/cm^4, each its half's: `section_coefficients`), by which
+    /// hold_glottis_momentum holds its air's momentum.
+    fn glottis_inertance(&self) -> f64 {
+        self.ts[tube::LOWER_GLOTTIS_SECTION].l + self.ts[tube::UPPER_GLOTTIS_SECTION].l
     }
 
     /// One sample: the network prepared, built, solved and advanced -> the flows radiated.
@@ -836,13 +1059,20 @@ impl TdsModel {
     /// and inductance; and its constrictions' geometry -- where they are, the gain and cutoff of their noise, the sources
     /// it is put into. A section whose area, length and volume are those of the last step, bit for bit, keeps its
     /// coefficients (the trachea, the fossae, the sinuses and the nose past the velic port's four, which never move, and
-    /// the tube between frames that hold it still): the same function of the same numbers, made once.
+    /// the tube between frames that hold it still): the same function of the same numbers, made once. And of the
+    /// tongue's tube, what each passage has been sent of the air its tip's room's walls displace
+    /// (`TubeCoefficients::sent`), which moves on with every reading.
     pub fn tube_coefficients(&mut self, k: &mut TubeCoefficients) {
         let (dt, soft_walls) = (self.time_step, self.options.soft_walls);
         if self.cache_for != Some((dt.to_bits(), soft_walls)) {
             self.cache.iter_mut().for_each(|c| c.0 = [u64::MAX; 3]);
             self.cache_for = Some((dt.to_bits(), soft_walls));
         }
+        // (the tongue's tube: the pharynx's and the mouth's sections; and what is carried toward the lips along it
+        // of the air its tip's room's walls displaced since the tube was last read, cm^3:
+        // `TubeCoefficients::sent`)
+        let tongue = tube::FIRST_PHARYNX_SECTION..tube::FIRST_PHARYNX_SECTION + tube::NUM_PHARYNX_MOUTH_SECTIONS;
+        let mut carried = 0.0;
         for i in 0..NUM_SECTIONS {
             if i == tube::LOWER_GLOTTIS_SECTION || i == tube::UPPER_GLOTTIS_SECTION {
                 continue;
@@ -850,6 +1080,28 @@ impl TdsModel {
             let ts = &mut self.ts[i];
             if ts.area < MIN_AREA_CM2 {
                 ts.area = MIN_AREA_CM2;
+            }
+            // What the tongue's tip displaces goes in front of it: of what comes from behind, this section's
+            // passage is sent its share; and of its own walls' motion since the tube was last read, what the
+            // core's law has fall on the air beside its passage (`vented_area`: by the section's length as it
+            // now is, as the core takes it) and, of that, on the air under the tongue's own top, goes on toward
+            // the lips. None at a first reading, which has nothing before it.
+            if tongue.contains(&i) {
+                let s = i - tongue.start;
+                let cut_off = ts.cut_off.max(0.0);
+                let under = ts.under.min(cut_off).max(0.0);
+                if carried != 0.0 {
+                    let takes = (1.0 - shut_share(ts.area)) * (1.0 - super::passive::cubic_step(under / (ts.area + cut_off)));
+                    self.sent[s] += takes * carried;
+                    carried -= takes * carried;
+                }
+                let seen = self.seen[s];
+                if self.sent_begun && seen.under + under != 0.0 {
+                    let (walls, _) = super::passive::vented_area(seen.area, ts.area, seen.cut_off, cut_off, ts.anew - seen.anew);
+                    carried += walls * (seen.under + under) / (seen.cut_off + cut_off) * ts.length;
+                }
+                self.seen[s] = Seen { area: ts.area, cut_off, under, anew: ts.anew };
+                k.sent[i] = self.sent[s];
             }
             let key = [ts.area.to_bits(), ts.length.to_bits(), ts.volume.to_bits()];
             let cached = &mut self.cache[i];
@@ -867,12 +1119,16 @@ impl TdsModel {
             k.shape[i] = ts.shape;
             k.airway_wall[i] = ts.airway_wall;
             k.airway_cartilage[i] = ts.airway_cartilage;
+            k.cut_off[i] = ts.cut_off;
+            k.anew[i] = ts.anew;
+            k.articulator[i] = ts.articulator;
             k.l[i] = c.l;
             k.r[i] = c.r;
             k.alpha[i] = c.alpha;
             k.e[i] = c.e;
             k.wall[i] = c.wall;
         }
+        self.sent_begun = true;
         k.fossa_length = self.ts[tube::FIRST_FOSSA_SECTION].length;
         k.radiation = [radiation(self.ts[tube::LAST_MOUTH_SECTION].area), radiation(self.ts[tube::LAST_NOSE_SECTION].area)];
         k.num_constrictions = 0;
@@ -884,6 +1140,8 @@ impl TdsModel {
     fn prepare_time_step(&mut self, k: &TubeCoefficients) {
         let dt = self.time_step;
         let soft_walls = self.options.soft_walls;
+        // (hold_glottis_momentum: the glottis's sections' inertance as last laid)
+        let held = self.options.hold_glottis_momentum.then(|| self.glottis_inertance());
         for i in 0..NUM_SECTIONS {
             let ts = &mut self.ts[i];
             if i == tube::LOWER_GLOTTIS_SECTION || i == tube::UPPER_GLOTTIS_SECTION {
@@ -907,6 +1165,18 @@ impl TdsModel {
             if soft_walls {
                 let w = &k.wall[i];
                 ts.beta = ts.alpha * (ts.wall_current * w[0] + ts.wall_current_rate * w[1] + ts.wall_current_rate2 * w[2] * (THETA1 / THETA));
+            }
+        }
+        // (hold_glottis_momentum: the glottis's air's momentum, and the force on it the trapezoid carries, held as its
+        // sections are laid anew -- each of its branches' flow and rate by its inertance, before over now)
+        if let Some(before) = held {
+            let now = self.glottis_inertance();
+            if before > 0.0 && now > 0.0 {
+                let by = before / now;
+                for b in GLOTTIS_BRANCHES {
+                    self.bc[b].magnitude *= by;
+                    self.bc[b].magnitude_rate *= by;
+                }
             }
         }
         // Bernoulli's terms at each junction, the pressure recovered past a widening a fifth at the glottis, half
@@ -1012,21 +1282,39 @@ impl TdsModel {
         }
     }
 
+    /// Where the tube's area, a line between its sections' middles, rises through `max_area` from section `inside`
+    /// (under it) to its neighbour `outside` -- a constriction's end as the tube moves, which 2.4 takes at its last
+    /// section's edge, a section at a time -- and the sections' length there, by the same share (cm). Where the
+    /// neighbour is no wider (a constriction ended by its articulator or the duct's end), their edge, as 2.4's.
+    fn crossing(&self, inside: usize, outside: usize, max_area: f64) -> (f64, f64) {
+        let (a, b) = (&self.ts[inside], &self.ts[outside]);
+        let share = if b.area > a.area { ((max_area - a.area) / (b.area - a.area)).clamp(0.0, 1.0) } else { 0.5 };
+        let (x, y) = (a.pos + 0.5 * a.length, b.pos + 0.5 * b.length);
+        (x + share * (y - x), a.length + share * (b.length - a.length))
+    }
+
     // The constrictions of the tube as it stands (calcNoiseSources' part that depends on the tube alone): the glottis,
     // always; the velic port, always; the tongue's narrowest place under 1 cm^2 and a second apart from it; the lips,
     // where narrower than a tongue constriction at the teeth. Each its narrowest section, its noise's gain (before the
     // taper by its area, which for the glottis's moves each step) and cutoff, and the sources at its obstacle its noise is
     // put into, with their shares.
-    fn constrictions(&self, k: &mut TubeCoefficients) {
+    //   As jets (`noise_as_jets`), each strikes where 2.4's obstacle would lie were the constriction's ends where its
+    // area crosses 2.4's bound (`crossing`) -- half a section past the tongue's end, the middle of the lips' -- so that
+    // a strike moves with the tube, never a section at once as the constriction gains or loses one; and the tongue's
+    // two jets keep their places (`tongue_places`) where 2.4 names them by rank, so that a closure passing through the
+    // other constriction's area does not carry each one's noise to the other's place. 2.4's own sources are as its.
+    fn constrictions(&mut self, k: &mut TubeCoefficients) {
         const MAX_TEETH_DISTANCE: f64 = 2.5;
         let mut found = [Constriction::default(); MAX_CONSTRICTIONS];
         let mut count = 0;
         // The glottis, always.
+        let mut kinds = [GLOTTIS_JET; MAX_CONSTRICTIONS];
         let mut c = Constriction { first_section: tube::LOWER_GLOTTIS_SECTION as i32, last_section: tube::UPPER_GLOTTIS_SECTION as i32, narrowest_section: tube::UPPER_GLOTTIS_SECTION as i32, obstacle_pos: 1.5, articulator: Articulator::VocalFolds, ..Constriction::default() };
         found[count] = c;
         count += 1;
         // The velic port, always (2.4: its noise as a closure there is released).
         c = Constriction { first_section: tube::FIRST_NOSE_SECTION as i32, last_section: tube::FIRST_NOSE_SECTION as i32, narrowest_section: tube::FIRST_NOSE_SECTION as i32, obstacle_pos: self.ts[tube::FIRST_NOSE_SECTION].pos + 1.5, articulator: Articulator::Other, ..Constriction::default() };
+        kinds[count] = VELIC_JET;
         found[count] = c;
         count += 1;
         // The tongue's narrowest place under 1 cm^2.
@@ -1052,7 +1340,10 @@ impl TdsModel {
             } else {
                 let next = &self.ts[c.last_section as usize + 1];
                 c.obstacle_pos = next.pos + 0.5 * next.length;
+                let (end, length) = self.crossing(c.last_section as usize, c.last_section as usize + 1, min_tongue_area + MAX_DELTA_AREA);
+                c.strike_pos = Some(end + 0.5 * length);
             }
+            kinds[count] = TONGUE_JET;
             found[count] = c;
             count += 1;
         }
@@ -1081,7 +1372,10 @@ impl TdsModel {
                     } else {
                         let next = &self.ts[c.last_section as usize + 1];
                         c.obstacle_pos = next.pos + 0.5 * next.length;
+                        let (end, length) = self.crossing(c.last_section as usize, c.last_section as usize + 1, min_tongue_area + MAX_DELTA_AREA);
+                        c.strike_pos = Some(end + 0.5 * length);
                     }
+                    kinds[count] = SECOND_TONGUE_JET;
                     found[count] = c;
                     count += 1;
                 }
@@ -1101,14 +1395,53 @@ impl TdsModel {
             let max_area = min_lip_area + MAX_DELTA_AREA;
             self.grow(&mut c, max_area, Articulator::LowerLip, tube::FIRST_MOUTH_SECTION, tube::LAST_MOUTH_SECTION);
             c.first_section += 1;
-            if self.ts[c.last_section as usize].area >= max_area {
+            let trimmed = self.ts[c.last_section as usize].area >= max_area;
+            if trimmed {
                 c.last_section -= 1;
             }
             let (f, l) = (&self.ts[c.first_section as usize], &self.ts[c.last_section as usize]);
             c.obstacle_pos = 0.5 * (f.pos + l.pos + l.length);
+            let (first, last) = (c.first_section as usize, c.last_section as usize);
+            let start = self.crossing(first, first - 1, max_area).0;
+            let end = if trimmed { self.crossing(last, last + 1, max_area).0 } else { l.pos + l.length };
+            c.strike_pos = Some(0.5 * (start + end));
+            kinds[count] = LIPS_JET;
             found[count] = c;
             count += 1;
         }
+        // The tongue's jets by their places: the kind whose jet lay nearer a constriction's narrowest section when the
+        // tube was last laid takes it -- of two, the pairing nearer in all -- and 2.4's ranks where none lay.
+        let (mut tongue, mut tongues) = ([0; 2], 0);
+        for n in 0..count {
+            if kinds[n] == TONGUE_JET || kinds[n] == SECOND_TONGUE_JET {
+                tongue[tongues] = n;
+                tongues += 1;
+            }
+        }
+        let at = |n: usize| found[n].narrowest_section as usize;
+        let [first_place, second_place] = self.tongue_places;
+        match tongue[..tongues] {
+            [a] => {
+                kinds[a] = match (first_place, second_place) {
+                    (Some(p), Some(q)) if at(a).abs_diff(q) < at(a).abs_diff(p) => SECOND_TONGUE_JET,
+                    (None, Some(_)) => SECOND_TONGUE_JET,
+                    _ => TONGUE_JET,
+                }
+            }
+            [a, b] => {
+                let swapped = match (first_place, second_place) {
+                    (Some(p), Some(q)) => at(a).abs_diff(q) + at(b).abs_diff(p) < at(a).abs_diff(p) + at(b).abs_diff(q),
+                    (Some(p), None) => at(b).abs_diff(p) < at(a).abs_diff(p),
+                    (None, Some(q)) => at(a).abs_diff(q) < at(b).abs_diff(q),
+                    (None, None) => false,
+                };
+                if swapped {
+                    (kinds[a], kinds[b]) = (SECOND_TONGUE_JET, TONGUE_JET);
+                }
+            }
+            _ => {}
+        }
+        self.tongue_places = [TONGUE_JET, SECOND_TONGUE_JET].map(|kind| tongue[..tongues].iter().copied().find(|&n| kinds[n] == kind).map(at));
         // Each constriction's gain and cutoff, and the sources at its obstacle.
         for (n, mut c) in found[..count].iter().copied().enumerate() {
             c.cutoff_freq = DEFAULT_NOISE_CUTOFF_HZ;
@@ -1172,30 +1505,40 @@ impl TdsModel {
                 c.cutoff_freq = NOISE_CUTOFF_BOUNDS_HZ[0];
             }
             let g = &mut k.constriction[n];
-            *g = ConstrictionGeometry { narrowest: c.narrowest_section as usize, gain: c.gain, cutoff: c.cutoff_freq, targets: [(NoiseTarget::Lips, None); 2], num_targets: 0 };
+            *g = ConstrictionGeometry { narrowest: c.narrowest_section as usize, gain: c.gain, cutoff: c.cutoff_freq, targets: [(NoiseTarget::Lips, None); 2], num_targets: 0, kind: kinds[n], strikes: [(0, 0.0); 2], strike_count: 0 };
             if c.first_section == tube::FIRST_NOSE_SECTION as i32 {
                 g.targets[0] = (NoiseTarget::Dipole(tube::FIRST_NOSE_SECTION + 1), None);
                 g.num_targets = 1;
+                g.strikes[0] = (tube::FIRST_NOSE_SECTION + 1, 1.0);
+                g.strike_count = 1;
             } else {
+                // (a place in the duct, held within the lips: the section it lies in and how far along it)
                 let lm = &self.ts[tube::LAST_MOUTH_SECTION];
-                if c.obstacle_pos >= lm.pos + lm.length {
-                    c.obstacle_pos = lm.pos + OBSTACLE_SHARE * lm.length;
-                }
-                c.obstacle_section = -1;
-                let mut i = tube::FIRST_PHARYNX_SECTION;
-                while i <= tube::LAST_MOUTH_SECTION && c.obstacle_section == -1 {
-                    if self.ts[i].pos <= c.obstacle_pos && self.ts[i].pos + self.ts[i].length >= c.obstacle_pos {
-                        c.obstacle_section = i as i32;
+                let placed = |mut x: f64| -> Option<(usize, f64)> {
+                    if x >= lm.pos + lm.length {
+                        x = lm.pos + OBSTACLE_SHARE * lm.length;
                     }
-                    i += 1;
-                }
-                if c.obstacle_section != -1 {
-                    let os = c.obstacle_section as usize;
-                    let downstream_factor = (c.obstacle_pos - self.ts[os].pos) / self.ts[os].length;
-                    let upstream_factor = 1.0 - downstream_factor;
-                    g.targets[0] = (NoiseTarget::Dipole(os), Some(upstream_factor));
-                    g.targets[1] = (if os < tube::LAST_MOUTH_SECTION { NoiseTarget::Dipole(os + 1) } else { NoiseTarget::Lips }, Some(downstream_factor));
+                    (tube::FIRST_PHARYNX_SECTION..=tube::LAST_MOUTH_SECTION).find(|&i| self.ts[i].pos <= x && self.ts[i].pos + self.ts[i].length >= x).map(|i| (i, (x - self.ts[i].pos) / self.ts[i].length))
+                };
+                if let Some((os, downstream_factor)) = placed(c.obstacle_pos) {
+                    c.obstacle_section = os as i32;
+                    // (as a jet, where it strikes: both sections by their shares; the one past the lips is the
+                    // mouth's last, so that where the strike lies in that section, it takes the whole)
+                    let (ss, downstream) = c.strike_pos.and_then(placed).unwrap_or((os, downstream_factor));
+                    // (2.4's own sources at its obstacle, both sections by their shares, the lips' for the one past
+                    // them; where a constriction's noise is its jet's own, `Options::jet_sources`, at its strike)
+                    let (at, down) = if self.options.jet_sources { (ss, downstream) } else { (os, downstream_factor) };
+                    let upstream_factor = 1.0 - down;
+                    g.targets[0] = (NoiseTarget::Dipole(at), Some(upstream_factor));
+                    g.targets[1] = (if at < tube::LAST_MOUTH_SECTION { NoiseTarget::Dipole(at + 1) } else { NoiseTarget::Lips }, Some(down));
                     g.num_targets = 2;
+                    if ss < tube::LAST_MOUTH_SECTION {
+                        g.strikes = [(ss, 1.0 - downstream), (ss + 1, downstream)];
+                        g.strike_count = 2;
+                    } else {
+                        g.strikes[0] = (ss, 1.0);
+                        g.strike_count = 1;
+                    }
                 }
             }
         }
@@ -1232,15 +1575,28 @@ impl TdsModel {
     }
 
     fn calc_noise_sources(&mut self, k: &TubeCoefficients) {
-        // (Every target zero but where one is given now: those given last step made zero.)
+        let jets = self.options.jet_sources;
+        // (Every target zero but where one is given now: those given last step made zero. Where a constriction's
+        // noise is its jet's own, `Options::jet_sources`: what its jet put into the sections' sources last step
+        // taken out, and each jet's level nothing but where its constriction is now.)
         for &id in &self.targeted {
-            match id {
-                LIPS_SOURCE => self.lips_dipole.target_amp_1khz = 0.0,
-                _ if id % 2 == 1 => self.dipole[id / 2].target_amp_1khz = 0.0,
-                _ => self.monopole[id / 2].target_amp_1khz = 0.0,
+            let s = match id {
+                LIPS_SOURCE => &mut self.lips_dipole,
+                _ if id % 2 == 1 => &mut self.dipole[id / 2],
+                _ => &mut self.monopole[id / 2],
+            };
+            if jets {
+                s.sample = 0.0;
+            } else {
+                s.target_amp_1khz = 0.0;
             }
         }
         self.targeted.clear();
+        if jets {
+            for s in self.jet_source.iter_mut() {
+                s.target_amp_1khz = 0.0;
+            }
+        }
         for g in &k.constriction[..k.num_constrictions] {
             let ts = &self.ts[g.narrowest];
             let mut area = ts.area;
@@ -1269,10 +1625,20 @@ impl TdsModel {
             // (the glottis's breath by its jet's own laws, where asked: 2.4's rule then gives it none)
             let by_jet = self.jet.is_some() && g.narrowest == tube::UPPER_GLOTTIS_SECTION;
             let full_amp = if by_jet { 0.0 } else { gain * velocity.abs() * velocity * velocity * area.sqrt() };
+            if jets {
+                // (its jet's one source at that level: the same source through the steps, wherever it lies)
+                if g.num_targets != 0 {
+                    let s = &mut self.jet_source[g.kind];
+                    s.target_amp_1khz = full_amp;
+                    s.is_first_order = false;
+                    s.cutoff_freq = g.cutoff;
+                }
+                continue;
+            }
             for &(target, share) in &g.targets[..g.num_targets] {
                 let s = match target {
                     NoiseTarget::Dipole(i) => {
-                        self.targeted.push(2 * i + 1);
+                        self.targeted.push(dipole_source(i));
                         &mut self.dipole[i]
                     }
                     NoiseTarget::Lips => {
@@ -1289,22 +1655,23 @@ impl TdsModel {
             }
         }
         // The glottis's breath by its jet's own laws, where asked: stepped from the flow up through the glottis as last
-        // stepped -- as it is, not smoothed: the laws are the jet's own -- and the glottis's two areas; its mixing noise
-        // put where 2.4 puts the glottis's noise (the sections at its obstacle, by their shares), its walls' noise
-        // across the tube's first section above the folds.
+        // stepped -- as it is, not smoothed: the laws are the jet's own -- its least opening and its upper section's
+        // area; its mixing noise put where 2.4 puts the glottis's noise (the sections at its obstacle, by their
+        // shares), its walls' noise across the tube's first section above the folds.
         for &i in &self.jet_placed {
             self.jet_dipole[i] = 0.0;
         }
         self.jet_placed.clear();
+        let least = self.least_opening();
         if let Some(jet) = self.jet.as_mut() {
-            let (lower, upper) = (&self.ts[tube::LOWER_GLOTTIS_SECTION], &self.ts[tube::UPPER_GLOTTIS_SECTION]);
+            let upper = &self.ts[tube::UPPER_GLOTTIS_SECTION];
             let mut flow = 0.0;
             for &c in &upper.current_out {
                 if c != -1 {
                     flow += self.bc[c as usize].magnitude;
                 }
             }
-            jet.step(flow, lower.area, upper.area, self.folds_length_cm, self.ts[tube::FIRST_PHARYNX_SECTION].area, &mut self.rng);
+            jet.step(flow, least, upper.area, self.folds_length_cm, self.ts[tube::FIRST_PHARYNX_SECTION].area, &mut self.rng);
             if let Some(g) = k.constriction[..k.num_constrictions].iter().find(|g| g.narrowest == tube::UPPER_GLOTTIS_SECTION) {
                 for &(target, share) in &g.targets[..g.num_targets] {
                     if let NoiseTarget::Dipole(i) = target {
@@ -1319,6 +1686,30 @@ impl TdsModel {
         const MIN_MONOPOLE_AMP: f64 = 0.001;
         const MIN_DIPOLE_AMP: f64 = 0.001;
         let (dt, position) = (self.time_step, self.position);
+        if jets {
+            // Each jet's one source stepped, and its sample put into the sections' sources where it strikes, by
+            // their shares: what two jets put into one section adds.
+            for s in self.jet_source.iter_mut() {
+                if s.target_amp_1khz > 0.0 || !s.silent {
+                    noise_sample(s, MIN_DIPOLE_AMP, dt, &self.per_rate, position, &mut self.rng);
+                }
+            }
+            for g in &k.constriction[..k.num_constrictions] {
+                let sample = self.jet_source[g.kind].sample;
+                for &(target, share) in &g.targets[..g.num_targets] {
+                    let (id, s) = match target {
+                        NoiseTarget::Dipole(i) => (dipole_source(i), &mut self.dipole[i]),
+                        NoiseTarget::Lips => (LIPS_SOURCE, &mut self.lips_dipole),
+                    };
+                    s.sample += match share {
+                        Some(f) => f * sample,
+                        None => sample,
+                    };
+                    self.targeted.push(id);
+                }
+            }
+            return;
+        }
         // Each source sounding or given a target, in 2.4's order: the pharynx's to the nose's monopole and dipole by
         // section, then the lips'.
         let mut take = std::mem::take(&mut self.take);
@@ -1336,12 +1727,78 @@ impl TdsModel {
                 _ if id % 2 == 1 => &mut self.dipole[id / 2],
                 _ => &mut self.monopole[id / 2],
             };
-            noise_sample(s, if id % 2 == 0 && id != LIPS_SOURCE { MIN_MONOPOLE_AMP } else { MIN_DIPOLE_AMP }, dt, &self.per_rate, position, &mut self.rng);
+            let threshold = if id % 2 == 0 && id != LIPS_SOURCE { MIN_MONOPOLE_AMP } else { MIN_DIPOLE_AMP };
+            noise_sample(s, threshold, dt, &self.per_rate, position, &mut self.rng);
             if !s.silent {
                 self.awake.push(id);
             }
         }
         self.take = take;
+    }
+
+    /// The noise as jets' (`noise_as_jets`): each constriction's level by 2.4's law -- its gain, tapered by its
+    /// area, on the cube of the speed the engine has in its narrowest section, whichever way it flows (a jet's
+    /// turbulence is its speed's) -- its sample one jet's own source's, and the glottis's by its jet's own laws
+    /// where asked (its mixing noise the glottis's jet's, its walls' a jet's of its own, striking the tube's first
+    /// section above the folds). -> `jets_now`.
+    fn calc_jets(&mut self, k: &TubeCoefficients) {
+        let mut present: [Option<(usize, [(usize, f64); 2], usize, f64, f64)>; JET_KINDS] = [None; JET_KINDS];
+        for s in self.jet_source.iter_mut() {
+            s.target_amp_1khz = 0.0;
+        }
+        for g in &k.constriction[..k.num_constrictions] {
+            if g.num_targets == 0 {
+                continue;
+            }
+            let area = self.ts[g.narrowest].area.max(MIN_AREA_CM2);
+            let speed = self.speed[g.narrowest];
+            let mut velocity = speed.abs();
+            if self.options.bound_noise_velocity {
+                velocity = velocity.min(SOUND_VELOCITY_CGS);
+            }
+            let mut gain = g.gain;
+            if area >= TAPER_START_AREA {
+                gain *= 1.0 - (area - TAPER_START_AREA) / (MAX_CONSTRICTION_AREA - TAPER_START_AREA);
+            }
+            // (the glottis's breath by its jet's own laws, where asked: 2.4's rule then gives it none)
+            let by_jet = self.jet.is_some() && g.kind == GLOTTIS_JET;
+            let s = &mut self.jet_source[g.kind];
+            s.target_amp_1khz = if by_jet { 0.0 } else { gain * velocity * velocity * velocity * area.sqrt() };
+            s.is_first_order = false;
+            s.cutoff_freq = g.cutoff;
+            present[g.kind] = Some((g.narrowest, g.strikes, g.strike_count, speed, area));
+        }
+        let least = self.least_opening();
+        if let Some(jet) = self.jet.as_mut() {
+            let upper = &self.ts[tube::UPPER_GLOTTIS_SECTION];
+            let mut flow = 0.0;
+            for &c in &upper.current_out {
+                if c != -1 {
+                    flow += self.bc[c as usize].magnitude;
+                }
+            }
+            jet.step(flow, least, upper.area, self.folds_length_cm, self.ts[tube::FIRST_PHARYNX_SECTION].area, &mut self.rng);
+        }
+        // (a source is off only where its level is nothing: 2.4's threshold, a level of its own, is never passed by
+        // a level rising from nothing over the first of 3 ms' steps where it is stepped five times as fast)
+        let (dt, position) = (self.time_step, self.position);
+        for s in self.jet_source.iter_mut() {
+            if s.target_amp_1khz > 0.0 || !s.silent {
+                noise_sample(s, f64::MIN_POSITIVE, dt, &self.per_rate, position, &mut self.rng);
+            }
+        }
+        self.jets_now.clear();
+        for kind in 0..JET_KINDS - 1 {
+            let Some((narrowest, strikes, strike_count, speed, area)) = present[kind] else { continue };
+            let mut sample = self.jet_source[kind].sample;
+            if let Some(jet) = self.jet.as_ref().filter(|_| kind == GLOTTIS_JET) {
+                sample += jet.mixing;
+            }
+            self.jets_now.push(JetNoise { kind, narrowest, strikes, strike_count, sample, speed, area });
+        }
+        if let (Some(jet), Some((narrowest, _, _, speed, area))) = (self.jet.as_ref(), present[GLOTTIS_JET]) {
+            self.jets_now.push(JetNoise { kind: GLOTTIS_WALL_JET, narrowest, strikes: [(tube::FIRST_PHARYNX_SECTION, 1.0), (0, 0.0)], strike_count: 1, sample: jet.wall, speed, area });
+        }
     }
 
     fn calc_matrix(&mut self, radiation: &[(f64, f64); 2]) {
@@ -1657,7 +2114,7 @@ fn noise_sample(s: &mut NoiseSource, threshold: f64, dt: f64, per_rate: &PerRate
     let factor = NOISE_REFERENCE_HZ / s.cutoff_freq;
     filter_gain *= factor * factor.sqrt();
     filter_gain *= NOISE_FILTER_GAIN;
-    let mut normal = NormalDistribution::new(1.0 / 12f64.sqrt());
+    let mut normal = NormalDistribution::new(noise_draw_sd());
     let mut input;
     loop {
         input = normal.sample(rng);
