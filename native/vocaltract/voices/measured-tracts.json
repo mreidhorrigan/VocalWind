@@ -46,6 +46,22 @@
       "columns": ["resonance", "frequency", "its deviation", "bandwidth", "its deviation", "cycles"],
       "male": {"closed": [["R0", 25, 5, 40, 20, 184], ["R0bar", 210, 55, 105, 30, 250], ["R1", 585, 70, 45, 5, 221], ["R1bar", 940, 155, 70, 10, 229], ["R2", 1415, 250, 60, 15, 226], ["R2bar", 2075, 170, 80, 25, 218], ["R3", 2465, 190, 65, 20, 221], ["R3bar", 3105, 285, 100, 35, 214], ["R4", 3535, 295, 75, 25, 192]], "phonating": [["R0", 25, 10, 20, 10, 100], ["R0bar", 245, 35, 85, 30, 188], ["R1", 570, 55, 85, 30, 113], ["R1bar", 1010, 175, 125, 30, 146], ["R2", 1390, 200, 90, 25, 119], ["R2bar", 2015, 175, 100, 35, 142], ["R3", 2425, 120, 85, 20, 138], ["R3bar", 3005, 215, 105, 35, 138], ["R4", 3620, 370, 95, 20, 90]]},
       "female": {"closed": [["R0", 20, 5, 30, 15, 47], ["R0bar", 215, 30, 115, 15, 121], ["R1", 860, 65, 70, 25, 90], ["R1bar", 1035, 160, 90, 30, 97], ["R2", 1405, 210, 75, 25, 118], ["R2bar", 2160, 215, 75, 15, 121], ["R3", 2890, 150, 75, 25, 97], ["R3bar", 3445, 135, 100, 30, 107], ["R4", 3710, 150, 95, 20, 76]], "phonating": [["R0", 20, 5, 15, 5, 22], ["R0bar", 245, 25, 105, 35, 52], ["R1", 800, 65, 75, 30, 43], ["R1bar", 970, 165, 110, 45, 73], ["R2", 1515, 95, 90, 25, 71], ["R2bar", 2340, 125, 115, 35, 77], ["R3", 2625, 180, 90, 20, 80], ["R3bar", 3495, 145, 100, 25, 71], ["R4", 3955, 200, 90, 20, 51]]}
+    },
+    "magnitudes": {
+      "what": "Their Table II's third row: the impedance's magnitude at each of the men's extrema, the mean and the standard deviation, MPa s/m^3, in table_ii's order; as the paper's text reads (8 December 2026). The women's are left until read off its page: their last two columns read exchanged in its text.",
+      "columns": ["resonance", "magnitude", "its deviation"],
+      "male": {"closed": [["R0", 0.55, 0.15], ["R0bar", 3.9, 1.0], ["R1", 0.069, 0.051], ["R1bar", 8.3, 10], ["R2", 0.12, 0.15], ["R2bar", 12, 11], ["R3", 0.13, 0.12], ["R3bar", 11, 0.65], ["R4", 0.13, 0.12]], "phonating": [["R0", 0.39, 0.12], ["R0bar", 2.6, 0.96], ["R1", 0.15, 0.11], ["R1bar", 4.2, 4.6], ["R2", 0.17, 0.17], ["R2bar", 6.2, 3.5], ["R3", 0.22, 0.23], ["R3bar", 11, 7.9], ["R4", 0.18, 0.13]]}
+    },
+    "table_iii": {
+      "what": "Their Table III, as the paper's text reads (8 December 2026): the walls' resonance R0 and its anti-resonance (`R0bar`: the tissue's mass on the air's spring) as this study measured them, the glottis closed -- frequency, Hz, magnitude, MPa s/m^3, bandwidth, Hz, and Q -- with the cylinder its model takes (length and radius, m) and the tissue it derives (its area, m^2, its mass, kg, its stiffness, kN/m); and, beside them, K. Ishizaka, J. C. French & J. L. Flanagan 1975's three sites on one man as the table gives them over that area: the tissue's own resonance and its bandwidth, Hz, its Q, its mass, kg, and its stiffness, kN/m (the sites' tissue to a unit of area: registry/physics/constants.json tract-wall-<site>-*, held to these in test/tract-walls-registered.test.mjs).",
+      "male": {"subjects": 7, "R0": {"frequency": 25, "magnitude": 0.55, "bandwidth": 41, "q": 0.8}, "R0bar": {"frequency": 212, "magnitude": 3.9, "bandwidth": 104, "q": 2.1}, "length": 0.17, "radius": 0.010, "tissueArea": 0.011, "tissueMass": 0.17, "tissueStiffness": 4.3},
+      "female": {"subjects": 3, "R0": {"frequency": 19, "magnitude": 0.48, "bandwidth": 28, "q": 1.0}, "R0bar": {"frequency": 216, "magnitude": 3.7, "bandwidth": 116, "q": 1.9}, "length": 0.16, "radius": 0.010, "tissueArea": 0.010, "tissueMass": 0.15, "tissueStiffness": 2.1},
+      "ishizaka_1975": {
+        "columns": ["site", "resonance", "bandwidth", "q", "mass", "stiffness"],
+        "rows": [["relaxed cheek", 32, 62, 0.52, 0.23, 9.5], ["tense cheek", 60, 115, 0.52, 0.17, 3.7], ["neck", 72, 153, 0.47, 0.27, 5.5]],
+        "conflicts": {"tense cheek": "resonance", "neck": "stiffness"},
+        "note": "Two of its entries do not follow from the others (`conflicts`: each site's, which): the tense cheek's resonance, 60 Hz where its own mass and stiffness give 23.5 -- a tensed cheek stiffer than a relaxed one would resonate higher, as 60 Hz says, so its stiffness may be the entry at fault; and the neck's stiffness, 5.5 kN/m where its resonance and its mass give 55. To be read against Ishizaka's paper itself (research/SOURCES_TO_FETCH.md, \"The tract's walls\")."
+      }
     }
   },
   "fant_1972": {
