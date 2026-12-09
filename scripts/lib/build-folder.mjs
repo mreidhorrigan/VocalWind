@@ -16,8 +16,15 @@
 //                         November 2026, the page's engine naming cargo's folder `home/.cargo`)
 //   remappedCPaths()      the C compiler's flag doing the same for the user's folder, which holds cargo's and the
 //                         build's own (one: cc splits CFLAGS at spaces, and the checkout's path has them)
+//   PROGRAMS              the folder of the programs a launcher's first step compiled, or none: where it is set
+//                         nothing here compiles (MUSEBOTS_PROGRAMS, which scripts/lib/compiled-first.sh sets)
+//   programs(crate)       a crate's programs, said once for every tool that runs them: where each stands (`path`) and
+//                         whether they are here (`available`) -- built where cargo is, or, under a launcher, those
+//                         its first step compiled and nothing built
+//   crates()              the crates so said, each with what compiles it whole (`compiled`): the first step's own
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {lstatSync} from 'node:fs';
+import {existsSync,lstatSync} from 'node:fs';
 import {homedir,platform} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -31,3 +38,52 @@ export const CARGO_CACHE=join(platform()==='darwin'?join(homedir(),'Library','Ca
 export const remappedPaths=()=>[`--remap-path-prefix=${homedir()}=home`,`--remap-path-prefix=${process.env.CARGO_HOME||join(homedir(),'.cargo')}=cargo`,
   `--remap-path-prefix=${CHECKOUT}=musebots`];
 export const remappedCPaths=()=>`-ffile-prefix-map=${homedir()}=home`;
+
+// Compiled first, and only first (the owner, 8 December 2026: "THE POINT IS THAT COMPILATION HAPPENS BEFORE LAUNCH";
+// "You can chain compilation but only if all compilation is completed as only the first step."; "a compile failure
+// does need to be read immediately."). Until then each tool called cargo wherever it was used, a chain's every step
+// among them: an error of compilation was a run's error, minutes or hours in, and what a session built or edited
+// meanwhile reached the steps still to come (the soprano saxophone's test of that evening, stopped seven minutes in).
+// A session's tools and tests build where cargo is, as they always have. A launcher's first step compiles every
+// program (scripts/compile-programs.mjs, through scripts/lib/compiled-first.sh) and gives the steps after it the folder
+// they stand in, PROGRAMS: with it set nothing here calls the compiler, and a program not among them is said, never
+// built in its place.
+export const PROGRAMS=process.env.MUSEBOTS_PROGRAMS||null;
+// (A build for this machine's own processor, as the engine and its tuner are built; the most cargo may say back of
+// one crate's build, bytes.)
+const NATIVE='-C target-cpu=native',SAID_MOST=1<<26;
+const CRATES=[];
+export const crates=()=>[...CRATES];
+// `what` it is called where it is lacking, its `crate`'s folder, the `target` folder it is built in, `native` where it
+// is built for this machine's own processor, `said` how much of a failed build's own words a reason quotes.
+// -> {path(name), available(...names)}, and for the launcher's first step, among crates(), compiled()
+export function programs({what,crate,target,native=false,said}){
+  const path=name=>PROGRAMS?join(PROGRAMS,name):join(target,'release',name);
+  const lacking=names=>names.filter(name=>!existsSync(path(name)));
+  // (Cargo asked for `which` of its programs: every tool and the launcher's first step ask it alike, so that neither
+  // builds again what the other built.)
+  const cargo=(which,rest=[])=>spawnSync('nice',['-n','10','cargo','build','--release','-j','2',...which,...rest,'--manifest-path',join(crate,'Cargo.toml'),'--target-dir',target],
+    {encoding:'utf8',maxBuffer:SAID_MOST,env:native?{...process.env,RUSTFLAGS:NATIVE}:process.env});
+  const failed=built=>built.error||built.status!==0?(built.error?.message??built.stderr??'').trim():null;
+  // Whether its programs `names` are here -> {available, reason?}.
+  const available=(...names)=>{
+    if(PROGRAMS){
+      const none=lacking(names);
+      return none.length?{available:false,reason:`${what}: ${none.join(', ')} is not among the programs compiled before this was launched (${PROGRAMS}), and nothing is compiled after: launch it again by its command, whose first step compiles them all`}:{available:true};
+    }
+    const why=failed(cargo(names.flatMap(name=>['--bin',name])));
+    if(why!==null)return {available:false,reason:`${what} did not build here: ${why.slice(-said)}`};
+    const none=lacking(names);
+    return none.length?{available:false,reason:`${what} is not where it was built (${path(none[0])})`}:{available:true};
+  };
+  // Every program of the crate compiled, where cargo is and as its tool builds it -> {programs: where each stands} or
+  // {reason: the compiler's own words, whole}.
+  const compiled=()=>{
+    const built=cargo(['--bins'],['--message-format','json-render-diagnostics']),why=failed(built);
+    if(why!==null)return {reason:why};
+    return {programs:built.stdout.split('\n').filter(line=>line.startsWith('{')).map(line=>JSON.parse(line))
+      .filter(said=>said.reason==='compiler-artifact'&&said.executable&&said.target.kind.includes('bin')).map(said=>said.executable)};
+  };
+  CRATES.push(Object.freeze({what,crate,compiled}));
+  return Object.freeze({path,available});
+}
