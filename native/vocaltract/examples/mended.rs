@@ -1,7 +1,8 @@
-// What mending VocalTractLab's bugs changes (docs/VOCAL_TRACT.md, "Found in reading"): every shape of the speaker and
-// 200 blends between them made into tubes both ways, the tubes that differ counted; then a gestural score synthesized
-// both ways, the sound's level compared.
-//   cargo run --release --example mended -- JD3.speaker score.ges
+/*
+    What mending VocalTractLab's bugs changes (docs/VOCAL_TRACT.md, "Found in reading"): every shape of the speaker and
+    200 blends between them made into tubes both ways, the tubes that differ counted; then a gestural score synthesized
+    both ways, the sound's level compared.
+      cargo run --release --example mended -- JD3.speaker score.ges */
 use musebots_vocaltract::gestural::GesturalScore;
 use musebots_vocaltract::speaker::Speaker;
 use musebots_vocaltract::synth::Synthesizer;

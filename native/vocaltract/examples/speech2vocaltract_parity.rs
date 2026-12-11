@@ -1,18 +1,19 @@
-// Whether the speech2vocaltract corpus (src/speech2vocaltract.rs) is what this port of VocalTractLab 2.3 makes of the
-// same phones: each sentence whose phones are all the speaker's own (none the authors added or redefined) made a segment
-// sequence -- a pause of `lead` seconds (none, as the corpus was made), then each phone its 0.1 s -- and a gestural score
-// by VocalTractLab's rules, its
-// states written as VocalTractLab writes a tract sequence (every 110 samples, two more than the score's length holds),
-// every eighth kept, and each kept parameter compared with the corpus's. What agrees says how the authors made it (the
-// engine, the speaker, the lead), and that the corpus's frames can be read through this engine. Only the speaker's vocal
-// tract is read (2.3's own JD2 has a glottis the port's geometric glottis does not read): the tract's parameters are the
-// same whatever the glottis.
-//   cargo run --release --example speech2vocaltract_parity -- JD3.speaker languages/speech2vocaltract.json \
-//     <research-downloads/voice/speech2vocaltract> english [sentences=40] [lead=0] [tail=0] [show=N]
-// (with=added takes sentences with the phones the authors added too, where the spec says how each was made; show=N compares sentence N alone and prints its frames, the port's above the corpus's; start=<found.json> puts a found speaker's shapes in.)
-// (has=<phone> only sentences with it, as their lines write it; only=<file> only the sentences it lists, a line "<language> <index>" each, as each= writes them; as=<phone>:<other> each of the one made as the other; each=<file> appends each sentence's rms; with show=N, seg=<file> writes its segment sequence for VocalTractLab's own engine and dump=<file> its frames and the corpus's, every digit.) 14 November 2026, on JD3 and on 2.3's JD2 alike:
-// the frames as many as the corpus's in 40 of 40 sentences of English and of Portuguese; equal to the printed digits
-// where a shape is the speaker's own, not at /i:/ (research/VOCALWIND_LANGUAGES.md).
+/*
+    Whether the speech2vocaltract corpus (src/speech2vocaltract.rs) is what this port of VocalTractLab 2.3 makes of the
+    same phones: each sentence whose phones are all the speaker's own (none the authors added or redefined) made a segment
+    sequence -- a pause of `lead` seconds (none, as the corpus was made), then each phone its 0.1 s -- and a gestural score
+    by VocalTractLab's rules, its
+    states written as VocalTractLab writes a tract sequence (every 110 samples, two more than the score's length holds),
+    every eighth kept, and each kept parameter compared with the corpus's. What agrees says how the authors made it (the
+    engine, the speaker, the lead), and that the corpus's frames can be read through this engine. Only the speaker's vocal
+    tract is read (2.3's own JD2 has a glottis the port's geometric glottis does not read): the tract's parameters are the
+    same whatever the glottis.
+      cargo run --release --example speech2vocaltract_parity -- JD3.speaker languages/speech2vocaltract.json \
+        <research-downloads/voice/speech2vocaltract> english [sentences=40] [lead=0] [tail=0] [show=N]
+    (with=added takes sentences with the phones the authors added too, where the spec says how each was made; show=N compares sentence N alone and prints its frames, the port's above the corpus's; start=<found.json> puts a found speaker's shapes in.)
+    (has=<phone> only sentences with it, as their lines write it; only=<file> only the sentences it lists, a line "<language> <index>" each, as each= writes them; as=<phone>:<other> each of the one made as the other; each=<file> appends each sentence's rms; with show=N, seg=<file> writes its segment sequence for VocalTractLab's own engine and dump=<file> its frames and the corpus's, every digit.) 14 November 2026, on JD3 and on 2.3's JD2 alike:
+    the frames as many as the corpus's in 40 of 40 sentences of English and of Portuguese; equal to the printed digits
+    where a shape is the speaker's own, not at /i:/ (research/VOCALWIND_LANGUAGES.md). */
 use musebots_vocaltract::gestural::GesturalScore;
 use musebots_vocaltract::glottis::GeometricGlottis;
 use musebots_vocaltract::segments::{self, Segment};
@@ -20,6 +21,28 @@ use musebots_vocaltract::speech2vocaltract::Corpus;
 use musebots_vocaltract::tract::VocalTract;
 use std::path::Path;
 
+/*
+    (The authors' rules where they are not the release's: languages/speech2vocaltract.json "rules".)
+
+    (only=<file>: the sentences of this language it lists, each line "<language> <index> ...".)
+
+    (A few lines are not phones -- "~,_~", "i::": research/VOCALWIND_LANGUAGES.md.)
+
+    (Phones the authors added only where the spec says how they were made -- a pause, a plosive's onset time, a
+    vowel's shape the tract has -- and only with=added.)
+
+    (has=<phone>: only sentences with that phone.)
+
+    (The phones as the authors' engine made them; as=<phone>:<other> besides, each of the one made as the other, to
+    see which the corpus's frames are.)
+
+    (seg=<file> with show=N: the sentence's segment sequence written as VocalTractLab reads one, for its own engine.)
+
+    (The fits' reader of the same frames: every number the same.)
+
+    (each=<file>: a line a sentence, its rms over every kept parameter and frame, and its phones.)
+
+    (dump=<file> with show=N: the port's frames and the corpus's, a line each, every digit.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 4 {
@@ -40,10 +63,8 @@ fn main() {
     let language = &args[3];
     let neutral: Vec<f64> = glottis.control.iter().map(|p| p.neutral).collect();
     let kept = spec.param_indices();
-    // (The authors' rules where they are not the release's: languages/speech2vocaltract.json "rules".)
     let extra = spec.extra();
     let added = args[4..].iter().any(|a| a == "with=added");
-    // (only=<file>: the sentences of this language it lists, each line "<language> <index> ...".)
     let only: Option<std::collections::BTreeSet<usize>> = args[4..].iter().find_map(|a| a.strip_prefix("only=")).map(|file| {
         std::fs::read_to_string(file).expect("only").lines().filter_map(|l| {
             let mut w = l.split_whitespace();
@@ -62,10 +83,7 @@ fn main() {
         if only.as_ref().is_some_and(|o| !o.contains(&index)) {
             continue;
         }
-        // (A few lines are not phones -- "~,_~", "i::": research/VOCALWIND_LANGUAGES.md.)
         let Ok(phones) = spec.phones(&sampa) else { continue };
-        // (Phones the authors added only where the spec says how they were made -- a pause, a plosive's onset time, a
-        // vowel's shape the tract has -- and only with=added.)
         let made = |p: &String| match spec.symbol(p) {
             None => segments::is_phoneme(p),
             Some(s) => added && (s.pause || extra.plosive(p).is_some() || extra.vowel_shape(p).is_some_and(|v| tract.shape(v).is_some())),
@@ -73,14 +91,11 @@ fn main() {
         if !phones.iter().all(made) {
             continue;
         }
-        // (has=<phone>: only sentences with that phone.)
         if let Some(h) = args[4..].iter().find_map(|a| a.strip_prefix("has=")) {
             if !phones.iter().any(|p| p == h) {
                 continue;
             }
         }
-        // (The phones as the authors' engine made them; as=<phone>:<other> besides, each of the one made as the other, to
-        // see which the corpus's frames are.)
         let phones = spec.made_as(language, &phones).expect("language");
         let phones: Vec<String> = match args[4..].iter().find_map(|a| a.strip_prefix("as=")).and_then(|a| a.split_once(':')) {
             Some((from, to)) => phones.into_iter().map(|p| if p == from { to.to_string() } else { p }).collect(),
@@ -91,7 +106,6 @@ fn main() {
         if tail > 0.0 {
             segs.push(Segment { name: String::new(), duration_s: tail, labels: Vec::new() });
         }
-        // (seg=<file> with show=N: the sentence's segment sequence written as VocalTractLab reads one, for its own engine.)
         if let Some(file) = args[4..].iter().find_map(|a| a.strip_prefix("seg=")).filter(|_| index as f64 == show) {
             let text: String = segs.iter().map(|s| format!("name = {}; duration_s = {:.6};\n", s.name, s.duration_s)).collect();
             std::fs::write(file, text).expect("seg");
@@ -100,7 +114,6 @@ fn main() {
         score.from_segments_with(&segs, &mut tract, &extra);
         let states = score.frames(&tract, &glottis.shapes, &neutral);
         let ours: Vec<&Vec<f64>> = states.iter().step_by(spec.frames.kept_every).map(|(t, _)| t).collect();
-        // (The fits' reader of the same frames: every number the same.)
         let lean = score.tract_frames(&tract, spec.frames.kept_every);
         assert!(lean.len() == ours.len() && lean.iter().zip(&ours).all(|(a, b)| a.iter().zip(b.iter()).all(|(x, y)| x.to_bits() == y.to_bits())), "tract_frames differs from frames");
         let theirs = corpus.frames(language, index).expect("frames");
@@ -108,7 +121,6 @@ fn main() {
         if ours.len() == theirs.len() {
             counts_same += 1;
         }
-        // (each=<file>: a line a sentence, its rms over every kept parameter and frame, and its phones.)
         if let Some(file) = args[4..].iter().find_map(|a| a.strip_prefix("each=")) {
             let (s2, n): (f64, usize) = ours.iter().zip(&theirs).flat_map(|(a, b)| kept.iter().zip(b.iter()).map(move |(&k, &y)| (a[k] - y).powi(2))).fold((0.0, 0), |(s, n), d| (s + d, n + 1));
             let line = format!("{language} {index} {:e} {}\n", (s2 / n.max(1) as f64).sqrt(), phones.join(" "));
@@ -125,7 +137,6 @@ fn main() {
             }
             n2 += 1;
         }
-        // (dump=<file> with show=N: the port's frames and the corpus's, a line each, every digit.)
         if let Some(file) = args[4..].iter().find_map(|a| a.strip_prefix("dump=")).filter(|_| index as f64 == show) {
             let line = |v: Vec<f64>| v.iter().map(|x| format!("{x:e}")).collect::<Vec<_>>().join(" ") + "\n";
             let text: String = ours.iter().map(|a| "port ".to_string() + &line(kept.iter().map(|&k| a[k]).collect())).chain(theirs.iter().map(|b| "corpus ".to_string() + &line(b.clone()))).collect();

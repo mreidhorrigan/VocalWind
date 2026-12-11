@@ -1,5 +1,6 @@
-// Enough XML to read VocalTractLab's speaker files (XmlNode.cpp's use of them): elements with attributes and children,
-// comments and declarations skipped, text ignored. Numbers are read as C's strtod reads them (both round correctly).
+/*
+    Enough XML to read VocalTractLab's speaker files (XmlNode.cpp's use of them): elements with attributes and children,
+    comments and declarations skipped, text ignored. Numbers are read as C's strtod reads them (both round correctly). */
 
 #[derive(Debug, Clone, Default)]
 pub struct Node {

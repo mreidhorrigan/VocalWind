@@ -1,26 +1,30 @@
-// The tube's system, solved each step for its branch currents (TdsModel::solveCholesky's part). The network's implicit
-// discretization couples two currents exactly where they share a section, so its matrix is symmetric and sparse: each
-// section's currents (the one in, one or two out) couple to one another, a tree of such cliques. The system is kept as
-// its pattern's values alone, the lower triangle 2.4 reads (row the later current in its numbering, the diagonal), each
-// written where calc_matrix writes its row (`System::at`); the upper triangle's writes, which 2.4 never reads, go to a
-// slot nothing reads.
-//
-// EnvelopeCholesky is 2.4's factorization, the matrix negated, in its own numbering over each row's envelope: every
-// product and every subtraction as it makes them, in their order, each sum held in a register between them; where a row
-// below has nothing yet (outside its envelope: zero in the C++, never written) its products are passed over -- they
-// change nothing. Its forward substitution is made for each row as soon as the row is factorized (the same operations
-// in the same order, interleaved), so that the processor overlaps the two chains of dependence.
+/*
+    The tube's system, solved each step for its branch currents (TdsModel::solveCholesky's part). The network's implicit
+    discretization couples two currents exactly where they share a section, so its matrix is symmetric and sparse: each
+    section's currents (the one in, one or two out) couple to one another, a tree of such cliques. The system is kept as
+    its pattern's values alone, the lower triangle 2.4 reads (row the later current in its numbering, the diagonal), each
+    written where calc_matrix writes its row (`System::at`); the upper triangle's writes, which 2.4 never reads, go to a
+    slot nothing reads.
 
-/// The system's matrix (its pattern's lower triangle) and right-hand side, as calc_matrix writes them.
+    EnvelopeCholesky is 2.4's factorization, the matrix negated, in its own numbering over each row's envelope: every
+    product and every subtraction as it makes them, in their order, each sum held in a register between them; where a row
+    below has nothing yet (outside its envelope: zero in the C++, never written) its products are passed over -- they
+    change nothing. Its forward substitution is made for each row as soon as the row is factorized (the same operations
+    in the same order, interleaved), so that the processor overlaps the two chains of dependence. */
+
+/**
+    The system's matrix (its pattern's lower triangle) and right-hand side, as calc_matrix writes them.
+
+    `slot`: Where row i's column j is kept: `values[slot[i * n + j]]`; ZERO for a pair never coupled (never written, read as
+    zero), DEAD for the upper triangle (written, never read).
+
+    `pairs`: The coupled pairs (i, j), i >= j, in the order of `values`. */
 #[derive(Clone)]
 pub struct System {
     pub n: usize,
-    /// Where row i's column j is kept: `values[slot[i * n + j]]`; ZERO for a pair never coupled (never written, read as
-    /// zero), DEAD for the upper triangle (written, never read).
     slot: Vec<u32>,
     pub values: Vec<f64>,
     pub rhs: Vec<f64>,
-    /// The coupled pairs (i, j), i >= j, in the order of `values`.
     pub pairs: Vec<(usize, usize)>,
 }
 
@@ -73,8 +77,9 @@ impl System {
     }
 }
 
-/// One entry of the factor below the diagonal, row i's column k: its place in the factor, where its value starts (the
-/// matrix's, negated), and the stretch of row i and row k whose products are taken from it (`len` from each start).
+/**
+    One entry of the factor below the diagonal, row i's column k: its place in the factor, where its value starts (the
+    matrix's, negated), and the stretch of row i and row k whose products are taken from it (`len` from each start). */
 #[derive(Clone, Copy, Debug)]
 struct Entry {
     at: u32,
@@ -84,23 +89,29 @@ struct Entry {
     len: u32,
 }
 
-/// 2.4's factorization (above).
+/**
+    2.4's factorization (above).
+
+    `start`: Row i's envelope, from column start[i] to its diagonal, kept from off[i] in `factor`.
+
+    `diag_from`: Each row's diagonal, where its value starts.
+
+    `col`: Column k's entries below its diagonal, entries[col[k]..col[k + 1]], their rows ascending.
+
+    `rows`: The rows of column k's entries, for the backward substitution.
+
+    `negative_pivots`: Pivots found below zero and made zero (as 2.4 makes them), since it was made. */
 #[derive(Clone)]
 pub struct EnvelopeCholesky {
     n: usize,
-    /// Row i's envelope, from column start[i] to its diagonal, kept from off[i] in `factor`.
     start: Vec<usize>,
     off: Vec<usize>,
-    /// Each row's diagonal, where its value starts.
     diag_from: Vec<u32>,
-    /// Column k's entries below its diagonal, entries[col[k]..col[k + 1]], their rows ascending.
     col: Vec<usize>,
     entries: Vec<Entry>,
-    /// The rows of column k's entries, for the backward substitution.
     rows: Vec<u32>,
     factor: Vec<f64>,
     y: Vec<f64>,
-    /// Pivots found below zero and made zero (as 2.4 makes them), since it was made.
     pub negative_pivots: u64,
 }
 
@@ -135,6 +146,14 @@ impl EnvelopeCholesky {
     }
 
     /// The system solved, its matrix negated as 2.4 negates it: `x` its currents.
+    /*
+        Its pivot.
+
+        (2.4: a pivot under zero made zero.)
+
+        Its row of the forward substitution.
+
+        Its column below. */
     pub fn solve(&mut self, system: &System, x: &mut [f64]) {
         let n = self.n;
         let (values, rhs) = (&system.values, &system.rhs);
@@ -142,25 +161,21 @@ impl EnvelopeCholesky {
         for k in 0..n {
             let (sk, ok) = (self.start[k], self.off[k]);
             let w = k - sk;
-            // Its pivot.
             let mut d = -values[self.diag_from[k] as usize];
             for &v in &f[ok..ok + w] {
                 d -= v * v;
             }
-            // (2.4: a pivot under zero made zero.)
             if d < 0.0 {
                 d = 0.0;
                 self.negative_pivots += 1;
             }
             d = d.sqrt();
             f[ok + w] = d;
-            // Its row of the forward substitution.
             let mut sum = -rhs[k];
             for (a, b) in f[ok..ok + w].iter().zip(&y[sk..k]) {
                 sum -= a * b;
             }
             y[k] = sum / d;
-            // Its column below.
             for e in &self.entries[self.col[k]..self.col[k + 1]] {
                 let mut sum = -values[e.from as usize];
                 let (a, b, len) = (e.a as usize, e.b as usize, e.len as usize);
@@ -180,32 +195,40 @@ impl EnvelopeCholesky {
     }
 }
 
-/// The tube's own order (research/VOCAL_TRACT_REALTIME_PLAN.md, 1): the same matrix, the same Cholesky, its currents
-/// eliminated from the branches' ends inward -- the trachea from the lungs up, the fossae from their closed end, the
-/// sinuses, the radiation, the nose from the nostrils, the mouth from the lips -- to meet near the pharynx. The coupling
-/// is a tree of cliques, so an order that takes each current once its remaining neighbours are coupled to one another
-/// fills in nothing: the factor keeps the matrix's pattern, each sum a few products where 2.4's run to 65, and the chains
-/// of the three branches are independent until they meet. The order is the program's: for every current as the root,
-/// the currents farthest from it first (so that the branches' chains interleave for the processor), kept where it fills
-/// in nothing, the root whose longest chain of pivots is shortest chosen. In exact arithmetic its solution is 2.4's; in
-/// floating point each rounds otherwise, so it is a new numerical method for the same equations, to be measured against
-/// a solution more accurate than either (examples/v24_solve_accuracy.rs) before it is anyone's default.
+/**
+    The tube's own order (research/VOCAL_TRACT_REALTIME_PLAN.md, 1): the same matrix, the same Cholesky, its currents
+    eliminated from the branches' ends inward -- the trachea from the lungs up, the fossae from their closed end, the
+    sinuses, the radiation, the nose from the nostrils, the mouth from the lips -- to meet near the pharynx. The coupling
+    is a tree of cliques, so an order that takes each current once its remaining neighbours are coupled to one another
+    fills in nothing: the factor keeps the matrix's pattern, each sum a few products where 2.4's run to 65, and the chains
+    of the three branches are independent until they meet. The order is the program's: for every current as the root,
+    the currents farthest from it first (so that the branches' chains interleave for the processor), kept where it fills
+    in nothing, the root whose longest chain of pivots is shortest chosen. In exact arithmetic its solution is 2.4's; in
+    floating point each rounds otherwise, so it is a new numerical method for the same equations, to be measured against
+    a solution more accurate than either (examples/v24_solve_accuracy.rs) before it is anyone's default.
+
+    `order`: The currents in the order eliminated, and each current's place in it.
+
+    `height`: The longest chain of pivots each waiting on the last.
+
+    `diag_from`: Each pivot's diagonal's slot.
+
+    `row_ptr`: Each pivot's row: its factor's entries to the left (row[row_ptr[t]..row_ptr[t + 1]]) and their columns.
+
+    `below_ptr`: Each pivot's column below: its entries (below[below_ptr[t]..below_ptr[t + 1]], their rows ascending), each its
+    products' pairs of factor entries (pairs[p0..p1]).
+
+    `negative_pivots`: Pivots found below zero and made zero (as 2.4 makes them), since it was made. */
 #[derive(Clone)]
 pub struct TreeCholesky {
     n: usize,
-    /// The currents in the order eliminated, and each current's place in it.
     pub order: Vec<usize>,
     place: Vec<usize>,
-    /// The longest chain of pivots each waiting on the last.
     pub height: usize,
-    /// Each pivot's diagonal's slot.
     diag_from: Vec<u32>,
-    /// Each pivot's row: its factor's entries to the left (row[row_ptr[t]..row_ptr[t + 1]]) and their columns.
     row_ptr: Vec<usize>,
     row: Vec<u32>,
     row_col: Vec<u32>,
-    /// Each pivot's column below: its entries (below[below_ptr[t]..below_ptr[t + 1]], their rows ascending), each its
-    /// products' pairs of factor entries (pairs[p0..p1]).
     below_ptr: Vec<usize>,
     below: Vec<TreeEntry>,
     below_row: Vec<u32>,
@@ -214,7 +237,6 @@ pub struct TreeCholesky {
     diag: Vec<f64>,
     y: Vec<f64>,
     x: Vec<f64>,
-    /// Pivots found below zero and made zero (as 2.4 makes them), since it was made.
     pub negative_pivots: u64,
 }
 
@@ -227,6 +249,11 @@ struct TreeEntry {
 }
 
 impl TreeCholesky {
+    /*
+        For each root: its order, the farthest first; kept where every current's later neighbours are coupled to one
+        another (nothing filled in); the longest chain of pivots.
+
+        Each coupled pair's entry in the factor, row the later pivot. */
     pub fn new(system: &System) -> TreeCholesky {
         let n = system.n;
         let mut coupled = vec![false; n * n];
@@ -239,8 +266,6 @@ impl TreeCholesky {
                 neighbours[j].push(i);
             }
         }
-        // For each root: its order, the farthest first; kept where every current's later neighbours are coupled to one
-        // another (nothing filled in); the longest chain of pivots.
         let mut best: Option<(usize, Vec<usize>)> = None;
         for root in 0..n {
             let mut distance = vec![usize::MAX; n];
@@ -280,7 +305,6 @@ impl TreeCholesky {
         for (t, &v) in order.iter().enumerate() {
             place[v] = t;
         }
-        // Each coupled pair's entry in the factor, row the later pivot.
         let mut entry = vec![u32::MAX; n * n];
         let mut count = 0u32;
         for t in 0..n {
@@ -373,10 +397,12 @@ impl TreeCholesky {
         }
     }
 
-    /// The system solved in double-double arithmetic (some 32 digits), the factorization in this order and its solution
-    /// refined three times against the residual in double-double: a solution of the same system far more accurate than
-    /// either order's in double precision -- the truth they are measured against (VOCAL_TRACT_REALTIME_PLAN, 1). For
-    /// measurement only, some twenty times slower. `x` its currents rounded to double; the whole of them in `full`.
+    /**
+        The system solved in double-double arithmetic (some 32 digits), the factorization in this order and its solution
+        refined three times against the residual in double-double: a solution of the same system far more accurate than
+        either order's in double precision -- the truth they are measured against (VOCAL_TRACT_REALTIME_PLAN, 1). For
+        measurement only, some twenty times slower. `x` its currents rounded to double; the whole of them in `full`. */
+    // (-A) z = -r by the factor, in this order's places.
     pub fn solve_reference(&self, system: &System, x: &mut [f64], full: &mut [Dd]) -> u64 {
         let n = self.n;
         let lower = |a: usize, b: usize| Dd::from(system.get(a, b));
@@ -402,7 +428,6 @@ impl TreeCholesky {
                 factor[e.at as usize] = sum / diag[t];
             }
         }
-        // (-A) z = -r by the factor, in this order's places.
         let solve = |r: &[Dd]| -> Vec<Dd> {
             let mut y = vec![Dd::ZERO; n];
             for t in 0..n {
@@ -456,8 +481,9 @@ impl TreeCholesky {
     }
 }
 
-/// A double-double number: hi + lo, |lo| at most half an ulp of hi (Dekker 1971; Bailey's QD library's algorithms),
-/// every product split by Veltkamp's constant rather than fused: some 32 significant digits.
+/**
+    A double-double number: hi + lo, |lo| at most half an ulp of hi (Dekker 1971; Bailey's QD library's algorithms),
+    every product split by Veltkamp's constant rather than fused: some 32 significant digits. */
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Dd {
     pub hi: f64,
@@ -562,6 +588,7 @@ mod tests {
     use super::*;
 
     /// A small tree of cliques: a path with a branch and a clique of three at its end.
+    // (Negative definite, as the tube's is: its diagonal dominant.)
     fn toy() -> System {
         let n = 7;
         let mut p = vec![false; n * n];
@@ -573,7 +600,6 @@ mod tests {
             p[i * n + i] = true;
         }
         let mut s = System::new(n, &p);
-        // (Negative definite, as the tube's is: its diagonal dominant.)
         for k in 0..s.pairs.len() {
             let (i, j) = s.pairs[k];
             s.values[k] = if i == j { -4.0 - i as f64 * 0.37 } else { 0.5 + 0.11 * (i + j) as f64 };
@@ -584,6 +610,7 @@ mod tests {
         s
     }
 
+    // The residual of the reference, in double-double, far under double's.
     #[test]
     fn the_orders_agree_with_the_reference_and_the_tree_fills_nothing() {
         let s = toy();
@@ -598,7 +625,6 @@ mod tests {
         for i in 0..n {
             assert!((a[i] - c[i]).abs() < 1e-14 * c[i].abs().max(1.0), "{i}: {} {}", a[i], c[i]);
             assert!((b[i] - c[i]).abs() < 1e-14 * c[i].abs().max(1.0), "{i}: {} {}", b[i], c[i]);
-            // The residual of the reference, in double-double, far under double's.
             let mut r = Dd::from(s.rhs[i]);
             for j in 0..n {
                 r = r - Dd::from(s.get(i, j)) * full[j];

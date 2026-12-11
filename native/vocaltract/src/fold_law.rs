@@ -1,29 +1,30 @@
-//! The fold law (design C of .claude/handoffs/trunk-vocalwind.md; the owner, 16 November 2026: "Yes, proceed with
-//! design C"): the modal shape's three controls of the Geometric glottis 2025 -- its relative amplitude, phase lag and
-//! pulse shape -- read at each moment from the pitch and the lung pressure over the threshold at that pitch, from the
-//! table the fold fit made for each speaker (native/vocaltract/fold-fit.mjs: the level 8.5 dB a doubling of the
-//! pressure over threshold, Titze & Sundberg 1992; their open quotient; Sundberg & Nordenberg 2006's alpha), so that a
-//! soft note is soft and a loud one loud and bright where 2.4's glottis swings its folds alike at every pressure.
-//! voices/fold-law.json (written by fold-law.mjs from the fit's results); the threshold Titze & Sundberg's,
-//! voices/measured-singing.json `threshold`. Between the fitted points straight along each pitch's pressures, in the log
-//! of the pressure over threshold, then straight between the pitches (MIDI), the relative amplitude in dB as the fit
-//! moved it; held at the nearest beyond them, no reach. The speakers' weighed by a body's blend, as its other values
-//! are. A phrase's controls take it as far as the glottis is in its modal shape (`apply`), so that a consonant's
-//! glottis keeps its own. Off unless asked (vtl-stream foldlaw=SPEAKER:WEIGHT,...): no default until it is heard.
-//!
-//! The sung folds (17 November 2026; the owner, of the singers' "ooo": "if you can trace the buzz, yes, do so";
-//! "You also have access to fitting tools that you can fork and adapt"): the same law made again by the source fit
-//! (native/vocaltract/source-fit.mjs) on a glottis that holds its folds apart as a singer's are at each effort
-//! (Glottis2025::sung) and meets softly (Glottis2025::contact_cm), its folds' rest gap closed and the chink behind
-//! them a fourth control -- voices/sung-folds.json (written by sung-folds.mjs), asked by vtl-stream
-//! sungfolds=SPEAKER:WEIGHT,... (`read_sung`): the table's four controls, each speaker's gap and contact softness,
-//! and the open quotient's law, a body's its speakers' weighed.
-//!
-//! The second laryngeal mechanism's own table (23 November 2026; research/VOCALWIND_DEEPER_MODELS.md 1.12, *M2's own
-//! law*): a speaker's `m2`, the same four controls fitted by the source fit at a register of 1 (source-fit.mjs
-//! --register) to what was measured of M2 against M1 on the same notes; a moment at a register r takes (1 - r) of
-//! M1's table and r of M2's, the amplitude in dB, the glottis laying M2's contact, thickness and lag on them
-//! (Glottis2025::sung). A speaker with none sings M1's table in either register.
+/*!
+    The fold law (design C of .claude/handoffs/trunk-vocalwind.md; the owner, 16 November 2026: "Yes, proceed with
+    design C"): the modal shape's three controls of the Geometric glottis 2025 -- its relative amplitude, phase lag and
+    pulse shape -- read at each moment from the pitch and the lung pressure over the threshold at that pitch, from the
+    table the fold fit made for each speaker (native/vocaltract/fold-fit.mjs: the level 8.5 dB a doubling of the
+    pressure over threshold, Titze & Sundberg 1992; their open quotient; Sundberg & Nordenberg 2006's alpha), so that a
+    soft note is soft and a loud one loud and bright where 2.4's glottis swings its folds alike at every pressure.
+    voices/fold-law.json (written by fold-law.mjs from the fit's results); the threshold Titze & Sundberg's,
+    voices/measured-singing.json `threshold`. Between the fitted points straight along each pitch's pressures, in the log
+    of the pressure over threshold, then straight between the pitches (MIDI), the relative amplitude in dB as the fit
+    moved it; held at the nearest beyond them, no reach. The speakers' weighed by a body's blend, as its other values
+    are. A phrase's controls take it as far as the glottis is in its modal shape (`apply`), so that a consonant's
+    glottis keeps its own. Off unless asked (vtl-stream foldlaw=SPEAKER:WEIGHT,...): no default until it is heard.
+
+    The sung folds (17 November 2026; the owner, of the singers' "ooo": "if you can trace the buzz, yes, do so";
+    "You also have access to fitting tools that you can fork and adapt"): the same law made again by the source fit
+    (native/vocaltract/source-fit.mjs) on a glottis that holds its folds apart as a singer's are at each effort
+    (Glottis2025::sung) and meets softly (Glottis2025::contact_cm), its folds' rest gap closed and the chink behind
+    them a fourth control -- voices/sung-folds.json (written by sung-folds.mjs), asked by vtl-stream
+    sungfolds=SPEAKER:WEIGHT,... (`read_sung`): the table's four controls, each speaker's gap and contact softness,
+    and the open quotient's law, a body's its speakers' weighed.
+
+    The second laryngeal mechanism's own table (23 November 2026; research/VOCALWIND_DEEPER_MODELS.md 1.12, *M2's own
+    law*): a speaker's `m2`, the same four controls fitted by the source fit at a register of 1 (source-fit.mjs
+    --register) to what was measured of M2 against M1 on the same notes; a moment at a register r takes (1 - r) of
+    M1's table and r of M2's, the amplitude in dB, the glottis laying M2's contact, thickness and lag on them
+    (Glottis2025::sung). A speaker with none sings M1's table in either register. */
 
 use crate::v24::glottis::{SecondMechanism, SoftEnd, SungFolds, M2_LAW_POINTS, CHINK_AREA, FREQUENCY, LOWER_END_X, PHASE_LAG, PRESSURE, PULSE_SHAPE, REGISTER, RELATIVE_AMPLITUDE, UPPER_END_X};
 use serde_json::Value;
@@ -33,16 +34,18 @@ pub const CONTROLS: [usize; 3] = [RELATIVE_AMPLITUDE, PHASE_LAG, PULSE_SHAPE];
 /// The least relative amplitude the fit moved to (fold-fit.mjs RANGES, 40 dB under the folds' full swing).
 const LEAST_DB: f64 = -40.0;
 
-/// A pitch's fitted points: their pressures over threshold (logs) and each one's controls (the amplitude in dB; the
-/// fourth the chink, the sung folds' alone).
+/**
+    A pitch's fitted points: their pressures over threshold (logs) and each one's controls (the amplitude in dB; the
+    fourth the chink, the sung folds' alone). */
 struct Pitch {
     midi: f64,
     over: Vec<f64>,
     shapes: Vec<[f64; 4]>,
 }
 
-/// A speaker's table and its threshold's law; the sung folds' rest gap, contact softness and open quotient's k2, and
-/// their second mechanism's table (`m2`; empty: M1's in either register).
+/**
+    A speaker's table and its threshold's law; the sung folds' rest gap, contact softness and open quotient's k2, and
+    their second mechanism's table (`m2`; empty: M1's in either register). */
 struct Table {
     pitches: Vec<Pitch>,
     m2: Vec<Pitch>,
@@ -51,9 +54,10 @@ struct Table {
     sung: Option<Sung>,
 }
 
-/// What the sung folds add to a speaker's table: its voice's second mechanism as measured singers' of that voice among
-/// them, and the speaker's own M2 soft end (SungFolds::m2_zone; none where it has none read) above the least a singer
-/// sings at (`softest`).
+/**
+    What the sung folds add to a speaker's table: its voice's second mechanism as measured singers' of that voice among
+    them, and the speaker's own M2 soft end (SungFolds::m2_zone; none where it has none read) above the least a singer
+    sings at (`softest`). */
 #[derive(Clone, Copy)]
 struct Sung {
     gap_cm: f64,
@@ -69,8 +73,9 @@ pub struct FoldLaw {
     speakers: Vec<(String, f64, Table)>,
 }
 
-/// The least lung pressure a trained singer sings at, over the threshold (voices/measured-singing.json
-/// `threshold.softest_over_threshold`: Titze & Sundberg 1992) -- the floor of a pitch's pressures.
+/**
+    The least lung pressure a trained singer sings at, over the threshold (voices/measured-singing.json
+    `threshold.softest_over_threshold`: Titze & Sundberg 1992) -- the floor of a pitch's pressures. */
 pub fn softest_over_threshold() -> Result<f64, String> {
     softest_of(&voices_file("measured-singing.json")?["threshold"])
 }
@@ -79,8 +84,9 @@ fn softest_of(threshold: &Value) -> Result<f64, String> {
     threshold["softest_over_threshold"].as_f64().filter(|x| *x >= 1.0).ok_or_else(|| "voices/measured-singing.json: threshold.softest_over_threshold, 1 or more".to_string())
 }
 
-/// A fold's medial thickness as measured in chest and in head voice (voices/measured-singing.json
-/// `register.thickness`): each its pitch and its thickness (Hz, mm), chest's then head's.
+/**
+    A fold's medial thickness as measured in chest and in head voice (voices/measured-singing.json
+    `register.thickness`): each its pitch and its thickness (Hz, mm), chest's then head's. */
 pub fn measured_thickness() -> Result<((f64, f64), (f64, f64)), String> {
     let measured = voices_file("measured-singing.json")?;
     let at = |which: &str| -> Result<(f64, f64), String> {
@@ -93,8 +99,9 @@ pub fn measured_thickness() -> Result<((f64, f64), (f64, f64)), String> {
     Ok((at("chest")?, at("head")?))
 }
 
-/// The second laryngeal mechanism as measured on singers of `voice` (men, women: voices/measured-singing.json
-/// `register`): its open quotient's law by the pitch (`openByPitch`), and its folds' thinning.
+/**
+    The second laryngeal mechanism as measured on singers of `voice` (men, women: voices/measured-singing.json
+    `register`): its open quotient's law by the pitch (`openByPitch`), and its folds' thinning. */
 pub fn second_mechanism(voice: &str) -> Result<SecondMechanism, String> {
     let measured = voices_file("measured-singing.json")?;
     let law = &measured["register"]["openByPitch"][voice];
@@ -142,9 +149,10 @@ impl Pitch {
     }
 }
 
-/// The phonation threshold at `f0_hz` (dPa): Titze & Sundberg 1992's eq. (37), from its two constants (kPa) and the
-/// voice's mean F0 -- the one place Rust writes it (the sung folds' law and the glottis's sung folds read it; JavaScript's:
-/// public/shared/vocal/sung-pressure.js thresholdDpa).
+/**
+    The phonation threshold at `f0_hz` (dPa): Titze & Sundberg 1992's eq. (37), from its two constants (kPa) and the
+    voice's mean F0 -- the one place Rust writes it (the sung folds' law and the glottis's sung folds read it; JavaScript's:
+    public/shared/vocal/sung-pressure.js thresholdDpa). */
 pub fn threshold_dpa(kpa: [f64; 2], f0_mean_hz: f64, f0_hz: f64) -> f64 {
     (kpa[0] + kpa[1] * (f0_hz / f0_mean_hz).powi(2)) * crate::constants::DPA_PER_KPA
 }
@@ -155,8 +163,9 @@ impl Table {
         threshold_dpa(self.kpa, self.f0_mean_hz, f0_hz)
     }
 
-    /// A table's controls (`pitches`, M1's or M2's) at `f0_hz` and a lung pressure of `pressure_dpa`, the relative
-    /// amplitude in dB.
+    /**
+        A table's controls (`pitches`, M1's or M2's) at `f0_hz` and a lung pressure of `pressure_dpa`, the relative
+        amplitude in dB. */
     fn read(&self, pitches: &[Pitch], f0_hz: f64, pressure_dpa: f64) -> [f64; 4] {
         let f0 = f0_hz.max(1.0);
         let midi = 69.0 + 12.0 * (f0 / 440.0).log2();
@@ -168,8 +177,9 @@ impl Table {
         between(near, far, s)
     }
 
-    /// The controls at `f0_hz`, a lung pressure of `pressure_dpa` and a register of `register` (0, M1, to 1, M2: M1's
-    /// table toward M2's by the share, where the speaker has one), the relative amplitude as a factor.
+    /**
+        The controls at `f0_hz`, a lung pressure of `pressure_dpa` and a register of `register` (0, M1, to 1, M2: M1's
+        table toward M2's by the share, where the speaker has one), the relative amplitude as a factor. */
     fn at(&self, f0_hz: f64, pressure_dpa: f64, register: f64) -> [f64; 4] {
         let mut out = self.read(&self.pitches, f0_hz, pressure_dpa);
         if register > 0.0 && !self.m2.is_empty() {
@@ -180,8 +190,9 @@ impl Table {
     }
 }
 
-/// A table's pitches as a law's file gives them (`pitches`: each its MIDI, its pressures over threshold and a shape
-/// of `width` controls at each), the relative amplitude taken into dB.
+/**
+    A table's pitches as a law's file gives them (`pitches`: each its MIDI, its pressures over threshold and a shape
+    of `width` controls at each), the relative amplitude taken into dB. */
 fn pitches_of(v: &Value, name: &str, id: &str, width: usize) -> Result<Vec<Pitch>, String> {
     let mut pitches = Vec::new();
     for p in v.as_array().ok_or_else(|| format!("{name}: {id}'s pitches"))? {
@@ -204,14 +215,16 @@ fn pitches_of(v: &Value, name: &str, id: &str, width: usize) -> Result<Vec<Pitch
 }
 
 impl FoldLaw {
-    /// The law for a body of `weights`, SPEAKER:WEIGHT,... (each a speaker voices/fold-law.json has), the weights taken
-    /// over their sum.
+    /**
+        The law for a body of `weights`, SPEAKER:WEIGHT,... (each a speaker voices/fold-law.json has), the weights taken
+        over their sum. */
     pub fn read(weights: &str) -> Result<FoldLaw, String> {
         FoldLaw::read_from("fold-law.json", "foldlaw", weights)
     }
 
-    /// The sung folds' law for a body of `weights` (voices/sung-folds.json): its table's four controls, each speaker's
-    /// rest gap and contact softness, the open quotient's law.
+    /**
+        The sung folds' law for a body of `weights` (voices/sung-folds.json): its table's four controls, each speaker's
+        rest gap and contact softness, the open quotient's law. */
     pub fn read_sung(weights: &str) -> Result<FoldLaw, String> {
         FoldLaw::read_from("sung-folds.json", "sungfolds", weights)
     }
@@ -221,8 +234,14 @@ impl FoldLaw {
     }
 
     /// The law for a body of `weights` from a law's file as read (`law`, voices/`name`, asked by vtl-stream `switch`).
+    /*
+        (the sung folds': four controls a shape, a gap and a contact softness a speaker, the open quotient's k2 a voice)
+
+        (the sung folds' second mechanism, where the speaker has its own table: its `m2`; one whose every point the
+        register fit left out, M1's in either register, as one with none)
+
+        (its M2 soft end where it has one read: m2.zone, its ratio, 1 or more, at each of its pitches) */
     fn read_law(law: &Value, name: &str, switch: &str, weights: &str) -> Result<FoldLaw, String> {
-        // (the sung folds': four controls a shape, a gap and a contact softness a speaker, the open quotient's k2 a voice)
         let sung = law["openQuotient"].is_object();
         let measured = voices_file("measured-singing.json")?;
         let threshold = &measured["threshold"];
@@ -237,13 +256,10 @@ impl FoldLaw {
             let f0_mean_hz = threshold["f0_mean_hz"][voice].as_f64().ok_or_else(|| format!("voices/measured-singing.json: threshold.f0_mean_hz.{voice}"))?;
             let width = if sung { 4 } else { 3 };
             let pitches = pitches_of(&s["pitches"], name, id, width)?;
-            // (the sung folds' second mechanism, where the speaker has its own table: its `m2`; one whose every point the
-            // register fit left out, M1's in either register, as one with none)
             let none = s["m2"].is_null() || s["m2"]["pitches"].as_array().is_some_and(|a| a.is_empty());
             let m2 = if sung && !none { pitches_of(&s["m2"]["pitches"], name, &format!("{id}'s m2"), width)? } else { Vec::new() };
             let folds = if sung {
                 let number = |v: &Value, what: &str| v.as_f64().filter(|x| *x >= 0.0).ok_or_else(|| format!("{name}: {id}: its {what}"));
-                // (its M2 soft end where it has one read: m2.zone, its ratio, 1 or more, at each of its pitches)
                 let zone = &s["m2"]["zone"];
                 let m2_zone = if zone.is_null() {
                     SoftEnd::default()
@@ -269,8 +285,9 @@ impl FoldLaw {
         Ok(FoldLaw { speakers })
     }
 
-    /// The modal shape's controls at `f0_hz` and a lung pressure of `pressure_dpa`: relative amplitude, phase lag,
-    /// pulse shape.
+    /**
+        The modal shape's controls at `f0_hz` and a lung pressure of `pressure_dpa`: relative amplitude, phase lag,
+        pulse shape. */
     pub fn at(&self, f0_hz: f64, pressure_dpa: f64) -> [f64; 3] {
         let v = self.at4(f0_hz, pressure_dpa);
         [v[0], v[1], v[2]]
@@ -281,8 +298,9 @@ impl FoldLaw {
         self.at_register(f0_hz, pressure_dpa, 0.0)
     }
 
-    /// The four at a register of `register` (REGISTER: 0, M1, to 1, M2): each speaker's M1 table toward its M2 table by
-    /// the share, where it has one.
+    /**
+        The four at a register of `register` (REGISTER: 0, M1, to 1, M2): each speaker's M1 table toward its M2 table by
+        the share, where it has one. */
     pub fn at_register(&self, f0_hz: f64, pressure_dpa: f64, register: f64) -> [f64; 4] {
         let mut out = [0.0; 4];
         for (_, w, table) in &self.speakers {
@@ -299,10 +317,11 @@ impl FoldLaw {
         self.speakers.iter().any(|(_, _, t)| !t.m2.is_empty())
     }
 
-    /// The sung folds' rest gap at the vocal processes (cm) and contact softness (cm), the body's speakers' weighed; and
-    /// the open quotient's law on its glottis (k2, the threshold's mean pitch and the second mechanism's, each speaker's
-    /// voice's, weighed alike: `second_mechanism`, SecondMechanism::blend), M2's soft end the speakers' weighed in the
-    /// log of its ratio (one with none at 1: SoftEnd::blend). None: the first law.
+    /**
+        The sung folds' rest gap at the vocal processes (cm) and contact softness (cm), the body's speakers' weighed; and
+        the open quotient's law on its glottis (k2, the threshold's mean pitch and the second mechanism's, each speaker's
+        voice's, weighed alike: `second_mechanism`, SecondMechanism::blend), M2's soft end the speakers' weighed in the
+        log of its ratio (one with none at 1: SoftEnd::blend). None: the first law. */
     pub fn sung(&self) -> Option<(f64, f64, SungFolds)> {
         let (mut gap, mut contact, mut k2, mut f0_mean_hz, mut kpa, mut m2) = (0.0, 0.0, 0.0, 0.0, [0.0; 2], Vec::new());
         let (mut softest, mut zones) = (0.0, Vec::new());
@@ -320,10 +339,12 @@ impl FoldLaw {
         Some((gap, contact, SungFolds { k2, kpa, f0_mean_hz, gap_cm: gap, m2: SecondMechanism::blend(&m2)?, softest, m2_zone: SoftEnd::blend(&zones)? }))
     }
 
-    /// A phrase's glottis curves (v24::gestural::Curves glottis: F0 in Hz, the lung pressure in dPa, the register as
-    /// laid: so lay it first) given the law: each sample's three controls moved by its share in the modal shape
-    /// (`modal_weight`, GesturalScore::glottal_shape_weight) of the law's values at its register less the modal shape's
-    /// own (`modal`, the glottis's controls).
+    /**
+        A phrase's glottis curves (v24::gestural::Curves glottis: F0 in Hz, the lung pressure in dPa, the register as
+        laid: so lay it first) given the law: each sample's three controls moved by its share in the modal shape
+        (`modal_weight`, GesturalScore::glottal_shape_weight) of the law's values at its register less the modal shape's
+        own (`modal`, the glottis's controls). */
+    // (the sung folds': the chink the law's, the rest gap the speaker's sung one, on both edges)
     pub fn apply(&self, glottis: &mut [Vec<f64>], modal_weight: &[f64], modal: &[f64]) {
         let n = modal_weight.len().min(glottis[FREQUENCY].len());
         let sung = self.sung();
@@ -337,7 +358,6 @@ impl FoldLaw {
             for (k, &c) in CONTROLS.iter().enumerate() {
                 glottis[c][i] += w * (law[k] - modal[c]);
             }
-            // (the sung folds': the chink the law's, the rest gap the speaker's sung one, on both edges)
             if let Some((gap, _, _)) = sung {
                 glottis[CHINK_AREA][i] += w * (law[3] - modal[CHINK_AREA]);
                 for c in [LOWER_END_X, UPPER_END_X] {
@@ -357,6 +377,16 @@ impl FoldLaw {
 mod tests {
     use super::*;
 
+    /*
+        (At each fitted point, the fit's controls.)
+
+        (Beyond its pitches and pressures, held at the nearest.)
+
+        (Two speakers half each: half of each one's.)
+
+        (A sample half in the modal shape moved half the way to the law; one out of it not at all.)
+
+        (The first law gives no sung folds.) */
     #[test]
     fn the_law_meets_its_points_and_holds_beyond_them() {
         let law = FoldLaw::read("JD2:1").expect("JD2's law");
@@ -365,7 +395,6 @@ mod tests {
         let (kpa, mean) = (numbers(&measured["threshold"]["kpa"]).unwrap(), measured["threshold"]["f0_mean_hz"]["men"].as_f64().unwrap());
         let hz = |midi: f64| 440.0 * 2f64.powf((midi - 69.0) / 12.0);
         let threshold = |f0: f64| (kpa[0] + kpa[1] * (f0 / mean).powi(2)) * 1e4;
-        // (At each fitted point, the fit's controls.)
         for p in file["speakers"]["JD2"]["pitches"].as_array().unwrap() {
             let f0 = hz(p["midi"].as_f64().unwrap());
             for (over, shape) in numbers(&p["overThreshold"]).unwrap().iter().zip(p["shapes"].as_array().unwrap()) {
@@ -374,17 +403,14 @@ mod tests {
                 assert!((got[0] - want[0].max(0.01)).abs() < 1e-9 && (got[1] - want[1]).abs() < 1e-9 && (got[2] - want[2]).abs() < 1e-9, "{got:?} against {want:?}");
             }
         }
-        // (Beyond its pitches and pressures, held at the nearest.)
         let near = |a: [f64; 3], b: [f64; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-9);
         assert!(near(law.at(hz(30.0), 0.5 * threshold(hz(30.0))), law.at(hz(45.0), 1.5 * threshold(hz(45.0)))));
         assert!(near(law.at(hz(90.0), 100.0 * threshold(hz(90.0))), law.at(hz(66.0), 1e3 * threshold(hz(66.0)))));
-        // (Two speakers half each: half of each one's.)
         let (a, b, both) = (FoldLaw::read("JD2:1").unwrap(), FoldLaw::read("M01:1").unwrap(), FoldLaw::read("JD2:0.5,M01:0.5").unwrap());
         let (x, y, z) = (a.at(150.0, 6000.0), b.at(150.0, 6000.0), both.at(150.0, 6000.0));
         for k in 0..3 {
             assert!((z[k] - 0.5 * (x[k] + y[k])).abs() < 1e-12);
         }
-        // (A sample half in the modal shape moved half the way to the law; one out of it not at all.)
         let mut curves: Vec<Vec<f64>> = vec![vec![0.0; 2]; crate::v24::glottis::NUM_CONTROL_PARAMS];
         curves[FREQUENCY] = vec![150.0; 2];
         curves[PRESSURE] = vec![6000.0; 2];
@@ -397,10 +423,23 @@ mod tests {
             assert!((curves[c][0] - (modal[c] + 0.5 * (x[k] - modal[c]))).abs() < 1e-12);
             assert_eq!(curves[c][1], modal[c]);
         }
-        // (The first law gives no sung folds.)
         assert!(a.sung().is_none());
     }
 
+    /*
+        (At each fitted point, the fit's four controls.)
+
+        (Its gap, its contact softness, and the open quotient's law for its glottis: the file's.)
+
+        (Its second mechanism the measured singers' of her voice: M2's open quotient the women's law at each of its
+        pitches, straight between them, held beyond; the folds' thinning the measured ratio over the laid folds' own
+        between the two pitches, a root of the pitches' ratio.)
+
+        (A body of a man and a woman, half each: at every pitch the mean of the two voices' laws, beyond the men's last
+        point too, where theirs is held.)
+
+        (A phrase's sample in the modal shape takes the law's chink and the sung gap on both edges; one out of it none.
+        Both in M1, as at4: her m2 is read at its own register, below.) */
     #[test]
     fn the_sung_folds_law_meets_its_points_and_gives_the_glottis_its_gap_contact_and_quotient() {
         let law = FoldLaw::read_sung("W02:1").expect("W02's sung folds");
@@ -409,7 +448,6 @@ mod tests {
         let (kpa, mean) = (numbers(&measured["threshold"]["kpa"]).unwrap(), measured["threshold"]["f0_mean_hz"]["women"].as_f64().unwrap());
         let hz = |midi: f64| 440.0 * 2f64.powf((midi - 69.0) / 12.0);
         let threshold = |f0: f64| (kpa[0] + kpa[1] * (f0 / mean).powi(2)) * 1e4;
-        // (At each fitted point, the fit's four controls.)
         let own = &file["speakers"]["W02"];
         for p in own["pitches"].as_array().unwrap() {
             let f0 = hz(p["midi"].as_f64().unwrap());
@@ -419,15 +457,11 @@ mod tests {
                 assert!((got[0] - want[0].max(0.01)).abs() < 1e-9 && (1..4).all(|k| (got[k] - want[k]).abs() < 1e-9), "{got:?} against {want:?}");
             }
         }
-        // (Its gap, its contact softness, and the open quotient's law for its glottis: the file's.)
         let (gap, contact, folds) = law.sung().expect("the sung folds'");
         assert_eq!(gap, own["gap_cm"].as_f64().unwrap());
         assert_eq!(contact, own["contact_cm"].as_f64().unwrap());
         assert_eq!(folds.k2, file["openQuotient"]["k2"]["women"].as_f64().unwrap());
         assert_eq!((folds.f0_mean_hz, folds.kpa, folds.gap_cm), (mean, [kpa[0], kpa[1]], gap));
-        // (Its second mechanism the measured singers' of her voice: M2's open quotient the women's law at each of its
-        // pitches, straight between them, held beyond; the folds' thinning the measured ratio over the laid folds' own
-        // between the two pitches, a root of the pitches' ratio.)
         let register = &measured["register"];
         let women = &register["openByPitch"]["women"];
         let (midi, open) = (numbers(&women["midi"]).unwrap(), numbers(&women["open"]).unwrap());
@@ -442,8 +476,6 @@ mod tests {
         let (chest, head) = (&register["thickness"]["chest"], &register["thickness"]["head"]);
         let thinning = head["mm"].as_f64().unwrap() / chest["mm"].as_f64().unwrap() / (chest["hz"].as_f64().unwrap() / head["hz"].as_f64().unwrap()).sqrt();
         assert!((folds.m2.thickness - thinning).abs() < 1e-15 && folds.m2.thickness > 0.7 && folds.m2.thickness < 0.8, "{:?}", folds.m2);
-        // (A body of a man and a woman, half each: at every pitch the mean of the two voices' laws, beyond the men's last
-        // point too, where theirs is held.)
         let (_, _, both) = FoldLaw::read_sung("JD2:1,W02:1").unwrap().sung().unwrap();
         let (men, women) = (second_mechanism("men").unwrap(), second_mechanism("women").unwrap());
         for j in 0..=60 {
@@ -451,8 +483,6 @@ mod tests {
             let want = (men.quotient_at_midi(m) + women.quotient_at_midi(m)) / 2.0;
             assert!((both.m2.quotient_at_midi(m) - want).abs() < 1e-12, "MIDI {m}: {} for {want}", both.m2.quotient_at_midi(m));
         }
-        // (A phrase's sample in the modal shape takes the law's chink and the sung gap on both edges; one out of it none.
-        // Both in M1, as at4: her m2 is read at its own register, below.)
         let n = crate::v24::glottis::NUM_CONTROL_PARAMS;
         let mut curves: Vec<Vec<f64>> = vec![vec![0.05; 2]; n];
         curves[FREQUENCY] = vec![300.0; 2];
@@ -465,11 +495,22 @@ mod tests {
         assert_eq!((curves[CHINK_AREA][1], curves[LOWER_END_X][1]), (0.05, 0.05));
     }
 
+    /*
+        (At each point of a speaker's m2 in the file, at a register of 1, the register fit's four controls.)
+
+        (A speaker with no m2, or one whose every point the fit left out, sings M1's in either register.)
+
+        (An m2 as sung-folds.mjs --m2 writes one: at a register of 0, M1's bit for bit; at 1, its own, twice the
+        threshold halfway between its two pressures in the log; between, straight, the amplitude in dB; beyond 1,
+        held.)
+
+        (A phrase's samples take the law at their own register: one in M2, one in M1.)
+
+        (A body of two, one with an m2: in M2, half of its M2 and half of the other's M1.) */
     #[test]
     fn the_second_mechanism_sings_its_own_table_by_the_register_and_m1_where_a_speaker_has_none() {
         let hz = |midi: f64| 440.0 * 2f64.powf((midi - 69.0) / 12.0);
         let db = |x: f64| 20.0 * x.log10();
-        // (At each point of a speaker's m2 in the file, at a register of 1, the register fit's four controls.)
         let file = voices_file("sung-folds.json").unwrap();
         for (id, s) in file["speakers"].as_object().unwrap() {
             let Some(m2) = s["m2"]["pitches"].as_array().filter(|a| !a.is_empty()) else { continue };
@@ -483,7 +524,6 @@ mod tests {
                 }
             }
         }
-        // (A speaker with no m2, or one whose every point the fit left out, sings M1's in either register.)
         let mut file = file;
         let mut read = |m2: Value| {
             file["speakers"]["W02"]["m2"] = m2;
@@ -497,9 +537,6 @@ mod tests {
             assert!(!law.has_m2());
             assert_eq!(law.at_register(f0, dpa, 1.0), m1);
         }
-        // (An m2 as sung-folds.mjs --m2 writes one: at a register of 0, M1's bit for bit; at 1, its own, twice the
-        // threshold halfway between its two pressures in the log; between, straight, the amplitude in dB; beyond 1,
-        // held.)
         let (a, b) = ([0.5, 0.3, 0.2, 0.01], [1.0, 0.1, 0.4, 0.02]);
         let m2 = serde_json::json!({ "pitches": [{ "midi": 62.0, "overThreshold": [1.0, 4.0], "shapes": [a, b] }], "leftOut": [] });
         let law = read(m2.clone());
@@ -512,7 +549,6 @@ mod tests {
         let want: [f64; 4] = std::array::from_fn(|k| if k == 0 { 10f64.powf((db(m1[0]) + db(own[0])) / 40.0) } else { 0.5 * (m1[k] + own[k]) });
         assert!((0..4).all(|k| (half[k] - want[k]).abs() < 1e-12), "{half:?} against {want:?}");
         assert_eq!(law.at_register(f0, dpa, 1.5), head);
-        // (A phrase's samples take the law at their own register: one in M2, one in M1.)
         let n = crate::v24::glottis::NUM_CONTROL_PARAMS;
         let mut curves: Vec<Vec<f64>> = vec![vec![0.05; 2]; n];
         curves[FREQUENCY] = vec![f0; 2];
@@ -522,7 +558,6 @@ mod tests {
         for (k, &c) in CONTROLS.iter().enumerate().chain([(3, &CHINK_AREA)]) {
             assert!((curves[c][0] - head[k]).abs() < 1e-12 && (curves[c][1] - m1[k]).abs() < 1e-12, "{c}: {:?}", (curves[c][0], curves[c][1]));
         }
-        // (A body of two, one with an m2: in M2, half of its M2 and half of the other's M1.)
         file["speakers"]["JD2"]["m2"] = m2;
         file["speakers"]["M01"]["m2"] = Value::Null;
         let body = FoldLaw::read_law(&file, "sung-folds.json", "sungfolds", "JD2:0.5,M01:0.5").unwrap();

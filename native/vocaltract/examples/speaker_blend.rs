@@ -1,14 +1,15 @@
-// Singers' bodies weighed from speakers (src/blend.rs, voices/speakers.json; the owner, 15 November 2026), and their
-// checks on the 2.4 engine (research/VOCALWIND_CHOIR.md).
-//   write: the speakers weighed as asked, as a speaker file any tool reads.
-//   line: two speakers and the bodies between them, weighed in `steps` equal steps: each vowel's first four
-//     resonances (carry::resonances: the glottis closed, an impulse of flow, the radiated flow's peaks) and its tube's
-//     length at each step, and where a resonance turns back on its way from one speaker's to the other's.
-//   rule: a speaker's tongue root at each of its shapes, as stored and as its rule computes it (2.4's
-//     automatic_calc: the root's two parameters from the tongue body's place and the hyoid's).
-//   cargo run --release --example speaker_blend -- write <out.speaker> JD2=0.3,W02=0.7
-//   cargo run --release --example speaker_blend -- line JD2 W02 [steps=10] [a,e,i,o,u]
-//   cargo run --release --example speaker_blend -- rule JD2
+/*
+    Singers' bodies weighed from speakers (src/blend.rs, voices/speakers.json; the owner, 15 November 2026), and their
+    checks on the 2.4 engine (research/VOCALWIND_CHOIR.md).
+      write: the speakers weighed as asked, as a speaker file any tool reads.
+      line: two speakers and the bodies between them, weighed in `steps` equal steps: each vowel's first four
+        resonances (carry::resonances: the glottis closed, an impulse of flow, the radiated flow's peaks) and its tube's
+        length at each step, and where a resonance turns back on its way from one speaker's to the other's.
+      rule: a speaker's tongue root at each of its shapes, as stored and as its rule computes it (2.4's
+        automatic_calc: the root's two parameters from the tongue body's place and the hyoid's).
+      cargo run --release --example speaker_blend -- write <out.speaker> JD2=0.3,W02=0.7
+      cargo run --release --example speaker_blend -- line JD2 W02 [steps=10] [a,e,i,o,u]
+      cargo run --release --example speaker_blend -- rule JD2 */
 use musebots_vocaltract::blend::{self, Voices};
 use musebots_vocaltract::carry::resonances;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -27,6 +28,11 @@ fn vowel(tract: &mut VocalTract, name: &str) -> Option<(Vec<f64>, f64)> {
     Some((resonances(&tube, TOP_HZ).into_iter().take(4).collect(), tube.length_cm.iter().sum()))
 }
 
+/*
+    (Between two shapes, the parameters moved in a straight line: the root as the rule makes it, against the
+    root moved straight from the one shape's ruled root to the other's.)
+
+    (A resonance's way from the first to the last: where a step goes against it, by how many cents.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let voices = Voices::read(&blend::voices_file()).unwrap_or_else(|e| panic!("{e}"));
@@ -50,8 +56,6 @@ fn main() {
                 worst = worst.max((x - v[TRX]).abs()).max((y - v[TRY]).abs());
             }
             println!("largest difference: {worst:.4} cm");
-            // (Between two shapes, the parameters moved in a straight line: the root as the rule makes it, against the
-            // root moved straight from the one shape's ruled root to the other's.)
             let ruled = |t: &mut VocalTract, v: &[f64]| {
                 t.calculate(v);
                 (t.param[TRX].x, t.param[TRY].x)
@@ -95,7 +99,6 @@ fn main() {
                         None => println!("  {:4.2} (no such shape)", k as f64 / steps as f64),
                     }
                 }
-                // (A resonance's way from the first to the last: where a step goes against it, by how many cents.)
                 let (Some((first, _)), Some((last, _))) = (&line[0], &line[steps]) else { continue };
                 for r in 0..first.len().min(last.len()) {
                     let up = last[r] >= first[r];

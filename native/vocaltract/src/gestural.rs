@@ -1,18 +1,20 @@
-// VocalTractLab's gestural score (GesturalScore.cpp; Birkholz 2007, "Control of an articulatory speech synthesizer based
-// on dynamic approximation of spatial articulatory targets"): eight tiers of gestures -- vowels, lips, tongue tip, tongue
-// body, velum, glottal shape, F0 (in semitones re 1 Hz) and lung pressure -- each a gesture's duration, target, slope
-// and time constant. The tract's tiers are cut into slices at every boundary; in each slice the vowel's shape is the
-// target, a consonant's shape (made for that vowel by its prototypes in the a-i-u context) taking over where one is
-// active, each articulator's time constant scaled by its speed rising or falling; every parameter then approaches its
-// targets as a fifth-order critically damped system, solved analytically and sampled at 400 Hz; and those curves read at
-// each frame. Each expression in the C++'s order. Its scores read from .ges files; or written by sing.rs and ssml.rs.
+/*
+    VocalTractLab's gestural score (GesturalScore.cpp; Birkholz 2007, "Control of an articulatory speech synthesizer based
+    on dynamic approximation of spatial articulatory targets"): eight tiers of gestures -- vowels, lips, tongue tip, tongue
+    body, velum, glottal shape, F0 (in semitones re 1 Hz) and lung pressure -- each a gesture's duration, target, slope
+    and time constant. The tract's tiers are cut into slices at every boundary; in each slice the vowel's shape is the
+    target, a consonant's shape (made for that vowel by its prototypes in the a-i-u context) taking over where one is
+    active, each articulator's time constant scaled by its speed rising or falling; every parameter then approaches its
+    targets as a fifth-order critically damped system, solved analytically and sampled at 400 Hz; and those curves read at
+    each frame. Each expression in the C++'s order. Its scores read from .ges files; or written by sing.rs and ssml.rs. */
 use crate::glottis::{FREQUENCY, NUM_CONTROL_PARAMS, PRESSURE};
 use crate::tract::*;
 use crate::xml;
 
 pub const REFERENCE_FREQUENCY: f64 = 1.0;
-// (2.3's time constant, the velum's target, its curves' rate and bounds, its synthesizer's frame and its tiers' ranges:
-// acoustics/tract.json "gesturalCurves" and "gestural23".)
+/*
+    (2.3's time constant, the velum's target, its curves' rate and bounds, its synthesizer's frame and its tiers' ranges:
+    acoustics/tract.json "gesturalCurves" and "gestural23".) */
 include!(concat!(env!("OUT_DIR"), "/tract-gestural.rs"));
 pub const MAX_CURVE_SAMPLES: usize = CURVE_SAMPLING_RATE as usize * MAX_CURVE_SECONDS;
 const MAX_SLICES: usize = 1024;
@@ -185,8 +187,9 @@ impl GesturalScore {
     }
 }
 
-/// A .ges file's tiers read into `tiers` (their ranges as the score's version has them), each value held to its range;
-/// whether every one was in it (GesturalScore::loadGesturesXml, GestureSequence::readFromXml: 2.3's and 2.4's alike).
+/**
+    A .ges file's tiers read into `tiers` (their ranges as the score's version has them), each value held to its range;
+    whether every one was in it (GesturalScore::loadGesturesXml, GestureSequence::readFromXml: 2.3's and 2.4's alike). */
 pub fn parse_tiers(text: &str, tiers: &mut [GestureSequence]) -> Result<bool, String> {
         let root = xml::parse(text)?;
         if root.name != "gestural_score" {
@@ -276,13 +279,22 @@ impl GesturalScore {
         d
     }
 
+    /*
+        (The C++ reuses one gesture for a tier that has run out: its slope stays from the last one copied.)
+
+        (No more than 1023 slices: past them the last is written over, as the C++ does.)
+
+        A neutral consonantal gesture takes the name of the last one before it, and stays neutral.
+
+        (Each consonant has its primary articulator wholly.)
+
+        Each articulator's own speed rising and falling. */
     fn tract_targets(&self, vt: &VocalTract) -> Vec<Vec<Target>> {
         const N: usize = 5;
         let mut slices: Vec<[Gesture; N]> = Vec::new();
         let mut index = [0usize; N];
         let mut gesture_pos = [0.0; N];
         let mut pos = 0.0;
-        // (The C++ reuses one gesture for a tier that has run out: its slope stays from the last one copied.)
         let mut g = Gesture::default();
         while (0..N).any(|i| index[i] < self.seq[i].gestures.len()) {
             let mut k: i64 = -1;
@@ -310,7 +322,6 @@ impl GesturalScore {
                         g.duration_s = slice_duration;
                         slice[i] = g.clone();
                     }
-                    // (No more than 1023 slices: past them the last is written over, as the C++ does.)
                     if slices.len() < MAX_SLICES - 1 {
                         slices.push(slice);
                     } else {
@@ -322,7 +333,6 @@ impl GesturalScore {
                 index[k] += 1;
             }
         }
-        // A neutral consonantal gesture takes the name of the last one before it, and stays neutral.
         for i in 1..=3 {
             for k in 1..slices.len() {
                 if slices[k][i].s_val.is_empty() || slices[k][i].neutral {
@@ -369,7 +379,6 @@ impl GesturalScore {
                     value[m] = param_sum[m] / active as f64;
                     tau[m] = tau_sum / active as f64;
                 }
-                // (Each consonant has its primary articulator wholly.)
                 if exists[0] {
                     value[LP] = cp[0][LP];
                     value[LD] = cp[0][LD];
@@ -393,7 +402,6 @@ impl GesturalScore {
                 targets[k].push(Target { duration: sl[VOWEL].duration_s, value: value[k], tau_s: tau[k], slope: 0.0 });
             }
         }
-        // Each articulator's own speed rising and falling.
         const EPSILON: f64 = 0.001;
         for (k, t) in targets.iter_mut().enumerate() {
             for i in 1..t.len() {
@@ -425,8 +433,9 @@ impl GesturalScore {
         targets
     }
 
-    /// The parameter curves at 400 Hz (GesturalScore::calcCurves). Their length VocalTractLab's 60 s, or the score's
-    /// own where longer.
+    /**
+        The parameter curves at 400 Hz (GesturalScore::calcCurves). Their length VocalTractLab's 60 s, or the score's
+        own where longer. */
     pub fn curves(&self, vt: &VocalTract, glottis_shapes: &[(String, Vec<f64>)], glottis_neutral: &[f64]) -> Curves {
         let duration = self.duration_s();
         let final_index = ((duration + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
@@ -447,8 +456,9 @@ impl GesturalScore {
         Curves { tract, glottis }
     }
 
-    /// The tract's parameters at t as the curves give them (calcCurves then getParams), only the two samples about t
-    /// computed: the same numbers. For the searches that place closing and velic gestures (segments.rs).
+    /**
+        The tract's parameters at t as the curves give them (calcCurves then getParams), only the two samples about t
+        computed: the same numbers. For the searches that place closing and velic gestures (segments.rs). */
     pub fn tract_params_at(&self, vt: &VocalTract, t: f64) -> [f64; NUM_PARAMS] {
         let final_index = ((self.duration_s() + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         let len = MAX_CURVE_SAMPLES.max(final_index + 2);
@@ -487,8 +497,9 @@ impl GesturalScore {
         out
     }
 
-    /// The frames VocalTractLab synthesizes the score from (Synthesizer::synthesizeGesturalScore): the curves read at
-    /// 0 and then every 110 samples, one more chunk than the score's whole length holds.
+    /**
+        The frames VocalTractLab synthesizes the score from (Synthesizer::synthesizeGesturalScore): the curves read at
+        0 and then every 110 samples, one more chunk than the score's whole length holds. */
     pub fn frames(&self, vt: &VocalTract, glottis_shapes: &[(String, Vec<f64>)], glottis_neutral: &[f64]) -> Vec<(Vec<f64>, Vec<f64>)> {
         let curves = self.curves(vt, glottis_shapes, glottis_neutral);
         let length_pt = (self.duration_s() * crate::constants::SAMPLING_RATE as f64) as i64;
@@ -496,8 +507,9 @@ impl GesturalScore {
         (0..=chunks).map(|i| params_at(&curves, i as f64 * NUM_CHUNK_SAMPLES as f64 / crate::constants::SAMPLING_RATE as f64)).collect()
     }
 
-    /// The tract's half of `frames`, every `every`th frame: the same numbers, its curves computed only as far as the
-    /// frames read them (for the fits that make a score's frames many times: speaker_fit.rs).
+    /**
+        The tract's half of `frames`, every `every`th frame: the same numbers, its curves computed only as far as the
+        frames read them (for the fits that make a score's frames many times: speaker_fit.rs). */
     pub fn tract_frames(&self, vt: &VocalTract, every: usize) -> Vec<[f64; NUM_PARAMS]> {
         let reads = self.reads(every);
         let mut out = vec![[0.0; NUM_PARAMS]; reads.at.len()];
@@ -559,8 +571,9 @@ pub struct Reads {
     pub final_index: usize,
 }
 
-/// One parameter's frames from its targets, its curve made (calcParamCurve) only as far as the frames read it and its
-/// neutral value past the score's end, as `curves` leaves it.
+/**
+    One parameter's frames from its targets, its curve made (calcParamCurve) only as far as the frames read it and its
+    neutral value past the score's end, as `curves` leaves it. */
 pub fn param_frames(targets: &mut [Target], neutral: f64, reads: &Reads, out: &mut [f64]) {
     let last = reads.at.iter().map(|r| r.0 + 1).max().unwrap_or(0);
     let mut curve = vec![neutral; last + 1];
@@ -599,8 +612,9 @@ pub fn params_at(c: &Curves, pos_s: f64) -> (Vec<f64>, Vec<f64>) {
     (c.tract.iter().map(|v| s1 * v[i] + s * v[i + 1]).collect(), c.glottis.iter().map(|v| s1 * v[i] + s * v[i + 1]).collect())
 }
 
-/// The targets approached by a fifth-order critically damped system, solved analytically target by target (each its
-/// start continuous in value and four derivatives with the last's end) and sampled at 400 Hz (calcParamCurve).
+/**
+    The targets approached by a fifth-order critically damped system, solved analytically target by target (each its
+    start continuous in value and four derivatives with the last's end) and sampled at 400 Hz (calcParamCurve). */
 fn param_curve(targets: &mut [Target], curve: &mut [f64], final_index: usize) {
     if targets.is_empty() {
         return;
@@ -625,6 +639,7 @@ struct Walker {
 const CURVE_EPSILON: f64 = 0.000000001;
 
 impl Walker {
+    // (The first target's coefficients all zero: it is followed exactly.)
     fn new(targets: &mut [Target]) -> Walker {
         if targets[0].tau_s.abs() < CURVE_EPSILON {
             targets[0].tau_s = CURVE_EPSILON;
@@ -633,7 +648,6 @@ impl Walker {
         let a2 = a * a;
         let a3 = a2 * a;
         let a4 = a3 * a;
-        // (The first target's coefficients all zero: it is followed exactly.)
         Walker { ti: 0, target_pos: 0.0, a, a2, a3, a4, c: [0.0; 5] }
     }
 
@@ -682,8 +696,9 @@ impl Walker {
     }
 }
 
-/// What the rules ask of a tract: its shapes by name, and its parameters' neutral values (2.3's tract and 2.4's alike,
-/// their parameters in the same order).
+/**
+    What the rules ask of a tract: its shapes by name, and its parameters' neutral values (2.3's tract and 2.4's alike,
+    their parameters in the same order). */
 pub trait Shapes {
     fn shape_named(&self, name: &str) -> Option<[f64; NUM_PARAMS]>;
     fn neutral(&self, k: usize) -> f64;
@@ -707,8 +722,9 @@ impl Shapes for crate::v24::tract::VocalTract {
     }
 }
 
-/// A shape's place in the vowel subspace spanned by /a/, /i/ and /u/: the tongue's (alpha, beta) by least squares over
-/// its 17 parameters, the lips' from LP and LD (mapToVowelSubspace).
+/**
+    A shape's place in the vowel subspace spanned by /a/, /i/ and /u/: the tongue's (alpha, beta) by least squares over
+    its 17 parameters, the lips' from LP and LD (mapToVowelSubspace). */
 pub fn map_to_vowel_subspace<T: Shapes>(vt: &T, p: &[f64; NUM_PARAMS]) -> (f64, f64, f64, f64) {
     let (Some(sa), Some(si), Some(su)) = (vt.shape_named("a"), vt.shape_named("i"), vt.shape_named("u")) else { return (0.0, 0.0, 0.0, 0.0) };
     const TONGUE: [usize; 17] = [HX, HY, JX, JA, VS, VO, TCX, TCY, TTX, TTY, TBX, TBY, TRX, TRY, TS1, TS2, TS3];
@@ -788,8 +804,9 @@ pub fn limit_vowel_subspace_coord(at: &mut f64, bt: &mut f64, al: &mut f64, bl: 
     }
 }
 
-/// A consonant (e.g. "tt-alveolar-closure") made for a vowel's place in the subspace from its (a), (i) and (u)
-/// prototypes, the tongue and the lips each by their own coordinates; false (and the neutral tract) where it has none.
+/**
+    A consonant (e.g. "tt-alveolar-closure") made for a vowel's place in the subspace from its (a), (i) and (u)
+    prototypes, the tongue and the lips each by their own coordinates; false (and the neutral tract) where it has none. */
 pub fn context_dependent_consonant<T: Shapes>(vt: &T, name: &str, at: f64, bt: f64, al: f64, bl: f64, out: &mut [f64; NUM_PARAMS]) -> bool {
     let (Some(ca), Some(ci), Some(cu)) = (vt.shape_named(&format!("{name}(a)")), vt.shape_named(&format!("{name}(i)")), vt.shape_named(&format!("{name}(u)"))) else {
         for (k, o) in out.iter_mut().enumerate() {

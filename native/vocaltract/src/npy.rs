@@ -1,6 +1,7 @@
-// NumPy's .npy files, as far as arrays of numbers need them (numpy.lib.format, versions 1 to 3): the header's type,
-// order and shape, then the numbers, little-endian float64 or float32, in C order. The header is read as text and never
-// evaluated; anything else -- pickled objects, Fortran order, other types -- is refused.
+/*
+    NumPy's .npy files, as far as arrays of numbers need them (numpy.lib.format, versions 1 to 3): the header's type,
+    order and shape, then the numbers, little-endian float64 or float32, in C order. The header is read as text and never
+    evaluated; anything else -- pickled objects, Fortran order, other types -- is refused. */
 
 /// An array's shape and its numbers in C order.
 #[derive(Clone, Debug, PartialEq)]
@@ -75,8 +76,8 @@ pub fn read(path: &std::path::Path) -> Result<Array, String> {
 mod tests {
     use super::*;
 
+    // (A header padded with spaces to a multiple of 64 bytes and ended by a newline, as numpy writes it.)
     fn file(header: &str, numbers: &[f64]) -> Vec<u8> {
-        // (A header padded with spaces to a multiple of 64 bytes and ended by a newline, as numpy writes it.)
         let mut h = header.to_string();
         while (10 + h.len() + 1) % 64 != 0 {
             h.push(' ');

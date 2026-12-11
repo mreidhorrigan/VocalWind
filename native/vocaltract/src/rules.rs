@@ -1,7 +1,8 @@
-// The numbers of VocalTractLab's segment rules, 2.3's (languages/rules-2.3.json, src/segments.rs) and 2.4's
-// (languages/rules-2.4.json, src/v24/segments.rs), as each writes them; the phones' own in languages/phones.json
-// (src/inventory.rs). Read once; a file of the same name in $MUSEBOTS_VOCALWIND_LANGUAGES is read in place of the one
-// built in. Every field is asked for: a file missing one, or naming one there is not, is refused.
+/*
+    The numbers of VocalTractLab's segment rules, 2.3's (languages/rules-2.3.json, src/segments.rs) and 2.4's
+    (languages/rules-2.4.json, src/v24/segments.rs), as each writes them; the phones' own in languages/phones.json
+    (src/inventory.rs). Read once; a file of the same name in $MUSEBOTS_VOCALWIND_LANGUAGES is read in place of the one
+    built in. Every field is asked for: a file missing one, or naming one there is not, is refused. */
 use crate::inventory::language_file;
 use serde::Deserialize;
 use std::sync::OnceLock;

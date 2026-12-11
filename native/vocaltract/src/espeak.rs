@@ -1,8 +1,9 @@
-// Text into timed phones by eSpeak NG (GPL-3.0-or-later; github.com/espeak-ng/espeak-ng), through its C library: SSML
-// read by it (its rate, breaks, say-as, sub, emphasis, voices and languages), each phone reported as it would be spoken
-// -- its IPA name, stress marks included, and the millisecond it begins -- with the document's marks, words and
-// sentences; and, where asked, its own audio (spoken(): eSpeak's intonation read from it). One synthesis at a time
-// (eSpeak's state is global).
+/*
+    Text into timed phones by eSpeak NG (GPL-3.0-or-later; github.com/espeak-ng/espeak-ng), through its C library: SSML
+    read by it (its rate, breaks, say-as, sub, emphasis, voices and languages), each phone reported as it would be spoken
+    -- its IPA name, stress marks included, and the millisecond it begins -- with the document's marks, words and
+    sentences; and, where asked, its own audio (spoken(): eSpeak's intonation read from it). One synthesis at a time
+    (eSpeak's state is global). */
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
 use std::sync::Mutex;
 
@@ -48,16 +49,19 @@ const EVENT_MARK: c_int = 3;
 const EVENT_END: c_int = 5;
 const EVENT_PHONEME: c_int = 7;
 
-/// What eSpeak reports, each at the millisecond it falls; a phone and a word with the character (one-based, of the text
-/// as given, its tags counted) where its word begins.
+/**
+    What eSpeak reports, each at the millisecond it falls; a phone and a word with the character (one-based, of the text
+    as given, its tags counted) where its word begins.
+
+    `Phone`: A phone: its IPA name with any stress mark ("ˈaɪ"); empty for a pause (whose position is not its word's).
+
+    `End`: The end of a clause or sentence. */
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
-    /// A phone: its IPA name with any stress mark ("ˈaɪ"); empty for a pause (whose position is not its word's).
     Phone { ipa: String, ms: i32, text: i32 },
     Mark { name: String, ms: i32 },
     Word { ms: i32, text: i32, length: i32 },
     Sentence { ms: i32 },
-    /// The end of a clause or sentence.
     End { ms: i32 },
 }
 
@@ -65,16 +69,18 @@ static STATE: Mutex<Option<Vec<Event>>> = Mutex::new(None);
 static AUDIO: Mutex<Option<Vec<i16>>> = Mutex::new(None);
 static RATE: Mutex<i32> = Mutex::new(0);
 
+/*
+    SAFETY: eSpeak passes n samples at wav, alive for the call.
+
+    SAFETY: eSpeak passes a list of events ended by one of type 0, alive for the call. */
 extern "C" fn collect(wav: *mut i16, n: c_int, mut e: *mut RawEvent) -> c_int {
     if let Some(audio) = AUDIO.lock().unwrap_or_else(|p| p.into_inner()).as_mut() {
         if !wav.is_null() && n > 0 {
-            // SAFETY: eSpeak passes n samples at wav, alive for the call.
             audio.extend_from_slice(unsafe { std::slice::from_raw_parts(wav, n as usize) });
         }
     }
     let mut guard = STATE.lock().unwrap_or_else(|p| p.into_inner());
     let Some(out) = guard.as_mut() else { return 0 };
-    // SAFETY: eSpeak passes a list of events ended by one of type 0, alive for the call.
     unsafe {
         while !e.is_null() && (*e).kind != 0 {
             let ms = (*e).audio_position;
@@ -107,9 +113,9 @@ pub fn events(ssml: &str, voice: &str) -> Result<Vec<Event>, String> {
 }
 
 /// The events, and where `audio`, eSpeak's own samples and their rate.
+// SAFETY: eSpeak's calls, made under the lock, with strings kept alive across them.
 pub fn spoken(ssml: &str, voice: &str, audio: bool) -> Result<(Vec<Event>, Vec<i16>, i32), String> {
     let mut engine = ENGINE.lock().unwrap_or_else(|p| p.into_inner());
-    // SAFETY: eSpeak's calls, made under the lock, with strings kept alive across them.
     unsafe {
         if engine.is_none() {
             let rate = espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, std::ptr::null(), INITIALIZE_PHONEME_EVENTS | INITIALIZE_PHONEME_IPA);

@@ -1,13 +1,14 @@
-// The larynx tube's flare and each sung vowel's lower tract fitted on a body (src/lower_tract.rs; research/
-// VOCALWIND_DEEPER_MODELS.md, 6, "The larynx tube's flare"): a speaker file, its anatomy as vtl-stream takes it (none,
-// the speaker's own; age,MONTHS,SEX; the thirteen measures; a singer's: src/v24/anatomy.rs), its piriform fossa and
-// laryngeal ventricle likewise, the vowels fitted, and whether HPA is fitted or the ratio alone (a body whose HPA nobody
-// measured sung). Its answer, on its standard output as JSON, is what lower-tract.mjs writes into voices/
-// lower-tract.json `types`, with the bounds each vowel's moves were held within and what it was spoken and is sung:
-// {"exitShares", "spokenShares", "cost", "steps", "vowels": [{"vowel", "tongueBody", "moves", "bounds", "spoken",
-// "sung"}]}.
-//   vtl-lower-tract BODY.speaker [anatomy=...] [fossa=LENGTH_CM,VOLUME_CM3] [ventricle=CM3] [vowels=a,e,i,o,u]
-//     [ratio-only=1] [steps=N]
+/*
+    The larynx tube's flare and each sung vowel's lower tract fitted on a body (src/lower_tract.rs; research/
+    VOCALWIND_DEEPER_MODELS.md, 6, "The larynx tube's flare"): a speaker file, its anatomy as vtl-stream takes it (none,
+    the speaker's own; age,MONTHS,SEX; the thirteen measures; a singer's: src/v24/anatomy.rs), its piriform fossa and
+    laryngeal ventricle likewise, the vowels fitted, and whether HPA is fitted or the ratio alone (a body whose HPA nobody
+    measured sung). Its answer, on its standard output as JSON, is what lower-tract.mjs writes into voices/
+    lower-tract.json `types`, with the bounds each vowel's moves were held within and what it was spoken and is sung:
+    {"exitShares", "spokenShares", "cost", "steps", "vowels": [{"vowel", "tongueBody", "moves", "bounds", "spoken",
+    "sung"}]}.
+      vtl-lower-tract BODY.speaker [anatomy=...] [fossa=LENGTH_CM,VOLUME_CM3] [ventricle=CM3] [vowels=a,e,i,o,u]
+        [ratio-only=1] [steps=N] */
 use musebots_vocaltract::lower_tract::{self, Heard, Measured, Settings, MOVED};
 use musebots_vocaltract::v24::{anatomy, speaker::Speaker};
 
@@ -31,6 +32,7 @@ fn heard(h: &Heard, formants: usize) -> String {
     )
 }
 
+// (Its piriform fossa and its ventricle as vtl-stream lays them.)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
@@ -51,7 +53,6 @@ fn main() {
         x => fail(format!("ratio-only={x}: 1 or 0")),
     };
     let mut speaker = Speaker::read(&args[0]).unwrap_or_else(|e| fail(e));
-    // (Its piriform fossa and its ventricle as vtl-stream lays them.)
     if let Some(asked) = option("fossa") {
         let v: Vec<f64> = asked.split(',').filter_map(|x| x.parse().ok()).filter(|x: &f64| *x > 0.0).collect();
         if v.len() != 2 {

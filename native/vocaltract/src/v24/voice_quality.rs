@@ -1,18 +1,20 @@
-// VocalTractLab 2.4's voice-quality estimator (VoiceQualityEstimator.cpp): where a voice stands from breathy through
-// modal to tense, read from its sound as J. Kane & C. Gobl's "peak slope" (2011, "Identifying regions of non-modal
-// phonation using features of the wavelet transform", Interspeech 2011, 177-180, doi:10.21437/interspeech.2011-76) --
-// the sound filtered by one wavelet at each of six octaves from 250 Hz to 8 kHz, each filter's greatest value in every
-// 10 ms, and the slope of a line through the five lowest octaves' greatest values over 70 ms, in decibels an octave.
-// The measure VocalTractLab's own authors hold a voice quality to, and a second witness beside the cycle-by-cycle
-// reading (research/voice-listening/cycles.mjs) for the line from closed to breathy (research/
-// VOCALWIND_DEEPER_MODELS.md, 1.8 and 5; the owner, 20 November 2026: "including the addition of the remaining VTL
-// features"). Each expression in the C++'s order. Its numbers: acoustics/tract.json `voiceQuality`.
+/*
+    VocalTractLab 2.4's voice-quality estimator (VoiceQualityEstimator.cpp): where a voice stands from breathy through
+    modal to tense, read from its sound as J. Kane & C. Gobl's "peak slope" (2011, "Identifying regions of non-modal
+    phonation using features of the wavelet transform", Interspeech 2011, 177-180, doi:10.21437/interspeech.2011-76) --
+    the sound filtered by one wavelet at each of six octaves from 250 Hz to 8 kHz, each filter's greatest value in every
+    10 ms, and the slope of a line through the five lowest octaves' greatest values over 70 ms, in decibels an octave.
+    The measure VocalTractLab's own authors hold a voice quality to, and a second witness beside the cycle-by-cycle
+    reading (research/voice-listening/cycles.mjs) for the line from closed to breathy (research/
+    VOCALWIND_DEEPER_MODELS.md, 1.8 and 5; the owner, 20 November 2026: "including the addition of the remaining VTL
+    features"). Each expression in the C++'s order. Its numbers: acoustics/tract.json `voiceQuality`. */
 use super::constants::{AUDIO_SAMPLING_RATE_HZ, PI};
 
 include!(concat!(env!("OUT_DIR"), "/tract-v24-voice-quality.rs"));
 
-/// Its six filters, and each one's length over the mother wavelet's: the mother's band (8 kHz) first, then down by
-/// octaves to 250 Hz.
+/**
+    Its six filters, and each one's length over the mother wavelet's: the mother's band (8 kHz) first, then down by
+    octaves to 250 Hz. */
 pub const BANDS: usize = 6;
 pub const LENGTH_FACTORS: [usize; BANDS] = [1, 2, 4, 8, 16, 32];
 /// Where the band of 250 Hz, the lowest, stands among them.
@@ -23,11 +25,13 @@ const DECIBELS_OF_AN_AMPLITUDE: f64 = 20.0;
 /// The greatest value of each filter within one slice of the sound, the mother's band first.
 pub type Slice = [f64; BANDS];
 
+/**
+    `time_step_s`: The time between two of the values `finish` gives (s).
+
+    `wavelets`: The six wavelets, the mother's first. */
 #[derive(Clone, Debug)]
 pub struct VoiceQualityEstimator {
-    /// The time between two of the values `finish` gives (s).
     pub time_step_s: f64,
-    /// The six wavelets, the mother's first.
     pub wavelets: [Vec<f64>; BANDS],
     pub slices: Vec<Slice>,
     signal: Vec<f64>,
@@ -50,8 +54,9 @@ impl Default for VoiceQualityEstimator {
     }
 }
 
-/// A symmetrical wavelet `length_factor` times the mother's length (calcWavelet): a cosine at the mother's frequency
-/// under a Gaussian, stretched.
+/**
+    A symmetrical wavelet `length_factor` times the mother's length (calcWavelet): a cosine at the mother's frequency
+    under a Gaussian, stretched. */
 fn wavelet(length_factor: usize) -> Vec<f64> {
     let rate = AUDIO_SAMPLING_RATE_HZ as f64;
     let period_length_s = length_factor as f64 / VOICE_QUALITY_MOTHER_HZ;
@@ -68,8 +73,9 @@ fn wavelet(length_factor: usize) -> Vec<f64> {
 }
 
 impl VoiceQualityEstimator {
-    /// The estimate begun on a sound of 16-bit samples at the engine's rate and the part of it asked (init): its
-    /// slices laid, the part's slices and those either side of it to be read.
+    /**
+        The estimate begun on a sound of 16-bit samples at the engine's rate and the part of it asked (init): its
+        slices laid, the part's slices and those either side of it to be read. */
     pub fn init(&mut self, signal: &[i16], first_roi_sample: usize, num_roi_samples: usize) {
         let rate = AUDIO_SAMPLING_RATE_HZ as f64;
         let either_side = VOICE_QUALITY_SLICES_EITHER_SIDE as i64;
@@ -114,8 +120,10 @@ impl VoiceQualityEstimator {
         e.finish()
     }
 
-    /// The peak slope about a time (calcPeakSlope): each band's greatest value over the slice there and those either
-    /// side, in decibels, and the slope of the line of least squares through the five lowest bands', a band a step.
+    /**
+        The peak slope about a time (calcPeakSlope): each band's greatest value over the slice there and those either
+        side, in decibels, and the slope of the line of least squares through the five lowest bands', a band a step. */
+    // (the five lowest bands, from 250 Hz up: the mother's is left out, as the C++ leaves it)
     pub fn calc_peak_slope(&self, center_time_s: f64) -> f64 {
         let either_side = VOICE_QUALITY_SLICES_EITHER_SIDE as i64;
         let center = (center_time_s / VOICE_QUALITY_SLICE_S) as i64;
@@ -138,7 +146,6 @@ impl VoiceQualityEstimator {
             }
             i += 1;
         }
-        // (the five lowest bands, from 250 Hz up: the mother's is left out, as the C++ leaves it)
         let x: [f64; VOICE_QUALITY_POINTS] = std::array::from_fn(|k| k as f64);
         let mut y: [f64; VOICE_QUALITY_POINTS] = std::array::from_fn(|k| frame[BAND_250 - k]);
         for v in y.iter_mut() {
@@ -193,8 +200,9 @@ impl VoiceQualityEstimator {
         self.slices[slice_index as usize] = peaks;
     }
 
-    /// The sound filtered by a band's wavelet at a sample (getFilteredSample): nothing where the wavelet would reach
-    /// past either end of the sound.
+    /**
+        The sound filtered by a band's wavelet at a sample (getFilteredSample): nothing where the wavelet would reach
+        past either end of the sound. */
     fn filtered_sample(&self, pos: i64, band: usize) -> f64 {
         let wavelet = &self.wavelets[band];
         let n = wavelet.len() as i64;
@@ -214,8 +222,9 @@ impl VoiceQualityEstimator {
 mod tests {
     use super::*;
 
-    /// A tone whose upper partials fall away fast reads a steeper fall than a train of sharp pulses, whose partials
-    /// stay strong: the measure's sense, a dull voice under a sharp one.
+    /**
+        A tone whose upper partials fall away fast reads a steeper fall than a train of sharp pulses, whose partials
+        stay strong: the measure's sense, a dull voice under a sharp one. */
     #[test]
     fn a_dull_voice_reads_under_a_sharp_one() {
         let rate = AUDIO_SAMPLING_RATE_HZ as usize;

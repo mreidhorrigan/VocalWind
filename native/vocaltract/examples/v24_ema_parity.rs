@@ -1,9 +1,10 @@
-// The parity check's port side for VocalTractLab 2.4's virtual EMA points (src/v24/ema.rs): what
-// reference/v24_ema_parity.cpp writes -- each surface's range of indices; then on the speaker's /a/, /i/ and /u/ (its
-// velum half open) the default points' and each surface's tried points' x, y and z -- made by the port in the same
-// order, every value held to the C++'s bit for bit; then a gestural score's traces of the default points, written by
-// the port, its text held to the C++'s byte for byte, and how far the points moved in it.
-//   cargo run --release --example v24_ema_parity -- JD2.speaker score.ges values.f64 traces.txt ours.txt
+/*
+    The parity check's port side for VocalTractLab 2.4's virtual EMA points (src/v24/ema.rs): what
+    reference/v24_ema_parity.cpp writes -- each surface's range of indices; then on the speaker's /a/, /i/ and /u/ (its
+    velum half open) the default points' and each surface's tried points' x, y and z -- made by the port in the same
+    order, every value held to the C++'s bit for bit; then a gestural score's traces of the default points, written by
+    the port, its text held to the C++'s byte for byte, and how far the points moved in it.
+      cargo run --release --example v24_ema_parity -- JD2.speaker score.ges values.f64 traces.txt ours.txt */
 use musebots_vocaltract::v24::ema::{self, EmaPoint, EMA_SURFACES};
 use musebots_vocaltract::v24::gestural::GesturalScore;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -11,8 +12,9 @@ use musebots_vocaltract::v24::tract::{NUM_PARAMS, VO};
 
 /// The shapes and their velum (-1: the shape's own), as the C++ harness has them.
 const SHAPES: [(&str, f64); 3] = [("a", -1.0), ("i", -1.0), ("u", 0.5)];
-/// The indices tried on each surface beyond its own, as the C++ harness has them: one before its least and five past
-/// its greatest.
+/**
+    The indices tried on each surface beyond its own, as the C++ harness has them: one before its least and five past
+    its greatest. */
 const BEFORE: i32 = 1;
 const PAST: i32 = 5;
 
@@ -36,6 +38,7 @@ impl Check {
     }
 }
 
+// How far each point went from where it began, the farthest of them (cm): a trace that moves, not one standing.
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     assert!(args.len() == 5, "usage: v24_ema_parity speaker score.ges values.f64 traces.txt ours.txt");
@@ -81,7 +84,6 @@ fn main() {
         let line = ours.split(|&b| b == b'\n').zip(theirs.split(|&b| b == b'\n')).position(|(a, b)| a != b);
         format!("not 2.4's ({} bytes against {}; first different line {})", ours.len(), theirs.len(), line.map(|l| (l + 1).to_string()).unwrap_or("past the shorter's end".into()))
     };
-    // How far each point went from where it began, the farthest of them (cm): a trace that moves, not one standing.
     let rows: Vec<Vec<f64>> = String::from_utf8_lossy(&ours).lines().skip(1).map(|l| l.split_whitespace().map(|v| v.parse().expect("a number")).collect()).collect();
     let farthest = (0..points.len())
         .map(|k| rows.iter().map(|r| (r[1 + 2 * k] - rows[0][1 + 2 * k]).hypot(r[2 + 2 * k] - rows[0][2 + 2 * k])).fold(0.0, f64::max))

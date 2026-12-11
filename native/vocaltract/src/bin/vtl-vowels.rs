@@ -1,9 +1,10 @@
-// A speaker file's vowel shapes, its tract mended as the live voice sings it: each shape's first two resonances (its
-// glottis shut, carry::resonances_fine, in the band languages/carry.json `top_hz` gives), its lips' opening (cm: the
-// tract's own measure, the distance between them) and the areas of its tube's last sections to the lips (cm2, the
-// lips' own last: what the air and the eye meet there), on its standard output as JSON, {"VOWEL": {"hz": [R1, R2],
-// "lips": CM, "front": [CM2, ...]}, ...}. Read by m2-vowels.mjs, which sings each in M2 on the engine.
-//   vtl-vowels SPEAKER.speaker
+/*
+    A speaker file's vowel shapes, its tract mended as the live voice sings it: each shape's first two resonances (its
+    glottis shut, carry::resonances_fine, in the band languages/carry.json `top_hz` gives), its lips' opening (cm: the
+    tract's own measure, the distance between them) and the areas of its tube's last sections to the lips (cm2, the
+    lips' own last: what the air and the eye meet there), on its standard output as JSON, {"VOWEL": {"hz": [R1, R2],
+    "lips": CM, "front": [CM2, ...]}, ...}. Read by m2-vowels.mjs, which sings each in M2 on the engine.
+      vtl-vowels SPEAKER.speaker */
 use musebots_vocaltract::blend::is_vowel_shape;
 use musebots_vocaltract::carry::{resonances_fine, settings};
 use musebots_vocaltract::v24::speaker::Speaker;

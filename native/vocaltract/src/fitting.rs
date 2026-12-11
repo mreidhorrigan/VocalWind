@@ -1,17 +1,18 @@
-//! The voice's fits (research/VOCALWIND_FITS.md; the owner, 16 November 2026: "we likely need to systematize our
-//! fitting, tuning, and optimization process for impedance and other audio targets, as we did for Openwind, to avoid
-//! getting caught in guess-and-test loops"; "You are clear to build L and the fitting system"; "The system must be built
-//! in Rust, per our design principles"). The winds' method (research/MODEL_REFACTOR_PLAN.md, "The method") for the
-//! tract: every fit computed on the engine's own network in frequency (src/v24/passive/frequency.rs: the passive core
-//! laid as it plays, its response as its step takes it) -- cases, each a geometry the engine lays under its measured
-//! conditions; targets, each a measured resonance; free parameters, each a switch with its feasible range and source in
-//! acoustics/tract.json (`free`); the hard tracts before the living (gates in order); one error, Fant's -- each
-//! bandwidth's log ratio in dB -- the frequencies' in cents beside it; a bounded search; one scoreboard; and each fit's
-//! result written with its data and date (acoustics/fitted.json), adopted by a switch the owner hears first.
-//!
-//! A case's resonances are found once, on the network as the case starts -- its transfer's peaks on a grid, each refined
-//! to its pole and matched to the measured resonance nearest it -- and then followed from pole to pole as a parameter
-//! moves (the secant method from the last), so that an evaluation costs a few responses a resonance.
+/*!
+    The voice's fits (research/VOCALWIND_FITS.md; the owner, 16 November 2026: "we likely need to systematize our
+    fitting, tuning, and optimization process for impedance and other audio targets, as we did for Openwind, to avoid
+    getting caught in guess-and-test loops"; "You are clear to build L and the fitting system"; "The system must be built
+    in Rust, per our design principles"). The winds' method (research/MODEL_REFACTOR_PLAN.md, "The method") for the
+    tract: every fit computed on the engine's own network in frequency (src/v24/passive/frequency.rs: the passive core
+    laid as it plays, its response as its step takes it) -- cases, each a geometry the engine lays under its measured
+    conditions; targets, each a measured resonance; free parameters, each a switch with its feasible range and source in
+    acoustics/tract.json (`free`); the hard tracts before the living (gates in order); one error, Fant's -- each
+    bandwidth's log ratio in dB -- the frequencies' in cents beside it; a bounded search; one scoreboard; and each fit's
+    result written with its data and date (acoustics/fitted.json), adopted by a switch the owner hears first.
+
+    A case's resonances are found once, on the network as the case starts -- its transfer's peaks on a grid, each refined
+    to its pole and matched to the measured resonance nearest it -- and then followed from pole to pole as a parameter
+    moves (the secant method from the last), so that an evaluation costs a few responses a resonance. */
 use crate::v24;
 use crate::v24::passive::frequency::{Complex, Network, Stepping};
 use crate::v24::passive::PassiveModel;
@@ -34,8 +35,9 @@ pub struct Case {
     pub measured: Vec<[f64; 2]>,
 }
 
-/// A set of cases measured alike: what they are, where from, under what conditions, and the switches that lay those
-/// conditions on the engine (a printed tract's hard walls: tissue=rigid).
+/**
+    A set of cases measured alike: what they are, where from, under what conditions, and the switches that lay those
+    conditions on the engine (a printed tract's hard walls: tissue=rigid). */
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Set {
     pub about: String,
@@ -62,8 +64,9 @@ pub fn printed() -> Result<Printed, String> {
     serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))
 }
 
-/// The engine's pharynx and mouth -- `n` sections of equal length -- from any sections: each new section's volume and
-/// wall surface those of the old within its span, so that the tract's length, volume and wall's surface are kept.
+/**
+    The engine's pharynx and mouth -- `n` sections of equal length -- from any sections: each new section's volume and
+    wall surface those of the old within its span, so that the tract's length, volume and wall's surface are kept. */
 pub fn resample(sections: &[Section], n: usize) -> Vec<Section> {
     let total: f64 = sections.iter().map(|s| s[0]).sum();
     let step = total / n as f64;
@@ -87,9 +90,10 @@ pub fn resample(sections: &[Section], n: usize) -> Vec<Section> {
     out
 }
 
-/// A printed tract on the engine's tube: its sections as the pharynx and the mouth, each one's wall against its
-/// equal-area circle's as its shape; the velum shut and the piriform fossa all but closed (a printed tract has neither
-/// a nose nor a fossa: its volume a thousandth of a cubic centimetre).
+/**
+    A printed tract on the engine's tube: its sections as the pharynx and the mouth, each one's wall against its
+    equal-area circle's as its shape; the velum shut and the piriform fossa all but closed (a printed tract has neither
+    a nose nor a fossa: its volume a thousandth of a cubic centimetre). */
 pub fn tube_of(sections: &[Section]) -> Tube {
     let s = resample(sections, NUM_PHARYNX_MOUTH_SECTIONS);
     let total: f64 = s.iter().map(|x| x[0]).sum();
@@ -105,12 +109,13 @@ pub fn tube_of(sections: &[Section]) -> Tube {
     tube
 }
 
-/// The engine's network on a tube under `switches` (PassiveModel::layout_switches and take_switches), the glottis shut,
-/// the noise silent, stepped as its physics asks.
+/**
+    The engine's network on a tube under `switches` (PassiveModel::layout_switches and take_switches), the glottis shut,
+    the noise silent, stepped as its physics asks. */
+// (a printed tract has no piriform fossa: 2.4's own fossa shut)
 pub fn network_of(tube: &Tube, switches: &[String]) -> Network {
     let mut options = v24::tds::TdsModel::new().options;
     options.generate_noise_sources = false;
-    // (a printed tract has no piriform fossa: 2.4's own fossa shut)
     options.piriform_fossa = false;
     PassiveModel::layout_switches(&mut options, switches);
     let mut tds = v24::tds::TdsModel::new();
@@ -128,8 +133,9 @@ pub fn network_of(tube: &Tube, switches: &[String]) -> Network {
     model.network(&k)
 }
 
-/// A network's resonances from `from` to `to` Hz: its continuous transfer's peaks on a grid of `grid` Hz, each refined to
-/// its pole as the step takes it -> (Hz, bandwidth Hz), in order, each once.
+/**
+    A network's resonances from `from` to `to` Hz: its continuous transfer's peaks on a grid of `grid` Hz, each refined to
+    its pole as the step takes it -> (Hz, bandwidth Hz), in order, each once. */
 pub fn resonances(network: &Network, from: f64, to: f64, grid: f64) -> Vec<(f64, f64)> {
     let hz: Vec<f64> = (0..).map(|i| from + grid * i as f64).take_while(|&f| f <= to).collect();
     let size: Vec<f64> = hz.iter().map(|&f| network.response(Complex::tone(f), Stepping::Continuous).mouth.abs()).collect();
@@ -166,8 +172,9 @@ impl Matched {
     }
 }
 
-/// A case's measured resonances matched, each to the engine's pole nearest it in pitch among those found on its
-/// network, no pole twice and none further than a quarter of an octave.
+/**
+    A case's measured resonances matched, each to the engine's pole nearest it in pitch among those found on its
+    network, no pole twice and none further than a quarter of an octave. */
 pub fn matched_first(case: &Case, switches: &[String]) -> Vec<Matched> {
     let most = case.measured.iter().map(|m| m[0]).fold(0.0, f64::max);
     let found = resonances(&network_of(&tube_of(&case.sections), switches), MATCH_SEARCH[0], (most * MATCH_SEARCH[1]).min(MATCH_SEARCH[2]), MATCH_SEARCH[3]);
@@ -187,8 +194,9 @@ pub fn matched_first(case: &Case, switches: &[String]) -> Vec<Matched> {
         .collect()
 }
 
-/// The same resonances followed to a network laid under other switches: each pole found again by the secant method from
-/// where it was (the measured resonance's where none was matched).
+/**
+    The same resonances followed to a network laid under other switches: each pole found again by the secant method from
+    where it was (the measured resonance's where none was matched). */
 pub fn followed(case: &Case, switches: &[String], before: &[Matched]) -> Vec<Matched> {
     let network = network_of(&tube_of(&case.sections), switches);
     before
@@ -201,18 +209,22 @@ pub fn followed(case: &Case, switches: &[String], before: &[Matched]) -> Vec<Mat
         .collect()
 }
 
-/// A set's agreement with its measurements, as the scoreboard shows it.
+/**
+    A set's agreement with its measurements, as the scoreboard shows it.
+
+    `measured`: Resonances measured, and how many the engine matched.
+
+    `mean_db`: Fant's measure: the bandwidths' error, dB, its mean and its root mean square; the engine's bandwidth over the
+    measured, its median by kilohertz band (0-1, 1-2, 2-3, 3-4, 4 and over).
+
+    `median_cents`: The frequencies' error, cents: its median and its mean size. */
 #[derive(Clone, Debug, Serialize)]
 pub struct Score {
-    /// Resonances measured, and how many the engine matched.
     pub measured: usize,
     pub matched: usize,
-    /// Fant's measure: the bandwidths' error, dB, its mean and its root mean square; the engine's bandwidth over the
-    /// measured, its median by kilohertz band (0-1, 1-2, 2-3, 3-4, 4 and over).
     pub mean_db: f64,
     pub rms_db: f64,
     pub ratio_by_band: [Option<f64>; 5],
-    /// The frequencies' error, cents: its median and its mean size.
     pub median_cents: f64,
     pub mean_abs_cents: f64,
 }
@@ -255,8 +267,10 @@ pub fn feasible(name: &str) -> Result<(f64, f64, String), String> {
     Ok((lo, hi, p["source"].as_str().unwrap_or("").to_string()))
 }
 
-/// The least of a function over [lo, hi] by golden-section search to `tol` (the function smooth and with one least in
-/// the range, as an error over one loss factor is): -> (x, f(x), how many evaluations).
+/**
+    The least of a function over [lo, hi] by golden-section search to `tol` (the function smooth and with one least in
+    the range, as an error over one loss factor is): -> (x, f(x), how many evaluations). */
+// (the ends too: a least at a bound is a finding)
 pub fn golden(mut f: impl FnMut(f64) -> f64, lo: f64, hi: f64, tol: f64) -> (f64, f64, usize) {
     let g = (5f64.sqrt() - 1.0) / 2.0;
     let (mut a, mut b) = (lo, hi);
@@ -279,7 +293,6 @@ pub fn golden(mut f: impl FnMut(f64) -> f64, lo: f64, hi: f64, tol: f64) -> (f64
         }
         n += 1;
     }
-    // (the ends too: a least at a bound is a finding)
     let (fa, fb) = (f(lo), f(hi));
     n += 2;
     let (x, fx) = if fc < fd { (c, fc) } else { (d, fd) };
@@ -292,22 +305,25 @@ pub fn golden(mut f: impl FnMut(f64) -> f64, lo: f64, hi: f64, tol: f64) -> (f64
     }
 }
 
-/// Fant's measure over a set's resonances as one number to bring down: their bandwidths' errors' mean square, dB^2 --
-/// a resonance the engine cannot match counted at 12 dB, so that losing it is never a gain.
+/**
+    Fant's measure over a set's resonances as one number to bring down: their bandwidths' errors' mean square, dB^2 --
+    a resonance the engine cannot match counted at 12 dB, so that losing it is never a gain. */
 pub fn error(all: &[Vec<Matched>]) -> f64 {
     let flat: Vec<&Matched> = all.iter().flatten().collect();
     flat.iter().map(|m| m.bandwidth_db().unwrap_or(12.0).powi(2)).sum::<f64>() / flat.len().max(1) as f64
 }
 
-/// The living tracts' measurements (voices/measured-tracts.json): Fant 1972's formulas and Fujimura & Lindqvist's
-/// first-bandwidth curves, by sex.
+/**
+    The living tracts' measurements (voices/measured-tracts.json): Fant 1972's formulas and Fujimura & Lindqvist's
+    first-bandwidth curves, by sex. */
 pub fn measured_tracts() -> Result<serde_json::Value, String> {
     let path = format!("{}/voices/measured-tracts.json", crate::home());
     serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))
 }
 
-/// Fant's three bandwidths from a vowel's first three resonances (his Eqs. 56-58, their constants the registry's), for
-/// a `sex` ("male" or "female"): what a living tract of that sex measures with the glottis shut, within 1 to 2 dB.
+/**
+    Fant's three bandwidths from a vowel's first three resonances (his Eqs. 56-58, their constants the registry's), for
+    a `sex` ("male" or "female"): what a living tract of that sex measures with the glottis shut, within 1 to 2 dB. */
 pub fn fant(f: [f64; 3], sex: &str, measured: &serde_json::Value) -> [f64; 3] {
     let x = &measured["fant_1972"]["formulas"];
     let c = |g: &str, k: &str| x[g][k].as_f64().unwrap_or(f64::NAN);
@@ -321,8 +337,9 @@ pub fn fant(f: [f64; 3], sex: &str, measured: &serde_json::Value) -> [f64; 3] {
     ]
 }
 
-/// Fujimura & Lindqvist's average first bandwidth at a first resonance `f1` (their curve, straight between its points):
-/// None outside it.
+/**
+    Fujimura & Lindqvist's average first bandwidth at a first resonance `f1` (their curve, straight between its points):
+    None outside it. */
 pub fn first_bandwidth_curve(f1: f64, sex: &str, measured: &serde_json::Value) -> Option<f64> {
     let curve = &measured["fujimura_lindqvist_1971"]["first"][sex];
     let (hz, b): (Vec<f64>, Vec<f64>) = (curve["hz"].as_array()?.iter().filter_map(|v| v.as_f64()).collect(), curve["bandwidth"].as_array()?.iter().filter_map(|v| v.as_f64()).collect());
@@ -330,8 +347,9 @@ pub fn first_bandwidth_curve(f1: f64, sex: &str, measured: &serde_json::Value) -
     Some(b[i] + (b[i + 1] - b[i]) * (f1 - hz[i]) / (hz[i + 1] - hz[i]))
 }
 
-/// A speaker's vowel as a living tract: its shape on its own tract, its piriform fossa and its nose as it has them, the
-/// glottis shut, its walls as `switches` ask (tissue=) -> the network.
+/**
+    A speaker's vowel as a living tract: its shape on its own tract, its piriform fossa and its nose as it has them, the
+    glottis shut, its walls as `switches` ask (tissue=) -> the network. */
 pub fn living_network(speaker: &v24::speaker::Speaker, shape: &str, switches: &[String]) -> Result<Network, String> {
     let params = speaker.tract.shape(shape).ok_or_else(|| format!("no shape {shape}"))?;
     let mut t = speaker.tract.clone();
@@ -358,10 +376,11 @@ pub fn living_network(speaker: &v24::speaker::Speaker, shape: &str, switches: &[
     Ok(model.network(&k))
 }
 
-/// The living tracts' scoreboard: each speaker's vowels (`shapes`), its walls its own (voices/speakers.json `walls`,
-/// tissue=), their first three resonances' bandwidths over Fant's formulas at those resonances -- each a median over the
-/// vowels, by sex -- and the first's over Fujimura & Lindqvist's curve. -> [(sex, [B1, B2, B3 over Fant's], B1 over the
-/// curve, how many vowels)].
+/**
+    The living tracts' scoreboard: each speaker's vowels (`shapes`), its walls its own (voices/speakers.json `walls`,
+    tissue=), their first three resonances' bandwidths over Fant's formulas at those resonances -- each a median over the
+    vowels, by sex -- and the first's over Fujimura & Lindqvist's curve. -> [(sex, [B1, B2, B3 over Fant's], B1 over the
+    curve, how many vowels)]. */
 pub fn living_score(speakers: &[(String, String, String)], shapes: &[&str], switches: &[String]) -> Result<Vec<(String, [Option<f64>; 3], Option<f64>, usize)>, String> {
     let measured = measured_tracts()?;
     let mut by_sex: BTreeMap<String, (Vec<[f64; 3]>, Vec<f64>)> = BTreeMap::new();
@@ -459,9 +478,10 @@ fn fft(re: &mut [f64], im: &mut [f64]) {
     }
 }
 
-/// A sung stem's long-term spectrum in third-octave bands, each band against the stem's overall level (dB): Welch's,
-/// 4096 samples Hann, half overlapped, over the frames within 30 dB of the loudest, each band its bins' power summed --
-/// the bands those `centres` (Hz).
+/**
+    A sung stem's long-term spectrum in third-octave bands, each band against the stem's overall level (dB): Welch's,
+    4096 samples Hann, half overlapped, over the frames within 30 dB of the loudest, each band its bins' power summed --
+    the bands those `centres` (Hz). */
 pub fn third_octaves(samples: &[f64], rate: f64, centres: &[f64]) -> Vec<f64> {
     const N: usize = 4096;
     let hann: Vec<f64> = (0..N).map(|i| 0.5 - 0.5 * (2.0 * PI * i as f64 / N as f64).cos()).collect();
@@ -494,8 +514,9 @@ pub fn relative(levels: &[f64]) -> Vec<f64> {
     levels.iter().map(|l| l - total).collect()
 }
 
-/// Monson, Lotto & Story 2012's singers' third-octave levels (voices/measured-singing.json `monson2012`): the bands'
-/// centres (Hz) and the women's or the men's singing levels, each against its own overall level.
+/**
+    Monson, Lotto & Story 2012's singers' third-octave levels (voices/measured-singing.json `monson2012`): the bands'
+    centres (Hz) and the women's or the men's singing levels, each against its own overall level. */
 pub fn monson(sex: &str) -> Result<(Vec<f64>, Vec<f64>), String> {
     let path = format!("{}/voices/measured-singing.json", crate::home());
     let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))?;
@@ -508,10 +529,11 @@ pub fn monson(sex: &str) -> Result<(Vec<f64>, Vec<f64>), String> {
     Ok((centres, relative(&levels)))
 }
 
-/// The piecewise-linear area function of a printed tube (VocalTractLab's export: lines of position, area, wall's length
-/// and articulator, cm) as sections: each span between two points its length, the mean of its ends' areas (its volume
-/// kept) and walls; a step (two points at one position) none. The export's first block alone, the piecewise-linear
-/// shape that was printed: the stepwise one after it is the same tract in VocalTractLab's forty sections.
+/**
+    The piecewise-linear area function of a printed tube (VocalTractLab's export: lines of position, area, wall's length
+    and articulator, cm) as sections: each span between two points its length, the mean of its ends' areas (its volume
+    kept) and walls; a step (two points at one position) none. The export's first block alone, the piecewise-linear
+    shape that was printed: the stepwise one after it is the same tract in VocalTractLab's forty sections. */
 pub fn sections_of_area_function(text: &str) -> Vec<Section> {
     let mut headers = 0;
     let points: Vec<[f64; 3]> = text
@@ -534,8 +556,9 @@ pub fn sections_of_area_function(text: &str) -> Vec<Section> {
 mod tests {
     use super::*;
 
-    /// Resampled to the engine's sections, a tract keeps its length, volume and wall's surface, and a tube already of
-    /// equal sections is itself.
+    /**
+        Resampled to the engine's sections, a tract keeps its length, volume and wall's surface, and a tube already of
+        equal sections is itself. */
     #[test]
     fn resampling_keeps_the_tract() {
         let s: Vec<Section> = (0..91).map(|i| [0.2 + 0.001 * (i % 7) as f64, 0.5 + (i as f64 * 0.37).sin().abs() * 3.0, 3.0 + 0.01 * i as f64]).collect();
@@ -559,8 +582,9 @@ mod tests {
         assert_eq!(x, 1.0);
     }
 
-    /// A uniform tube closed at one end and radiating at the other resonates near its quarter wavelengths: 17 cm of 4
-    /// cm^2, hard-walled, first at c / 4 L (an end correction lowering it a little) and the next at three times it.
+    /**
+        A uniform tube closed at one end and radiating at the other resonates near its quarter wavelengths: 17 cm of 4
+        cm^2, hard-walled, first at c / 4 L (an end correction lowering it a little) and the next at three times it. */
     #[test]
     fn a_uniform_tube_resonates_at_its_quarter_wavelengths() {
         let sections: Vec<Section> = (0..50).map(|_| [0.34, 4.0, 2.0 * (PI * 4.0).sqrt()]).collect();

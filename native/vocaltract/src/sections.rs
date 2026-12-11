@@ -1,9 +1,10 @@
-// From the surfaces to the tube (VocalTract.cpp calcCenterLine, calcCrossSections, getCrossProfiles,
-// crossSectionsToTubeSections, getTube): a center line from glottis to lips (the "mu-line" around the tongue body,
-// smoothed); at each of its 129 points the surfaces cut by the plane normal to it, the cuts sampled across the tract
-// (96 samples over 5.5 cm) into an upper and a lower profile, the tongue merged in, the open part kept; the profile's
-// area and perimeter; and those read into the 40 tube sections, their lengths growing along the mouth. Each expression
-// in the C++'s order.
+/*
+    From the surfaces to the tube (VocalTract.cpp calcCenterLine, calcCrossSections, getCrossProfiles,
+    crossSectionsToTubeSections, getTube): a center line from glottis to lips (the "mu-line" around the tongue body,
+    smoothed); at each of its 129 points the surfaces cut by the plane normal to it, the cuts sampled across the tract
+    (96 samples over 5.5 cm) into an upper and a lower profile, the tongue merged in, the open part kept; the profile's
+    area and perimeter; and those read into the 40 tube sections, their lengths growing along the mouth. Each expression
+    in the C++'s order. */
 use crate::geometry::{p2, P2};
 use crate::tract::*;
 use crate::tube::Articulator;
@@ -26,8 +27,9 @@ const PROFILE_SURFACES: [usize; 10] = [UPPER_COVER, UPPER_TEETH, UPPER_LIP, UVUL
 type Profile = [f64; NUM_PROFILE_SAMPLES];
 type Owners = [i32; NUM_PROFILE_SAMPLES];
 
-// A cut's line sampled across the tract into a profile (insertUpperProfileLine and its two siblings): its samples'
-// heights at each whole sample after its start, from where its extended segment begins to where it ends.
+/*
+    A cut's line sampled across the tract into a profile (insertUpperProfileLine and its two siblings): its samples'
+    heights at each whole sample after its start, from where its extended segment begins to where it ends. */
 #[inline]
 fn sample_line(mut p0: P2, mut p1: P2, mut each: impl FnMut(usize, f64)) {
     if p0.x == p1.x {
@@ -94,6 +96,18 @@ fn insert_lower_cover(p0: P2, p1: P2, surface: usize, upper: &mut Profile, upper
 }
 
 impl VocalTract {
+    /*
+        (The anterior end at the lip rib point more posterior of the two: Lindblom 2007's spread lips.)
+
+        (Each fails as the C++'s functions fail: at t 1e6, the point (0, 0).)
+
+        (getFirstIntersection leaves t at 1e6 and the point at (0, 0) when it fails, as the others.)
+
+        The nu-line: the mu-line's centres smoothed over a 2-cm window.
+
+        Its ends on the glottis and the lips.
+
+        The normals turned, coarse to fine, so that no two neighbours cross. */
     pub(crate) fn calc_center_line(&mut self) {
         const SKIPPED_LIP_POINTS: usize = 1;
         const N: usize = NUM_CENTERLINE_POINTS;
@@ -104,7 +118,6 @@ impl VocalTract {
         if r.y > min_y {
             min_y = r.y;
         }
-        // (The anterior end at the lip rib point more posterior of the two: Lindblom 2007's spread lips.)
         let mut max_x = self.upper_outline.control_point((self.upper_outline.num_points() - 1 - SKIPPED_LIP_POINTS) as i32).x;
         let r = self.lower_outline.control_point((self.lower_outline.num_points() - 1 - SKIPPED_LIP_POINTS) as i32);
         if r.x < max_x {
@@ -126,12 +139,10 @@ impl VocalTract {
             } else {
                 (p2(tc.x + pos - mu[0] - mu[1], tc.y + ry), p2(0.0, 1.0))
             };
-            // (Each fails as the C++'s functions fail: at t 1e6, the point (0, 0).)
             let none = (1000000.0, p2(0.0, 0.0));
             let r0 = self.upper_outline.special_intersection(p, v);
             let r1 = self.lower_outline.closest_intersection(p, v);
             let r2 = self.tongue_outline.closest_intersection(p, v);
-            // (getFirstIntersection leaves t at 1e6 and the point at (0, 0) when it fails, as the others.)
             let r3 = self.epiglottis_outline.first_intersection(p, v);
             let ok = [r0.is_some(), r1.is_some(), r2.is_some(), r3.is_some()];
             let t = [r0.unwrap_or(none).0, r1.unwrap_or(none).0, r2.unwrap_or(none).0, r3.unwrap_or(none).0];
@@ -154,7 +165,6 @@ impl VocalTract {
             }
             nu_line[i + 1] = 0.5 * (s[top] + s[bottom]);
         }
-        // The nu-line: the mu-line's centres smoothed over a 2-cm window.
         let mut nu_line_length = 0.0;
         let mut nu = [0.0; N + 2];
         for i in 1..N {
@@ -197,7 +207,6 @@ impl VocalTract {
             }
             self.center_line[i].point = c / RANGE_LENGTH;
         }
-        // Its ends on the glottis and the lips.
         let q0 = self.upper_outline.control_point(0);
         let q1 = self.lower_outline.control_point(0);
         let x = self.center_line[0].point.x;
@@ -234,7 +243,6 @@ impl VocalTract {
             self.center_line[i].reserved = 0.0;
             self.set_cut_limits(i, true);
         }
-        // The normals turned, coarse to fine, so that no two neighbours cross.
         for i in 0..NUM_CENTERLINE_POINTS_EXPONENT {
             let num_to_check = 1 << i;
             let distance = 1 << (NUM_CENTERLINE_POINTS_EXPONENT - i);
@@ -286,8 +294,8 @@ impl VocalTract {
         };
     }
 
+    // (The middle line as it was before either check: the C++ tests the right neighbour with it too.)
     fn verify_center_line_normal(&mut self, l: usize, m: usize, r: usize) {
-        // (The middle line as it was before either check: the C++ tests the right neighbour with it too.)
         let p = self.center_line[m].point;
         let v = self.center_line[m].normal;
         for side in [l, r] {
@@ -315,6 +323,16 @@ impl VocalTract {
         }
     }
 
+    /*
+        The velopharyngeal port: its area and where it is along the center line.
+
+        The incisors' position along the center line (kept from the last frame where none is found, as the C++).
+
+        Right of the tongue tip's front, a cut tongue is the mouth floor.
+
+        Around the upper incisors never under 15 mm^2 (the gaps between the teeth: /f, v/, "th").
+
+        The tongue sides' bracing keeps a minimum area at the tongue back and at its tip. */
     pub(crate) fn calc_cross_sections(&mut self) {
         let mut upper = [0.0; NUM_PROFILE_SAMPLES];
         let mut lower = [0.0; NUM_PROFILE_SAMPLES];
@@ -325,7 +343,6 @@ impl VocalTract {
             let (area, circ) = cross_section_of(&upper, &lower);
             self.cross_section[i] = CrossSection { area, circ, pos: self.center_line[i].pos, articulator: art };
         }
-        // The velopharyngeal port: its area and where it is along the center line.
         self.nasal_port_area_cm2 = self.anatomy.max_nasal_port_area_cm2 * self.param[VO].x;
         if self.nasal_port_area_cm2 < 0.0 {
             self.nasal_port_area_cm2 = 0.0;
@@ -334,7 +351,6 @@ impl VocalTract {
         let s = &self.surface[UPPER_COVER];
         let port = s.get(port_rib, s.num_rib_points / 2).to_p2();
         self.nasal_port_pos_cm = self.center_line_pos(port).0;
-        // The incisors' position along the center line (kept from the last frame where none is found, as the C++).
         const EPSILON: f64 = 0.000001;
         let teeth_x = self.surface[UPPER_TEETH].get(NUM_TEETH_RIBS - 1, 2).x;
         self.incisor_found = false;
@@ -349,7 +365,6 @@ impl VocalTract {
                 self.incisor_found = true;
             }
         }
-        // Right of the tongue tip's front, a cut tongue is the mouth floor.
         let (ttx, tty, tcx) = (self.param[TTX].limited_x, self.param[TTY].limited_x, self.param[TCX].limited_x);
         for i in 0..NUM_CENTERLINE_POINTS {
             let (p, w) = (self.center_line[i].point, self.center_line[i].normal);
@@ -358,7 +373,6 @@ impl VocalTract {
                 self.cross_section[i].articulator = Articulator::Other;
             }
         }
-        // Around the upper incisors never under 15 mm^2 (the gaps between the teeth: /f, v/, "th").
         const LEFT_INCISOR_MARGIN_CM: f64 = 0.5;
         const RIGHT_INCISOR_MARGIN_CM: f64 = 0.3;
         const MIN_INCISOR_AREA_CM2: f64 = 0.15;
@@ -368,7 +382,6 @@ impl VocalTract {
                 cs.circ = 2.0 * (MIN_INCISOR_AREA_CM2 * PI).sqrt();
             }
         }
-        // The tongue sides' bracing keeps a minimum area at the tongue back and at its tip.
         let mut min_area = [0.0; 2];
         min_area[0] = Self::tongue_side_param_to_min_area_cm2(self.param[TS2].x);
         if self.param[TS2].x < 0.0 {
@@ -407,8 +420,24 @@ impl VocalTract {
         }
     }
 
-    /// The cut through the tract along the line p + t v: its upper and lower profiles across the tract (96 samples over
-    /// 5.5 cm, INVALID where closed), and the articulator under the midline (getCrossProfiles).
+    /**
+        The cut through the tract along the line p + t v: its upper and lower profiles across the tract (96 samples over
+        5.5 cm, INVALID where closed), and the articulator under the midline (getCrossProfiles). */
+    /*
+        (The C++ tests P1.y against the lower bound twice and P0.y not at all; mended, P0.)
+
+        How the teeth and lips were cut.
+
+        (The fill and the radiation surface, upper or lower by their normal, but not where the cut line
+        points into the lower pharynx.)
+
+        Lateral of the teeth, no higher than their lower edge (and the lower likewise), median to lateral.
+
+        Lips both cut and closed at the midline: the whole profile closed.
+
+        From the middle outward to the first opening wider than 1 mm, then only as long as it stays open.
+
+        The articulator under the midline: the two most median samples' owners. */
     pub(crate) fn cross_profiles(&mut self, p: P2, v: P2, upper: &mut Profile, lower: &mut Profile, consider_tongue: bool) -> Articulator {
         const MIN_SQUARED_NORMAL_LENGTH: f64 = 0.0000001;
         const INVALID: f64 = INVALID_PROFILE_SAMPLE;
@@ -433,7 +462,6 @@ impl VocalTract {
                 s.triangle_list(&mut list, if mended { usize::MAX } else { MAX_LIST_ENTRIES });
                 for &t in list.iter() {
                     if let Some((p0, p1, n)) = s.triangle_intersection(t) {
-                        // (The C++ tests P1.y against the lower bound twice and P0.y not at all; mended, P0.)
                         let p0_above = if mended { p0.y > MIN_PROFILE_VALUE } else { p1.y > MIN_PROFILE_VALUE };
                         if cuts.len() < MAX_CUTS && p0.y < MAX_PROFILE_VALUE && p1.y < MAX_PROFILE_VALUE && p1.y > MIN_PROFILE_VALUE && p0_above {
                             cuts.push(Cut { p0, p1, n, surface: g });
@@ -442,7 +470,6 @@ impl VocalTract {
                 }
             }
         }
-        // How the teeth and lips were cut.
         let mut upper_teeth_max_y = -EXTREME_PROFILE_VALUE;
         let mut lower_teeth_min_y = EXTREME_PROFILE_VALUE;
         let mut upper_lip_min_y = EXTREME_PROFILE_VALUE;
@@ -478,8 +505,6 @@ impl VocalTract {
                     }
                 }
                 _ => {
-                    // (The fill and the radiation surface, upper or lower by their normal, but not where the cut line
-                    // points into the lower pharynx.)
                     let right_orientation = !(v.x < 0.0 && v.y < 0.0);
                     if n.x * n.x + n.y * n.y > MIN_SQUARED_NORMAL_LENGTH && right_orientation {
                         if n.y <= 0.0 {
@@ -500,7 +525,6 @@ impl VocalTract {
                 lower[i] = INVALID;
             }
         }
-        // Lateral of the teeth, no higher than their lower edge (and the lower likewise), median to lateral.
         let mut upper_limit = 1000000.0;
         let mut lower_limit = -1000000.0;
         for i in (0..N2).rev() {
@@ -599,7 +623,6 @@ impl VocalTract {
                 upper[i] = upper[upper_left];
             }
         }
-        // Lips both cut and closed at the midline: the whole profile closed.
         if both_lips_cut && !both_teeth_cut && upper[N2 - 1] == lower[N2 - 1] {
             for i in 0..N2 {
                 if upper[i] != INVALID && lower[i] != INVALID {
@@ -684,7 +707,6 @@ impl VocalTract {
             }
         }
         self.scratch_list = list;
-        // From the middle outward to the first opening wider than 1 mm, then only as long as it stays open.
         const OPEN_THRESHOLD: f64 = 0.1;
         const CUTOFF_THRESHOLD: f64 = 0.01;
         let mut i = N2 as i32 - 1;
@@ -729,7 +751,6 @@ impl VocalTract {
             upper[rightmost] = m;
             lower[rightmost] = m;
         }
-        // The articulator under the midline: the two most median samples' owners.
         const CHECK_RANGE_CM: f64 = 0.5;
         let num_check = (CHECK_RANGE_CM / PROFILE_SAMPLE_LENGTH) as usize;
         let (mut has_tongue, mut has_lower_lip, mut has_lower_teeth) = (false, false, false);
@@ -754,6 +775,7 @@ impl VocalTract {
         }
     }
 
+    // (Its articulator the narrowest cross-section's within it.)
     pub(crate) fn cross_sections_to_tube_sections(&mut self) {
         const EPSILON: f64 = 0.000001;
         const N: usize = NUM_CENTERLINE_POINTS;
@@ -796,7 +818,6 @@ impl VocalTract {
             while cs[ri + 1].pos < right_x && ri < N - 2 {
                 ri += 1;
             }
-            // (Its articulator the narrowest cross-section's within it.)
             let articulator = if li == ri {
                 cs[li].articulator
             } else {

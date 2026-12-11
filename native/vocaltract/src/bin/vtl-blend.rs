@@ -1,24 +1,25 @@
-// A singer's body weighed from speakers (src/blend.rs, voices/speakers.json), for the tools that start a voice from a
-// speaker file -- the Studio page's voice (live.mjs), vtl-stream, vtl-sing, vtl-say -- each answer one JSON line:
-//   vtl-blend list                              the speakers there are: each its id, what it is, its source and licence
-//   vtl-blend write <out.speaker> JD2=0.3,W02=0.7 [language=en] [clarity=0]
-//                                               the speakers weighed as asked (in proportion), as a speaker file; with a
-//                                               language, its measured vowels made where measured speakers of it put them
-//                                               (languages/vowel-places.json), spread apart by the clarity (0, as measured;
-//                                               src/blend.rs Sung), and the shapes made from the speakers' spaces said
-//   vtl-blend write ... singer=bass:0.31,0.77,0.4
-//                                               with a chorister of a voice type drawn on the body (src/singers.rs, its
-//                                               tract's, its folds' and its height's quantiles -- the height's, where
-//                                               left out, its middle --, within the narrowest reach of the speakers
-//                                               weighed): its thirteen measures, as vtl-stream's anatomy=singer,...
-//                                               takes them, and its glottis's rest length and F0; its folds moved by
-//                                               the air given its size (masses: its file's triangular glottis, as
-//                                               vtl-stream masses= reads them); its height, tract and folds said
-//   vtl-blend write ... singer=bass:0.31,0.77,0.4:height=190,folds=22
-//                                               any of its height (cm), its tract's length and its folds' (mm) given
-//                                               in place of its draw, the rest drawn given them (singers::Given), each
-//                                               held within its type's measured span and said
-// The synthesis home is MUSEBOTS_SYNTHESIS_HOME's, else the user's (blend::synthesis_home).
+/*
+    A singer's body weighed from speakers (src/blend.rs, voices/speakers.json), for the tools that start a voice from a
+    speaker file -- the Studio page's voice (live.mjs), vtl-stream, vtl-sing, vtl-say -- each answer one JSON line:
+      vtl-blend list                              the speakers there are: each its id, what it is, its source and licence
+      vtl-blend write <out.speaker> JD2=0.3,W02=0.7 [language=en] [clarity=0]
+                                                  the speakers weighed as asked (in proportion), as a speaker file; with a
+                                                  language, its measured vowels made where measured speakers of it put them
+                                                  (languages/vowel-places.json), spread apart by the clarity (0, as measured;
+                                                  src/blend.rs Sung), and the shapes made from the speakers' spaces said
+      vtl-blend write ... singer=bass:0.31,0.77,0.4
+                                                  with a chorister of a voice type drawn on the body (src/singers.rs, its
+                                                  tract's, its folds' and its height's quantiles -- the height's, where
+                                                  left out, its middle --, within the narrowest reach of the speakers
+                                                  weighed): its thirteen measures, as vtl-stream's anatomy=singer,...
+                                                  takes them, and its glottis's rest length and F0; its folds moved by
+                                                  the air given its size (masses: its file's triangular glottis, as
+                                                  vtl-stream masses= reads them); its height, tract and folds said
+      vtl-blend write ... singer=bass:0.31,0.77,0.4:height=190,folds=22
+                                                  any of its height (cm), its tract's length and its folds' (mm) given
+                                                  in place of its draw, the rest drawn given them (singers::Given), each
+                                                  held within its type's measured span and said
+    The synthesis home is MUSEBOTS_SYNTHESIS_HOME's, else the user's (blend::synthesis_home). */
 use musebots_vocaltract::blend::{self, Sung, Voices};
 use musebots_vocaltract::singers;
 use musebots_vocaltract::v24::anatomy;
@@ -27,6 +28,13 @@ use musebots_vocaltract::v24::masses::NAMES;
 use musebots_vocaltract::v24::speaker::{set_triangular_statics, Speaker};
 use serde_json::json;
 
+/*
+    (A chorister drawn on the body: `singer=TYPE:Q1,Q2[,Q3][:height=CM,tract=MM,folds=MM]`.)
+
+    (Within the narrowest reach of the speakers it is weighed from, in the language it sings.)
+
+    (Its folds moved by the air, where the body has them: the file's masses given its size, written into
+    its file, src/singers.rs masses_statics.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let fail = |e: String| -> ! {
@@ -51,7 +59,6 @@ fn main() {
             });
             let (mut text, made) = voices.blend_sung(&blend::synthesis_home(), asked, sung.as_ref()).unwrap_or_else(|e| fail(e));
             let body = Speaker::parse(&text).unwrap_or_else(|e| fail(format!("the blend does not read back: {e}")));
-            // (A chorister drawn on the body: `singer=TYPE:Q1,Q2[,Q3][:height=CM,tract=MM,folds=MM]`.)
             let singer = option("singer").map(|asked| {
                 let mut parts = asked.splitn(3, ':');
                 let (voice_type, q) = match (parts.next(), parts.next()) {
@@ -66,12 +73,9 @@ fn main() {
                     _ => fail(format!("singer={asked}: two or three quantiles, its tract's, its folds' and its height's")),
                 };
                 let s = |k: usize| body.glottis.statics[k].x;
-                // (Within the narrowest reach of the speakers it is weighed from, in the language it sings.)
                 let reach = singers::bodies().reach_of(option("language").unwrap_or(""), weights.iter().filter(|(_, w)| *w > 0.0).map(|(id, _)| id.as_str()));
                 let c = singers::bodies().cast(voice_type, quantiles, &given, &anatomy::of(&body.tract), s(REST_LENGTH), s(REST_F0), reach).unwrap_or_else(|e| fail(e));
                 let measures: Vec<String> = c.measures.iter().map(|x| x.to_string()).collect();
-                // (Its folds moved by the air, where the body has them: the file's masses given its size, written into
-                // its file, src/singers.rs masses_statics.)
                 let masses = body.triangular.as_ref().map(|t| {
                     let statics = singers::bodies().masses_statics(&t.masses.statics, c.masses);
                     let mut root = body.root.clone();

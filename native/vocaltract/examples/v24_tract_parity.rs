@@ -1,11 +1,16 @@
-// The parity check's port side for VocalTractLab 2.4's geometry (src/v24), as examples/tract_parity.rs is 2.3's:
-// `params`, every shape of a 2.4 speaker (JD2, M01, W02) and blends between random pairs of them, for
-// reference/tract_parity.c built against 2.4's library; `compare`, the same through the port, number for number.
-//   cargo run --release --example v24_tract_parity -- JD2.speaker params params.txt
-//   cargo run --release --example v24_tract_parity -- JD2.speaker compare params.txt tubes.txt
+/*
+    The parity check's port side for VocalTractLab 2.4's geometry (src/v24), as examples/tract_parity.rs is 2.3's:
+    `params`, every shape of a 2.4 speaker (JD2, M01, W02) and blends between random pairs of them, for
+    reference/tract_parity.c built against 2.4's library; `compare`, the same through the port, number for number.
+      cargo run --release --example v24_tract_parity -- JD2.speaker params params.txt
+      cargo run --release --example v24_tract_parity -- JD2.speaker compare params.txt tubes.txt */
 use musebots_vocaltract::v24::tract::{VocalTract, NUM_PARAMS, NUM_TUBE_SECTIONS as NT};
 use musebots_vocaltract::xml;
 
+/*
+    (As the tube takes them: no area under 0.01 mm^2, Tube::setPharynxMouthGeometry.)
+
+    (2.4's tube takes the port's area as its first nose section's, floored as an area is, and reports that.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = xml::parse(&std::fs::read_to_string(&args[0]).expect("speaker")).expect("a speaker file");
@@ -41,10 +46,8 @@ fn main() {
                 vt.calculate(&p);
                 let tube = vt.tube();
                 let mut got: Vec<f64> = tube.length_cm.to_vec();
-                // (As the tube takes them: no area under 0.01 mm^2, Tube::setPharynxMouthGeometry.)
                 got.extend(tube.area_cm2.iter().map(|&a| a.max(musebots_vocaltract::v24::tube::MIN_AREA_CM2)));
                 got.extend(tube.articulator.iter().map(|a| *a as u8 as f64));
-                // (2.4's tube takes the port's area as its first nose section's, floored as an area is, and reports that.)
                 got.extend([tube.incisor_pos_cm, tube.tongue_tip_side_elevation, tube.velum_opening_cm2.max(musebots_vocaltract::v24::tube::MIN_AREA_CM2)]);
                 assert_eq!(got.len(), 3 * NT + 3);
                 let bits = got.iter().zip(&want).all(|(a, b)| a.to_bits() == b.to_bits() || (*a == 0.0 && *b == 0.0));

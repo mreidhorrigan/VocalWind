@@ -1,9 +1,10 @@
-// The trunk's places, found by their names in `scripts/lib/places.json` as `scripts/lib/places.mjs` `place` finds them
-// (Python: `render/synthesis/workers/places.py` `place`), never by their paths, so that a place moves by its path in
-// places.json alone (.claude/CLAUDE.md, "Nothing loose at the trunk's top"). In a session's folder beside the trunk's
-// (branches/<topic>/, scripts/branches.mjs) a linked place is the trunk's own, and a place the folder does not hold is
-// the trunk's too; a place it holds, its own. For the tools and tests that read what the trunk Mac keeps (the corpora,
-// the downloads); a page's engine has no places.
+/*
+    The trunk's places, found by their names in `scripts/lib/places.json` as `scripts/lib/places.mjs` `place` finds them
+    (Python: `render/synthesis/workers/places.py` `place`), never by their paths, so that a place moves by its path in
+    places.json alone (.claude/CLAUDE.md, "Nothing loose at the trunk's top"). In a session's folder beside the trunk's
+    (branches/<topic>/, scripts/branches.mjs) a linked place is the trunk's own, and a place the folder does not hold is
+    the trunk's too; a place it holds, its own. For the tools and tests that read what the trunk Mac keeps (the corpora,
+    the downloads); a page's engine has no places. */
 
 use std::path::{Path, PathBuf};
 
@@ -19,8 +20,9 @@ fn register() -> PathBuf {
     Path::new(crate::home()).join("../../scripts/lib/places.json")
 }
 
-/// The trunk's top: the checkout's, or, where it is a worktree of the trunk (its .git a file naming
-/// <trunk>/.git/worktrees/<name>), the trunk's.
+/**
+    The trunk's top: the checkout's, or, where it is a worktree of the trunk (its .git a file naming
+    <trunk>/.git/worktrees/<name>), the trunk's. */
 fn trunk_of(root: &Path) -> PathBuf {
     let git = root.join(".git");
     let named = std::fs::read_to_string(&git)
@@ -39,6 +41,9 @@ fn trunk_of(root: &Path) -> PathBuf {
 }
 
 /// A place's folder, or a path within it: `place("research-downloads", &["voice", "speech2vocaltract"])`.
+/*
+    (A linked place whose register this checkout has not yet merged keeps its link at the old path, the trunk's place
+    gone from there: the link, then.) */
 pub fn place(name: &str, parts: &[&str]) -> Result<PathBuf, String> {
     let file = register();
     let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -52,8 +57,6 @@ pub fn place(name: &str, parts: &[&str]) -> Result<PathBuf, String> {
         (top, trunk)
     };
     let (own, trunks) = (checkout.join(path), trunk.join(path));
-    // (A linked place whose register this checkout has not yet merged keeps its link at the old path, the trunk's place
-    // gone from there: the link, then.)
     let at = if trunk == checkout || !(trunks.exists() && (linked || !own.exists())) { own } else { trunks };
     Ok(parts.iter().fold(at, |at, part| at.join(part)))
 }

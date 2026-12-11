@@ -1,14 +1,15 @@
-// The vowel on Liljencrants and Fant's pulse (VowelLf.cpp, with the TimeFunction.cpp it reads its courses from, in the
-// backend at the commit scripts/build-vocaltractlab.mjs pins, and the same in VocalTractLab3D's): a tube held still,
-// its glottis closed, played by a flow source at the pharynx's first section that is one pulse a period, each pulse's
-// pitch and amplitude read off two courses of time as it begins -- the pitch from 0.83 of the one asked up to 1.01 of
-// it and down to 0.99, the amplitude rising from nothing in 40 ms and falling to nothing over the last 200. It is the
-// plain source a tube is heard through, the folds and the breath's noise left out (research/VOCALTRACTLAB_PORT_LEDGER.md,
-// row 3; research/VOCALWIND_DEEPER_MODELS.md, 3.4 and 5). The backend's pulse multiplies each sample of its flow by
-// one and a noise 50 dB down drawn from the machine's own randomness; 2.4's pulse, the one ported (lf_pulse.rs), has
-// none, and the vowel here plays it. The C++ reads the sampling rate from its constants (44,100 Hz in the backend);
-// here it is the vowel's own, so that it plays 2.3's tube at its rate and 2.4's at 48 kHz. Each expression in the
-// C++'s order. Its numbers: acoustics/tract.json `vowelLf`.
+/*
+    The vowel on Liljencrants and Fant's pulse (VowelLf.cpp, with the TimeFunction.cpp it reads its courses from, in the
+    backend at the commit scripts/build-vocaltractlab.mjs pins, and the same in VocalTractLab3D's): a tube held still,
+    its glottis closed, played by a flow source at the pharynx's first section that is one pulse a period, each pulse's
+    pitch and amplitude read off two courses of time as it begins -- the pitch from 0.83 of the one asked up to 1.01 of
+    it and down to 0.99, the amplitude rising from nothing in 40 ms and falling to nothing over the last 200. It is the
+    plain source a tube is heard through, the folds and the breath's noise left out (research/VOCALTRACTLAB_PORT_LEDGER.md,
+    row 3; research/VOCALWIND_DEEPER_MODELS.md, 3.4 and 5). The backend's pulse multiplies each sample of its flow by
+    one and a noise 50 dB down drawn from the machine's own randomness; 2.4's pulse, the one ported (lf_pulse.rs), has
+    none, and the vowel here plays it. The C++ reads the sampling rate from its constants (44,100 Hz in the backend);
+    here it is the vowel's own, so that it plays 2.3's tube at its rate and 2.4's at 48 kHz. Each expression in the
+    C++'s order. Its numbers: acoustics/tract.json `vowelLf`. */
 use super::lf_pulse::LfPulse;
 
 include!(concat!(env!("OUT_DIR"), "/tract-v24-vowel-lf.rs"));
@@ -42,8 +43,9 @@ impl TimeFunction {
         &self.nodes
     }
 
-    /// The value at `t` (getValue): the nearest end's outside the nodes, otherwise drawn straight between the two that
-    /// hold it, found by halving.
+    /**
+        The value at `t` (getValue): the nearest end's outside the nodes, otherwise drawn straight between the two that
+        hold it, found by halving. */
     pub fn value(&self, t: f64) -> f64 {
         let n = self.nodes.len();
         if n == 0 {
@@ -77,8 +79,9 @@ impl TimeFunction {
     }
 }
 
-/// A tube the vowel can close the glottis of, and the section its flow enters: 2.3's (`setGlottisArea`) and 2.4's
-/// (`resetGlottisSections`, the same call renamed), each closing it to two sections 0.3 cm long of no area.
+/**
+    A tube the vowel can close the glottis of, and the section its flow enters: 2.3's (`setGlottisArea`) and 2.4's
+    (`resetGlottisSections`, the same call renamed), each closing it to two sections 0.3 cm long of no area. */
 pub trait VowelTube: Clone {
     const FIRST_PHARYNX_SECTION: i32;
     fn close_glottis(&mut self);
@@ -98,11 +101,13 @@ impl VowelTube for super::tube::Tube {
     }
 }
 
-/// The vowel (VowelLf, a TubeSequence): its tube, its pulse and its two courses, where it is and where its pulse began.
+/**
+    The vowel (VowelLf, a TubeSequence): its tube, its pulse and its two courses, where it is and where its pulse began.
+
+    `lf_pulse`: The pulse as last made: its pitch and amplitude those of its period's start. */
 #[derive(Clone, Debug)]
 pub struct VowelLf<T: VowelTube> {
     tube: T,
-    /// The pulse as last made: its pitch and amplitude those of its period's start.
     pub lf_pulse: LfPulse,
     rate_hz: i32,
     duration_samples: i32,
@@ -138,8 +143,9 @@ impl<T: VowelTube> VowelLf<T> {
         v
     }
 
-    /// The tube taken and its glottis closed, the pulse taken, the duration (at least 0.4 s), the two courses laid
-    /// from the pitch and the amplitude asked, and the vowel begun again (setup).
+    /**
+        The tube taken and its glottis closed, the pulse taken, the duration (at least 0.4 s), the two courses laid
+        from the pitch and the amplitude asked, and the vowel begun again (setup). */
     pub fn setup(&mut self, tube: &T, lf_pulse: &LfPulse, duration_samples: i32) {
         self.tube = tube.clone();
         self.tube.close_glottis();
@@ -188,8 +194,9 @@ impl<T: VowelTube> VowelLf<T> {
         self.pulse_start_pos = 0;
     }
 
-    /// A sample on, and a new pulse where the last has ended (incPos; the pressures about the glottis it is given are
-    /// not read).
+    /**
+        A sample on, and a new pulse where the last has ended (incPos; the pressures about the glottis it is given are
+        not read). */
     pub fn inc_pos(&mut self, _pressure_dpa: &[f64; 4]) {
         self.pos += 1;
         if self.pos >= self.pulse_start_pos + self.pulse_form.len() as i32 {
@@ -207,8 +214,9 @@ impl<T: VowelTube> VowelLf<T> {
         self.pos
     }
 
-    /// The pulse whose period begins at `t_s`: its pitch and amplitude read off the courses, its length the samples of
-    /// that pitch's period, cut down to a whole number.
+    /**
+        The pulse whose period begins at `t_s`: its pitch and amplitude read off the courses, its length the samples of
+        that pitch's period, cut down to a whole number. */
     fn next_pulse(&mut self, t_s: f64) {
         self.lf_pulse.f0 = self.f0_time_function.value(t_s);
         self.lf_pulse.amp = self.amp_time_function.value(t_s);

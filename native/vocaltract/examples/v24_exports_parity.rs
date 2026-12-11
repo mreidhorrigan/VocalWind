@@ -1,15 +1,17 @@
-// The port's tract written out (src/v24/exports.rs) against VocalTractLab 2.4's own (reference/v24_exports_parity.cpp):
-// the same speaker, each of its shapes in order made, and the same files -- the cross-sections, the contour as text and
-// drawn, with its centre line and cuts and without, each surface of the tract's mesh as a mesh and the tract's mesh
-// one-sided with its materials -- compared with the reference's byte for byte, and the cuts across the centre line at
-// the same positions compared to the bit.
-//   cargo run --release --example v24_exports_parity -- JD2.speaker DIR
+/*
+    The port's tract written out (src/v24/exports.rs) against VocalTractLab 2.4's own (reference/v24_exports_parity.cpp):
+    the same speaker, each of its shapes in order made, and the same files -- the cross-sections, the contour as text and
+    drawn, with its centre line and cuts and without, each surface of the tract's mesh as a mesh and the tract's mesh
+    one-sided with its materials -- compared with the reference's byte for byte, and the cuts across the centre line at
+    the same positions compared to the bit.
+      cargo run --release --example v24_exports_parity -- JD2.speaker DIR */
 use musebots_vocaltract::v24::exports::{mesh_material_names, mesh_materials, surface_mesh};
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tract::{EPIGLOTTIS, LEFT_COVER, LOWER_COVER, LOWER_LIP, LOWER_TEETH, TONGUE, UPPER_COVER, UPPER_LIP, UPPER_TEETH, UVULA};
 
-/// The cuts' positions, as the reference takes them: this many even steps along the centre line, and this far before
-/// and beyond it (cm).
+/**
+    The cuts' positions, as the reference takes them: this many even steps along the centre line, and this far before
+    and beyond it (cm). */
 const CUT_STEPS: usize = 40;
 const CUT_OUTSIDE_CM: f64 = 1.0;
 /// The surfaces of the tract's mesh, each written as a mesh of its own (as the reference takes them).

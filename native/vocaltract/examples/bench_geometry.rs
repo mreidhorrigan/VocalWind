@@ -1,5 +1,6 @@
-// The geometry's cost a frame: every shape of the speaker and blends between them made over and over (for profiling).
-//   cargo run --release --example bench_geometry -- JD3.speaker [seconds]
+/*
+    The geometry's cost a frame: every shape of the speaker and blends between them made over and over (for profiling).
+      cargo run --release --example bench_geometry -- JD3.speaker [seconds] */
 use musebots_vocaltract::speaker::Speaker;
 use musebots_vocaltract::tract::{VocalTract, NUM_PARAMS};
 use std::time::Instant;

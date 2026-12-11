@@ -1,33 +1,35 @@
-// The glottis's air on the paper's plate (vtl-stream medial=plate; research/VOCALWIND_DEEPER_MODELS.md 1.6, *Its
-// design*), where the two steps lay each mass's section even. One straight medial surface runs through the folds' two
-// masses, each at the middle of its region -- the lower mass's thickness from the entrance, the upper's above it -- so
-// that an even pressure pushes them with the paper's shares, L p zn and L p (T - zn) (I. R. Titze & B. H. Story 2002,
-// doi:10.1121/1.1496080; B. H. Story's LeTalker 1.22, calc_pressures.m). Each height's opening is the triangle along
-// the folds' length that each section's is in the two steps (VocalTractLab 2.4's triangular glottis, `part_of`): the
-// folds meet at the front and stand apart at the vocal processes by the rest there -- the law's at the lower margin
-// and at the upper, joined straight (Titze & Story's xi01 and xi02) -- pressed folds parallel; the chink beside it.
-//
-// The air's energy is the whole column's, 1/2 rho Q(z)^2 / a(z) over the depth, a held to the least area the engine
-// holds; with the squeezed air's own inertia left out, as the exchange leaves it, that is the edge's momentum's, of
-// inertance rho times the integral of 1/a (`Stored`, the energy pass): a smooth function of the masses' places, whose
-// change over a move is the moving air's push on them. Its losses (`PlateAir`, the loss pass): the entrance's and the
-// exit's, 2.4's, on the openings and flows there; past the narrowest height the flow separates where the opening
-// first reaches PLATE_SEPARATION_RATIO times the narrowest's, and beyond, the jet keeps the pressure it separated at --
-// a loss spread along the separated walls, rho a'/a^3 times the flow squared where the opening widens (a flow down
-// the mirror); and 2.4's viscous law spread along the depth, exact in the walls' rates. Each loss's flow is the flow
-// at the regions' junction plus what the walls displace between there and where it sits, by the wave law's share of
-// a plug in each region.
-//
-// The integrals along the depth are exact where the opening is straight in it, else by Gauss-Legendre's rule on each
-// smooth piece -- split where the opening's form changes, where it crosses the least area, and for the losses where
-// their laws change -- its sub-pieces graded geometrically toward where the opening closes.
+/*
+    The glottis's air on the paper's plate (vtl-stream medial=plate; research/VOCALWIND_DEEPER_MODELS.md 1.6, *Its
+    design*), where the two steps lay each mass's section even. One straight medial surface runs through the folds' two
+    masses, each at the middle of its region -- the lower mass's thickness from the entrance, the upper's above it -- so
+    that an even pressure pushes them with the paper's shares, L p zn and L p (T - zn) (I. R. Titze & B. H. Story 2002,
+    doi:10.1121/1.1496080; B. H. Story's LeTalker 1.22, calc_pressures.m). Each height's opening is the triangle along
+    the folds' length that each section's is in the two steps (VocalTractLab 2.4's triangular glottis, `part_of`): the
+    folds meet at the front and stand apart at the vocal processes by the rest there -- the law's at the lower margin
+    and at the upper, joined straight (Titze & Story's xi01 and xi02) -- pressed folds parallel; the chink beside it.
+
+    The air's energy is the whole column's, 1/2 rho Q(z)^2 / a(z) over the depth, a held to the least area the engine
+    holds; with the squeezed air's own inertia left out, as the exchange leaves it, that is the edge's momentum's, of
+    inertance rho times the integral of 1/a (`Stored`, the energy pass): a smooth function of the masses' places, whose
+    change over a move is the moving air's push on them. Its losses (`PlateAir`, the loss pass): the entrance's and the
+    exit's, 2.4's, on the openings and flows there; past the narrowest height the flow separates where the opening
+    first reaches PLATE_SEPARATION_RATIO times the narrowest's, and beyond, the jet keeps the pressure it separated at --
+    a loss spread along the separated walls, rho a'/a^3 times the flow squared where the opening widens (a flow down
+    the mirror); and 2.4's viscous law spread along the depth, exact in the walls' rates. Each loss's flow is the flow
+    at the regions' junction plus what the walls displace between there and where it sits, by the wave law's share of
+    a plug in each region.
+
+    The integrals along the depth are exact where the opening is straight in it, else by Gauss-Legendre's rule on each
+    smooth piece -- split where the opening's form changes, where it crosses the least area, and for the losses where
+    their laws change -- its sub-pieces graded geometrically toward where the opening closes. */
 use super::constants::{AC_EXPONENT, AC_FREQUENCY_HZ, AC_R0, AMBIENT_DENSITY_CGS, DC_EXPONENT, DC_R0, PI, REF_AREA_CM2};
 use super::passive::viscous_per_length;
 use super::tds::MIN_AREA_CM2;
 use std::sync::OnceLock;
 
-// (Its numbers, each with what it is and where it comes from, in acoustics/tract.json's `foldsPlate`:
-// PLATE_SEPARATION_RATIO, PLATE_GAUSS_POINTS and PLATE_GRADED_PIECES.)
+/*
+    (Its numbers, each with what it is and where it comes from, in acoustics/tract.json's `foldsPlate`:
+    PLATE_SEPARATION_RATIO, PLATE_GAUSS_POINTS and PLATE_GRADED_PIECES.) */
 include!(concat!(env!("OUT_DIR"), "/tract-v24-plate.rs"));
 
 /// Gauss-Legendre's points on each sub-piece.
@@ -37,25 +39,30 @@ const A_THIRD: f64 = 1.0 / 3.0;
 const A_QUARTER: f64 = 0.25;
 /// The gap between the folds: twice each fold's half-width.
 const BOTH_FOLDS: f64 = 2.0;
-/// Of half a square's mean: where a pass beyond the midline runs straight from a to b along the folds' length, half
-/// its square's mean is (a^2 + ab + b^2)/6; a triangle's closed part's, -s^3/(6 r).
+/**
+    Of half a square's mean: where a pass beyond the midline runs straight from a to b along the folds' length, half
+    its square's mean is (a^2 + ab + b^2)/6; a triangle's closed part's, -s^3/(6 r). */
 const A_SIXTH: f64 = 1.0 / 6.0;
-/// Simpson's weights, of a piece's length: each end's and the middle's (exact where the integrand is a square in
-/// the depth).
+/**
+    Simpson's weights, of a piece's length: each end's and the middle's (exact where the integrand is a square in
+    the depth). */
 const SIMPSON_END: f64 = 1.0 / 6.0;
 const SIMPSON_MIDDLE: f64 = 4.0 / 6.0;
-/// Where the opening's change over a straight piece, over its opening at the piece's start, is under this, log(1 +
-/// d)/d is taken by its series to d^3/4: the next term, d^4/5, is then under a 64-bit float's last place.
+/**
+    Where the opening's change over a straight piece, over its opening at the piece's start, is under this, log(1 +
+    d)/d is taken by its series to d^3/4: the next term, d^4/5, is then under a 64-bit float's last place. */
 const SERIES_UNDER: f64 = 1e-4;
-/// Newton's rounds for each root of the Legendre polynomial, from Tricomi's first guess cos(pi (i + 3/4)/(n + 1/2)):
-/// five or six find each to a 64-bit float's last place.
+/**
+    Newton's rounds for each root of the Legendre polynomial, from Tricomi's first guess cos(pi (i + 3/4)/(n + 1/2)):
+    five or six find each to a 64-bit float's last place. */
 const LEGENDRE_ROUNDS: usize = 100;
 const TRICOMI_SHIFT: f64 = 0.75;
 
-/// Gauss-Legendre's rule on [-1, 1] with N points: its nodes, rising, and weights; and its integral matrix, the
-/// integral from -1 to each node of the polynomial through the N values there, as weights on the values (exact where
-/// the integrand is a polynomial of degree under N): with the Legendre series through the values, each P_m's
-/// integral Q_0 = t + 1 and Q_m = (P_{m+1} - P_{m-1}) / (2m + 1).
+/**
+    Gauss-Legendre's rule on [-1, 1] with N points: its nodes, rising, and weights; and its integral matrix, the
+    integral from -1 to each node of the polynomial through the N values there, as weights on the values (exact where
+    the integrand is a polynomial of degree under N): with the Legendre series through the values, each P_m's
+    integral Q_0 = t + 1 and Q_m = (P_{m+1} - P_{m-1}) / (2m + 1). */
 struct Rule {
     nodes: [f64; N],
     weights: [f64; N],
@@ -73,6 +80,7 @@ fn legendre(t: f64) -> [f64; N + 2] {
     p
 }
 
+// (the roots found from the top down, kept rising)
 fn rule() -> &'static Rule {
     static RULE: OnceLock<Rule> = OnceLock::new();
     RULE.get_or_init(|| {
@@ -90,7 +98,6 @@ fn rule() -> &'static Rule {
                 }
             }
             let d = slope(t, &legendre(t));
-            // (the roots found from the top down, kept rising)
             nodes[N - 1 - i] = t;
             weights[N - 1 - i] = 2.0 / ((1.0 - t * t) * d * d);
         }
@@ -105,9 +112,10 @@ fn rule() -> &'static Rule {
     })
 }
 
-/// A piece's sub-pieces, from `from` to `to`, their lengths geometric in a measure that runs straight from `first` to
-/// `last` over it (both above nothing) -- each sub-piece's measure the last's times the same -- even where the two
-/// are equal; `n` of them.
+/**
+    A piece's sub-pieces, from `from` to `to`, their lengths geometric in a measure that runs straight from `first` to
+    `last` over it (both above nothing) -- each sub-piece's measure the last's times the same -- even where the two
+    are equal; `n` of them. */
 fn graded(from: f64, to: f64, first: f64, last: f64, n: usize) -> impl Iterator<Item = (f64, f64)> {
     let l = ((last - first) / first).ln_1p();
     let at = move |i: usize| {
@@ -130,8 +138,9 @@ fn mean_inverse(a: f64, b: f64) -> f64 {
     }
 }
 
-/// The opening at which 2.4's viscous law changes from its acoustic part to its flow's (cm2): where the two are
-/// equal, the larger taken (`viscous_per_length`).
+/**
+    The opening at which 2.4's viscous law changes from its acoustic part to its flow's (cm2): where the two are
+    equal, the larger taken (`viscous_per_length`). */
 fn viscous_crossover() -> f64 {
     REF_AREA_CM2 * (DC_R0 / (AC_R0 * AC_FREQUENCY_HZ.sqrt())).powf(1.0 / (DC_EXPONENT - AC_EXPONENT))
 }
@@ -168,8 +177,9 @@ impl Line {
     }
 }
 
-/// How the folds stand at a height, along their length: a triangle open whole (its swing over nothing), open behind
-/// and closed in front, closed whole; pressed (its rest under nothing), parallel apart or met.
+/**
+    How the folds stand at a height, along their length: a triangle open whole (its swing over nothing), open behind
+    and closed in front, closed whole; pressed (its rest under nothing), parallel apart or met. */
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
     Open,
@@ -179,8 +189,9 @@ enum Kind {
     Pressed,
 }
 
-/// At a height with swing `s` and rest `r` (cm): open where the front and the back both stand apart, closed where
-/// neither does, as 2.4's triangle has it (`part_of`).
+/**
+    At a height with swing `s` and rest `r` (cm): open where the front and the back both stand apart, closed where
+    neither does, as 2.4's triangle has it (`part_of`). */
 fn kind(s: f64, r: f64) -> Kind {
     let u = s + r;
     if r >= 0.0 {
@@ -198,9 +209,10 @@ fn kind(s: f64, r: f64) -> Kind {
     }
 }
 
-/// The plate at one height: its opening between the folds (cm2, the chink's not with it) and the opening's slope along
-/// the depth (cm); its open length and its closed length along the folds (cm); and the contact's energy there for a
-/// unit of its spring, half the pass beyond the midline squared, its mean along the length (cm2).
+/**
+    The plate at one height: its opening between the folds (cm2, the chink's not with it) and the opening's slope along
+    the depth (cm); its open length and its closed length along the folds (cm); and the contact's energy there for a
+    unit of its spring, half the pass beyond the midline squared, its mean along the length (cm2). */
 #[derive(Clone, Copy, Debug)]
 struct Height {
     area: f64,
@@ -210,8 +222,9 @@ struct Height {
     pass: f64,
 }
 
-/// A piece of the depth on which the plate is of one kind, its opening wholly held to the least the engine holds or
-/// wholly not (`floored`).
+/**
+    A piece of the depth on which the plate is of one kind, its opening wholly held to the least the engine holds or
+    wholly not (`floored`). */
 #[derive(Clone, Copy, Debug)]
 struct Piece {
     from: f64,
@@ -220,10 +233,11 @@ struct Piece {
     floored: bool,
 }
 
-/// The folds as the plate lays them for a step: the cords' length (cm); each region's depth -- the lower mass's
-/// thickness from the entrance, the upper's above it (cm); the glottis's half-width at rest at the vocal processes at
-/// the entrance and at the exit (cm; the law's at the lower margin and at the upper, or the two masses' rests); the
-/// chink's area (cm2); and each mass's contact spring, one fold's (dyn/cm), spread over its region's depth.
+/**
+    The folds as the plate lays them for a step: the cords' length (cm); each region's depth -- the lower mass's
+    thickness from the entrance, the upper's above it (cm); the glottis's half-width at rest at the vocal processes at
+    the entrance and at the exit (cm; the law's at the lower margin and at the upper, or the two masses' rests); the
+    chink's area (cm2); and each mass's contact spring, one fold's (dyn/cm), spread over its region's depth. */
 #[derive(Clone, Copy, Debug)]
 pub struct Plate {
     pub cord: f64,
@@ -233,10 +247,11 @@ pub struct Plate {
     pub contact: [f64; 2],
 }
 
-/// The energy pass at the masses' places (`Plate::stored`): each region's integral of 1/a over its depth (1/cm), the
-/// edge's inertance rho times their sum; each region's volume between the folds, the chink's with it (cm3), and its
-/// slope by each mass's place (cm2: [region][mass]); one fold's contact's energy (erg); each region's closed part,
-/// its closed length over its depth (cm2); and the least open length in each region (cm).
+/**
+    The energy pass at the masses' places (`Plate::stored`): each region's integral of 1/a over its depth (1/cm), the
+    edge's inertance rho times their sum; each region's volume between the folds, the chink's with it (cm3), and its
+    slope by each mass's place (cm2: [region][mass]); one fold's contact's energy (erg); each region's closed part,
+    its closed length over its depth (cm2); and the least open length in each region (cm). */
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Stored {
     pub inertance: [f64; 2],
@@ -247,13 +262,14 @@ pub struct Stored {
     pub least_open: [f64; 2],
 }
 
-/// The loss pass at the masses' places (`Plate::air`): the openings at the entrance and at the exit, and the least
-/// anywhere along the depth -- within it where the plate is twisted (cm2, each held to the least the engine holds);
-/// each region's share of a plug (the wave law's); the weights of the walls' rates -- each mass's speed, cm/s -- in
-/// each loss's flow (cm2): the entrance's, the exit's, the separated jet's up and down; the separation's
-/// coefficients, up and down (dPa over (cm3/s)^2); the viscous resistance along the depth (dPa s/cm3), its cross
-/// terms with the walls' rates (dPa s/cm) and its square's ([mass 0 0, 0 1, 1 1], dPa s cm); and the heights the
-/// flow separates at, up and down (cm from the entrance).
+/**
+    The loss pass at the masses' places (`Plate::air`): the openings at the entrance and at the exit, and the least
+    anywhere along the depth -- within it where the plate is twisted (cm2, each held to the least the engine holds);
+    each region's share of a plug (the wave law's); the weights of the walls' rates -- each mass's speed, cm/s -- in
+    each loss's flow (cm2): the entrance's, the exit's, the separated jet's up and down; the separation's
+    coefficients, up and down (dPa over (cm3/s)^2); the viscous resistance along the depth (dPa s/cm3), its cross
+    terms with the walls' rates (dPa s/cm) and its square's ([mass 0 0, 0 1, 1 1], dPa s cm); and the heights the
+    flow separates at, up and down (cm from the entrance). */
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PlateAir {
     pub ends: [f64; 2],
@@ -271,9 +287,10 @@ pub struct PlateAir {
     pub separates: [f64; 2],
 }
 
-/// The loss pass's sums over one region, each integrand with the cumulative D_k (the walls' displacing slope from the
-/// entrance) once and twice: the folds' own opening's, the chink's not with it (nothing where they meet, to the last
-/// place); the viscous law's; the separated jet's up and down.
+/**
+    The loss pass's sums over one region, each integrand with the cumulative D_k (the walls' displacing slope from the
+    entrance) once and twice: the folds' own opening's, the chink's not with it (nothing where they meet, to the last
+    place); the viscous law's; the separated jet's up and down. */
 #[derive(Clone, Copy, Debug, Default)]
 struct Sums {
     open: f64,
@@ -308,8 +325,9 @@ impl Plate {
         Line { at: self.rest[0], slope: (self.rest[1] - self.rest[0]) / self.depth() }
     }
 
-    /// Where mass `i` meets the other fold at its own height: its swing that closes the folds there, the rest there
-    /// negated.
+    /**
+        Where mass `i` meets the other fold at its own height: its swing that closes the folds there, the rest there
+        negated. */
     pub fn meets(&self, i: usize) -> f64 {
         -self.rest_line().of(self.heights()[i])
     }
@@ -323,12 +341,13 @@ impl Plate {
         [s, r, Line { at: s.at + r.at, slope: s.slope + r.slope }]
     }
 
-    /// The plate at a height of the kind given (the kind the folds stand in there, `kind`), its swing `s` and rest `r`
-    /// there and their slopes along the depth. A triangle open behind is laid by its open and closed shares of the
-    /// length, q = u/r and -s/r: where the folds stand so -- the back's rest over nothing, the swing not, their sum over
-    /// nothing -- the sum is under the rest, so that each share lies within [0, 1] to the last place and every form of
-    /// the triangle is bounded, nothing divided by a rest that is nothing: its opening L u q, the opening's slope
-    /// L q (2 u' - q r'), its open length L q and closed L (-s/r), the contact's s^2 (-s/r) / 6.
+    /**
+        The plate at a height of the kind given (the kind the folds stand in there, `kind`), its swing `s` and rest `r`
+        there and their slopes along the depth. A triangle open behind is laid by its open and closed shares of the
+        length, q = u/r and -s/r: where the folds stand so -- the back's rest over nothing, the swing not, their sum over
+        nothing -- the sum is under the rest, so that each share lies within [0, 1] to the last place and every form of
+        the triangle is bounded, nothing divided by a rest that is nothing: its opening L u q, the opening's slope
+        L q (2 u' - q r'), its open length L q and closed L (-s/r), the contact's s^2 (-s/r) / 6. */
     fn height(&self, kind: Kind, s: f64, r: f64, ds: f64, dr: f64) -> Height {
         let l = self.cord;
         let (u, du) = (s + r, ds + dr);
@@ -344,18 +363,20 @@ impl Plate {
         }
     }
 
-    /// The plate at height `z`, by its lines, as the folds stand there: at a piece's end, as they stand where the
-    /// piece meets the next, so that each kind's form is asked only where the folds stand in that kind -- where the
-    /// rest and the swing both come to nothing at the end of a triangle open behind, the folds there meet along
-    /// their whole length.
+    /**
+        The plate at height `z`, by its lines, as the folds stand there: at a piece's end, as they stand where the
+        piece meets the next, so that each kind's form is asked only where the folds stand in that kind -- where the
+        rest and the swing both come to nothing at the end of a triangle open behind, the folds there meet along
+        their whole length. */
     fn at(&self, [s, r, _]: [Line; 3], z: f64) -> Height {
         let (s_z, r_z) = (s.of(z), r.of(z));
         self.height(kind(s_z, r_z), s_z, r_z, s.slope, r.slope)
     }
 
-    /// The piece from `from` to `to`, of the kind the folds stand in at its middle: one kind along it wherever the
-    /// depth is cut where the swing, the rest and their sum cross nothing, and its own where rounding leaves a piece
-    /// a few last places long on the other side of a cut.
+    /**
+        The piece from `from` to `to`, of the kind the folds stand in at its middle: one kind along it wherever the
+        depth is cut where the swing, the rest and their sum cross nothing, and its own where rounding leaves a piece
+        a few last places long on the other side of a cut. */
     fn piece(&self, lines: [Line; 3], from: f64, to: f64) -> Piece {
         let [s, r, _] = lines;
         let middle = HALF * (from + to);
@@ -364,9 +385,10 @@ impl Plate {
         Piece { from, to, kind, floored: self.height(kind, s_m, r_m, s.slope, r.slope).area + self.chink < MIN_AREA_CM2 }
     }
 
-    /// Where the opening between the folds (the chink's not with it) reaches `target` (over nothing), strictly within
-    /// a piece of the kind given: a line's root where it is straight, a quadratic's where it is a triangle open behind
-    /// (L u^2 = target r, taken about the piece's middle).
+    /**
+        Where the opening between the folds (the chink's not with it) reaches `target` (over nothing), strictly within
+        a piece of the kind given: a line's root where it is straight, a quadratic's where it is a triangle open behind
+        (L u^2 = target r, taken about the piece's middle). */
     fn reaching(&self, kind: Kind, [s, r, u]: [Line; 3], target: f64, from: f64, to: f64) -> [Option<f64>; 2] {
         let l = self.cord;
         match kind {
@@ -381,10 +403,12 @@ impl Plate {
         }
     }
 
-    /// The plate's pieces along the depth: split at the regions' junction and where the swing, the rest and their sum
-    /// cross nothing, each piece of one kind; then where its opening crosses the least the engine holds; and with
-    /// `losses`, where a loss's law changes along it -- where a triangle open behind turns, and where 2.4's viscous
-    /// law turns from its acoustic part to its flow's.
+    /**
+        The plate's pieces along the depth: split at the regions' junction and where the swing, the rest and their sum
+        cross nothing, each piece of one kind; then where its opening crosses the least the engine holds; and with
+        `losses`, where a loss's law changes along it -- where a triangle open behind turns, and where 2.4's viscous
+        law turns from its acoustic part to its flow's. */
+    // (a triangle open behind turns where 2 u' r = u r': its opening's slope's other root than u's)
     fn pieces(&self, lines: [Line; 3], losses: bool) -> Vec<Piece> {
         let [s, r, u] = lines;
         let (depth, chink) = (self.depth(), self.chink);
@@ -407,7 +431,6 @@ impl Plate {
             }
             if losses {
                 if stands == Kind::Partial {
-                    // (a triangle open behind turns where 2 u' r = u r': its opening's slope's other root than u's)
                     inner.extend(Line { at: BOTH_FOLDS * u.slope * r.at - u.at * r.slope, slope: u.slope * r.slope }.root(from, to));
                 }
                 if crossover > chink {
@@ -434,12 +457,13 @@ impl Plate {
         }
     }
 
-    /// A piece's grading: its measure at its two ends, and how many sub-pieces. Where a triangle open behind closes,
-    /// its opening runs as u^2: the measure is u and the u at which that opening is the chink's or the least the
-    /// engine holds, u_s = sqrt(that r / L), so that the sub-pieces are fine where the opening closes and coarse
-    /// where it is open; where the opening is straight and not held, the opening itself; else one even piece. (The
-    /// rest at the middle of a triangle's piece is over nothing, its kind laid there; u_s is its root times the rest
-    /// of it, so that it is over nothing too, down to the least rest a float holds.)
+    /**
+        A piece's grading: its measure at its two ends, and how many sub-pieces. Where a triangle open behind closes,
+        its opening runs as u^2: the measure is u and the u at which that opening is the chink's or the least the
+        engine holds, u_s = sqrt(that r / L), so that the sub-pieces are fine where the opening closes and coarse
+        where it is open; where the opening is straight and not held, the opening itself; else one even piece. (The
+        rest at the middle of a triangle's piece is over nothing, its kind laid there; u_s is its root times the rest
+        of it, so that it is over nothing too, down to the least rest a float holds.) */
     fn grading(&self, piece: &Piece, lines: [Line; 3]) -> (f64, f64, usize) {
         let [_, r, u] = lines;
         match piece.kind {
@@ -452,10 +476,18 @@ impl Plate {
         }
     }
 
-    /// The energy pass at the masses' places `x` (cm): what the air's energy and the walls' volumes are (`Stored`),
-    /// exact where the opening is straight in the depth, by Gauss-Legendre's rule where a triangle is open behind.
-    /// The same function wherever it is asked at the same places, so that every change of it over a move is the
-    /// change of one energy.
+    /**
+        The energy pass at the masses' places `x` (cm): what the air's energy and the walls' volumes are (`Stored`),
+        exact where the opening is straight in the depth, by Gauss-Legendre's rule where a triangle is open behind.
+        The same function wherever it is asked at the same places, so that every change of it over a move is the
+        change of one energy. */
+    /*
+        (its region where it starts: the depth is cut at the regions' junction, so that no piece crosses it, and
+        a piece a last place long under it, its middle rounding to it, is the lower region's still)
+
+        (the least open length along the region, its pieces' ends with it, as its narrowest opening takes them:
+        where the swing and the rest come to nothing at one height, the folds meet there along their whole
+        length, and only the chink is open) */
     pub fn stored(&self, x: [f64; 2]) -> Stored {
         let lines = self.lines(x);
         let (cord, chink, junction) = (self.cord, self.chink, self.thickness[0]);
@@ -464,12 +496,7 @@ impl Plate {
         let mut out = Stored { least_open: [cord; 2], ..Stored::default() };
         for p in self.pieces(lines, false) {
             let (span, middle) = (p.to - p.from, HALF * (p.from + p.to));
-            // (its region where it starts: the depth is cut at the regions' junction, so that no piece crosses it, and
-            // a piece a last place long under it, its middle rounding to it, is the lower region's still)
             let region = (p.from >= junction) as usize;
-            // (the least open length along the region, its pieces' ends with it, as its narrowest opening takes them:
-            // where the swing and the rest come to nothing at one height, the folds meet there along their whole
-            // length, and only the chink is open)
             let ends = [self.at(lines, p.from).open, self.at(lines, p.to).open];
             out.least_open[region] = out.least_open[region].min(ends[0]).min(ends[1]);
             match p.kind {
@@ -516,14 +543,30 @@ impl Plate {
         out
     }
 
-    /// The loss pass at the masses' places `x` (cm), the wave law's speed `wave` (cm/s) and the masses' speeds over
-    /// the last step `swing` (cm/s), by which each region's share of a plug is laid (`PlateAir`).
+    /**
+        The loss pass at the masses' places `x` (cm), the wave law's speed `wave` (cm/s) and the masses' speeds over
+        the last step `swing` (cm/s), by which each region's share of a plug is laid (`PlateAir`). */
+    /*
+        (the narrowest opening, the first height of it: each piece is straight, or turns no more within it, so that
+        it is at a piece's end)
+
+        where the flow separates up -- the first height past the narrowest where the opening reaches the target --
+        and down, the last under it
+
+        (the walls' displacing slope from the entrance, D_k, as it runs; and at the regions' junction)
+
+        (each region's walls' slopes, by the masses' places: what the region's volume changes by)
+
+        (each region's share of a plug: of what its walls displace at the masses' last speeds, the part that leaves
+        its own opening -- its mean, the chink's not with it -- no faster than the folds' contact travels; none
+        where the folds meet along all of it)
+
+        (each loss's integrals against R_k = D_k(junction) - D_k(z), the flow's slope by each mass's speed at each
+        height, by the region's share: f R_k = D_k(junction) f - f D_k) */
     pub fn air(&self, x: [f64; 2], wave: f64, swing: [f64; 2]) -> PlateAir {
         let lines = self.lines(x);
         let (chink, junction, depth) = (self.chink, self.thickness[0], self.depth());
         let mut pieces = self.pieces(lines, true);
-        // (the narrowest opening, the first height of it: each piece is straight, or turns no more within it, so that
-        // it is at a piece's end)
         let mut narrowest = (f64::INFINITY, 0.0);
         for p in &pieces {
             for z in [p.from, p.to] {
@@ -535,8 +578,6 @@ impl Plate {
         }
         let (least, at) = narrowest;
         let target = PLATE_SEPARATION_RATIO * least;
-        // where the flow separates up -- the first height past the narrowest where the opening reaches the target --
-        // and down, the last under it
         let crossing = |p: &Piece| self.reaching(p.kind, lines, target - chink, p.from, p.to);
         let up = pieces.iter().filter(|p| p.from >= at).find(|p| self.opening(p, lines, p.to) >= target).map_or(depth, |p| crossing(p).into_iter().flatten().fold(p.to, f64::min));
         let down = pieces.iter().rev().filter(|p| p.to <= at).find(|p| self.opening(p, lines, p.from) >= target).map_or(0.0, |p| crossing(p).into_iter().flatten().fold(p.from, f64::max));
@@ -550,7 +591,6 @@ impl Plate {
         let rule = rule();
         let rho = AMBIENT_DENSITY_CGS;
         let mut sums = [Sums::default(); 2];
-        // (the walls' displacing slope from the entrance, D_k, as it runs; and at the regions' junction)
         let (mut d, mut at_junction, mut passed) = ([0.0; 2], [0.0; 2], false);
         for p in &pieces {
             let region = (p.from >= junction) as usize;
@@ -597,11 +637,7 @@ impl Plate {
                 }
             }
         }
-        // (each region's walls' slopes, by the masses' places: what the region's volume changes by)
         let slopes = [at_junction, [d[0] - at_junction[0], d[1] - at_junction[1]]];
-        // (each region's share of a plug: of what its walls displace at the masses' last speeds, the part that leaves
-        // its own opening -- its mean, the chink's not with it -- no faster than the folds' contact travels; none
-        // where the folds meet along all of it)
         let share: [f64; 2] = std::array::from_fn(|i| {
             let own = sums[i].open / self.thickness[i];
             let displaced = (slopes[i][0] * swing[0] + slopes[i][1] * swing[1]).abs();
@@ -613,8 +649,6 @@ impl Plate {
                 1.0
             }
         });
-        // (each loss's integrals against R_k = D_k(junction) - D_k(z), the flow's slope by each mass's speed at each
-        // height, by the region's share: f R_k = D_k(junction) f - f D_k)
         let along = |i: usize, whole: f64, with: [f64; 2]| -> [f64; 2] { std::array::from_fn(|k| share[i] * (at_junction[k] * whole - with[k])) };
         let mut out = PlateAir { ends: [self.opening(&pieces[0], lines, 0.0), self.opening(&pieces[pieces.len() - 1], lines, depth)], least, share, separates: [up, down], ..PlateAir::default() };
         out.entrance = [share[0] * slopes[0][0], share[0] * slopes[0][1]];
@@ -656,13 +690,14 @@ mod tests {
         Plate { cord: 1.3, thickness: [0.18, 0.12], rest, chink, contact: [4.0e3, 3.0e3] }
     }
 
-    /// The places, rests and chinks the passes are held to fine integration at: open and diverging, open and
-    /// converging, a triangle closing from the front at the top and at the bottom, closed whole with no chink, pressed
-    /// folds parallel and met, a rest crossing nothing along the depth, a chink under the least area the engine holds
-    /// (the opening held to it within a triangle closing), and the swing's root at the regions' junction; and the
-    /// folds at rest, their rest coming to nothing at the upper margin (a reading's first step, where the folds there
-    /// meeting along their whole length once made a not-a-number), at the lower, within the depth and all along it;
-    /// and the swing's root and the rest's together at the regions' junction.
+    /**
+        The places, rests and chinks the passes are held to fine integration at: open and diverging, open and
+        converging, a triangle closing from the front at the top and at the bottom, closed whole with no chink, pressed
+        folds parallel and met, a rest crossing nothing along the depth, a chink under the least area the engine holds
+        (the opening held to it within a triangle closing), and the swing's root at the regions' junction; and the
+        folds at rest, their rest coming to nothing at the upper margin (a reading's first step, where the folds there
+        meeting along their whole length once made a not-a-number), at the lower, within the depth and all along it;
+        and the swing's root and the rest's together at the regions' junction. */
     fn cases() -> Vec<([f64; 2], [f64; 2], f64)> {
         vec![
             ([0.005, 0.02], [0.01, 0.006], 0.02),
@@ -689,8 +724,9 @@ mod tests {
         p.height(kind(s.of(z), r.of(z)), s.of(z), r.of(z), s.slope, r.slope)
     }
 
-    /// The depth cut at `cuts` (the regions' junction among them), each cut piece in `cells` even cells: their middles,
-    /// their lengths and their regions, rising.
+    /**
+        The depth cut at `cuts` (the regions' junction among them), each cut piece in `cells` even cells: their middles,
+        their lengths and their regions, rising. */
     fn cells(p: &Plate, cuts: &[f64], cells: usize) -> Vec<(f64, f64, usize)> {
         let mut at: Vec<f64> = [0.0, p.thickness[0], p.depth()].iter().chain(cuts).copied().filter(|z| (0.0..=p.depth()).contains(z)).collect();
         at.sort_by(f64::total_cmp);
@@ -710,8 +746,9 @@ mod tests {
         (a - b).abs() <= share * a.abs().max(b.abs()) + floor
     }
 
-    /// Gauss-Legendre's rule integrates a polynomial of degree 2N - 1 exactly over [-1, 1], and its integral matrix one
-    /// of degree under N from -1 to each node.
+    /**
+        Gauss-Legendre's rule integrates a polynomial of degree 2N - 1 exactly over [-1, 1], and its integral matrix one
+        of degree under N from -1 to each node. */
     #[test]
     fn the_rule_is_gauss_legendre_s() {
         let rule = rule();
@@ -730,9 +767,10 @@ mod tests {
         }
     }
 
-    /// Each height's plate as the folds' length has it: the opening the gap's integral along the length -- twice the
-    /// half-width where it is over nothing, the folds meeting at the front and apart at the back by the rest, pressed
-    /// folds parallel -- the closed length where it is under, and the contact's energy half the pass squared's mean.
+    /**
+        Each height's plate as the folds' length has it: the opening the gap's integral along the length -- twice the
+        half-width where it is over nothing, the folds meeting at the front and apart at the back by the rest, pressed
+        folds parallel -- the closed length where it is under, and the contact's energy half the pass squared's mean. */
     #[test]
     fn each_height_is_the_triangle_along_the_folds() {
         let p = plate([0.0; 2], 0.0);
@@ -760,8 +798,23 @@ mod tests {
         }
     }
 
-    /// The energy pass is the fine integral of the plate along its depth: each region's inertance, volume and its
-    /// slopes, closed part and least open length, and the contact's energy.
+    /**
+        The energy pass is the fine integral of the plate along its depth: each region's inertance, volume and its
+        slopes, closed part and least open length, and the contact's energy. */
+    /*
+        (and at its margins, the regions' junction and where the swing, the rest or their sum cross nothing:
+        where two of them come to nothing at one height, the folds meet there along their whole length)
+
+        (each region's slope is its volume's, by each mass's place. The opening at each height is convex in the
+        swing there, so that each region's volume is convex in each mass's place, and its slope lies between
+        its changes over a step either side, each over the step: wherever the opening's curvature jumps or
+        grows without bound -- the swing crossing nothing, the rest coming to nothing -- where a difference
+        taken across the place would stand off the slope by the curvature's part. The two changes lie within a
+        ten-thousandth of the region's whole slope, 2 L by its depth, of each other: some millionths where the
+        folds stand clear of where they meet, and where the rest comes to nothing at a margin -- the opening's
+        curvature there as one over the rest -- the step times its logarithm's some tens of millionths. Where the
+        swing and the rest sum to nothing all along the depth, the folds met with nothing between them, the volume
+        has a corner, parting them opening it and closing them not: its slope any between the two) */
     #[test]
     fn the_energy_pass_is_the_fine_integral() {
         for (x, rest, chink) in cases() {
@@ -781,8 +834,6 @@ mod tests {
                 fine.contact += dz * p.contact[i] / p.thickness[i] * h.pass;
                 fine.least_open[i] = fine.least_open[i].min(h.open);
             }
-            // (and at its margins, the regions' junction and where the swing, the rest or their sum cross nothing:
-            // where two of them come to nothing at one height, the folds meet there along their whole length)
             for z in [0.0, p.thickness[0], p.depth()].into_iter().chain(roots.iter().copied()) {
                 for (i, within) in [z <= p.thickness[0], z >= p.thickness[0]].into_iter().enumerate() {
                     if within {
@@ -801,16 +852,6 @@ mod tests {
                 }
             }
             assert!(near(got.contact, fine.contact, 1e-9, 1e-15), "{case}: the contact's energy {}, finely {}", got.contact, fine.contact);
-            // (each region's slope is its volume's, by each mass's place. The opening at each height is convex in the
-            // swing there, so that each region's volume is convex in each mass's place, and its slope lies between
-            // its changes over a step either side, each over the step: wherever the opening's curvature jumps or
-            // grows without bound -- the swing crossing nothing, the rest coming to nothing -- where a difference
-            // taken across the place would stand off the slope by the curvature's part. The two changes lie within a
-            // ten-thousandth of the region's whole slope, 2 L by its depth, of each other: some millionths where the
-            // folds stand clear of where they meet, and where the rest comes to nothing at a margin -- the opening's
-            // curvature there as one over the rest -- the step times its logarithm's some tens of millionths. Where the
-            // swing and the rest sum to nothing all along the depth, the folds met with nothing between them, the volume
-            // has a corner, parting them opening it and closing them not: its slope any between the two)
             let [_, _, u] = p.lines(x);
             let corner = u.at == 0.0 && u.slope == 0.0;
             for k in 0..2 {
@@ -828,8 +869,9 @@ mod tests {
         }
     }
 
-    /// Open folds pushed by an even pressure: each mass by the paper's share, the cords' length times its region's
-    /// depth, the two folds' edges moving the opening at every height (twice that, the volume's slope).
+    /**
+        Open folds pushed by an even pressure: each mass by the paper's share, the cords' length times its region's
+        depth, the two folds' edges moving the opening at every height (twice that, the volume's slope). */
     #[test]
     fn an_even_pressure_pushes_each_mass_with_its_region_s_share() {
         for (x, rest) in [([0.01, 0.012], [0.01, 0.006]), ([0.012, 0.03], [0.0, 0.02]), ([0.03, 0.02], [-0.001, 0.0])] {
@@ -842,10 +884,15 @@ mod tests {
         }
     }
 
-    /// The loss pass is the fine integral of the losses along the depth, each on the flow at its height -- the flow at
-    /// the regions' junction plus what the walls displace between there and the height, by the region's share: the
-    /// viscous law's and the separated jet's up and down, the entrance's and the exit's weights; the viscous loss's
-    /// square never under nothing.
+    /**
+        The loss pass is the fine integral of the losses along the depth, each on the flow at its height -- the flow at
+        the regions' junction plus what the walls displace between there and the height, by the region's share: the
+        viscous law's and the separated jet's up and down, the entrance's and the exit's weights; the viscous loss's
+        square never under nothing. */
+    /*
+        (the walls' displacing slope from the entrance at each cell's middle, and at the junction)
+
+        (the viscous loss on every flow and every rate of the walls, never under nothing) */
     #[test]
     fn the_loss_pass_is_the_fine_integral() {
         let (wave, swing) = (300.0, [40.0, -25.0]);
@@ -856,7 +903,6 @@ mod tests {
             let mut cuts: Vec<f64> = p.lines(x).iter().filter_map(|l| l.root(0.0, p.depth())).collect();
             cuts.extend([up, down]);
             let cells = cells(&p, &cuts, 200_000);
-            // (the walls' displacing slope from the entrance at each cell's middle, and at the junction)
             let (mut d, mut ds, mut junction, mut open) = ([0.0; 2], Vec::with_capacity(cells.len()), None, [0.0; 2]);
             for &(z, dz, i) in &cells {
                 if i == 1 && junction.is_none() {
@@ -921,7 +967,6 @@ mod tests {
             }
             assert!(near(got.forward, fine.forward, 1e-5, 1e-12), "{case}: the jet's loss up {}, finely {}", got.forward, fine.forward);
             assert!(near(got.backward, fine.backward, 1e-5, 1e-12), "{case}: the jet's loss down {}, finely {}", got.backward, fine.backward);
-            // (the viscous loss on every flow and every rate of the walls, never under nothing)
             for (y, v) in [(1.0, [0.0, 0.0]), (100.0, [-30.0, 50.0]), (-20.0, [10.0, 10.0]), (0.0, [1.0, -1.0]), (5.0, [-200.0, 100.0])] {
                 let lost = got.resist * y * y + 2.0 * y * (got.viscous_with[0] * v[0] + got.viscous_with[1] * v[1]) + got.viscous_squared[0] * v[0] * v[0] + 2.0 * got.viscous_squared[1] * v[0] * v[1] + got.viscous_squared[2] * v[1] * v[1];
                 assert!(lost >= -1e-12 * (got.resist * y * y + 1.0), "{case}: the viscous loss {lost} on flow {y} and rates {v:?}");
@@ -929,9 +974,10 @@ mod tests {
         }
     }
 
-    /// Where the flow separates: past the narrowest height, where the opening first reaches 1.2 times the narrowest's
-    /// -- diverging open folds, a share of the way up from the entrance; converging, at the exit, with no jet's loss
-    /// within -- and for a flow down the mirror.
+    /**
+        Where the flow separates: past the narrowest height, where the opening first reaches 1.2 times the narrowest's
+        -- diverging open folds, a share of the way up from the entrance; converging, at the exit, with no jet's loss
+        within -- and for a flow down the mirror. */
     #[test]
     fn the_flow_separates_past_the_narrowest() {
         let p = plate([0.01, 0.006], 0.02);
@@ -954,10 +1000,11 @@ mod tests {
         assert!(air.backward > 0.0);
     }
 
-    /// The openings the air enters and leaves by, and the least along the depth (`PlateAir`): the fine plate's at its
-    /// margins and its fine minimum, in every case and for a plate twisted so that it is narrowest within -- a
-    /// triangle closing from the front, its rest falling twentyfold up the depth and its open back's length by 0.7,
-    /// narrowest some two thirds of the way up at some three quarters of the entrance's opening.
+    /**
+        The openings the air enters and leaves by, and the least along the depth (`PlateAir`): the fine plate's at its
+        margins and its fine minimum, in every case and for a plate twisted so that it is narrowest within -- a
+        triangle closing from the front, its rest falling twentyfold up the depth and its open back's length by 0.7,
+        narrowest some two thirds of the way up at some three quarters of the entrance's opening. */
     #[test]
     fn the_openings_are_its_margins_and_its_least_anywhere() {
         let twisted = ([-0.01479, -0.00444], [0.024, 0.0012], 0.0);
@@ -977,9 +1024,10 @@ mod tests {
         assert!(air.least < 0.8 * air.ends[0].min(air.ends[1]), "twisted: the least opening {}, the margins' {:?}", air.least, air.ends);
     }
 
-    /// Wherever the folds stand -- each mass's place and each margin's rest at nothing, a last place either side of
-    /// it, or apart or pressed; the chink none, under the least area the engine holds or over it -- every value either
-    /// pass gives is a number: each kind's form is asked only where the folds stand in that kind, and is bounded there.
+    /**
+        Wherever the folds stand -- each mass's place and each margin's rest at nothing, a last place either side of
+        it, or apart or pressed; the chink none, under the least area the engine holds or over it -- every value either
+        pass gives is a number: each kind's form is asked only where the folds stand in that kind, and is bounded there. */
     #[test]
     fn every_way_the_folds_stand_is_a_number() {
         let places = [-0.02, -0.004, -1e-12, 0.0, 1e-12, 0.004, 0.02];
@@ -994,8 +1042,9 @@ mod tests {
         }
     }
 
-    /// The energy pass is the fine integral wherever the folds stand, the lower mass swept through every way the plate
-    /// can stand with the upper held: its inertance, volumes and contact never jump where its pieces change.
+    /**
+        The energy pass is the fine integral wherever the folds stand, the lower mass swept through every way the plate
+        can stand with the upper held: its inertance, volumes and contact never jump where its pieces change. */
     #[test]
     fn the_energy_pass_holds_as_the_folds_sweep() {
         for (rest, chink, upper) in [([0.01, 0.006], 0.0, -0.002), ([0.012, -0.004], 0.003, 0.004), ([-0.004, -0.008], 0.02, 0.006)] {

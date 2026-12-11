@@ -1,18 +1,19 @@
-// A still vowel's transfer on the engine that sings it, written as measured tracts' are (17 November 2026; the owner,
-// 16 November 2026: "we likely need to systematize our fitting, tuning, and optimization process for impedance and
-// other audio targets, as we did for Openwind"; of what sounded like aliasing in the singers' "ooo": "if you can trace
-// the buzz, yes, do so"): the lips' flow for a flow put into the pharynx's first node, from the passive core's own
-// network in frequency (PassiveModel::network, Network::response: src/v24/passive/frequency.rs), as the step takes it,
-// on a grid of frequencies -- the Dresden Vocal Tract Dataset's `*-vvtf-measured.txt` layout (freq_Hz magnitude
-// phase_rad), so that one reader holds the engine beside a printed tract's measurement. The glottis shut, as a sweep
-// tone measures a tract (GLOTTIS_CM2=AREA: its two sections at that area instead, the lungs' end as the model has it);
-// the noise silent; FORK_SWITCHES the passive core's switches as a render gives them (tissue=, losses=, radiation=). A shape may be asked with parameters of its own -- `u:LD=0.5:HY=-5.9` -- and written under a name, `name@u:LD=0.5`;
-// FOSSA=LENGTH_CM,VOLUME_CM3 lays the piriform fossa so in place of the speaker's, FOSSA=shut none;
-// VENTRICLE=VOLUME_CM3 a laryngeal ventricle; ANATOMY= lays a chorister's measures as vtl-stream does; AREAS_FILE=PATH
-// a measured tract's area function in place of the shape's; STEPPING=continuous takes the network's response with d/dt
-// as s, as vtl-stream's `response` does, where the step's own is taken otherwise; AREAS=1 prints each shape's area
-// function from the glottis to the lips, and writes it beside its transfer as AREAS_FILE reads it. Measurement only.
-//   cargo run --release --example tract_response -- <speaker.speaker> <folder> [shape,shape,...] [top Hz] [step Hz]
+/*
+    A still vowel's transfer on the engine that sings it, written as measured tracts' are (17 November 2026; the owner,
+    16 November 2026: "we likely need to systematize our fitting, tuning, and optimization process for impedance and
+    other audio targets, as we did for Openwind"; of what sounded like aliasing in the singers' "ooo": "if you can trace
+    the buzz, yes, do so"): the lips' flow for a flow put into the pharynx's first node, from the passive core's own
+    network in frequency (PassiveModel::network, Network::response: src/v24/passive/frequency.rs), as the step takes it,
+    on a grid of frequencies -- the Dresden Vocal Tract Dataset's `*-vvtf-measured.txt` layout (freq_Hz magnitude
+    phase_rad), so that one reader holds the engine beside a printed tract's measurement. The glottis shut, as a sweep
+    tone measures a tract (GLOTTIS_CM2=AREA: its two sections at that area instead, the lungs' end as the model has it);
+    the noise silent; FORK_SWITCHES the passive core's switches as a render gives them (tissue=, losses=, radiation=). A shape may be asked with parameters of its own -- `u:LD=0.5:HY=-5.9` -- and written under a name, `name@u:LD=0.5`;
+    FOSSA=LENGTH_CM,VOLUME_CM3 lays the piriform fossa so in place of the speaker's, FOSSA=shut none;
+    VENTRICLE=VOLUME_CM3 a laryngeal ventricle; ANATOMY= lays a chorister's measures as vtl-stream does; AREAS_FILE=PATH
+    a measured tract's area function in place of the shape's; STEPPING=continuous takes the network's response with d/dt
+    as s, as vtl-stream's `response` does, where the step's own is taken otherwise; AREAS=1 prints each shape's area
+    function from the glottis to the lips, and writes it beside its transfer as AREAS_FILE reads it. Measurement only.
+      cargo run --release --example tract_response -- <speaker.speaker> <folder> [shape,shape,...] [top Hz] [step Hz] */
 use musebots_vocaltract::v24::passive::frequency::{Complex, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -24,6 +25,31 @@ use std::fmt::Write;
 /// A circle's wall against its own: the least a section's can be (Section::shape).
 const CIRCLE_SHAPE: f64 = 1.0;
 
+/*
+    (VENTRICLE=VOLUME_CM3: the laryngeal ventricle, as vtl-stream's ventricle= lays it.)
+
+    (ANATOMY=singer,<thirteen measures>, as vtl-stream's anatomy= takes them and lays them: a chorister's body as it
+    is sung -- its speaker file holds only its blend, its measures being laid as the voice starts.)
+
+    (FOSSA=shut: its inlet shut as 2.4 shuts it where the fossa is not asked)
+
+    (name@shape:PARAM=value:...: the shape with those parameters its own, written under the name)
+
+    (a disk that does not tell case apart: a capital's name spelled out)
+
+    (AREAS_FILE=PATH: a measured tract's area function laid on the tube in place of the shape's -- each line
+    `length_cm area_cm2 [perimeter_cm]` from the glottis, as VocalTractLab 3D's contours of the Dresden prints
+    give it -- its whole length shared evenly among the pharynx's and the mouth's sections, each the mean area
+    over its span (the volume kept) and, where the perimeters are given, its wall against its equal-area
+    circle's: a printed tract's own geometry on the engine's network, to set beside that print's measured
+    transfer. The nose, the fossa and the articulators bounding each section stay the shape's.)
+
+    (LARYNX_TUBE=SECTIONS,LENGTH_FACTOR,AREA_FACTOR and PHARYNX_ABOVE=SECTIONS,AREA_FACTOR: the tube's first
+    sections from the glottis lengthened and narrowed or widened, and those above them widened -- a singer's
+    larynx tube and lower pharynx tried on the tube itself, before any anatomy lays them: design H1's question,
+    whether the upper resonances gather.)
+
+    (and written beside its transfer as AREAS_FILE reads it: each section's length, area and wall) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut sp = Speaker::read(&args[0]).expect("speaker");
@@ -34,12 +60,9 @@ fn main() {
         sp.tract.anatomy.piriform_fossa_length_cm = v[0];
         sp.tract.anatomy.piriform_fossa_volume_cm3 = v[1];
     }
-    // (VENTRICLE=VOLUME_CM3: the laryngeal ventricle, as vtl-stream's ventricle= lays it.)
     if let Ok(v) = std::env::var("VENTRICLE") {
         sp.tract.anatomy.ventricle_cm3 = v.parse().expect("VENTRICLE=VOLUME_CM3");
     }
-    // (ANATOMY=singer,<thirteen measures>, as vtl-stream's anatomy= takes them and lays them: a chorister's body as it
-    // is sung -- its speaker file holds only its blend, its measures being laid as the voice starts.)
     if let Ok(asked) = std::env::var("ANATOMY") {
         if let Some(x) = musebots_vocaltract::v24::anatomy::asked(&asked).expect("ANATOMY") {
             let reference = sp.tract.clone();
@@ -56,7 +79,6 @@ fn main() {
     std::fs::create_dir_all(folder).expect("the folder");
     let mut options = TdsModel::new().options;
     options.generate_noise_sources = false;
-    // (FOSSA=shut: its inlet shut as 2.4 shuts it where the fossa is not asked)
     options.piriform_fossa = !fossa_shut;
     PassiveModel::layout_switches(&mut options, &switches);
     let (_, steps) = PassiveModel::for_speaker(&sp.tract, &sp.glottis, options);
@@ -65,9 +87,7 @@ fn main() {
     glottis.calc_geometry();
     let (lengths, _) = glottis.tube_data();
     for asked in &shapes {
-        // (name@shape:PARAM=value:...: the shape with those parameters its own, written under the name)
         let (name, spec) = asked.split_once('@').unwrap_or((asked.as_str(), asked.as_str()));
-        // (a disk that does not tell case apart: a capital's name spelled out)
         let name: String = name.chars().map(|c| if c.is_uppercase() { format!("{c}-capital") } else { c.to_string() }).collect();
         let mut parts = spec.split(':');
         let shape = parts.next().unwrap();
@@ -81,12 +101,6 @@ fn main() {
         tract.calculate(&params);
         let mut tube = Tube::new();
         tube.set_from_tract(&tract.tube());
-        // (AREAS_FILE=PATH: a measured tract's area function laid on the tube in place of the shape's -- each line
-        // `length_cm area_cm2 [perimeter_cm]` from the glottis, as VocalTractLab 3D's contours of the Dresden prints
-        // give it -- its whole length shared evenly among the pharynx's and the mouth's sections, each the mean area
-        // over its span (the volume kept) and, where the perimeters are given, its wall against its equal-area
-        // circle's: a printed tract's own geometry on the engine's network, to set beside that print's measured
-        // transfer. The nose, the fossa and the articulators bounding each section stay the shape's.)
         if let Ok(path) = std::env::var("AREAS_FILE") {
             let measured: Vec<Vec<f64>> = std::fs::read_to_string(&path).expect("AREAS_FILE").lines().filter(|l| !l.trim().is_empty())
                 .map(|l| l.split_whitespace().map(|x| x.parse().expect("length_cm area_cm2 [perimeter_cm]")).collect()).collect();
@@ -113,10 +127,6 @@ fn main() {
                 }
             }
         }
-        // (LARYNX_TUBE=SECTIONS,LENGTH_FACTOR,AREA_FACTOR and PHARYNX_ABOVE=SECTIONS,AREA_FACTOR: the tube's first
-        // sections from the glottis lengthened and narrowed or widened, and those above them widened -- a singer's
-        // larynx tube and lower pharynx tried on the tube itself, before any anatomy lays them: design H1's question,
-        // whether the upper resonances gather.)
         let numbers = |name: &str| std::env::var(name).ok().map(|v| v.split(',').map(|x| x.parse::<f64>().expect("a number")).collect::<Vec<f64>>());
         let larynx = numbers("LARYNX_TUBE");
         if let Some(v) = &larynx {
@@ -146,7 +156,6 @@ fn main() {
             println!("/{name}/: its area function, cm from the glottis: cm2 -- {}", sections.iter().map(|s| format!("{:.1}: {:.2}", s.pos_cm - from, s.area_cm2)).collect::<Vec<_>>().join(", "));
             let fossa = &tube.section[FIRST_FOSSA_SECTION..=LAST_FOSSA_SECTION];
             println!("   its fossa off section {FOSSA_COUPLING_SECTION}: {}", fossa.iter().map(|s| format!("{:.2} cm of {:.2} cm2", s.length_cm, s.area_cm2)).collect::<Vec<_>>().join(", "));
-            // (and written beside its transfer as AREAS_FILE reads it: each section's length, area and wall)
             let laid: String = sections.iter().map(|s| format!("{:.5} {:.5} {:.5}\n", s.length_cm, s.area_cm2, s.shape * 2.0 * (PI * s.area_cm2).sqrt())).collect();
             std::fs::write(format!("{folder}/{name}-areas.txt"), laid).expect("the area function's file");
         }

@@ -1,10 +1,11 @@
-// The parity check's port side for VocalTractLab 2.4's gestural score: a .ges file read, its curves read every 120
-// samples (src/v24/gestural.rs) and set against 2.4's own (reference/v24_gestural_parity.cpp's frames), then
-// synthesized as Synthesizer::synthesizeGesturalScore does (a reset, the first frame only set, then 120 samples a
-// frame) and the audio compared with 2.4's sample for sample. Given a .seg, the port makes its own score by 2.4's rules
-// (src/v24/segments.rs), compares it as text with the one 2.4 made and saved, and plays its own.
-//   cargo run --release --example v24_gestural_parity -- JD2.speaker score.ges frames.txt audio.f64
-//   cargo run --release --example v24_gestural_parity -- JD2.speaker phones.seg frames.txt audio.f64 made.ges
+/*
+    The parity check's port side for VocalTractLab 2.4's gestural score: a .ges file read, its curves read every 120
+    samples (src/v24/gestural.rs) and set against 2.4's own (reference/v24_gestural_parity.cpp's frames), then
+    synthesized as Synthesizer::synthesizeGesturalScore does (a reset, the first frame only set, then 120 samples a
+    frame) and the audio compared with 2.4's sample for sample. Given a .seg, the port makes its own score by 2.4's rules
+    (src/v24/segments.rs), compares it as text with the one 2.4 made and saved, and plays its own.
+      cargo run --release --example v24_gestural_parity -- JD2.speaker score.ges frames.txt audio.f64
+      cargo run --release --example v24_gestural_parity -- JD2.speaker phones.seg frames.txt audio.f64 made.ges */
 use musebots_vocaltract::segments::parse_segments;
 use musebots_vocaltract::v24::gestural::GesturalScore;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -12,6 +13,11 @@ use musebots_vocaltract::v24::synth::Synthesizer;
 use musebots_vocaltract::v24::tds::TdsModel;
 use std::time::Instant;
 
+/*
+    (2.4 as it is, its noise's speed not held under sound's; VTL_BOUND holds it so, as the tools do, to see that it
+    leaves the examples as 2.4 has them.)
+
+    (2.4's whole pressure recovered at a junction with a side branch, as it is.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speaker = Speaker::read(&args[0]).expect("speaker");
@@ -58,10 +64,7 @@ fn main() {
     );
     let reference: Vec<f64> = std::fs::read(&args[3]).expect("audio").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
     let mut tds = TdsModel::new();
-    // (2.4 as it is, its noise's speed not held under sound's; VTL_BOUND holds it so, as the tools do, to see that it
-    // leaves the examples as 2.4 has them.)
     tds.options.bound_noise_velocity = std::env::var("VTL_BOUND").is_ok();
-    // (2.4's whole pressure recovered at a junction with a side branch, as it is.)
     tds.options.recover_at_branches = false;
     tds.options.passive_bernoulli = false;
     let mut synth = Synthesizer::new(speaker.glottis.clone(), tds);

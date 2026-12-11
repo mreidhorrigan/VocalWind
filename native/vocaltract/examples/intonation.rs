@@ -1,10 +1,11 @@
-// The intonation models' comparison's measuring tool (docs/VOCAL_TRACT.md, "Intonation"), driven a line at a time on its
-// standard input, each answered with one JSON line:
-//   f0 RATE N, then N 32-bit floats  -> {"f0": [Hz every 10 ms, 0 unvoiced]} (VocalTractLab 2.4's estimator, src/yin.rs,
-//                                       the samples read as 16-bit values, as it reads a file)
-//   espeak VOICE TEXT                -> {"phones": [{"ipa", "start", "end", "text"}], "f0": [...]}: eSpeak NG's phones
-//                                       and its own audio's F0, eSpeak's intonation as it sounds
-//   cargo run --release --features espeak --example intonation
+/*
+    The intonation models' comparison's measuring tool (docs/VOCAL_TRACT.md, "Intonation"), driven a line at a time on its
+    standard input, each answered with one JSON line:
+      f0 RATE N, then N 32-bit floats  -> {"f0": [Hz every 10 ms, 0 unvoiced]} (VocalTractLab 2.4's estimator, src/yin.rs,
+                                          the samples read as 16-bit values, as it reads a file)
+      espeak VOICE TEXT                -> {"phones": [{"ipa", "start", "end", "text"}], "f0": [...]}: eSpeak NG's phones
+                                          and its own audio's F0, eSpeak's intonation as it sounds
+      cargo run --release --features espeak --example intonation */
 use musebots_vocaltract::espeak::{self, Event};
 use musebots_vocaltract::yin::Yin;
 use std::io::{BufRead, Read, Write};

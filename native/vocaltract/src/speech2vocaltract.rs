@@ -1,13 +1,14 @@
-// The speech2vocaltract corpus (R. Picinini Méxas, Y. Chu & U. Park 2025, "Multilingual speech-to-vocal tract
-// visualization using deep learning for pronunciation training", EURASIP JASMP 2026:3, doi:10.1186/s13636-025-00438-x;
-// its data doi:10.5281/zenodo.15510640, CC BY 4.0): 5,000 sentences each of General American English, Korean and
-// Brazilian Portuguese, each one's phones in SAMPA as VocalTractLab 2.3 was given them, and the parameters of the vocal
-// tract its rules made of them, with JD3's shapes and the nine the authors added (vowels the speaker's German lacks, and
-// /j/ and /w/ as vowels' shapes) and Korean's fortis and aspirated plosives (another voice onset time). What the corpus
-// is -- its sources, its frames, its languages, the symbols it adds to the speaker's SAMPA -- is
-// languages/speech2vocaltract.json, checked here against the types that hold it; the files stay where they were kept
-// (research-downloads/voice/speech2vocaltract: the arrays and transcriptions unpacked, the speech models' features left in
-// the archives). Every phone lasts 0.1 s, so each is where it falls in its sentence's frames, with no alignment made.
+/*
+    The speech2vocaltract corpus (R. Picinini Méxas, Y. Chu & U. Park 2025, "Multilingual speech-to-vocal tract
+    visualization using deep learning for pronunciation training", EURASIP JASMP 2026:3, doi:10.1186/s13636-025-00438-x;
+    its data doi:10.5281/zenodo.15510640, CC BY 4.0): 5,000 sentences each of General American English, Korean and
+    Brazilian Portuguese, each one's phones in SAMPA as VocalTractLab 2.3 was given them, and the parameters of the vocal
+    tract its rules made of them, with JD3's shapes and the nine the authors added (vowels the speaker's German lacks, and
+    /j/ and /w/ as vowels' shapes) and Korean's fortis and aspirated plosives (another voice onset time). What the corpus
+    is -- its sources, its frames, its languages, the symbols it adds to the speaker's SAMPA -- is
+    languages/speech2vocaltract.json, checked here against the types that hold it; the files stay where they were kept
+    (research-downloads/voice/speech2vocaltract: the arrays and transcriptions unpacked, the speech models' features left in
+    the archives). Every phone lasts 0.1 s, so each is where it falls in its sentence's frames, with no alignment made. */
 use crate::npy;
 use crate::segments;
 use crate::tract;
@@ -33,13 +34,13 @@ pub struct Work {
     pub md5: BTreeMap<String, String>,
 }
 
+/// `kept`: Where the files were kept, from the trunk's folder.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Sources {
     pub paper: Work,
     pub dataset: Work,
     pub software: Work,
-    /// Where the files were kept, from the trunk's folder.
     pub kept: String,
 }
 
@@ -51,8 +52,9 @@ pub struct MadeBy {
     pub found: String,
 }
 
-/// What each sentence's array holds: every `kept_every`th of the states VocalTractLab wrote, a state each
-/// `state_samples` at `sampling_hz` from the score's start, the parameters named.
+/**
+    What each sentence's array holds: every `kept_every`th of the states VocalTractLab wrote, a state each
+    `state_samples` at `sampling_hz` from the score's start, the parameters named. */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Frames {
@@ -65,49 +67,58 @@ pub struct Frames {
     pub glottis: String,
 }
 
+/**
+    `folder`: Its folder, under where the corpus was kept: the two transcriptions and VTL_Parameters/NNNN.npy.
+
+    `espeak`: The eSpeak NG voice of the language.
+
+    `numbered`: Whether its lines begin with their number ("12. ").
+
+    `authors_ipa`: The authors' IPA into SAMPA as far as it was recovered from eSpeak NG's phones and the corpus's lines (the reader's
+    own tables, languages/ipa.json, follow it where its phones are the speaker's).
+
+    `made_as`: Phones of its lines the authors' engine made as another of the speaker's, as its frames show. */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Language {
     pub name: String,
     pub variety: String,
-    /// Its folder, under where the corpus was kept: the two transcriptions and VTL_Parameters/NNNN.npy.
     pub folder: String,
-    /// The eSpeak NG voice of the language.
     pub espeak: String,
-    /// Whether its lines begin with their number ("12. ").
     pub numbered: bool,
-    /// The authors' IPA into SAMPA as far as it was recovered from eSpeak NG's phones and the corpus's lines (the reader's
-    /// own tables, languages/ipa.json, follow it where its phones are the speaker's).
     #[serde(default)]
     pub authors_ipa: Option<AuthorsIpa>,
-    /// Phones of its lines the authors' engine made as another of the speaker's, as its frames show.
     #[serde(default)]
     pub made_as: Option<MadeAs>,
 }
 
+/**
+    `found`: How it was found.
+
+    `table`: The phone its lines write and the speaker's phone it was made as. */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MadeAs {
-    /// How it was found.
     pub found: String,
-    /// The phone its lines write and the speaker's phone it was made as.
     pub table: BTreeMap<String, String>,
 }
 
+/**
+    `found`: How it was found, and how far it holds.
+
+    `table`: eSpeak NG's phone (stress dropped) and the SAMPA the authors wrote for it ("" none). */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AuthorsIpa {
-    /// How it was found, and how far it holds.
     pub found: String,
-    /// eSpeak NG's phone (stress dropped) and the SAMPA the authors wrote for it ("" none).
     pub table: BTreeMap<String, String>,
 }
 
+/// `Glide`: An approximant given a vowel's shape and gesture.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Vowel,
-    /// An approximant given a vowel's shape and gesture.
     Glide,
     Consonant,
 }
@@ -119,7 +130,24 @@ pub enum Laryngeal {
     Aspirated,
 }
 
-/// A symbol the corpus adds to the speaker's SAMPA.
+/**
+    A symbol the corpus adds to the speaker's SAMPA.
+
+    `origin`: The paper's table or section that says so, or "found" in the files.
+
+    `base`: The speaker's consonant it is made from.
+
+    `redefines`: The speaker's own symbol, given another kind by the authors (/j/, a vowel's shape where the speaker's is a
+    fricative's; /{/, a pause where VocalWind's is a vowel).
+
+    `shape`: A vowel's or glide's: the shape its gesture approaches (its own symbol where none is named).
+
+    `vot_s`: A plosive's voice onset time (s), where the frames show another than its base's.
+
+    `pause`: Found: the authors' engine made no gesture for it, whatever it stands for -- a pause to its tract -- but kept its
+    name, so that it is a phone to where the breath and the voice begin and end (segments::Extra::gestureless).
+
+    `made_found`: How the frames showed what it was made as (shape, onset time or pause). */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Symbol {
@@ -128,63 +156,63 @@ pub struct Symbol {
     pub kind: Kind,
     pub description: String,
     pub languages: Vec<String>,
-    /// The paper's table or section that says so, or "found" in the files.
     pub origin: String,
-    /// The speaker's consonant it is made from.
     #[serde(default)]
     pub base: Option<String>,
     #[serde(default)]
     pub laryngeal: Option<Laryngeal>,
-    /// The speaker's own symbol, given another kind by the authors (/j/, a vowel's shape where the speaker's is a
-    /// fricative's; /{/, a pause where VocalWind's is a vowel).
     #[serde(default)]
     pub redefines: bool,
-    /// A vowel's or glide's: the shape its gesture approaches (its own symbol where none is named).
     #[serde(default)]
     pub shape: Option<String>,
-    /// A plosive's voice onset time (s), where the frames show another than its base's.
     #[serde(default)]
     pub vot_s: Option<f64>,
-    /// Found: the authors' engine made no gesture for it, whatever it stands for -- a pause to its tract -- but kept its
-    /// name, so that it is a phone to where the breath and the voice begin and end (segments::Extra::gestureless).
     #[serde(default)]
     pub pause: bool,
-    /// How the frames showed what it was made as (shape, onset time or pause).
     #[serde(default)]
     pub made_found: Option<String>,
 }
 
-/// The authors' rules where they are not VocalTractLab 2.3's, as the frames showed them
-/// (examples/speech2vocaltract_parity.rs).
+/**
+    The authors' rules where they are not VocalTractLab 2.3's, as the frames showed them
+    (examples/speech2vocaltract_parity.rs).
+
+    `diphthong_targets`: A diphthong's two vowels, where they are not the rules' (aI is a and e in the rules).
+
+    `diphthongs_as_vowels`: Whether those diphthongs are made two vowels, each half the diphthong's length, not by the diphthong's rule (its
+    second gesture begun up to 70 ms in).
+
+    `affricate_shares`: An affricate's plosive's share of its length, where it is not the rules' (0.33 for ts and tS, 0.4 for pf and dZ).
+
+    `voice_onset_times`: The speaker's plosives' voice onset times (s), where they are not the rules' (Klatt 1975's).
+
+    `found`: How the frames showed each. */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rules {
-    /// A diphthong's two vowels, where they are not the rules' (aI is a and e in the rules).
     pub diphthong_targets: BTreeMap<String, [String; 2]>,
-    /// Whether those diphthongs are made two vowels, each half the diphthong's length, not by the diphthong's rule (its
-    /// second gesture begun up to 70 ms in).
     pub diphthongs_as_vowels: bool,
-    /// An affricate's plosive's share of its length, where it is not the rules' (0.33 for ts and tS, 0.4 for pf and dZ).
     pub affricate_shares: BTreeMap<String, f64>,
-    /// The speaker's plosives' voice onset times (s), where they are not the rules' (Klatt 1975's).
     pub voice_onset_times: BTreeMap<String, f64>,
-    /// How the frames showed each.
     pub found: String,
 }
 
+/**
+    `phone_s`: Every phone's duration (s).
+
+    `speaker_diphthongs`: The speaker's diphthongs that are one phone in the transcriptions (each lasting two phones).
+
+    `rules`: The authors' rules where they are not VocalTractLab 2.3's. */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Spec {
     pub about: String,
     pub sources: Sources,
     pub made_by: MadeBy,
-    /// Every phone's duration (s).
     pub phone_s: f64,
     pub phone_s_found: String,
-    /// The speaker's diphthongs that are one phone in the transcriptions (each lasting two phones).
     pub speaker_diphthongs: Vec<String>,
     pub speaker_diphthongs_found: String,
-    /// The authors' rules where they are not VocalTractLab 2.3's.
     pub rules: Rules,
     pub frames: Frames,
     pub languages: Vec<Language>,
@@ -265,8 +293,9 @@ impl Spec {
         (self.frames.kept_every * self.frames.state_samples) as f64 / self.frames.sampling_hz
     }
 
-    /// The symbols a transcription is read in: the speaker's vowels and consonants, its diphthongs that are one phone,
-    /// and the corpus's own, longest first.
+    /**
+        The symbols a transcription is read in: the speaker's vowels and consonants, its diphthongs that are one phone,
+        and the corpus's own, longest first. */
     pub fn alphabet(&self) -> Vec<String> {
         let mut out: Vec<String> = segments::single_phones().map(str::to_string).collect();
         out.extend(self.speaker_diphthongs.iter().cloned());
@@ -304,9 +333,10 @@ impl Spec {
         self.symbols.iter().find(|s| s.sampa == sampa)
     }
 
-    /// The rules' phones beyond the speaker's, as the authors' engine made them: each vowel and glide to its shape, each
-    /// laryngeal plosive by its base's rule; a pause made a phone with no gesture (still a phone to where the breath and
-    /// the voice begin and end), a consonant made from none of the speaker's left a pause.
+    /**
+        The rules' phones beyond the speaker's, as the authors' engine made them: each vowel and glide to its shape, each
+        laryngeal plosive by its base's rule; a pause made a phone with no gesture (still a phone to where the breath and
+        the voice begin and end), a consonant made from none of the speaker's left a pause. */
     pub fn extra(&self) -> segments::Extra {
         let mut extra = segments::Extra::default();
         extra.gestureless = self.symbols.iter().filter(|s| s.pause).map(|s| s.sampa.clone()).collect();
@@ -340,9 +370,17 @@ impl Spec {
     }
 }
 
-/// A speaker's shapes as found from a corpus (src/speaker_fit.rs): each replaces the speaker's shape of its name, or is
-/// added to them. `params` are the corpus's kept parameters in the spec's order; `sides` (TS1-3, which no frame holds) are
-/// taken from the shape named in `sides_from`.
+/**
+    A speaker's shapes as found from a corpus (src/speaker_fit.rs): each replaces the speaker's shape of its name, or is
+    added to them. `params` are the corpus's kept parameters in the spec's order; `sides` (TS1-3, which no frame holds) are
+    taken from the shape named in `sides_from`.
+
+    `speaker_has`: Whether the speaker has a shape of this name, and how far this one is from it (the largest parameter's difference;
+    none where it has none).
+
+    `frames`: The frames whose values it moved, and the rms of their residuals once found.
+
+    `read_from`: How it was found: read from the first frames of the sentences that begin on it, or fitted. */
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FoundShape {
@@ -350,23 +388,19 @@ pub struct FoundShape {
     pub params: Vec<f64>,
     pub sides: [f64; 3],
     pub sides_from: String,
-    /// Whether the speaker has a shape of this name, and how far this one is from it (the largest parameter's difference;
-    /// none where it has none).
     pub speaker_has: bool,
     pub from_speaker: Option<f64>,
-    /// The frames whose values it moved, and the rms of their residuals once found.
     pub frames: usize,
     pub rms: f64,
-    /// How it was found: read from the first frames of the sentences that begin on it, or fitted.
     #[serde(default)]
     pub read_from: String,
 }
 
+/// `speaker`: The speaker file whose shapes these replace or join.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FoundSpeaker {
     pub about: String,
-    /// The speaker file whose shapes these replace or join.
     pub speaker: String,
     pub params: Vec<String>,
     pub made: String,
@@ -508,27 +542,29 @@ mod tests {
         assert_eq!(s.symbol("p_h").and_then(|x| x.base.as_deref()), Some("p"));
     }
 
+    /*
+        (The first sentence of each language.)
+
+        (Korean's /r/ made as the speaker's /l/, as its frames show; English's as its own.) */
     #[test]
     fn transcriptions_read_as_phones() {
         let s = spec();
-        // (The first sentence of each language.)
         assert_eq!(s.phones("D@k{tsli:pskwaI@tli").unwrap(), ["D", "@", "k", "{", "ts", "l", "i:", "p", "s", "k", "w", "aI", "@", "t", "l", "i"]);
         assert_eq!(s.phones("kMnMnp_hjVndzirMlsMndA").unwrap(), ["k", "M", "n", "M", "n", "p_h", "j", "V", "n", "d", "z", "i", "r", "M", "l", "s", "M", "n", "d", "A"]);
         assert_eq!(s.phones("m6J6").unwrap(), ["m", "6", "J", "6"]);
         assert!(s.phones("k@#").is_err());
-        // (Korean's /r/ made as the speaker's /l/, as its frames show; English's as its own.)
         let r: Vec<String> = ["M", "r", "i"].iter().map(|p| p.to_string()).collect();
         assert_eq!(s.made_as("korean", &r).unwrap(), ["M", "l", "i"]);
         assert_eq!(s.made_as("english", &r).unwrap(), r);
     }
 
+    // (The rules name only the speaker's plosives, affricates and the diphthongs read, with values they can take.)
     #[test]
     fn refuses_what_it_does_not_hold() {
         let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("languages/speech2vocaltract.json")).unwrap();
         assert!(Spec::parse(&text.replacen("\"TRY\"", "\"TRZ\"", 1)).is_err());
         assert!(Spec::parse(&text.replacen("\"sampa\": \"V\"", "\"sampa\": \"a\"", 1)).is_err());
         assert!(Spec::parse(&text.replacen("\"phone_s\": 0.1", "\"phone_s\": 0.1, \"phone\": 1", 1)).is_err());
-        // (The rules name only the speaker's plosives, affricates and the diphthongs read, with values they can take.)
         for (from, to) in [
             ("\"voice_onset_times\": {", "\"voice_onset_times\": {\"m\": 0.02, "),
             ("\"voice_onset_times\": {", "\"voice_onset_times\": {\"p\": 0.2, "),
@@ -540,9 +576,16 @@ mod tests {
         }
     }
 
+    /*
+        (The speech2vocaltract speaker, JD3, where VocalTractLab's sources are; skipped elsewhere.)
+
+        At a sentence's end the lungs' pressure falls 120 ms before the last phone ends, over 170 ms: 50 ms past the
+        pause symbol, as the corpus's frames run (an empty segment's end, 50 ms before it, made them 2 or 3 short).
+        (/1/ is no phone of the inventory's; /{/ is one, a vowel, and is made none all the same.)
+
+        At its start, a fricative after one is not the first phone: its tongue's gesture begins 72 ms before it, not at 0. */
     #[test]
     fn a_pause_symbol_is_still_a_phone_to_the_breath() {
-        // (The speech2vocaltract speaker, JD3, where VocalTractLab's sources are; skipped elsewhere.)
         let Some(home) = std::env::var_os("HOME") else { return };
         let file = Path::new(&home).join("Library/Application Support/Musebots/synthesis/vocaltractlab-src/resources/JD3.speaker");
         let Ok(text) = std::fs::read_to_string(&file) else {
@@ -559,15 +602,11 @@ mod tests {
             score.from_segments_with(&s.segments(&phones.iter().map(|p| p.to_string()).collect::<Vec<_>>()), vt, extra);
             score
         };
-        // At a sentence's end the lungs' pressure falls 120 ms before the last phone ends, over 170 ms: 50 ms past the
-        // pause symbol, as the corpus's frames run (an empty segment's end, 50 ms before it, made them 2 or 3 short).
-        // (/1/ is no phone of the inventory's; /{/ is one, a vowel, and is made none all the same.)
         let end = made(&["a", "l", "1"], &extra, &mut vt);
         assert!((end.seq[LUNG_PRESSURE].duration_s() - 0.35).abs() < 1e-9, "{}", end.seq[LUNG_PRESSURE].duration_s());
         assert_eq!(made(&["a", "l", "{"], &extra, &mut vt).seq[LUNG_PRESSURE].duration_s(), end.seq[LUNG_PRESSURE].duration_s());
         let empty = made(&["a", "l", "1"], &segments::Extra::default(), &mut vt);
         assert!((empty.seq[LUNG_PRESSURE].duration_s() - 0.25).abs() < 1e-9);
-        // At its start, a fricative after one is not the first phone: its tongue's gesture begins 72 ms before it, not at 0.
         let start = made(&["{", "s", "a"], &extra, &mut vt);
         let first = &start.seq[TONGUE_TIP].gestures[0];
         assert!(first.s_val.is_empty() && (first.duration_s - (0.1 - 0.072)).abs() < 1e-9, "{first:?}");
@@ -601,31 +640,35 @@ mod tests {
         r.iter().fold(0f64, |a, x| a.max(x.abs()))
     }
 
+    /*
+        (korean 658 /m u r i t_> A k t_> A t_> M t_h E j o/ through JD3 and the found speaker's shapes.)
+
+        Its /r/ the speaker's /l/, its fortis plosives' closures ending 10 ms into the next phone, its aspirated
+        plosives' at the middle of their own: the corpus's frames to their printed digits.
+
+        The speaker's own /r/, or the fortis plosives by their base's rule, far from them. */
     #[test]
     fn korean_is_made_as_its_frames_show() {
-        // (korean 658 /m u r i t_> A k t_> A t_> M t_h E j o/ through JD3 and the found speaker's shapes.)
         let Some((vt, corpus)) = found_speaker_and_corpus() else { return };
         let s = &corpus.spec;
         let phones = s.phones(&corpus.transcriptions("korean").unwrap()[658].1).unwrap();
         let largest = |made_as: &[String], extra: &segments::Extra| largest(&vt, &corpus, "korean", 658, made_as, extra);
-        // Its /r/ the speaker's /l/, its fortis plosives' closures ending 10 ms into the next phone, its aspirated
-        // plosives' at the middle of their own: the corpus's frames to their printed digits.
         let extra = s.extra();
         assert_eq!(extra.plosive("t_>"), Some(("t", Some(-0.010))));
         let korean = s.made_as("korean", &phones).unwrap();
         assert!(largest(&korean, &extra) < 2e-5, "{}", largest(&korean, &extra));
-        // The speaker's own /r/, or the fortis plosives by their base's rule, far from them.
         assert!(largest(&phones, &extra) > 0.5);
         let mut base = extra.clone();
         base.plosives.iter_mut().filter(|p| p.0 == "t_>").for_each(|p| p.2 = None);
         assert!(largest(&korean, &base) > 0.1);
     }
 
+    /*
+        Each sentence exact at the spec's onset time and one step from it the other way not: english 151 from /b/'s
+        16.7 ms, 3497 up to it; english 3531 at /d/'s 17.5 ms alone; english 666 from /g/'s 36.8 ms, portuguese 3538 up
+        to it. */
     #[test]
     fn voiced_plosives_release_as_the_frames_show() {
-        // Each sentence exact at the spec's onset time and one step from it the other way not: english 151 from /b/'s
-        // 16.7 ms, 3497 up to it; english 3531 at /d/'s 17.5 ms alone; english 666 from /g/'s 36.8 ms, portuguese 3538 up
-        // to it.
         let Some((vt, corpus)) = found_speaker_and_corpus() else { return };
         let s = &corpus.spec;
         let extra = s.extra();

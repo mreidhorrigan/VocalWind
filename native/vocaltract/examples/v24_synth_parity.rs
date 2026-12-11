@@ -1,27 +1,30 @@
-// The parity check's port side for VocalTractLab 2.4's whole synthesis (src/v24: tract, glottis, acoustics,
-// synthesizer): reference/v24_synth_parity.cpp's frames played as its Synthesizer plays them (the first frame only
-// setting where it starts, then 120 samples a frame, each frame's tract made by the port's geometry), the audio compared
-// with 2.4's sample for sample; and the time each part took.
-//   cargo run --release --example v24_synth_parity -- JD2.speaker frames.txt audio.f64
+/*
+    The parity check's port side for VocalTractLab 2.4's whole synthesis (src/v24: tract, glottis, acoustics,
+    synthesizer): reference/v24_synth_parity.cpp's frames played as its Synthesizer plays them (the first frame only
+    setting where it starts, then 120 samples a frame, each frame's tract made by the port's geometry), the audio compared
+    with 2.4's sample for sample; and the time each part took.
+      cargo run --release --example v24_synth_parity -- JD2.speaker frames.txt audio.f64 */
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::synth::{Synthesizer, NUM_CHUNK_SAMPLES};
 use musebots_vocaltract::v24::tds::TdsModel;
 use musebots_vocaltract::v24::tract::NUM_PARAMS;
 use std::time::Instant;
 
+/*
+    (2.4 as it is: its noise's speed not held under sound's.)
+
+    (VTL_NO_LOWPASS=out.f64: the passage made without the 12 kHz low-pass, and written there, to look at.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speaker = Speaker::read(&args[0]).expect("speaker");
     let mut tract = speaker.tract;
     let frames = std::fs::read_to_string(&args[1]).expect("frames");
     let reference: Vec<f64> = std::fs::read(&args[2]).expect("audio").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
-    // (2.4 as it is: its noise's speed not held under sound's.)
     let mut tds = TdsModel::new();
     tds.options.bound_noise_velocity = false;
     tds.options.recover_at_branches = false;
     tds.options.passive_bernoulli = false;
     let mut synth = Synthesizer::new(speaker.glottis, tds);
-    // (VTL_NO_LOWPASS=out.f64: the passage made without the 12 kHz low-pass, and written there, to look at.)
     let unfiltered = std::env::var("VTL_NO_LOWPASS").ok();
     if unfiltered.is_some() {
         synth.lowpass = false;

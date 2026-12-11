@@ -1,7 +1,8 @@
-// The tongue (VocalTract.cpp calcTongue and what it calls): its midsagittal contour from the root's Bezier curve, the
-// body's ellipse, the blade's Bezier curve and the tip's circle; its parameters held inside the hull; its ribs normal to
-// the contour, their sides raised by TS1-3, each rib widened until it meets the hull's cross-profile there. Each
-// expression in the C++'s order.
+/*
+    The tongue (VocalTract.cpp calcTongue and what it calls): its midsagittal contour from the root's Bezier curve, the
+    body's ellipse, the blade's Bezier curve and the tip's circle; its parameters held inside the hull; its ribs normal to
+    the contour, their sides raised by TS1-3, each rib widened until it meets the hull's cross-profile there. Each
+    expression in the C++'s order. */
 use crate::geometry::{circle_tangent, ellipse_tangent, p2, p3, P2};
 use crate::splines::{BezierCurve3D, Curve3, LineStrip2D};
 use crate::tract::*;
@@ -54,6 +55,24 @@ impl VocalTract {
         }
     }
 
+    /*
+        The root's Bezier curve.
+
+        The blade's Bezier curve.
+
+        The whole midsagittal contour.
+
+        No midsagittal point beyond the hull.
+
+        The ribs' normals turned so neighbours do not cross: a forward and a backward pass, averaged.
+
+        The lower boundary with the mouth floor.
+
+        The rib that ends the dynamic ribs.
+
+        The three most anterior ribs: the third last at 45 degrees.
+
+        The bulge at the tongue root (as the model speaker JD has it). */
     pub(crate) fn calc_tongue(&mut self) {
         const EPSILON: f64 = 0.000001;
         let hyoid = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS - 1, NUM_LOWER_COVER_POINTS - 1);
@@ -70,7 +89,6 @@ impl VocalTract {
         let r1 = self.anatomy.tongue_tip_radius_cm;
         let weight = [1.0, 2.0, 1.0];
         let mut alpha = [0.0; 4];
-        // The root's Bezier curve.
         let mut q = [hyoid, p3(0.0, 0.0, 0.0), p3(0.0, 0.0, 0.0)];
         alpha[0] = ellipse_tangent(q[0].to_p2(), c0, r0x, r0y, true);
         q[2] = p3(c0.x + r0x * alpha[0].cos(), c0.y + r0y * alpha[0].sin(), 0.0);
@@ -80,7 +98,6 @@ impl VocalTract {
         q[2] = p3(c0.x + r0x * alpha[0].cos(), c0.y + r0y * alpha[0].sin(), 0.0);
         let mut root_curve = BezierCurve3D::new();
         root_curve.set_points(&q, Some(&weight));
-        // The blade's Bezier curve.
         q[1] = p3(self.param[TBX].x, self.param[TBY].x, 0.0);
         alpha[1] = ellipse_tangent(q[1].to_p2(), c0, r0x, r0y, false);
         if alpha[1] > alpha[0] && alpha[1] - alpha[0] < 0.25 * PI {
@@ -91,7 +108,6 @@ impl VocalTract {
         q[2] = p3(c1.x + r1 * alpha[2].cos(), c1.y + r1 * alpha[2].sin(), 0.0);
         let mut blade_curve = BezierCurve3D::new();
         blade_curve.set_points(&q, Some(&weight));
-        // The whole midsagittal contour.
         let mut target: Vec<P2> = Vec::with_capacity(104);
         let mut side_index = [0usize; 5];
         for i in 0..32 {
@@ -140,7 +156,6 @@ impl VocalTract {
         let side: Vec<P2> = (0..5).map(|i| p2(target_curve.curve_param(side_index[i] as i32), elevation[i])).collect();
         let left_side_height = LineStrip2D::from_points(&side);
         let right_side_height = LineStrip2D::from_points(&side);
-        // No midsagittal point beyond the hull.
         let center = p2(0.0, -1.5);
         for i in 0..target_curve.num_points() {
             let c = target_curve.control_point(i as i32);
@@ -194,7 +209,6 @@ impl VocalTract {
             r.min_y = ts_min - 0.5;
             r.max_y = ts_max + 0.5;
         }
-        // The ribs' normals turned so neighbours do not cross: a forward and a backward pass, averaged.
         let orig_normal: Vec<P2> = rib[..NUM_DYNAMIC_TONGUE_RIBS].iter().map(|r| r.normal).collect();
         for i in 0..NUM_DYNAMIC_TONGUE_RIBS - 1 {
             self.verify_tongue_rib_normal(i, i + 1);
@@ -211,7 +225,6 @@ impl VocalTract {
             new_normal[i] += self.tongue_rib[i].normal;
             self.tongue_rib[i].normal = new_normal[i].normalize();
         }
-        // The lower boundary with the mouth floor.
         let mut lower: Vec<P2> = Vec::new();
         let mut c = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS + NUM_THROAT_RIBS, NUM_LOWER_COVER_POINTS - 1).to_p2();
         c.y += 0.5;
@@ -234,7 +247,6 @@ impl VocalTract {
         let mut c = lower_boundary.point((lower_boundary.num_points() - 1) as f64);
         c.x += 10.0;
         lower_boundary.add_point(c);
-        // The rib that ends the dynamic ribs.
         let tip_radius = self.anatomy.tongue_tip_radius_cm;
         let tty = self.param[TTY].limited_x;
         let rib = &mut self.tongue_rib;
@@ -265,7 +277,6 @@ impl VocalTract {
                 }
             }
         }
-        // The three most anterior ribs: the third last at 45 degrees.
         let c = rib[NUM_TONGUE_RIBS - 4].point;
         let mut d = c;
         d.x -= 2.0 * tip_radius;
@@ -293,7 +304,6 @@ impl VocalTract {
             rib[i].right_side_height = 0.0;
         }
         self.calc_tongue_ribs();
-        // The bulge at the tongue root (as the model speaker JD has it).
         const NUM_BULGE_RIBS: usize = 8;
         const BULGE_HEIGHT_CM: f64 = 0.5;
         let s = &mut self.surface[TONGUE];
@@ -310,9 +320,17 @@ impl VocalTract {
         }
     }
 
+    /*
+        (The tongue's circles may reach 3 mm beyond the hull.)
+
+        The upper border: the pharynx's back, the palate, the incisors and a vertical line through them.
+
+        (Against the lower border the anchor is far above, so they retract upward.)
+
+        (The point on the body's lower left where its tangent has slope -1: Birkholz's dissertation, p. 30.) */
     fn restrict_tongue_params(&mut self) {
         const EPSILON: f64 = 0.000001;
-        const DELTA: f64 = 0.3; // (The tongue's circles may reach 3 mm beyond the hull.)
+        const DELTA: f64 = 0.3;
         let tip_radius = self.anatomy.tongue_tip_radius_cm;
         let (orig_ttx, orig_tty, orig_tcx, orig_tcy) = (self.param[TTX].x, self.param[TTY].x, self.param[TCX].x, self.param[TCY].x);
         for i in [TCX, TCY, TTX, TTY] {
@@ -322,7 +340,6 @@ impl VocalTract {
         let q0 = uc.get(NUM_UPPER_COVER_RIBS - NUM_PALATE_RIBS + 1, NUM_UPPER_COVER_POINTS - 1).to_p2();
         let q1 = uc.get(NUM_UPPER_COVER_RIBS - 1, NUM_UPPER_COVER_POINTS - 1).to_p2();
         let mut anchor = p2(q0.x, q1.y - (q1.x - q0.x));
-        // The upper border: the pharynx's back, the palate, the incisors and a vertical line through them.
         let mut up: Vec<P2> = (NUM_LARYNX_RIBS..NUM_UPPER_COVER_RIBS).map(|i| uc.get(i, NUM_UPPER_COVER_POINTS - 1).to_p2()).collect();
         for i in 0..2 {
             up.push(self.surface[UPPER_TEETH].get(NUM_TEETH_RIBS - 1, i).to_p2());
@@ -374,7 +391,6 @@ impl VocalTract {
         if p[TTX].x < p[TCX].x + rx + tip_radius {
             p[TTX].x = p[TCX].x + rx + tip_radius;
         }
-        // (Against the lower border the anchor is far above, so they retract upward.)
         anchor.y = 1000.0;
         let c = Self::limit_ellipse_pos(p2(p[TTX].x, p[TTY].x), tip_radius, tip_radius, &lower_border_tt, anchor);
         p[TTX].x = c.x;
@@ -388,7 +404,6 @@ impl VocalTract {
         if ry > r {
             r = ry;
         }
-        // (The point on the body's lower left where its tangent has slope -1: Birkholz's dissertation, p. 30.)
         let mut alpha_rad = ry.atan2(rx);
         if (-PI..=PI).contains(&alpha_rad) {
             alpha_rad += PI;
@@ -501,6 +516,12 @@ impl VocalTract {
         a + v * final_t
     }
 
+    /*
+        The first rib is the lower cover's hyoid rib.
+
+        (Each rib at least so wide; a little narrower at the root and toward the tip.)
+
+        The width smoothed forward and back, only ever narrowed. */
     fn calc_tongue_ribs(&mut self) {
         const INVALID: f64 = INVALID_PROFILE_SAMPLE;
         let width_factor = -2.0 * self.anatomy.palate_points[0].z / TONGUE_WIDTH[0];
@@ -509,7 +530,6 @@ impl VocalTract {
             r.left = p2(-half_width, r.left_side_height);
             r.right = p2(half_width, r.right_side_height);
         }
-        // The first rib is the lower cover's hyoid rib.
         let target_rib = NUM_LARYNX_RIBS - 1;
         for k in 0..NUM_TONGUE_POINTS {
             let target_point = 2 + k * (NUM_LOWER_COVER_POINTS * 2 - 1 - 1 - 4) / (NUM_TONGUE_POINTS - 1);
@@ -583,7 +603,6 @@ impl VocalTract {
             if !ok {
                 rib.max_x = RIB_FALLBACK_CM;
             }
-            // (Each rib at least so wide; a little narrower at the root and toward the tip.)
             let mut min_width = if i < 5 {
                 RIB_ROOT_WIDTH[0] + RIB_ROOT_WIDTH[1] * i as f64 / 5.0
             } else if i >= NUM_TONGUE_RIBS - 10 {
@@ -600,7 +619,6 @@ impl VocalTract {
                 rib.min_x = -min_width;
             }
         }
-        // The width smoothed forward and back, only ever narrowed.
         const LOWPASS_COEFF: f64 = 0.25;
         let rib = &mut self.tongue_rib;
         for i in 1..NUM_TONGUE_RIBS {

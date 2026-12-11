@@ -1,8 +1,9 @@
-// The command line of the voice's tract in frequency (src/lib.rs says what it answers):
-//   voice-spectra speaker=JD2 [vowels=a,i,u] [variant=LABEL:CHANGE;CHANGE...]... [from=50] [to=24000] [step=10]
-//                 [losses=fitted] [stepping=continuous|stepped]
-// A speaker is a file in the synthesis folder's vocaltractlab-2.4/ by its name, or a path. The answer is JSON on
-// standard output.
+/*
+    The command line of the voice's tract in frequency (src/lib.rs says what it answers):
+      voice-spectra speaker=JD2 [vowels=a,i,u] [variant=LABEL:CHANGE;CHANGE...]... [from=50] [to=24000] [step=10]
+                    [losses=fitted] [stepping=continuous|stepped]
+    A speaker is a file in the synthesis folder's vocaltractlab-2.4/ by its name, or a path. The answer is JSON on
+    standard output. */
 use musebots_vocaltract::blend::synthesis_home;
 use musebots_voice_spectra::answer;
 

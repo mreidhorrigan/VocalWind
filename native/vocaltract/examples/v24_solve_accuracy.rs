@@ -1,21 +1,22 @@
-// What "preserves accurate physics" is measured as, for the tube's own order of the solve (research/
-// VOCAL_TRACT_REALTIME_PLAN.md, 1): the same system each step, solved in 2.4's order and in the tree's, each in double
-// precision, against its solution in double-double refined against its residual (src/v24/solve.rs) -- the truth for
-// these equations.
-//   systems  -- every `every`-th step's system of each passage at each rate: each order's forward error (norm-wise, in
-//               the 2-norm and the largest current's, over the reference's), the system's condition number (1-norm),
-//               and the reference's own residual; their median, 99th percentile and largest over all systems.
-//   passages -- each passage synthesized with the noise sources off (nothing random to follow a rounding) with each
-//               order's solve and with the reference's: each order's largest and rms deviation from the reference's
-//               sound, over its peak and its rms.
-//   noise    -- with the noise on, 2.4's order and the tree's: the first sample where they part by more than rounding
-//               (a noise source tipped on or off, its draws then other draws of the same law), and their long-term
-//               third-octave spectra.
-// The passages are 2.4's own: its API's three .seg files, its program's example01 and its 50 sentences, across its three
-// speakers in turn (as test/audio/vocaltract.test.mjs plays them), each made into a score by 2.4's rules.
-//   cargo run --release --example v24_solve_accuracy -- systems <2.4's folder> [rates=1,2,4] [every=101] [which=0..54]
-//   cargo run --release --example v24_solve_accuracy -- passages <2.4's folder> [rates=1,2,4] [which=0,7,21]
-//   cargo run --release --example v24_solve_accuracy -- noise <2.4's folder> [rates=1] [which=0..54]
+/*
+    What "preserves accurate physics" is measured as, for the tube's own order of the solve (research/
+    VOCAL_TRACT_REALTIME_PLAN.md, 1): the same system each step, solved in 2.4's order and in the tree's, each in double
+    precision, against its solution in double-double refined against its residual (src/v24/solve.rs) -- the truth for
+    these equations.
+      systems  -- every `every`-th step's system of each passage at each rate: each order's forward error (norm-wise, in
+                  the 2-norm and the largest current's, over the reference's), the system's condition number (1-norm),
+                  and the reference's own residual; their median, 99th percentile and largest over all systems.
+      passages -- each passage synthesized with the noise sources off (nothing random to follow a rounding) with each
+                  order's solve and with the reference's: each order's largest and rms deviation from the reference's
+                  sound, over its peak and its rms.
+      noise    -- with the noise on, 2.4's order and the tree's: the first sample where they part by more than rounding
+                  (a noise source tipped on or off, its draws then other draws of the same law), and their long-term
+                  third-octave spectra.
+    The passages are 2.4's own: its API's three .seg files, its program's example01 and its 50 sentences, across its three
+    speakers in turn (as test/audio/vocaltract.test.mjs plays them), each made into a score by 2.4's rules.
+      cargo run --release --example v24_solve_accuracy -- systems <2.4's folder> [rates=1,2,4] [every=101] [which=0..54]
+      cargo run --release --example v24_solve_accuracy -- passages <2.4's folder> [rates=1,2,4] [which=0,7,21]
+      cargo run --release --example v24_solve_accuracy -- noise <2.4's folder> [rates=1] [which=0..54] */
 use musebots_vocaltract::segments::parse_segments;
 use musebots_vocaltract::v24::gestural::GesturalScore;
 use musebots_vocaltract::v24::solve::{Dd, EnvelopeCholesky, System, TreeCholesky};
@@ -82,8 +83,9 @@ fn errors(x: &[f64], reference: &[Dd]) -> (f64, f64) {
     ((e2.to_f64() / r2.to_f64()).sqrt(), emax / rmax)
 }
 
-/// The system's condition number in the 1-norm: its matrix's norm times its inverse's, the inverse's columns solved
-/// for one by one (in the tree's order: its accuracy does not matter here).
+/**
+    The system's condition number in the 1-norm: its matrix's norm times its inverse's, the inverse's columns solved
+    for one by one (in the tree's order: its accuracy does not matter here). */
 fn condition(s: &System, tree: &mut TreeCholesky) -> f64 {
     let n = s.n;
     let norm = (0..n).map(|j| (0..n).map(|i| s.get(i, j).abs()).sum::<f64>()).fold(0.0, f64::max);
@@ -99,6 +101,12 @@ fn condition(s: &System, tree: &mut TreeCholesky) -> f64 {
     norm * inverse
 }
 
+/*
+    (The same tube, so the same pattern, every step: each order made once.)
+
+    (A system at rest, every current zero, has no error to measure.)
+
+    The reference's own residual, in double-double, over |b| + |A||x|. */
 fn systems(folder: &Path, rates: &[usize], every: usize, which: &[usize]) {
     let all = passages(folder);
     let (mut env2, mut envmax, mut tree2, mut treemax, mut cond, mut residual, mut ratio) = (vec![], vec![], vec![], vec![], vec![], vec![], vec![]);
@@ -109,7 +117,6 @@ fn systems(folder: &Path, rates: &[usize], every: usize, which: &[usize]) {
         let frames = frames(folder, input, &speaker);
         for &n in rates {
             let mut kept = 0;
-            // (The same tube, so the same pattern, every step: each order made once.)
             let mut solvers: Option<(EnvelopeCholesky, TreeCholesky)> = None;
             synthesize(&speaker, &frames, n, |m| m.record_every = every * n, |synth| {
                 for s in synth.tds.recorded.drain(..) {
@@ -124,14 +131,12 @@ fn systems(folder: &Path, rates: &[usize], every: usize, which: &[usize]) {
                         negative += 1;
                         continue;
                     }
-                    // (A system at rest, every current zero, has no error to measure.)
                     if full.iter().all(|x| x.hi == 0.0) {
                         rest += 1;
                         continue;
                     }
                     let (e2, emax) = errors(&a, &full);
                     let (t2, tmax) = errors(&b, &full);
-                    // The reference's own residual, in double-double, over |b| + |A||x|.
                     let mut worst = 0.0f64;
                     for i in 0..s.n {
                         let mut r = Dd::from(s.rhs[i]);
@@ -205,8 +210,9 @@ fn passages_mode(folder: &Path, rates: &[usize], which: &[usize]) {
     }
 }
 
-/// Power in third-octave bands (25 Hz to 20 kHz) of a signal at 48 kHz: Welch's average over Hann-windowed 8192-sample
-/// frames, half overlapped.
+/**
+    Power in third-octave bands (25 Hz to 20 kHz) of a signal at 48 kHz: Welch's average over Hann-windowed 8192-sample
+    frames, half overlapped. */
 fn third_octaves(x: &[f64]) -> Vec<(f64, f64)> {
     let m = 8192;
     let mut psd = vec![0.0; m / 2];
@@ -270,6 +276,7 @@ fn fft(re: &mut [f64], im: &mut [f64]) {
     }
 }
 
+// (Bands carrying a millionth of the loudest band's power or more: the rest is under any hearing.)
 fn noise_mode(folder: &Path, rates: &[usize], which: &[usize]) {
     let all = passages(folder);
     let mut widest = 0.0f64;
@@ -283,7 +290,6 @@ fn noise_mode(folder: &Path, rates: &[usize], which: &[usize]) {
             let peak = a.iter().fold(0.0f64, |m, v| m.max(v.abs()));
             let parted = a.iter().zip(&b).position(|(x, y)| (x - y).abs() > 1e-9 * peak);
             let (sa, sb) = (third_octaves(&a), third_octaves(&b));
-            // (Bands carrying a millionth of the loudest band's power or more: the rest is under any hearing.)
             let top = sa.iter().map(|x| x.1).fold(0.0, f64::max);
             let apart = sa.iter().zip(&sb).filter(|(x, _)| x.1 > 1e-6 * top).map(|(x, y)| (10.0 * (y.1 / x.1).log10()).abs()).fold(0.0f64, f64::max);
             widest = widest.max(apart);

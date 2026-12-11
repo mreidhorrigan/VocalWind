@@ -1,21 +1,22 @@
-// A singer's body between measured speakers (the owner, 15 November 2026: "it should not just be a single woman-man
-// sex-weight but rather reflect interpolation between any specific speaker instance, in case we find more diversity
-// later"; "the blending system should be able to take arbitrary new speakers ... architecture and infrastructure happen in
-// Rust while loading constants and speaker representations from configuration files"). The speakers are files, named
-// in voices/speakers.json with what is known of each; a blend weighs any number of them, every number of each file
-// (its anatomy, its articulatory parameters' ranges and neutral values, every shape, its glottis's parameters and
-// shapes) by its speaker's weight, and is itself a speaker file, which every tool reads as it reads any other. A
-// speaker weighed alone is itself. An element only some of the weighed speakers have is weighed among those that have
-// it; a word that is not a number is the heaviest speaker's. Children are matched by the attributes the configuration
-// names (a shape by its name, a glottis's control parameter by its index, a glottis model by its type), else by their
-// order among their kind. A speaker's file is read with the vowel shapes learned for it (its `learned` files: shapes
-// carried from a corpus) that it has none of; a vowel shape only some of the weighed speakers have is made for the others
-// from their own vowel space (src/vowel_space.rs), where the sound of those that have it puts it among their own vowels,
-// weighed at their weights, so the body moves smoothly from a speaker with it to one without (the owner, 15 November
-// 2026: "Yes, proceed"); a glide's, which the space has no place for, is their nearest's (src/phones.rs nearest_phone).
-// A body made to sing a language says the vowels measured speakers of it were measured saying where those speakers put
-// them among their own (languages/vowel-places.json), each made from each speaker's space before the speakers are
-// weighed (research/VOCALWIND_LANGUAGES.md, design 4). research/VOCALWIND_CHOIR.md.
+/*
+    A singer's body between measured speakers (the owner, 15 November 2026: "it should not just be a single woman-man
+    sex-weight but rather reflect interpolation between any specific speaker instance, in case we find more diversity
+    later"; "the blending system should be able to take arbitrary new speakers ... architecture and infrastructure happen in
+    Rust while loading constants and speaker representations from configuration files"). The speakers are files, named
+    in voices/speakers.json with what is known of each; a blend weighs any number of them, every number of each file
+    (its anatomy, its articulatory parameters' ranges and neutral values, every shape, its glottis's parameters and
+    shapes) by its speaker's weight, and is itself a speaker file, which every tool reads as it reads any other. A
+    speaker weighed alone is itself. An element only some of the weighed speakers have is weighed among those that have
+    it; a word that is not a number is the heaviest speaker's. Children are matched by the attributes the configuration
+    names (a shape by its name, a glottis's control parameter by its index, a glottis model by its type), else by their
+    order among their kind. A speaker's file is read with the vowel shapes learned for it (its `learned` files: shapes
+    carried from a corpus) that it has none of; a vowel shape only some of the weighed speakers have is made for the others
+    from their own vowel space (src/vowel_space.rs), where the sound of those that have it puts it among their own vowels,
+    weighed at their weights, so the body moves smoothly from a speaker with it to one without (the owner, 15 November
+    2026: "Yes, proceed"); a glide's, which the space has no place for, is their nearest's (src/phones.rs nearest_phone).
+    A body made to sing a language says the vowels measured speakers of it were measured saying where those speakers put
+    them among their own (languages/vowel-places.json), each made from each speaker's space before the speakers are
+    weighed (research/VOCALWIND_LANGUAGES.md, design 4). research/VOCALWIND_CHOIR.md. */
 use crate::inventory::{phone, Kind};
 use crate::v24::speaker::Speaker;
 use crate::v24::tract::NUM_PARAMS;
@@ -24,19 +25,35 @@ use crate::xml::{self, Node};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// voices/speakers.json: where the speakers' files are, how a blend matches their elements, and each speaker.
+/**
+    voices/speakers.json: where the speakers' files are, how a blend matches their elements, and each speaker.
+
+    `folder`: The speakers' folder, under the synthesis folder (soloist.mjs's `synthesis`).
+
+    `match_children_by`: The attributes that tell apart children of one kind under one element, in the order tried. */
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Voices {
     pub about: String,
-    /// The speakers' folder, under the synthesis folder (soloist.mjs's `synthesis`).
     pub folder: String,
-    /// The attributes that tell apart children of one kind under one element, in the order tried.
     pub match_children_by: Vec<String>,
     pub speakers: BTreeMap<String, SpeakerEntry>,
 }
 
-/// A speaker: its file, and what is known of the person it was measured from.
+/**
+    A speaker: its file, and what is known of the person it was measured from.
+
+    `walls`: Its walls' tissue as measured of people like it, by its name in acoustics/tract.json's `walls.tissues` (men's or
+    women's): what a renderer asks the passive core for where it asks the speakers' own walls (`tissue=`).
+
+    `learned`: Files of shapes learned for it beyond its own, under this crate (vtl-carry-shapes' `out`).
+
+    `fossa`: Its piriform fossa where a measurement places its trough (the file's `about`): what a renderer asks the engine
+    for where it asks the measured one (sing-score.mjs --fossa measured, vtl-stream fossa=). The blend itself keeps
+    each speaker file's own.
+
+    `child`: A child (src/children.rs): a speaker made from the measured speakers and what was measured of children of its
+    age and sex, its file made by vtl-child. None: a speaker measured of one person, its file its own. */
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpeakerEntry {
@@ -44,19 +61,11 @@ pub struct SpeakerEntry {
     pub described: String,
     pub source: String,
     pub licence: String,
-    /// Its walls' tissue as measured of people like it, by its name in acoustics/tract.json's `walls.tissues` (men's or
-    /// women's): what a renderer asks the passive core for where it asks the speakers' own walls (`tissue=`).
     pub walls: String,
-    /// Files of shapes learned for it beyond its own, under this crate (vtl-carry-shapes' `out`).
     #[serde(default)]
     pub learned: Vec<String>,
-    /// Its piriform fossa where a measurement places its trough (the file's `about`): what a renderer asks the engine
-    /// for where it asks the measured one (sing-score.mjs --fossa measured, vtl-stream fossa=). The blend itself keeps
-    /// each speaker file's own.
     #[serde(default)]
     pub fossa: Option<Fossa>,
-    /// A child (src/children.rs): a speaker made from the measured speakers and what was measured of children of its
-    /// age and sex, its file made by vtl-child. None: a speaker measured of one person, its file its own.
     #[serde(default)]
     pub child: Option<crate::children::Child>,
 }
@@ -69,19 +78,21 @@ pub struct Fossa {
     pub volume_cm3: f64,
 }
 
-/// What a body is made to sing (vtl-blend's `language=` and `clarity=`): the language whose measured vowels it says
-/// where measured speakers of it put them among their own (languages/vowel-places.json), spread apart by a clarity (0:
-/// as measured; src/vowel_space.rs LanguageVowels).
+/**
+    What a body is made to sing (vtl-blend's `language=` and `clarity=`): the language whose measured vowels it says
+    where measured speakers of it put them among their own (languages/vowel-places.json), spread apart by a clarity (0:
+    as measured; src/vowel_space.rs LanguageVowels). */
 #[derive(Clone, Debug, Default)]
 pub struct Sung {
     pub language: String,
     pub clarity: f64,
 }
 
-/// The vowel shapes a blend made from its speakers' spaces, by speaker: the language's sung, and those other weighed
-/// speakers have; the language's measured vowels it has no phone of its own for (said by their nearest); and, by
-/// speaker and shape, how far each made shape's first two resonances are left from those its speaker's map puts at its
-/// place (cents; vowel_space::Heard).
+/**
+    The vowel shapes a blend made from its speakers' spaces, by speaker: the language's sung, and those other weighed
+    speakers have; the language's measured vowels it has no phone of its own for (said by their nearest); and, by
+    speaker and shape, how far each made shape's first two resonances are left from those its speaker's map puts at its
+    place (cents; vowel_space::Heard). */
 #[derive(Clone, Debug, Default)]
 pub struct Made {
     pub sung: BTreeMap<String, Vec<String>>,
@@ -123,8 +134,9 @@ impl Voices {
         self.blend_sung(synthesis, asked, None).map(|(text, _)| text)
     }
 
-    /// The speakers' files weighed as asked, made to sing a language where one is given: a speaker file's text, and the
-    /// vowel shapes made from the speakers' spaces.
+    /**
+        The speakers' files weighed as asked, made to sing a language where one is given: a speaker file's text, and the
+        vowel shapes made from the speakers' spaces. */
     pub fn blend_sung(&self, synthesis: &str, asked: &str, sung: Option<&Sung>) -> Result<(String, Made), String> {
         let weights = weights(asked)?;
         let mut roots = Vec::new();
@@ -139,6 +151,7 @@ impl Voices {
     }
 
     /// A speaker's file, with the vowel shapes learned for it that it has none of.
+    // (Its parameters in the order of the speaker's own shapes.)
     pub fn speaker(&self, synthesis: &str, id: &str) -> Result<Node, String> {
         let path = self.file(synthesis, id)?;
         let mut root = xml::parse(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?)?;
@@ -146,7 +159,6 @@ impl Voices {
             let path = format!("{}/{file}", crate::home());
             let learned: Learned = serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))?;
             let shapes = tract_shapes(&mut root).ok_or_else(|| format!("{id}: no vocal tract shapes"))?;
-            // (Its parameters in the order of the speaker's own shapes.)
             let order: Vec<String> = shapes.children.first().map(|s| s.children.iter().filter_map(|p| p.attr("name").map(str::to_string)).collect()).unwrap_or_default();
             for s in learned.shapes.iter().filter(|s| is_vowel_shape(&s.name)) {
                 if shapes.children.iter().any(|c| c.attr("name") == Some(s.name.as_str())) {
@@ -193,14 +205,16 @@ fn vowel_place(name: &str) -> Option<Place> {
     space().place(p.ipa.first()?).ok()
 }
 
-/// A vowel shape's rounding, where the space has its place (0 spread, 1 rounded): what its lips are held to when it
-/// is tuned (carry::reasonable_bounds).
+/**
+    A vowel shape's rounding, where the space has its place (0 spread, 1 rounded): what its lips are held to when it
+    is tuned (carry::reasonable_bounds). */
 pub fn vowel_rounding(name: &str) -> Option<f64> {
     vowel_place(name).map(|place| place.rounding)
 }
 
-/// A language's measured vowels (languages/vowel-places.json) and the shapes it says them with: each letter's own phone's,
-/// never its nearest's (those letters noted).
+/**
+    A language's measured vowels (languages/vowel-places.json) and the shapes it says them with: each letter's own phone's,
+    never its nearest's (those letters noted). */
 pub fn language_shapes(language: &str, made: &mut Made) -> Result<Vec<(String, String)>, String> {
     let Some(measured) = places().language(language) else { return Ok(Vec::new()) };
     let mut out: Vec<(String, String)> = Vec::new();
@@ -232,13 +246,25 @@ fn set_shape(shapes: &mut Node, name: &str, params: &[(String, f64)]) {
     }
 }
 
-/// The vowel shapes each weighed speaker is given from its own vowel space as its engine sounds it (Space::of_speaker;
-/// research/VOCALWIND_LANGUAGES.md, design 4): the language's sung, at the places its measured speakers put them (but the
-/// space's corners', the speaker's own, so its consonants' shapes in their contexts stay its own); and each vowel shape
-/// another weighed speaker has and it lacks, where the sound of those that have it puts it among their own vowels
-/// (weighed as they are; its rounding and rhoticity its letter's). Each brought to sound at its place on the speaker's
-/// own engine (vowel_space::Sounded::heard), each on a thread of its own, once (BroughtBefore). Every shape made from
-/// the spaces before any is written.
+/**
+    The vowel shapes each weighed speaker is given from its own vowel space as its engine sounds it (Space::of_speaker;
+    research/VOCALWIND_LANGUAGES.md, design 4): the language's sung, at the places its measured speakers put them (but the
+    space's corners', the speaker's own, so its consonants' shapes in their contexts stay its own); and each vowel shape
+    another weighed speaker has and it lacks, where the sound of those that have it puts it among their own vowels
+    (weighed as they are; its rounding and rhoticity its letter's). Each brought to sound at its place on the speaker's
+    own engine (vowel_space::Sounded::heard), each on a thread of its own, once (BroughtBefore). Every shape made from
+    the spaces before any is written. */
+/*
+    (The speakers weighed that have shapes: the body's.)
+
+    (Each speaker's space sounded on its own thread.)
+
+    (A vowel the language sings is made where its speakers put it, whoever has it: its sound is not sought.)
+
+    (Each speaker's shapes to make: the language's sung, at their places, and those it lacks.)
+
+    (Each brought on a thread of its own, half the machine's at most, each thread a copy of the speakers' tracts as it
+    needs them; those brought before are not brought again: BroughtBefore.) */
 fn vowels_made(roots: &mut [(String, Node, f64)], sung: Option<&Sung>) -> Result<Made, String> {
     let s = space();
     let mut made = Made::default();
@@ -246,7 +272,6 @@ fn vowels_made(roots: &mut [(String, Node, f64)], sung: Option<&Sung>) -> Result
         Some(g) => language_shapes(&g.language, &mut made)?,
         None => Vec::new(),
     };
-    // (The speakers weighed that have shapes: the body's.)
     let at: Vec<usize> = (0..roots.len()).filter(|&i| roots[i].2 > 0.0 && tract_shapes(&mut roots[i].1).is_some()).collect();
     let had: Vec<BTreeSet<String>> = at
         .iter()
@@ -256,7 +281,6 @@ fn vowels_made(roots: &mut [(String, Node, f64)], sung: Option<&Sung>) -> Result
     if language.is_empty() && lacking.is_empty() {
         return Ok(made);
     }
-    // (Each speaker's space sounded on its own thread.)
     let texts: Vec<String> = at.iter().map(|&i| write(&roots[i].1)).collect();
     let tracts = texts.iter().zip(&at).map(|(text, &i)| Speaker::parse(text).map(|s| s.tract).map_err(|e| format!("{}: {e}", roots[i].0))).collect::<Result<Vec<_>, _>>()?;
     let mut sounded = Vec::new();
@@ -275,7 +299,6 @@ fn vowels_made(roots: &mut [(String, Node, f64)], sung: Option<&Sung>) -> Result
     for ((tract, sp), &i) in spaces.into_iter().zip(&at) {
         sounded.push((tract, sp.map_err(|e| format!("{}: {e}", roots[i].0))?));
     }
-    // (A vowel the language sings is made where its speakers put it, whoever has it: its sound is not sought.)
     let sung_shapes = |sp: &crate::vowel_space::Sounded| -> Vec<(String, String)> { language.iter().filter(|(_, shape)| !sp.corners.contains(shape)).cloned().collect() };
     let mut lacking_at: Vec<(String, Place)> = Vec::new();
     for name in lacking.iter().filter(|n| !language.iter().any(|(_, shape)| shape == *n)) {
@@ -292,7 +315,6 @@ fn vowels_made(roots: &mut [(String, Node, f64)], sung: Option<&Sung>) -> Result
         }
         lacking_at.push((name.clone(), s.mean_place(&placed).unwrap_or(own)));
     }
-    // (Each speaker's shapes to make: the language's sung, at their places, and those it lacks.)
     let mut asked: Vec<Vec<(String, Place)>> = Vec::new();
     for (k, &i) in at.iter().enumerate() {
         let id = roots[i].0.clone();
@@ -311,8 +333,6 @@ fn vowels_made(roots: &mut [(String, Node, f64)], sung: Option<&Sung>) -> Result
         }
         asked.push(these);
     }
-    // (Each brought on a thread of its own, half the machine's at most, each thread a copy of the speakers' tracts as it
-    // needs them; those brought before are not brought again: BroughtBefore.)
     let before = BroughtBefore::read();
     let keys: Vec<Vec<u64>> = asked.iter().zip(&texts).map(|(these, text)| these.iter().map(|(_, p)| before.key(text, *p)).collect()).collect();
     let jobs: Vec<(usize, usize)> = keys.iter().enumerate().flat_map(|(k, keys)| keys.iter().enumerate().filter(|(_, key)| before.get(**key).is_none()).map(move |(j, _)| (k, j))).collect();
@@ -376,16 +396,18 @@ fn vowels_made(roots: &mut [(String, Node, f64)], sung: Option<&Sung>) -> Result
     Ok(made)
 }
 
-/// The vowels brought to their places in blends before (vowel_space::Heard), so that a speaker's are brought once: a file
-/// of lines, each a vowel's key and what it was brought to, the key a hash (FNV-1a, 64 bits) of everything its bringing
-/// depends on -- this program's own code, the vowel space's settings and the carry's (as read), the speaker's file and
-/// the place -- so that one kept is the one that would be brought now. The file MUSEBOTS_VOCALWIND_HEARD names ("none":
-/// none kept); else the trunk's claude-scratch/vocalwind/heard.jsonl (MUSEBOTS_SCRATCH's), where there is a
-/// claude-scratch; built to be shipped, else the one in the engine's own folder (crate::SHIPPED_HEARD).
+/**
+    The vowels brought to their places in blends before (vowel_space::Heard), so that a speaker's are brought once: a file
+    of lines, each a vowel's key and what it was brought to, the key a hash (FNV-1a, 64 bits) of everything its bringing
+    depends on -- this program's own code, the vowel space's settings and the carry's (as read), the speaker's file and
+    the place -- so that one kept is the one that would be brought now. The file MUSEBOTS_VOCALWIND_HEARD names ("none":
+    none kept); else the trunk's claude-scratch/vocalwind/heard.jsonl (MUSEBOTS_SCRATCH's), where there is a
+    claude-scratch; built to be shipped, else the one in the engine's own folder (crate::SHIPPED_HEARD).
+
+    `given`: This program, the space's and the carry's settings, hashed. */
 struct BroughtBefore {
     file: Option<std::path::PathBuf>,
     kept: BTreeMap<u64, Heard>,
-    /// This program, the space's and the carry's settings, hashed.
     given: u64,
 }
 
@@ -418,6 +440,9 @@ impl BroughtBefore {
         Some(std::path::Path::new(crate::home()).join(crate::SHIPPED_HEARD))
     }
 
+    /*
+        (Numbers kept as Rust writes them, and read by Rust, which gives back the very number: serde_json's
+        reading of a number may land a bit from it.) */
     fn read() -> BroughtBefore {
         let file = Self::file();
         let program = std::env::current_exe().ok().and_then(|p| std::fs::read(p).ok()).map_or(0, |b| fnv(FNV_START, &b));
@@ -426,8 +451,6 @@ impl BroughtBefore {
         if let Some(text) = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()) {
             for line in text.lines() {
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else { continue };
-                // (Numbers kept as Rust writes them, and read by Rust, which gives back the very number: serde_json's
-                // reading of a number may land a bit from it.)
                 let numbers = |k: &str| v.get(k).and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()?.parse::<f64>().ok()).collect::<Vec<f64>>()).unwrap_or_default();
                 let (Some(key), shape, read, before, after) = (v.get("key").and_then(|k| k.as_str()).and_then(|k| u64::from_str_radix(k, 16).ok()), numbers("shape"), numbers("read"), numbers("before"), numbers("after")) else { continue };
                 if shape.len() != NUM_PARAMS || read.len() != 4 || before.len() != 2 || after.len() != 2 {
@@ -476,8 +499,9 @@ impl BroughtBefore {
     }
 }
 
-/// Each vowel or glide shape some of the weighed speakers have and the space did not make, given to each other weighed
-/// speaker as its own stand-in's.
+/**
+    Each vowel or glide shape some of the weighed speakers have and the space did not make, given to each other weighed
+    speaker as its own stand-in's. */
 fn stand_ins(roots: &mut [(Node, f64)]) {
     let mut names = BTreeSet::new();
     for (root, _) in roots.iter_mut().filter(|(_, w)| *w > 0.0) {
@@ -501,9 +525,10 @@ fn stand_ins(roots: &mut [(Node, f64)]) {
     }
 }
 
-/// The machine's synthesis folder, as render/synthesis/synthesis-home.mjs finds it: MUSEBOTS_SYNTHESIS_HOME, else
-/// ~/Library/Application Support/Musebots/synthesis; built to be shipped, else the folder beside the program
-/// (crate::SHIPPED_SYNTHESIS).
+/**
+    The machine's synthesis folder, as render/synthesis/synthesis-home.mjs finds it: MUSEBOTS_SYNTHESIS_HOME, else
+    ~/Library/Application Support/Musebots/synthesis; built to be shipped, else the folder beside the program
+    (crate::SHIPPED_SYNTHESIS). */
 pub fn synthesis_home() -> String {
     match std::env::var("MUSEBOTS_SYNTHESIS_HOME") {
         Ok(h) if !h.is_empty() => h,
@@ -558,10 +583,15 @@ pub fn blend(speakers: &[(&Node, f64)], keys: &[String]) -> Result<Node, String>
 }
 
 /// One element of several speakers' files weighed: its attributes, then its children matched.
+/*
+    (The heaviest speaker's attributes first, in its order; then any only others have.)
+
+    (A matching attribute names its element, a number or not: never weighed.)
+
+    Children: each speaker's keyed by its match, in the heaviest's order, then those only others have. */
 fn blend_node(nodes: &[(&Node, f64)], keys: &[String]) -> Node {
     let heaviest = nodes.iter().enumerate().fold(0, |b, (i, (_, w))| if *w > nodes[b].1 { i } else { b });
     let mut out = Node { name: nodes[0].0.name.clone(), ..Node::default() };
-    // (The heaviest speaker's attributes first, in its order; then any only others have.)
     let mut order: Vec<&str> = nodes[heaviest].0.attributes.iter().map(|(k, _)| k.as_str()).collect();
     for (n, _) in nodes {
         for (k, _) in &n.attributes {
@@ -573,7 +603,6 @@ fn blend_node(nodes: &[(&Node, f64)], keys: &[String]) -> Node {
     for key in order {
         let have: Vec<(&str, f64)> = nodes.iter().filter_map(|(n, w)| n.attr(key).map(|v| (v, *w))).collect();
         let sum: f64 = have.iter().map(|(_, w)| w).sum();
-        // (A matching attribute names its element, a number or not: never weighed.)
         let value = match keys.iter().any(|k| k == key) {
             false => numbers_weighed(&have, sum),
             true => None,
@@ -581,7 +610,6 @@ fn blend_node(nodes: &[(&Node, f64)], keys: &[String]) -> Node {
         let value = value.unwrap_or_else(|| nodes[heaviest].0.attr(key).unwrap_or(have[0].0).to_string());
         out.attributes.push((key.to_string(), value));
     }
-    // Children: each speaker's keyed by its match, in the heaviest's order, then those only others have.
     let keyed: Vec<Vec<(String, &Node)>> = nodes.iter().map(|(n, _)| child_keys(n, keys)).collect();
     let mut order: Vec<String> = keyed[heaviest].iter().map(|(k, _)| k.clone()).collect();
     for k in &keyed {
@@ -598,8 +626,9 @@ fn blend_node(nodes: &[(&Node, f64)], keys: &[String]) -> Node {
     out
 }
 
-/// A child's key among its siblings: its kind and the first matching attribute's value, else its kind and its place
-/// among the unmatched of its kind.
+/**
+    A child's key among its siblings: its kind and the first matching attribute's value, else its kind and its place
+    among the unmatched of its kind. */
 fn child_keys<'a>(node: &'a Node, keys: &[String]) -> Vec<(String, &'a Node)> {
     let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
     node.children
@@ -619,6 +648,7 @@ fn child_keys<'a>(node: &'a Node, keys: &[String]) -> Vec<(String, &'a Node)> {
 }
 
 /// Values that are all numbers, or lists of as many numbers, weighed; None where any is not.
+// (A speaker alone, or speakers agreeing, keep their own words, to the letter.)
 fn numbers_weighed(have: &[(&str, f64)], sum: f64) -> Option<String> {
     let lists: Vec<Vec<f64>> = have.iter().map(|(v, _)| v.split_whitespace().map(|x| x.parse::<f64>().ok()).collect::<Option<Vec<f64>>>()).collect::<Option<Vec<_>>>()?;
     let n = lists[0].len();
@@ -626,7 +656,6 @@ fn numbers_weighed(have: &[(&str, f64)], sum: f64) -> Option<String> {
         return None;
     }
     if have.len() == 1 || lists.iter().all(|l| *l == lists[0]) {
-        // (A speaker alone, or speakers agreeing, keep their own words, to the letter.)
         return Some(have[0].0.to_string());
     }
     let weighed: Vec<String> = (0..n).map(|i| format!("{}", lists.iter().zip(have).map(|(l, (_, w))| l[i] * w).sum::<f64>() / sum)).collect();
@@ -640,12 +669,12 @@ pub fn write(root: &Node) -> String {
     out
 }
 
+// (As read: src/xml.rs takes a value between its quotes as it stands, no entity decoded.)
 fn write_node(n: &Node, depth: usize, out: &mut String) {
     out.push_str(&"  ".repeat(depth));
     out.push('<');
     out.push_str(&n.name);
     for (k, v) in &n.attributes {
-        // (As read: src/xml.rs takes a value between its quotes as it stands, no entity decoded.)
         let q = if v.contains('"') { '\'' } else { '"' };
         out.push_str(&format!(" {k}={q}{v}{q}"));
     }
@@ -689,6 +718,7 @@ mod tests {
         assert_eq!(write(&xml::parse(&write(&alone)).unwrap()), write(&a));
     }
 
+    // (Shapes matched by name, whatever their order.)
     #[test]
     fn numbers_are_weighed_in_proportion_and_names_are_not() {
         let (a, b) = (xml::parse(A).unwrap(), xml::parse(B).unwrap());
@@ -697,7 +727,6 @@ mod tests {
         assert_eq!(p.attr("index"), Some("3"));
         assert_eq!(p.attr("min"), Some("-1.0"));
         assert_eq!(p.num("max").unwrap(), 2.75);
-        // (Shapes matched by name, whatever their order.)
         assert_eq!(find(&m, &[("shapes", None), ("shape", Some("a")), ("param", None)]).num("value").unwrap(), 0.75);
         assert_eq!(find(&m, &[("shapes", None), ("shape", Some("i")), ("param", None)]).num("value").unwrap(), 2.25);
         let g = find(&m, &[("glottis", None)]);
@@ -705,13 +734,13 @@ mod tests {
         assert_eq!(g.attr("label"), Some("his"));
     }
 
+    // (The heaviest speaker's order first.)
     #[test]
     fn an_element_only_some_have_is_weighed_among_them() {
         let (a, b) = (xml::parse(A).unwrap(), xml::parse(B).unwrap());
         let m = blend(&[(&a, 0.9), (&b, 0.1)], &keys()).unwrap();
         let raw = find(&m, &[("shapes", None), ("shape", Some("u-raw")), ("param", None)]);
         assert_eq!(raw.attr("value"), Some("5.0"));
-        // (The heaviest speaker's order first.)
         let names: Vec<&str> = find(&m, &[("shapes", None)]).children.iter().filter_map(|c| c.attr("name")).collect();
         assert_eq!(names, ["a", "i", "u-raw"]);
     }
@@ -741,10 +770,12 @@ mod tests {
         voices.speakers.keys().filter(|id| std::path::Path::new(&voices.file(home, id).unwrap()).exists()).cloned().collect()
     }
 
-    /// A speaker with a learned vowel keeps it alone; one without has none alone, and weighed with one that has it is
-    /// given it from its own vowel space, where the sound of the one with it puts it among that one's own vowels, brought
-    /// to sound there on its own engine (vowel_space::Sounded::heard), at its own weight: a body nearly all the one
-    /// without is nearly that.
+    /**
+        A speaker with a learned vowel keeps it alone; one without has none alone, and weighed with one that has it is
+        given it from its own vowel space, where the sound of the one with it puts it among that one's own vowels, brought
+        to sound there on its own engine (vowel_space::Sounded::heard), at its own weight: a body nearly all the one
+        without is nearly that. */
+    // (Its first two resonances on the engine where the map of the one without puts the place, as said.)
     #[test]
     fn a_learned_vowel_is_made_for_the_others_from_their_space() {
         use crate::v24::speaker::Speaker;
@@ -764,7 +795,6 @@ mod tests {
         let sounded = s.of_speaker(&mut wo).unwrap();
         let heard = sounded.heard(&mut wo, at).unwrap();
         let made = heard.shape;
-        // (Its first two resonances on the engine where the map of the one without puts the place, as said.)
         let (f, goal) = (sound(&mut wo, &made).unwrap(), sounded.map.as_ref().unwrap().sound(at));
         let off = [1200.0 * (f.0 / goal.0).log2(), 1200.0 * (f.1 / goal.1).log2()];
         assert!((0..2).all(|k| (off[k] - heard.after[k]).abs() < 1e-6 && off[k].abs() <= heard.before[k].abs()), "/V/ on {without}: {off:?}, said {:?}, read {:?}", heard.after, heard.before);
@@ -775,9 +805,10 @@ mod tests {
         }
     }
 
-    /// A body made to sing a language says the vowels its measured speakers were measured saying from each speaker's
-    /// space where they put them, brought to sound there on its own engine; the space's corners and the vowels not
-    /// measured stay the speaker's own; English's [æ] is a shape of its own, not [ɛ]'s.
+    /**
+        A body made to sing a language says the vowels its measured speakers were measured saying from each speaker's
+        space where they put them, brought to sound there on its own engine; the space's corners and the vowels not
+        measured stay the speaker's own; English's [æ] is a shape of its own, not [ɛ]'s. */
     #[test]
     fn a_body_made_to_sing_a_language_says_its_vowels_where_measured() {
         use crate::v24::speaker::Speaker;
@@ -812,11 +843,12 @@ mod tests {
         assert_ne!(english.shape("{"), english.shape("E"));
     }
 
-    /// The kept rhotic shapes (languages/espy-wilson-2000-*.json, carried and tuned by vtl-carry-area) stand within
-    /// reasonable bounds (the owner, 24 November 2026: "We shouldn't be allowing tunings to take parameters out of
-    /// reasonable bounds"): each tuned parameter within what its speaker's other vowels span and where the carrying put
-    /// it, the lips within its own rounding's (carry::reasonable_bounds), its velum the carried shape's, as the tool's
-    /// tuning holds them.
+    /**
+        The kept rhotic shapes (languages/espy-wilson-2000-*.json, carried and tuned by vtl-carry-area) stand within
+        reasonable bounds (the owner, 24 November 2026: "We shouldn't be allowing tunings to take parameters out of
+        reasonable bounds"): each tuned parameter within what its speaker's other vowels span and where the carrying put
+        it, the lips within its own rounding's (carry::reasonable_bounds), its velum the carried shape's, as the tool's
+        tuning holds them. */
     #[test]
     fn the_kept_rhotic_shapes_stand_within_reasonable_bounds() {
         use crate::carry;
@@ -848,9 +880,11 @@ mod tests {
         assert!(read > 0 && outside.is_empty(), "{read} read; {}", outside.join("; "));
     }
 
-    /// The speakers named in voices/speakers.json, where this machine has them: each alone, through a blend, plays as
-    /// itself to the bit (every shape's tube), and an even blend of all reads back as a speaker whose shapes, drawn twice,
-    /// are drawn the same.
+    /**
+        The speakers named in voices/speakers.json, where this machine has them: each alone, through a blend, plays as
+        itself to the bit (every shape's tube), and an even blend of all reads back as a speaker whose shapes, drawn twice,
+        are drawn the same. */
+    // (Its tongue root partly ruled where the speakers differ in it, every shape drawn again the same.)
     #[test]
     fn the_speakers_weighed_alone_are_themselves() {
         use crate::v24::speaker::Speaker;
@@ -866,7 +900,6 @@ mod tests {
                 assert_eq!(a.tube().length_cm, b.tube().length_cm, "{id} /{name}/");
             }
         }
-        // (Its tongue root partly ruled where the speakers differ in it, every shape drawn again the same.)
         let all: Vec<String> = here(&voices, &home).iter().map(|id| format!("{id}=1")).collect();
         let even = Speaker::parse(&voices.blend_text(&home, &all.join(",")).unwrap()).unwrap();
         let mut t = even.tract.clone();

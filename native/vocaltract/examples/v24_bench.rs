@@ -1,17 +1,18 @@
-// What VocalTractLab 2.4 costs, part by part, counted by the processor (src/counters.rs: the instructions and cycles
-// the measuring thread ran, by kind of core -- what a shared machine's load does not move). A passage's frames (each its
-// tract's and glottis's parameters, 120 samples of 48 kHz apart, as reference/v24_gestural_parity.cpp writes them; or
-// one of 2.4's .seg files, its score made by 2.4's rules, src/v24/segments.rs, and read every 120 samples), its first
-// `seconds` (repeated where shorter): its geometry (VocalTract::calculateAll and the tube laid from it) a frame; then its
-// acoustics a step at 1, 2 and 4 steps a sample -- the glottis, the tube's interpolation and the time-domain simulation
-// together, the bringing back to 48 kHz and the radiation -- each in instructions and in cycles on a performance core,
-// the time those take at its clock as measured, and that against the step's share of real time. With `pool`, the whole
-// synthesis with its geometry on 1, 2 and 3 other threads (live::render_v24), and with the frames' part of each step on
-// a thread of its own besides (src/v24/pipeline.rs), each held to the sequential synthesis's sound to the bit, its
-// acoustics' thread counted. With `tree`, each step's system solved in the tube's own order (src/v24/
-// solve.rs) where 2.4's is the default.
-//   cargo run --release --example v24_bench -- JD2.speaker GUI/example01.seg [seconds] [rates] [pool] [pipeline] [tree]
-//   cargo run --release --example v24_bench -- JD2.speaker frames.txt 1 4
+/*
+    What VocalTractLab 2.4 costs, part by part, counted by the processor (src/counters.rs: the instructions and cycles
+    the measuring thread ran, by kind of core -- what a shared machine's load does not move). A passage's frames (each its
+    tract's and glottis's parameters, 120 samples of 48 kHz apart, as reference/v24_gestural_parity.cpp writes them; or
+    one of 2.4's .seg files, its score made by 2.4's rules, src/v24/segments.rs, and read every 120 samples), its first
+    `seconds` (repeated where shorter): its geometry (VocalTract::calculateAll and the tube laid from it) a frame; then its
+    acoustics a step at 1, 2 and 4 steps a sample -- the glottis, the tube's interpolation and the time-domain simulation
+    together, the bringing back to 48 kHz and the radiation -- each in instructions and in cycles on a performance core,
+    the time those take at its clock as measured, and that against the step's share of real time. With `pool`, the whole
+    synthesis with its geometry on 1, 2 and 3 other threads (live::render_v24), and with the frames' part of each step on
+    a thread of its own besides (src/v24/pipeline.rs), each held to the sequential synthesis's sound to the bit, its
+    acoustics' thread counted. With `tree`, each step's system solved in the tube's own order (src/v24/
+    solve.rs) where 2.4's is the default.
+      cargo run --release --example v24_bench -- JD2.speaker GUI/example01.seg [seconds] [rates] [pool] [pipeline] [tree]
+      cargo run --release --example v24_bench -- JD2.speaker frames.txt 1 4 */
 use musebots_vocaltract::counters::Counts;
 use musebots_vocaltract::live;
 use musebots_vocaltract::segments::parse_segments;
@@ -24,8 +25,15 @@ use musebots_vocaltract::v24::tract::NUM_PARAMS;
 use musebots_vocaltract::v24::tube::Tube;
 use std::time::Instant;
 
+/*
+    (Counted where a live voice runs: on the performance cores.)
+
+    (and as VocalWind's frames are made, each after the frame before it, its tissue laid on that frame's cutting
+    planes too: VocalTract::calculate_after -- here on a tract that stands on the frame before, as one thread's
+    does; a worker of several lays that frame's surfaces and centre line besides)
+
+    (`pipeline`: the frames' part on its own thread alone, its acoustics' thread counted -- quick, not compared.) */
 fn main() {
-    // (Counted where a live voice runs: on the performance cores.)
     musebots_vocaltract::counters::prefer_performance_cores();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speaker = Speaker::read(&args[0]).expect("speaker");
@@ -75,9 +83,6 @@ fn main() {
     if let (Some(cycles), Some(clock)) = (geometry.performance_cycles(), clock) {
         println!("v24_bench:   so {:.2} times real time on one performance core", audio_s / (cycles / clock));
     }
-    // (and as VocalWind's frames are made, each after the frame before it, its tissue laid on that frame's cutting
-    // planes too: VocalTract::calculate_after -- here on a tract that stands on the frame before, as one thread's
-    // does; a worker of several lays that frame's surfaces and centre line besides)
     let mut tract = speaker.tract.clone();
     tract.calculate(&frames[0].0);
     let c0 = Counts::now().unwrap();
@@ -117,7 +122,6 @@ fn main() {
             println!("v24_bench:   so {:.2} times real time on one performance core", audio_s / (cycles / clock));
         }
     }
-    // (`pipeline`: the frames' part on its own thread alone, its acoustics' thread counted -- quick, not compared.)
     if args.iter().any(|a| a == "pipeline") {
         for &n in &rates {
             let mut synth = Synthesizer::new(speaker.glottis.clone(), TdsModel::new());

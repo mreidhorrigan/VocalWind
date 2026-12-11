@@ -1,21 +1,22 @@
-// The parity check's port side for VocalTractLab 2.4's tube acoustics (src/v24/tds.rs), apart from its glottis:
-// reference/v24_tds_parity.cpp's passage made the same way through the port -- each leg's tube from the port's 2.4
-// tract, interpolated each sample, the glottis given the same area, the same lung pressure -- and its radiated flows
-// compared with 2.4's, value for value.
-//   cargo run --release --example v24_tds_parity -- JD2.speaker flows.f64
+/*
+    The parity check's port side for VocalTractLab 2.4's tube acoustics (src/v24/tds.rs), apart from its glottis:
+    reference/v24_tds_parity.cpp's passage made the same way through the port -- each leg's tube from the port's 2.4
+    tract, interpolated each sample, the glottis given the same area, the same lung pressure -- and its radiated flows
+    compared with 2.4's, value for value.
+      cargo run --release --example v24_tds_parity -- JD2.speaker flows.f64 */
 use musebots_vocaltract::v24::tds::TdsModel;
 use musebots_vocaltract::v24::tract::{VocalTract, NUM_PARAMS, VO};
 use musebots_vocaltract::v24::tube::{Tube, FIRST_TRACHEA_SECTION};
 use musebots_vocaltract::xml;
 use std::f64::consts::PI;
 
+// (2.4 as it is: its noise's speed not held under sound's.)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = xml::parse(&std::fs::read_to_string(&args[0]).expect("speaker")).expect("a speaker file");
     let mut vt = VocalTract::from_xml(root.child("vocal_tract_model").expect("vocal tract")).expect("anatomy");
     let reference: Vec<f64> = std::fs::read(&args[1]).expect("flows").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
     let mut tds = TdsModel::new();
-    // (2.4 as it is: its noise's speed not held under sound's.)
     tds.options.bound_noise_velocity = false;
     tds.options.recover_at_branches = false;
     tds.options.passive_bernoulli = false;

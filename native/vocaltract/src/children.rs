@@ -1,16 +1,17 @@
-// Children as speakers, and a body's folds at an age (the owner, 17 November 2026, of the live voice set to 8.5 years:
-// "credible as normal only in the most remote, pubescent sense"; 18 November, of setting children's pitch from measured
-// children: "yes proceed, but add children (composite or specific individuals) as speakers within the space, according
-// to the system we've been using"). A child is a speaker file like any other, weighed with the others by a blend
-// (src/blend.rs): a composite of the children of one age and sex that one study measured, made from the adult speakers
-// of its sex (voices/speakers.json: an entry with a `child`). Its tract is VocalTractLab 2.4's growth curves at its age
-// and sex, laid as 2.4 lays them, every shape carried (src/v24/anatomy.rs). Its vowels are then tuned on the engine
-// itself (src/carry.rs tune): each one's first three resonances brought to the adult's own times what children of that
-// age and sex were measured to have over the same study's adults, by the measured vowels nearest it. Its folds are laid
-// as a body's are at an age: their length as measured in living children, their rest pitch children's measured speaking
-// pitch, the rest scaled from the adult's own. The measurements are voices/measured-children.json, the rules
-// voices/children.json; the tuned shapes are kept under voices/children/ with what each reached (`fit`), and a child's
-// file is made from them in seconds wherever it is asked for (`write`, `ensure`). vtl-child runs it.
+/*
+    Children as speakers, and a body's folds at an age (the owner, 17 November 2026, of the live voice set to 8.5 years:
+    "credible as normal only in the most remote, pubescent sense"; 18 November, of setting children's pitch from measured
+    children: "yes proceed, but add children (composite or specific individuals) as speakers within the space, according
+    to the system we've been using"). A child is a speaker file like any other, weighed with the others by a blend
+    (src/blend.rs): a composite of the children of one age and sex that one study measured, made from the adult speakers
+    of its sex (voices/speakers.json: an entry with a `child`). Its tract is VocalTractLab 2.4's growth curves at its age
+    and sex, laid as 2.4 lays them, every shape carried (src/v24/anatomy.rs). Its vowels are then tuned on the engine
+    itself (src/carry.rs tune): each one's first three resonances brought to the adult's own times what children of that
+    age and sex were measured to have over the same study's adults, by the measured vowels nearest it. Its folds are laid
+    as a body's are at an age: their length as measured in living children, their rest pitch children's measured speaking
+    pitch, the rest scaled from the adult's own. The measurements are voices/measured-children.json, the rules
+    voices/children.json; the tuned shapes are kept under voices/children/ with what each reached (`fit`), and a child's
+    file is made from them in seconds wherever it is asked for (`write`, `ensure`). vtl-child runs it. */
 use crate::blend::{self, Voices};
 use crate::carry;
 use crate::v24::anatomy::{self, NUM_ANATOMY_PARAMS};
@@ -34,10 +35,12 @@ pub struct Measured {
     pub folds: MeasuredFolds,
 }
 
-/// Speaking pitch and the first three formants of ten vowels, by sex and age (Lee, Potamianos & Narayanan 1999).
+/**
+    Speaking pitch and the first three formants of ten vowels, by sex and age (Lee, Potamianos & Narayanan 1999).
+
+    `adult_years`: The age its adults stand for (years): a measure by age is theirs from there. */
 #[derive(Debug, Deserialize)]
 pub struct Formants {
-    /// The age its adults stand for (years): a measure by age is theirs from there.
     pub adult_years: f64,
     pub male: BTreeMap<String, BTreeMap<String, Cell>>,
     pub female: BTreeMap<String, BTreeMap<String, Cell>>,
@@ -81,30 +84,37 @@ pub struct Rules {
     pub vowels: VowelRules,
 }
 
+/// `thickness_cm_a_cm`: The folds' thickness against their length (cm a cm), where no child's was measured.
 #[derive(Debug, Deserialize)]
 pub struct FoldRules {
-    /// The folds' thickness against their length (cm a cm), where no child's was measured.
     pub thickness_cm_a_cm: f64,
 }
 
+/**
+    `nearest`: How many of the measured vowels nearest a speaker's own give its ratios.
+
+    `same_cents`: A vowel this near a measured one (cents, over its first two resonances) takes that one's.
+
+    `rhotic`: The measured vowels that are r-coloured.
+
+    `held`: The tract's parameters a vowel keeps as carried, by name.
+
+    `open_step`: The share of the way toward the neutral tract a shape carried too narrow is opened by at a time.
+
+    `top_hz`: The resonances sought below it (Hz). */
 #[derive(Debug, Deserialize)]
 pub struct VowelRules {
-    /// How many of the measured vowels nearest a speaker's own give its ratios.
     pub nearest: usize,
-    /// A vowel this near a measured one (cents, over its first two resonances) takes that one's.
     pub same_cents: f64,
-    /// The measured vowels that are r-coloured.
     pub rhotic: Vec<String>,
-    /// The tract's parameters a vowel keeps as carried, by name.
     pub held: Vec<String>,
-    /// The share of the way toward the neutral tract a shape carried too narrow is opened by at a time.
     pub open_step: f64,
-    /// The resonances sought below it (Hz).
     pub top_hz: f64,
 }
 
-/// A child among the speakers (voices/speakers.json `child`): its sex ("male" or "female"), its years, the adult
-/// speakers it is made from and their weights, and the file of its tuned vowels under this crate.
+/**
+    A child among the speakers (voices/speakers.json `child`): its sex ("male" or "female"), its years, the adult
+    speakers it is made from and their weights, and the file of its tuned vowels under this crate. */
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Child {
@@ -150,8 +160,9 @@ impl Formants {
         ages
     }
 
-    /// A measure at an age: its groups' joined straight, the youngest's under them and the adults' from their age --
-    /// or `adults`, where another value stands for theirs.
+    /**
+        A measure at an age: its groups' joined straight, the youngest's under them and the adults' from their age --
+        or `adults`, where another value stands for theirs. */
     fn at(&self, male: bool, years: f64, adults: Option<f64>, of: impl Fn(&BTreeMap<String, Cell>) -> f64) -> f64 {
         let ages = self.ages(male);
         let value = |k: usize| if k + 1 == ages.len() { adults.unwrap_or_else(|| of(ages[k].1)) } else { of(ages[k].1) };
@@ -167,14 +178,16 @@ impl Formants {
         value(ages.len() - 1)
     }
 
-    /// The speaking pitch at an age (Hz): the mean over the vowels of each one's mean F0; from the oldest children
-    /// toward `own`, a speaker's own, at the adults' age.
+    /**
+        The speaking pitch at an age (Hz): the mean over the vowels of each one's mean F0; from the oldest children
+        toward `own`, a speaker's own, at the adults' age. */
     pub fn speaking_hz(&self, male: bool, years: f64, own: f64) -> f64 {
         self.at(male, years, Some(own), |group| group.values().map(|c| c.f0[0]).sum::<f64>() / group.len() as f64)
     }
 
-    /// What children of an age have over the study's adults of their sex, vowel by vowel: each measured vowel's name,
-    /// the adults' first three formants (Hz), and the children's over them.
+    /**
+        What children of an age have over the study's adults of their sex, vowel by vowel: each measured vowel's name,
+        the adults' first three formants (Hz), and the children's over them. */
     pub fn ratios(&self, male: bool, years: f64) -> Vec<(String, [f64; FORMANTS], [f64; FORMANTS])> {
         let ages = self.ages(male);
         let adults = ages.last().expect("its adults").1;
@@ -190,13 +203,14 @@ impl Formants {
 }
 
 impl MeasuredFolds {
-    /// The folds' membranous length at an age (cm): the straight line through the groups measured of that sex, each at
-    /// the middle of its years.
+    /**
+        The folds' membranous length at an age (cm): the straight line through the groups measured of that sex, each at
+        the middle of its years. */
+    // (mm made cm.)
     pub fn membranous_cm(&self, male: bool, years: f64) -> f64 {
         let groups = &self.membranous_mm[if male { "male" } else { "female" }];
         let (first, last) = (&groups[0], &groups[groups.len() - 1]);
         let middle = |g: &Group| (g.years[0] + g.years[1]) / 2.0;
-        // (mm made cm.)
         (first.mean + (last.mean - first.mean) * (years - middle(first)) / (middle(last) - middle(first))) / 10.0
     }
 }
@@ -210,10 +224,11 @@ pub struct FoldsAt {
     pub chink_length_cm: f64,
 }
 
-/// The folds of a body of `years` and a sex, made from a speaker whose own are `own`: their length the measured line's,
-/// no longer than its own; their rest pitch the measured speaking pitch, toward its own at the adults' age; their
-/// thickness from its own by the rule's slope against their length; their chink's length with theirs. An adult's are
-/// its own.
+/**
+    The folds of a body of `years` and a sex, made from a speaker whose own are `own`: their length the measured line's,
+    no longer than its own; their rest pitch the measured speaking pitch, toward its own at the adults' age; their
+    thickness from its own by the rule's slope against their length; their chink's length with theirs. An adult's are
+    its own. */
 pub fn folds_at(years: f64, male: bool, own: &FoldsAt) -> FoldsAt {
     let (measured, rules) = (measured(), rules());
     let rest_length_cm = measured.folds.membranous_cm(male, years).min(own.rest_length_cm);
@@ -231,10 +246,16 @@ pub fn folds_of(glottis: &Glottis2025) -> FoldsAt {
     FoldsAt { rest_length_cm: s(REST_LENGTH), rest_f0_hz: s(REST_F0), rest_thickness_cm: s(REST_THICKNESS), chink_length_cm: s(CHINK_LENGTH) }
 }
 
-/// Folds laid on a glottis: its four static parameters, and each of its shapes and its neutral values brought with
-/// them -- its pitch by the rest pitches' ratio, its rest gaps at the vocal processes by the lengths', its chink's area by their square, so that
-/// the folds' angle is kept and they meet over the same share of their length at the same pressure (the glottis's swing
-/// goes with its rest length: src/v24/glottis.rs calc_geometry).
+/**
+    Folds laid on a glottis: its four static parameters, and each of its shapes and its neutral values brought with
+    them -- its pitch by the rest pitches' ratio, its rest gaps at the vocal processes by the lengths', its chink's area by their square, so that
+    the folds' angle is kept and they meet over the same share of their length at the same pressure (the glottis's swing
+    goes with its rest length: src/v24/glottis.rs calc_geometry). */
+/*
+    (Its neutral values with them: its neutral pitch its folds' rest pitch, its neutral gaps and chink gone with
+    their size. Left the model's -- a man's -- a boy of eight's glottis at its neutral values stood twice as far
+    open for its folds as a man's: on the engine his /a/ had its first harmonic 7 dB over its second, where
+    recorded boys' stands 6 under and his own modal shape's level with it.) */
 pub fn lay_folds(glottis: &mut Glottis2025, to: &FoldsAt) {
     let own = folds_of(glottis);
     if own == *to {
@@ -250,10 +271,6 @@ pub fn lay_folds(glottis: &mut Glottis2025, to: &FoldsAt) {
         shape[UPPER_END_X] *= length;
         shape[CHINK_AREA] *= length * length;
     }
-    // (Its neutral values with them: its neutral pitch its folds' rest pitch, its neutral gaps and chink gone with
-    // their size. Left the model's -- a man's -- a boy of eight's glottis at its neutral values stood twice as far
-    // open for its folds as a man's: on the engine his /a/ had its first harmonic 7 dB over its second, where
-    // recorded boys' stands 6 under and his own modal shape's level with it.)
     glottis.control[FREQUENCY].neutral = to.rest_f0_hz;
     for k in [LOWER_END_X, UPPER_END_X] {
         glottis.control[k].neutral *= length;
@@ -269,13 +286,14 @@ pub fn lay_folds_at(glottis: &mut Glottis2025, years: f64, male: bool) -> FoldsA
     to
 }
 
-/// The airways the growth curves leave the adult's, brought with the tract an age is laid on (`reference`: the speaker
-/// as it was), each by what the curves give that age and sex of an adult of the sex (anatomy::from_age at the adults'
-/// age, voices/measured-children.json `adult_years`): the piriform fossa with the larynx -- its length by the larynx's
-/// length's ratio, its volume by that and the square of the larynx's width's --, the nasal cavity by the palate's
-/// length's (hard and soft together), the subglottal cavity by the whole tract's (the palate's, the pharynx's and the
-/// larynx's lengths together). None of a child's was measured to hand; an adult's fossa on a child's larynx is a
-/// third of its pharynx (voices/children.json `airways`). An adult's are its own.
+/**
+    The airways the growth curves leave the adult's, brought with the tract an age is laid on (`reference`: the speaker
+    as it was), each by what the curves give that age and sex of an adult of the sex (anatomy::from_age at the adults'
+    age, voices/measured-children.json `adult_years`): the piriform fossa with the larynx -- its length by the larynx's
+    length's ratio, its volume by that and the square of the larynx's width's --, the nasal cavity by the palate's
+    length's (hard and soft together), the subglottal cavity by the whole tract's (the palate's, the pharynx's and the
+    larynx's lengths together). None of a child's was measured to hand; an adult's fossa on a child's larynx is a
+    third of its pharynx (voices/children.json `airways`). An adult's are its own. */
 pub fn lay_airways(tract: &mut VocalTract, reference: &VocalTract, years: f64, male: bool) {
     use anatomy::{HARD_PALATE_LENGTH, LARYNX_LENGTH, LARYNX_WIDTH, MONTHS_A_YEAR, PHARYNX_LENGTH, SOFT_PALATE_LENGTH};
     let adult_years = measured().formants.adult_years;
@@ -293,12 +311,13 @@ pub fn lay_airways(tract: &mut VocalTract, reference: &VocalTract, years: f64, m
     a.subglottal_cavity_length_cm = o.subglottal_cavity_length_cm * ratio(&[HARD_PALATE_LENGTH, SOFT_PALATE_LENGTH, PHARYNX_LENGTH, LARYNX_LENGTH]);
 }
 
-/// A vowel tuned for a child: the adult's resonances, the measured ratios it took, its goal, what its carried shape
-/// had (Hz; cents against the goal), how far that shape was opened toward the neutral tract before it was tuned (a
-/// share: 0, as carried), what its tuned shape reached, how far its parameters moved from where it was tuned from (the
-/// root mean square of their shares of their ranges), its least closable area (cm2), the tuner's steps, whether each
-/// resonance came within languages/carry.json's `kept_within_cents` of its goal, and its parameters -- the tuned
-/// shape's, or, where the tuner could not start, the shape it was to start from.
+/**
+    A vowel tuned for a child: the adult's resonances, the measured ratios it took, its goal, what its carried shape
+    had (Hz; cents against the goal), how far that shape was opened toward the neutral tract before it was tuned (a
+    share: 0, as carried), what its tuned shape reached, how far its parameters moved from where it was tuned from (the
+    root mean square of their shares of their ranges), its least closable area (cm2), the tuner's steps, whether each
+    resonance came within languages/carry.json's `kept_within_cents` of its goal, and its parameters -- the tuned
+    shape's, or, where the tuner could not start, the shape it was to start from. */
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Vowel {
     pub name: String,
@@ -317,9 +336,10 @@ pub struct Vowel {
     pub params: BTreeMap<String, f64>,
 }
 
-/// A child as fitted (voices/children/<id>.json): what it is, its anatomy as asked of the growth curves and as laid,
-/// its neutral tract's length and the adult's it is made from (cm), the narrowest a vowel of its may be (cm2: the
-/// tuner's share of the adult's narrowest vowel's least closable area at the child's size), its folds, and its vowels.
+/**
+    A child as fitted (voices/children/<id>.json): what it is, its anatomy as asked of the growth curves and as laid,
+    its neutral tract's length and the adult's it is made from (cm), the narrowest a vowel of its may be (cm2: the
+    tuner's share of the adult's narrowest vowel's least closable area at the child's size), its folds, and its vowels. */
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Fitted {
     pub about: String,
@@ -334,8 +354,9 @@ pub struct Fitted {
     pub vowels: Vec<Vowel>,
 }
 
-/// A child's start: the adult it is made from (its speakers weighed), and that adult with the child's anatomy laid
-/// and its folds.
+/**
+    A child's start: the adult it is made from (its speakers weighed), and that adult with the child's anatomy laid
+    and its folds. */
 struct Start {
     child: Child,
     adult: Speaker,
@@ -344,6 +365,11 @@ struct Start {
     asked: [f64; NUM_ANATOMY_PARAMS],
 }
 
+/*
+    (Each carried shape held in its parameters' new ranges: 2.4 carries a shape and its ranges apart, and leaves
+    some shapes' hyoid a little under its lowest -- which its tract then draws at the asked height the first time
+    and at the lowest the next (calc_surfaces: its limited values taken before it restricts them). A speaker's own
+    shapes lie in their ranges, and a child's are written so.) */
 fn start(voices: &Voices, synthesis: &str, id: &str) -> Result<Start, String> {
     let entry = voices.speakers.get(id).ok_or_else(|| format!("no speaker {id}"))?;
     let child = entry.child.clone().ok_or_else(|| format!("{id} is no child: voices/speakers.json gives it no `child`"))?;
@@ -358,10 +384,6 @@ fn start(voices: &Voices, synthesis: &str, id: &str) -> Result<Start, String> {
     let mut tract = adult.tract.clone();
     anatomy::set_for(&asked, &mut tract, &adult.tract);
     lay_airways(&mut tract, &adult.tract, child.years, child.male());
-    // (Each carried shape held in its parameters' new ranges: 2.4 carries a shape and its ranges apart, and leaves
-    // some shapes' hyoid a little under its lowest -- which its tract then draws at the asked height the first time
-    // and at the lowest the next (calc_surfaces: its limited values taken before it restricts them). A speaker's own
-    // shapes lie in their ranges, and a child's are written so.)
     let VocalTract { shapes, param, .. } = &mut tract;
     for (_, shape) in shapes.iter_mut() {
         for (v, p) in shape.iter_mut().zip(param.iter()) {
@@ -379,8 +401,32 @@ fn length_cm(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> f64 {
     tract.tube().length_cm.iter().sum()
 }
 
-/// A child's vowels tuned on the engine (above) -> what is kept of it; `only`, where any are named, those vowels alone
-/// (a trial: a child's file is made from all of them).
+/**
+    A child's vowels tuned on the engine (above) -> what is kept of it; `only`, where any are named, those vowels alone
+    (a trial: a child's file is made from all of them). */
+/*
+    (An area goes with the square of a length: what an adult's constriction is on a tract this much shorter.)
+
+    (The adult's vowels as it has them: each one's first resonances, and its narrowest place.)
+
+    (No vowel of the child's narrower than the tuner's share of what the adult's narrowest vowel is at the child's
+    size: the tuner's own bound on a carried shape, languages/carry.json `least_area_share`, taken once for the
+    child from the adult's narrowest vowel. A child's close rounded vowels reach their goals a little narrower
+    than the adult's own at its size -- a boy of 8's /u/ at 0.11 cm2 where the men's narrowest vowel, so brought,
+    has 0.14 -- and a child's breath, through folds a third the area, stirs less noise in as narrow a place. 2.4
+    carries a shape's parameters, not its areas, and a close vowel's tongue can meet a child's palate: a shape
+    carried narrower than the bound, or with fewer resonances than its goal, is opened toward the neutral tract by
+    the least share that frees it, and tuned from there.)
+
+    (The adult's vowels as this tract carries them, each with its rounding: what a tuned vowel's parameters stay
+    within.)
+
+    (Each parameter within what the adult's own vowels span on this tract, the lips within its own rounding's:
+    carry::reasonable_bounds. A goal out of their reach is missed, and said.)
+
+    (Said as it goes, for whoever watches a run: its answer is the whole of it, at its end.)
+
+    (The tuner could not start: the shape it was to start from stands, said.) */
 pub fn fit(voices: &Voices, synthesis: &str, id: &str, only: &[String]) -> Result<Fitted, String> {
     let Start { child, mut adult, mut tract, glottis, asked } = start(voices, synthesis, id)?;
     let (rules, tuning) = (rules(), &carry::settings().tune);
@@ -390,7 +436,6 @@ pub fn fit(voices: &Voices, synthesis: &str, id: &str, only: &[String]) -> Resul
     let neutral: [f64; NUM_PARAMS] = std::array::from_fn(|k| tract.param[k].neutral);
     let adult_neutral: [f64; NUM_PARAMS] = std::array::from_fn(|k| adult.tract.param[k].neutral);
     let (tract_cm, adult_tract_cm) = (length_cm(&mut tract, &neutral), length_cm(&mut adult.tract, &adult_neutral));
-    // (An area goes with the square of a length: what an adult's constriction is on a tract this much shorter.)
     let areas = (tract_cm / adult_tract_cm).powi(2);
     let resonances = |tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]| -> (Vec<f64>, f64) {
         tract.calculate(shape);
@@ -400,7 +445,6 @@ pub fn fit(voices: &Voices, synthesis: &str, id: &str, only: &[String]) -> Resul
     let cents = |hz: &[f64], goal: &[f64]| -> Vec<f64> { hz.iter().zip(goal).map(|(f, g)| OCTAVE_CENTS * (f / g).log2()).collect() };
     let whole = |cents: &[f64]| cents.iter().map(|c| format!("{c:.0}")).collect::<Vec<_>>().join(" ");
     let mut vowels = Vec::new();
-    // (The adult's vowels as it has them: each one's first resonances, and its narrowest place.)
     let mut adults = Vec::new();
     for (name, shape) in adult.tract.shapes.clone().iter().filter(|(name, _)| blend::is_vowel_shape(name)) {
         let (hz, narrowest) = resonances(&mut adult.tract, shape);
@@ -409,17 +453,7 @@ pub fn fit(voices: &Voices, synthesis: &str, id: &str, only: &[String]) -> Resul
         }
         adults.push((name.clone(), hz[..FORMANTS].to_vec(), narrowest));
     }
-    // (No vowel of the child's narrower than the tuner's share of what the adult's narrowest vowel is at the child's
-    // size: the tuner's own bound on a carried shape, languages/carry.json `least_area_share`, taken once for the
-    // child from the adult's narrowest vowel. A child's close rounded vowels reach their goals a little narrower
-    // than the adult's own at its size -- a boy of 8's /u/ at 0.11 cm2 where the men's narrowest vowel, so brought,
-    // has 0.14 -- and a child's breath, through folds a third the area, stirs less noise in as narrow a place. 2.4
-    // carries a shape's parameters, not its areas, and a close vowel's tongue can meet a child's palate: a shape
-    // carried narrower than the bound, or with fewer resonances than its goal, is opened toward the neutral tract by
-    // the least share that frees it, and tuned from there.)
     let least = tuning.least_area_share * areas * adults.iter().map(|(_, _, narrowest)| *narrowest).fold(f64::INFINITY, f64::min);
-    // (The adult's vowels as this tract carries them, each with its rounding: what a tuned vowel's parameters stay
-    // within.)
     let ranges = carry::whole_ranges(&tract);
     let carried_vowels: Vec<([f64; NUM_PARAMS], Option<f64>)> = tract.shapes.iter().filter(|(name, _)| blend::is_vowel_shape(name)).map(|(name, shape)| (*shape, blend::vowel_rounding(name))).collect();
     for (name, adult_hz, _) in adults.iter().filter(|(name, _, _)| only.is_empty() || only.contains(name)) {
@@ -438,12 +472,9 @@ pub fn fit(voices: &Voices, synthesis: &str, id: &str, only: &[String]) -> Resul
             opened = (opened + rules.vowels.open_step).min(1.0);
             from = std::array::from_fn(|k| carried[k] + opened * (neutral[k] - carried[k]));
         }
-        // (Each parameter within what the adult's own vowels span on this tract, the lips within its own rounding's:
-        // carry::reasonable_bounds. A goal out of their reach is missed, and said.)
         let bounds = carry::reasonable_bounds(&ranges, &carried_vowels, blend::vowel_rounding(name), &from);
         let tuned = carry::tune(&mut tract, &from, &goal_hz, least, tuning, rules.vowels.top_hz, &held, None, &bounds);
         let params = |p: &[f64; NUM_PARAMS]| names.iter().cloned().zip(p.iter().copied()).collect::<BTreeMap<_, _>>();
-        // (Said as it goes, for whoever watches a run: its answer is the whole of it, at its end.)
         vowels.push(match tuned {
             Ok(t) => {
                 let at: Vec<String> = (0..NUM_PARAMS).filter(|k| !held.contains(k) && (t.params[*k] <= bounds[*k].0 || t.params[*k] >= bounds[*k].1)).map(|k| format!("{} {}", names[k], if t.params[k] <= bounds[k].0 { "low" } else { "high" })).collect();
@@ -451,7 +482,6 @@ pub fn fit(voices: &Voices, synthesis: &str, id: &str, only: &[String]) -> Resul
                 let within = t.cents.iter().all(|c| c.abs() <= tuning.kept_within_cents);
                 Vowel { name: name.clone(), adult_hz: adult_hz.clone(), ratio, goal_hz, carried_hz, carried_cents, opened, tuned_hz: t.resonances_hz, cents: t.cents, moved: t.moved, least_cm2: t.least_area_cm2, steps: t.steps, within, params: params(&t.params) }
             }
-            // (The tuner could not start: the shape it was to start from stands, said.)
             Err(e) => {
                 let (hz, narrowest) = resonances(&mut tract, &from);
                 let hz: Vec<f64> = hz.into_iter().take(FORMANTS).collect();
@@ -475,9 +505,10 @@ pub fn fit(voices: &Voices, synthesis: &str, id: &str, only: &[String]) -> Resul
     })
 }
 
-/// The ratios a vowel takes: those of the measured vowels nearest the adult's own in the logarithms of its first two
-/// resonances, each weighed by the inverse of its distance's square -- a rhotic shape among the rhotic ones alone, any
-/// other among the rest.
+/**
+    The ratios a vowel takes: those of the measured vowels nearest the adult's own in the logarithms of its first two
+    resonances, each weighed by the inverse of its distance's square -- a rhotic shape among the rhotic ones alone, any
+    other among the rest. */
 fn ratio_for(ratios: &[(String, [f64; FORMANTS], [f64; FORMANTS])], adult_hz: &[f64], rhotic: bool, rules: &VowelRules) -> Vec<f64> {
     let mut near: Vec<(f64, &[f64; FORMANTS])> = ratios
         .iter()
@@ -493,8 +524,9 @@ fn ratio_for(ratios: &[(String, [f64; FORMANTS], [f64; FORMANTS])], adult_hz: &[
     (0..FORMANTS).map(|k| near.iter().map(|(d, r)| r[k] / (d * d)).sum::<f64>() / total).collect()
 }
 
-/// A child's speaker file's text, from what was fitted of it: the adult it is made from with its anatomy laid, each
-/// vowel's fitted shape in place of the carried one, and its folds; its root says what made it (`stamp`).
+/**
+    A child's speaker file's text, from what was fitted of it: the adult it is made from with its anatomy laid, each
+    vowel's fitted shape in place of the carried one, and its folds; its root says what made it (`stamp`). */
 pub fn write(voices: &Voices, synthesis: &str, id: &str, fitted: &Fitted, stamp: &str) -> Result<String, String> {
     let Start { child, adult, mut tract, glottis, .. } = start(voices, synthesis, id)?;
     if fitted.child.years != child.years || fitted.child.sex != child.sex || fitted.child.from != child.from {
@@ -520,8 +552,9 @@ pub fn write(voices: &Voices, synthesis: &str, id: &str, fitted: &Fitted, stamp:
     Ok(blend::write(&root))
 }
 
-/// What a child's file is made from, in one word: its speakers' weighed file, the measurements, the rules and its
-/// fitted vowels. A file whose root carries it needs no making again.
+/**
+    What a child's file is made from, in one word: its speakers' weighed file, the measurements, the rules and its
+    fitted vowels. A file whose root carries it needs no making again. */
 pub fn stamp(voices: &Voices, synthesis: &str, id: &str, fitted_text: &str) -> Result<String, String> {
     use std::hash::{Hash, Hasher};
     let child = voices.speakers.get(id).and_then(|s| s.child.as_ref()).ok_or_else(|| format!("{id} is no child"))?;
@@ -544,9 +577,10 @@ pub fn fitted(voices: &Voices, id: &str) -> Result<(String, Fitted), String> {
     Ok((text, fitted))
 }
 
-/// Every child's file in the synthesis folder, made where it is missing or was made from other than what stands now
-/// -> each child's id and what became of it: "made", "stands", or why it was not made (a child not yet fitted is left
-/// out, the others made).
+/**
+    Every child's file in the synthesis folder, made where it is missing or was made from other than what stands now
+    -> each child's id and what became of it: "made", "stands", or why it was not made (a child not yet fitted is left
+    out, the others made). */
 pub fn ensure(voices: &Voices, synthesis: &str) -> Vec<(String, String)> {
     let one = |id: &str| -> Result<&'static str, String> {
         let (text, kept) = fitted(voices, id)?;
@@ -564,8 +598,10 @@ pub fn ensure(voices: &Voices, synthesis: &str) -> Vec<(String, String)> {
 mod tests {
     use super::*;
 
-    /// What was measured, read as its papers print it: Lee, Potamianos & Narayanan 1999's boys of 8 and its adults;
-    /// Rogers et al. 2014's two ages.
+    /**
+        What was measured, read as its papers print it: Lee, Potamianos & Narayanan 1999's boys of 8 and its adults;
+        Rogers et al. 2014's two ages. */
+    // (Under one year, taken at the middle of its months; and at 17.)
     #[test]
     fn the_measurements_as_printed() {
         let m = measured();
@@ -576,33 +612,38 @@ mod tests {
         assert_eq!(m.formants.male.len(), 15);
         assert_eq!(m.formants.female.len(), 15);
         assert!(m.formants.male.values().chain(m.formants.female.values()).all(|group| group.len() == 10));
-        // (Under one year, taken at the middle of its months; and at 17.)
         assert!((m.folds.membranous_cm(true, 17.0) - 1.40).abs() < 1e-9 && (m.folds.membranous_cm(false, 17.0) - 1.23).abs() < 1e-9);
         assert!((m.folds.membranous_cm(true, (0.083 + 1.0) / 2.0) - 0.49).abs() < 1e-9);
     }
 
-    /// A body's folds at an age: a child's shorter and higher than the adult's it is made from, by what was measured;
-    /// an adult's its own; and the ages between joined without a step.
+    /**
+        A body's folds at an age: a child's shorter and higher than the adult's it is made from, by what was measured;
+        an adult's its own; and the ages between joined without a step. */
+    /*
+        (Rogers et al.'s line at 8 years: 4.9 mm at 0.54 years, 14.0 at 17. Lee et al.'s boys of 8: 252 Hz.)
+
+        (A hundredth of a year before the adults' age: a hundredth of the hertz a year it comes down by.)
+
+        (A woman's line passes her speaker's own length before 17.) */
     #[test]
     fn folds_by_age() {
         let man = FoldsAt { rest_length_cm: 1.6, rest_f0_hz: 120.0, rest_thickness_cm: 0.45, chink_length_cm: 0.4 };
         let boy = folds_at(8.0, true, &man);
-        // (Rogers et al.'s line at 8 years: 4.9 mm at 0.54 years, 14.0 at 17. Lee et al.'s boys of 8: 252 Hz.)
         assert!((boy.rest_length_cm - (0.49 + (1.40 - 0.49) * (8.0 - 0.5415) / (17.0 - 0.5415))).abs() < 1e-9, "{boy:?}");
         assert!((boy.rest_f0_hz - 251.5).abs() < 1e-9, "{boy:?}");
         assert!(boy.rest_thickness_cm < man.rest_thickness_cm && boy.rest_thickness_cm > 0.3 && (boy.chink_length_cm / boy.rest_length_cm - 0.25).abs() < 1e-12);
         assert_eq!(folds_at(40.0, true, &man), man);
-        // (A hundredth of a year before the adults' age: a hundredth of the hertz a year it comes down by.)
         let (a, b) = (folds_at(24.99, true, &man), folds_at(25.0, true, &man));
         assert!((a.rest_f0_hz - b.rest_f0_hz).abs() < 0.05 && (a.rest_length_cm - b.rest_length_cm).abs() < 1e-9);
-        // (A woman's line passes her speaker's own length before 17.)
         let woman = FoldsAt { rest_length_cm: 1.2, rest_f0_hz: 220.0, rest_thickness_cm: 0.4, chink_length_cm: 0.3 };
         assert_eq!(folds_at(17.0, false, &woman).rest_length_cm, 1.2);
         assert!((folds_at(8.0, false, &woman).rest_f0_hz - 274.5).abs() < 1e-9);
     }
 
-    /// Folds laid on a glottis: its statics those asked, each shape's gap gone with the length and its pitch with the
-    /// rest pitch; laid at its own, nothing moves.
+    /**
+        Folds laid on a glottis: its statics those asked, each shape's gap gone with the length and its pitch with the
+        rest pitch; laid at its own, nothing moves. */
+    // (Its neutral values too: the model's 0.02 cm gaps and 0.03 cm2 chink for folds half as long.)
     #[test]
     fn folds_laid_keep_their_angle() {
         let mut glottis = Glottis2025::new();
@@ -616,7 +657,6 @@ mod tests {
         assert_eq!(folds_of(&glottis), to);
         let modal = glottis.shape("modal").unwrap();
         assert!((modal[FREQUENCY] - 240.0).abs() < 1e-9 && (modal[LOWER_END_X] - 0.02).abs() < 1e-12 && (modal[CHINK_AREA] - 0.005).abs() < 1e-12, "{modal:?}");
-        // (Its neutral values too: the model's 0.02 cm gaps and 0.03 cm2 chink for folds half as long.)
         let neutral: Vec<f64> = glottis.control.iter().map(|p| p.neutral).collect();
         assert!((neutral[FREQUENCY] - 240.0).abs() < 1e-9 && (neutral[LOWER_END_X] - 0.01).abs() < 1e-12 && (neutral[UPPER_END_X] - 0.01).abs() < 1e-12 && (neutral[CHINK_AREA] - 0.0075).abs() < 1e-12, "{neutral:?}");
     }
@@ -631,9 +671,11 @@ mod tests {
         Some((voices, home))
     }
 
-    /// A speaker with an age laid on its tract and its folds, written into its file's tree and read again, is that
-    /// speaker: its anatomy's measures, each parameter's range and neutral value, every shape and its tube, its
-    /// folds and its glottal shapes.
+    /**
+        A speaker with an age laid on its tract and its folds, written into its file's tree and read again, is that
+        speaker: its anatomy's measures, each parameter's range and neutral value, every shape and its tube, its
+        folds and its glottal shapes. */
+    // (And the speaker's own file gives the model's own neutral values.)
     #[test]
     fn a_speaker_written_and_read_again_is_itself() {
         let Some((voices, home)) = on_this_machine() else { return };
@@ -664,15 +706,16 @@ mod tests {
             let neutral = |g: &Glottis2025| g.control.iter().map(|p| p.neutral).collect::<Vec<_>>();
             assert_eq!(neutral(&back.glottis), neutral(&glottis));
             assert_ne!(neutral(&glottis), neutral(&own.glottis), "{id}'s neutral glottis goes with its folds");
-            // (And the speaker's own file gives the model's own neutral values.)
             assert_eq!(neutral(&own.glottis), neutral(&Glottis2025::new()));
         }
     }
 
-    /// An age asked of a speaker (vtl-stream anatomy=age,...) lays its folds and its airways with its tract: a boy of
-    /// eight and a half's on a man -- his folds as long as the measured line has them and resting at the measured
-    /// boys' speaking pitch, his fossa, nose and trachea shorter than the man's; an adult's age leaves them the
-    /// speaker's own; and measures asked by themselves leave the folds alone.
+    /**
+        An age asked of a speaker (vtl-stream anatomy=age,...) lays its folds and its airways with its tract: a boy of
+        eight and a half's on a man -- his folds as long as the measured line has them and resting at the measured
+        boys' speaking pitch, his fossa, nose and trachea shorter than the man's; an adult's age leaves them the
+        speaker's own; and measures asked by themselves leave the folds alone. */
+    // (Between the boys of 8 and of 9: 251.5 and 259.1 Hz.)
     #[test]
     fn an_age_lays_folds_and_airways_with_the_tract() {
         let Some((voices, home)) = on_this_machine() else { return };
@@ -681,7 +724,6 @@ mod tests {
         anatomy::asked("age,102,male").unwrap().unwrap().lay_on(&mut boy);
         let (folds, m) = (folds_of(&boy.glottis), measured());
         assert_eq!(folds.rest_length_cm, m.folds.membranous_cm(true, 8.5));
-        // (Between the boys of 8 and of 9: 251.5 and 259.1 Hz.)
         assert!((folds.rest_f0_hz - (251.5 + 259.1) / 2.0).abs() < 1e-9, "{folds:?}");
         let (a, o) = (&boy.tract.anatomy, &own.tract.anatomy);
         for (now, was, what) in [(a.piriform_fossa_length_cm, o.piriform_fossa_length_cm, "fossa"), (a.piriform_fossa_volume_cm3, o.piriform_fossa_volume_cm3, "fossa's volume"), (a.nasal_cavity_length_cm, o.nasal_cavity_length_cm, "nose"), (a.subglottal_cavity_length_cm, o.subglottal_cavity_length_cm, "trachea")] {
@@ -700,10 +742,12 @@ mod tests {
         assert_eq!(same.glottis.shapes, own.glottis.shapes);
     }
 
-    /// A child as made from its kept fit: read again it has its age's tract and folds -- shorter than the adults it is
-    /// made from, its rest pitch the measured children's -- and its vowels' first resonances stand where the fit says
-    /// it tuned them, by the measured ratios over the adult's own, nine in ten of them within reach of their goals. Where its file is in the
-    /// synthesis folder, it weighs with a measured speaker into a body between them.
+    /**
+        A child as made from its kept fit: read again it has its age's tract and folds -- shorter than the adults it is
+        made from, its rest pitch the measured children's -- and its vowels' first resonances stand where the fit says
+        it tuned them, by the measured ratios over the adult's own, nine in ten of them within reach of their goals. Where its file is in the
+        synthesis folder, it weighs with a measured speaker into a body between them. */
+    // (As kept, to the last digit a number keeps through its file.)
     #[test]
     fn a_child_made_is_its_ages_and_weighs_with_the_others() {
         let Some((voices, home)) = on_this_machine() else { return };
@@ -714,7 +758,6 @@ mod tests {
         let (_, kept) = fitted(&voices, &id).unwrap();
         let child = Speaker::parse(&write(&voices, &home, &id, &kept, "a test").unwrap()).unwrap();
         assert_eq!(child.root.attr("made"), Some("a test"));
-        // (As kept, to the last digit a number keeps through its file.)
         let folds = folds_of(&child.glottis);
         for (a, b) in [(folds.rest_length_cm, kept.folds.rest_length_cm), (folds.rest_f0_hz, kept.folds.rest_f0_hz), (folds.rest_thickness_cm, kept.folds.rest_thickness_cm), (folds.chink_length_cm, kept.folds.chink_length_cm)] {
             assert!((a - b).abs() < 1e-12, "its folds {folds:?}, kept as {:?}", kept.folds);
@@ -750,11 +793,12 @@ mod tests {
         assert!(between_cm > child_cm && between_cm < adult_cm, "/a/ on a body between: {between_cm} cm, the child's {child_cm}, the woman's {adult_cm}");
     }
 
-    /// Every child's kept vowels stand within reasonable bounds (the owner, 24 November 2026: "We shouldn't be allowing
-    /// tunings to take parameters out of reasonable bounds"): each one's lips and velum as its adult's vowel carries
-    /// them on the child's tract -- opened toward the neutral tract where the tuning began so -- and each other
-    /// parameter within what the adult's vowels span there (carry::reasonable_bounds), as the tuning held them. Kept
-    /// before, a girl of 8's [i] had its lips 0.08 cm apart where her adult's carried 0.54.
+    /**
+        Every child's kept vowels stand within reasonable bounds (the owner, 24 November 2026: "We shouldn't be allowing
+        tunings to take parameters out of reasonable bounds"): each one's lips and velum as its adult's vowel carries
+        them on the child's tract -- opened toward the neutral tract where the tuning began so -- and each other
+        parameter within what the adult's vowels span there (carry::reasonable_bounds), as the tuning held them. Kept
+        before, a girl of 8's [i] had its lips 0.08 cm apart where her adult's carried 0.54. */
     #[test]
     fn a_childs_kept_vowels_stand_within_reasonable_bounds() {
         const NEAR: f64 = 1e-9;
@@ -789,6 +833,12 @@ mod tests {
     }
 
     /// The ratios a vowel takes: a measured vowel's own where it stands on one, and between its neighbours' elsewhere.
+    /*
+        (A vowel between /iy/ and /ih/: each of its ratios between theirs.)
+
+        (Its two nearest weigh alike and far more than its third: near the middle of theirs, within all three's.)
+
+        (A rhotic shape takes the rhotic vowel's.) */
     #[test]
     fn a_vowels_ratios_from_its_nearest() {
         let rules = &rules().vowels;
@@ -796,18 +846,15 @@ mod tests {
         let (_, adult, ratio) = ratios.iter().find(|(v, _, _)| v == "iy").unwrap();
         assert!((ratio[1] - 3031.0 / 2266.0).abs() < 1e-12);
         assert_eq!(ratio_for(&ratios, adult, false, rules), ratio.to_vec());
-        // (A vowel between /iy/ and /ih/: each of its ratios between theirs.)
         let (_, ih, ih_ratio) = ratios.iter().find(|(v, _, _)| v == "ih").unwrap();
         let between: Vec<f64> = (0..FORMANTS).map(|k| (adult[k] * ih[k]).sqrt()).collect();
         let r = ratio_for(&ratios, &between, false, rules);
         for k in 0..FORMANTS {
-            // (Its two nearest weigh alike and far more than its third: near the middle of theirs, within all three's.)
             let middle = (ratio[k] + ih_ratio[k]) / 2.0;
             let all: Vec<f64> = ratios.iter().filter(|(v, _, _)| !rules.rhotic.contains(v)).map(|(_, _, r)| r[k]).collect();
             let (least, most) = (all.iter().cloned().fold(f64::INFINITY, f64::min), all.iter().cloned().fold(0.0, f64::max));
             assert!(r[k] >= least && r[k] <= most && (r[k] - middle).abs() < (most - least) / 2.0, "formant {k}: {} for a middle of {middle}", r[k]);
         }
-        // (A rhotic shape takes the rhotic vowel's.)
         let (_, er, er_ratio) = ratios.iter().find(|(v, _, _)| v == "er").unwrap();
         assert_eq!(ratio_for(&ratios, er, true, rules), er_ratio.to_vec());
     }

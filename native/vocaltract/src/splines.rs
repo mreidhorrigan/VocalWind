@@ -1,6 +1,7 @@
-// VocalTractLab's curves (Splines.cpp): line strips in 2D and 3D, parametrized by their arc length, and rational Bezier
-// curves in 3D, each expression in its order. (The C++'s line strips recompute their positions on every call, their flag
-// never cleared; they are the same numbers each time, so here they are computed when the points change.)
+/*
+    VocalTractLab's curves (Splines.cpp): line strips in 2D and 3D, parametrized by their arc length, and rational Bezier
+    curves in 3D, each expression in its order. (The C++'s line strips recompute their positions on every call, their flag
+    never cleared; they are the same numbers each time, so here they are computed when the points change.) */
 use crate::geometry::{dot3, p2, p3, P2, P3};
 
 pub const MAX_SPLINE_POINTS: usize = 256;
@@ -328,8 +329,9 @@ impl LineStrip2D {
         ok.then_some((t, inter))
     }
 
-    /// VocalTractLab 2.4's getSpecialIntersection (src/v24): of the crossings from the line's right, the nearest ahead
-    /// of q where there is one, else the nearest behind it -- where 2.3's took whichever came last nearer on its side.
+    /**
+        VocalTractLab 2.4's getSpecialIntersection (src/v24): of the crossings from the line's right, the nearest ahead
+        of q where there is one, else the nearest behind it -- where 2.3's took whichever came last nearer on its side. */
     pub fn special_intersection_v24(&self, q: P2, v: P2) -> Option<(f64, P2)> {
         const EPSILON: f64 = 0.000001;
         let (pl, pr) = Self::bounds(q, v);

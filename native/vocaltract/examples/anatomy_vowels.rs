@@ -1,10 +1,11 @@
-// Whether one speaker's tract given another's anatomy sounds like the other (the owner, 15 November 2026, design 2
-// approved: the choir's singers laid on JD2 by VocalTractLab's own setFor, src/v24/anatomy.rs). The reference speaker's
-// tract given the target's thirteen measures (anatomy::of, then set_for: every shape carried by adaptArticulation), and
-// each vowel's resonances in the 2.4 engine (carry::resonances: the tube's glottis closed, an impulse of flow, the
-// radiated flow's peaks) beside the target's own vowel and the reference's -- in cents from the target's own.
-// Or the reference given its own measures but those named (key=value, as anatomy= takes them), beside its own vowels.
-//   cargo run --release --example anatomy_vowels -- <reference.speaker> <target.speaker | key=value,...> [a,e,i,o,u]
+/*
+    Whether one speaker's tract given another's anatomy sounds like the other (the owner, 15 November 2026, design 2
+    approved: the choir's singers laid on JD2 by VocalTractLab's own setFor, src/v24/anatomy.rs). The reference speaker's
+    tract given the target's thirteen measures (anatomy::of, then set_for: every shape carried by adaptArticulation), and
+    each vowel's resonances in the 2.4 engine (carry::resonances: the tube's glottis closed, an impulse of flow, the
+    radiated flow's peaks) beside the target's own vowel and the reference's -- in cents from the target's own.
+    Or the reference given its own measures but those named (key=value, as anatomy= takes them), beside its own vowels.
+      cargo run --release --example anatomy_vowels -- <reference.speaker> <target.speaker | key=value,...> [a,e,i,o,u] */
 use musebots_vocaltract::carry::resonances;
 use musebots_vocaltract::v24::anatomy::{self, ANATOMY_PARAMS};
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -24,6 +25,11 @@ fn cents(a: f64, b: f64) -> f64 {
     1200.0 * (a / b).log2()
 }
 
+/*
+    (A target named by measures is the reference itself, those measures changed: its "own" vowels the reference's.)
+
+    (The measures: the reference's, the target's, and the made tract's as read back -- where set_for holds one in its
+    range, the last differs from the second.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 2 {
@@ -31,7 +37,6 @@ fn main() {
         std::process::exit(2);
     }
     let reference = Speaker::read(&args[0]).expect("reference");
-    // (A target named by measures is the reference itself, those measures changed: its "own" vowels the reference's.)
     let (target, x) = if args[1].contains('=') {
         let mut x = anatomy::of(&reference.tract);
         for kv in args[1].split(',') {
@@ -48,8 +53,6 @@ fn main() {
     let vowels: Vec<String> = args.get(2).map_or("a,e,i,o,u".into(), |s| s.clone()).split(',').map(String::from).collect();
     let mut made = reference.tract.clone();
     anatomy::set_for(&x, &mut made, &reference.tract);
-    // (The measures: the reference's, the target's, and the made tract's as read back -- where set_for holds one in its
-    // range, the last differs from the second.)
     let (rx, mx) = (anatomy::of(&reference.tract), anatomy::of(&made));
     println!("{:>24} {:>9} {:>9} {:>9}", "measure", "reference", "target", "made");
     for (k, p) in ANATOMY_PARAMS.iter().enumerate() {

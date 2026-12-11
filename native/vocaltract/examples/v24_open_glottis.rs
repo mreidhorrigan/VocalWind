@@ -1,19 +1,35 @@
-// A wide-open glottis held under a lung pressure, on the neutral tract (the owner, 13 November 2026: "High chink area
-// blew up the model"; the live voice at a lower displacement of 0.2713 cm and a chink area of 0.202 cm^2 went to NaN at 3
-// and 4 steps a sample, not at 1 or 2): each chunk's output and glottal pressures, at the steps and with the TDS options
-// asked, and where the sound is first not finite.
-// With STEPWISE=1, stepped here step by step as the synthesizer steps (Synthesizer::step), the upper glottal section's
-// pressure kept at each, and the growth before it is first not finite said: its frequency and its growth a step. With
-// MONITOR=1 too, the acoustics' power balance above the Bernoulli terms' cutoff (TdsModel::monitor_power), by blocks of
-// 1024 steps before the end: the fluctuations' energy stored, the work Bernoulli's terms and the viscous losses did on
-// them, and the section whose Bernoulli terms gave the most.
-//   cargo run --release --example v24_open_glottis -- <JD2.speaker> <steps> <seconds> [x_bottom] [chink] [option=0|1 ...]
+/*
+    A wide-open glottis held under a lung pressure, on the neutral tract (the owner, 13 November 2026: "High chink area
+    blew up the model"; the live voice at a lower displacement of 0.2713 cm and a chink area of 0.202 cm^2 went to NaN at 3
+    and 4 steps a sample, not at 1 or 2): each chunk's output and glottal pressures, at the steps and with the TDS options
+    asked, and where the sound is first not finite.
+    With STEPWISE=1, stepped here step by step as the synthesizer steps (Synthesizer::step), the upper glottal section's
+    pressure kept at each, and the growth before it is first not finite said: its frequency and its growth a step. With
+    MONITOR=1 too, the acoustics' power balance above the Bernoulli terms' cutoff (TdsModel::monitor_power), by blocks of
+    1024 steps before the end: the fluctuations' energy stored, the work Bernoulli's terms and the viscous losses did on
+    them, and the section whose Bernoulli terms gave the most.
+      cargo run --release --example v24_open_glottis -- <JD2.speaker> <steps> <seconds> [x_bottom] [chink] [option=0|1 ...] */
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::glottis::PRESSURE;
 use musebots_vocaltract::v24::synth::{StepRecord, Synthesizer, NUM_CHUNK_SAMPLES};
 use musebots_vocaltract::v24::tds::TdsModel;
 use musebots_vocaltract::v24::tube::{Tube, FIRST_PHARYNX_SECTION, FIRST_TRACHEA_SECTION, LAST_TRACHEA_SECTION, LOWER_GLOTTIS_SECTION, UPPER_GLOTTIS_SECTION};
 
+/*
+    (RECOVERY_CUTOFF: the recovered pressure's flow's low-pass, Hz.)
+
+    (VOWEL: a shape of the speaker's for the tract, else its neutral one; GLOTTIS: a glottal shape of its, its x_bottom
+    and chink then as asked unless they are given as "-".)
+
+    (X_TOP: the upper displacement too; PRESSURE: the lungs' (dPa), else 8000.)
+
+    (REL_AMP=0: the folds held still, the glottis's areas constant.)
+
+    (Each block's most energy stored, and the work done by its end: Bernoulli's at each section, the viscous.)
+
+    (The 4096 steps before it: their mean taken off, the strongest frequency in them, and how the swing grew.)
+
+    (BANDS=1: the last 16384 samples' level and their third-octave bands from 100 Hz to 16 kHz, dB.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut sp = Speaker::read(&args[0]).expect("speaker");
@@ -41,13 +57,10 @@ fn main() {
             other => panic!("{other}?"),
         }
     }
-    // (RECOVERY_CUTOFF: the recovered pressure's flow's low-pass, Hz.)
     if let Some(c) = std::env::var("RECOVERY_CUTOFF").ok().and_then(|x| x.parse().ok()) {
         synth.tds.options.bernoulli_cutoff_hz = c;
     }
     synth.set_oversampling(n);
-    // (VOWEL: a shape of the speaker's for the tract, else its neutral one; GLOTTIS: a glottal shape of its, its x_bottom
-    // and chink then as asked unless they are given as "-".)
     let tract_params: Vec<f64> = match std::env::var("VOWEL") {
         Ok(v) => sp.tract.shape(&v).expect("a shape of the speaker's").to_vec(),
         Err(_) => sp.tract.param.iter().map(|p| p.neutral).collect(),
@@ -62,12 +75,10 @@ fn main() {
     if args.get(4).map_or(true, |a| a != "-") {
         g[4] = chink;
     }
-    // (X_TOP: the upper displacement too; PRESSURE: the lungs' (dPa), else 8000.)
     if let Some(v) = std::env::var("X_TOP").ok().and_then(|x| x.parse().ok()) {
         g[3] = v;
     }
     let lungs: f64 = std::env::var("PRESSURE").ok().and_then(|x| x.parse().ok()).unwrap_or(8000.0);
-    // (REL_AMP=0: the folds held still, the glottis's areas constant.)
     if let Some(r) = std::env::var("REL_AMP").ok().and_then(|x| x.parse().ok()) {
         g[6] = r;
     }
@@ -87,7 +98,6 @@ fn main() {
             let cutoff = synth.tds.options.bernoulli_cutoff_hz;
             synth.tds.monitor_power(cutoff);
         }
-        // (Each block's most energy stored, and the work done by its end: Bernoulli's at each section, the viscous.)
         let mut blocks: Vec<(f64, Vec<f64>, f64)> = Vec::new();
         let mut most = 0.0f64;
         'chunks: for c in 0..=chunks {
@@ -128,7 +138,6 @@ fn main() {
             synth.stepper.finish(&tube, &g);
         }
         println!("steps {n}: {}", if at < kept.len() + 1 && kept.last().map_or(false, |p| !(p.abs() < 1e5)) { format!("|p| past 1e5 dPa at {:.4} s", at as f64 / rate) } else { "bounded throughout".into() });
-        // (The 4096 steps before it: their mean taken off, the strongest frequency in them, and how the swing grew.)
         let m = kept.len().saturating_sub(64);
         let w = 4096.min(m);
         let x: Vec<f64> = kept[m - w..m].to_vec();
@@ -195,7 +204,6 @@ fn main() {
         }
     }
     println!("steps {n}: {}", first_bad.map_or("finite throughout".to_string(), |t| format!("not finite from {t:.3} s")));
-    // (BANDS=1: the last 16384 samples' level and their third-octave bands from 100 Hz to 16 kHz, dB.)
     if std::env::var("BANDS").is_ok() && heard.len() >= 16384 {
         let x = &heard[heard.len() - 16384..];
         let rms = (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt();

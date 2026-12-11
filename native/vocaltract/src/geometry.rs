@@ -1,6 +1,7 @@
-// VocalTractLab's plane and solid geometry (Geometry.cpp): points, vectors (a point and a direction), lines, circles and
-// ellipses, each expression in its order. As in the C++, normalize, turn_right and turn_left change the point they are
-// called on and return it.
+/*
+    VocalTractLab's plane and solid geometry (Geometry.cpp): points, vectors (a point and a direction), lines, circles and
+    ellipses, each expression in its order. As in the C++, normalize, turn_right and turn_left change the point they are
+    called on and return it. */
 use crate::constants::PI;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 

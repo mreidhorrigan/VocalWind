@@ -1,10 +1,11 @@
-// The tract's exports: VocalTract.cpp's exportCrossSections, exportTractContourTxt, exportTractContourSvg (with
-// addRibsSvg and addRibPointsSvg), getCutVector and saveAsObjFile (one-sided), and Surface.cpp's saveAsObjFile, in
-// VocalTractLab 2.4's backend -- each file's text as the C++ writes it, byte for byte, handed back for its caller to
-// write: a double as a C++ stream writes one at its default six significant digits (`format_g`), and sprintf's
-// "%2.4f" where the drawing uses it. What they are for: the engine's tract handed to a solver of the field in three
-// dimensions (research/VOCALWIND_DEEPER_MODELS.md, 3.2), its surfaces to any other as a mesh, and drawn
-// (research/VOCALTRACTLAB_PORT_LEDGER.md, row 4). Its numbers: acoustics/tract.json `exports`.
+/*
+    The tract's exports: VocalTract.cpp's exportCrossSections, exportTractContourTxt, exportTractContourSvg (with
+    addRibsSvg and addRibPointsSvg), getCutVector and saveAsObjFile (one-sided), and Surface.cpp's saveAsObjFile, in
+    VocalTractLab 2.4's backend -- each file's text as the C++ writes it, byte for byte, handed back for its caller to
+    write: a double as a C++ stream writes one at its default six significant digits (`format_g`), and sprintf's
+    "%2.4f" where the drawing uses it. What they are for: the engine's tract handed to a solver of the field in three
+    dimensions (research/VOCALWIND_DEEPER_MODELS.md, 3.2), its surfaces to any other as a mesh, and drawn
+    (research/VOCALTRACTLAB_PORT_LEDGER.md, row 4). Its numbers: acoustics/tract.json `exports`. */
 use super::sections::cross_section_of;
 use super::synth_frequency::format_g;
 use super::tract::{
@@ -25,8 +26,9 @@ const SVG_DECIMALS: usize = 4;
 /// What the drawing holds (exportTractContourSvg's own choices): the teeth, and not every rib of the covers.
 const INCLUDE_TEETH: bool = true;
 const INCLUDE_RIBS: bool = false;
-/// The tract's mesh as saveAsObjFile writes it one-sided (saveBothSides false): its surfaces in order, each one's group
-/// and material, the right cover none.
+/**
+    The tract's mesh as saveAsObjFile writes it one-sided (saveBothSides false): its surfaces in order, each one's group
+    and material, the right cover none. */
 const MESH_SURFACES: [(Option<usize>, &str, &str); 11] = [
     (Some(TONGUE), "TONGUE", "TONGUE_MTL"),
     (Some(UPPER_TEETH), "UPPER TEETH", "TEETH_MTL"),
@@ -42,8 +44,9 @@ const MESH_SURFACES: [(Option<usize>, &str, &str); 11] = [
 ];
 /// The surfaces whose crease angles the tract sets (EXPORT_CREASE_ANGLES_DEG, in this order).
 const CREASE_SURFACES: [usize; 10] = [UPPER_COVER, LOWER_COVER, UPPER_TEETH, LOWER_TEETH, UPPER_LIP, LOWER_LIP, TONGUE, LEFT_COVER, EPIGLOTTIS, UVULA];
-/// The left cover's vertices that take the upper cover's normal where the velum meets it, and those that take the lower
-/// cover's at the throat's end (saveAsObjFile's "normals at the edge of the filling surfaces"), each a rib and a point.
+/**
+    The left cover's vertices that take the upper cover's normal where the velum meets it, and those that take the lower
+    cover's at the throat's end (saveAsObjFile's "normals at the edge of the filling surfaces"), each a rib and a point. */
 const FILL_EDGE_UPPER: [(usize, usize); 6] = [(0, 0), (0, 1), (0, 2), (0, 3), (1, 0), (1, 1)];
 const FILL_EDGE_LOWER: [(usize, usize); 2] = [(1, 2), (1, 3)];
 /// The materials' transparencies (transTeeth, transLip, transCover).
@@ -123,8 +126,9 @@ fn mesh_faces(out: &mut String, s: &Surface, first: usize) {
     }
 }
 
-/// Surface.cpp's saveAsObjFile: a surface as a Wavefront .obj, with the normals given (calculateNormals', or as moved
-/// since): its vertices, their normals, its triangles numbered from 1, and an empty line.
+/**
+    Surface.cpp's saveAsObjFile: a surface as a Wavefront .obj, with the normals given (calculateNormals', or as moved
+    since): its vertices, their normals, its triangles numbered from 1, and an empty line. */
 pub fn surface_mesh(s: &Surface, normals: &Normals) -> String {
     let mut out = String::new();
     mesh_vertices(&mut out, s);
@@ -134,8 +138,9 @@ pub fn surface_mesh(s: &Surface, normals: &Normals) -> String {
     out
 }
 
-/// The tract's mesh's material file, as saveAsObjFile writes it beside the mesh: the tongue opaque, the teeth, lips and
-/// covers each with its transparency.
+/**
+    The tract's mesh's material file, as saveAsObjFile writes it beside the mesh: the tongue opaque, the teeth, lips and
+    covers each with its transparency. */
 pub fn mesh_materials() -> String {
     let mut out = String::new();
     for (lines, transparency) in MATERIALS {
@@ -147,9 +152,10 @@ pub fn mesh_materials() -> String {
     out
 }
 
-/// The material file's path and the name the mesh calls it by, for a mesh written to `file_name`, as saveAsObjFile
-/// makes them: the mesh's path with its last three letters "mtl", and its name after the last separator ('/', else
-/// '\\'); with no separator, the mesh's own path, unchanged (the C++'s).
+/**
+    The material file's path and the name the mesh calls it by, for a mesh written to `file_name`, as saveAsObjFile
+    makes them: the mesh's path with its last three letters "mtl", and its name after the last separator ('/', else
+    '\\'); with no separator, the mesh's own path, unchanged (the C++'s). */
 pub fn mesh_material_names(file_name: &str) -> (String, String) {
     let mut long = file_name.as_bytes().to_vec();
     let n = long.len();
@@ -164,10 +170,11 @@ pub fn mesh_material_names(file_name: &str) -> (String, String) {
     (long, short)
 }
 
-/// A cross-section's contour as VocalTractLab3D's solver takes one (VocalTract::vtl3d_contours): the point and
-/// normal it is across, its polygon (cm: across the tract, and along the normal from the point), the area the
-/// profiles give the section before the polygon is made of them (cross_section_of), beside which the polygon's own is
-/// weighed, and the centre line's point it is at, where it is at one (not where laid between two).
+/**
+    A cross-section's contour as VocalTractLab3D's solver takes one (VocalTract::vtl3d_contours): the point and
+    normal it is across, its polygon (cm: across the tract, and along the normal from the point), the area the
+    profiles give the section before the polygon is made of them (cross_section_of), beside which the polygon's own is
+    weighed, and the centre line's point it is at, where it is at one (not where laid between two). */
 pub struct Vtl3dContour {
     pub point: P2,
     pub normal: P2,
@@ -176,8 +183,9 @@ pub struct Vtl3dContour {
     pub centre_line_point: Option<usize>,
 }
 
-/// The scaling written at each end of a section: none. The solver asked to scale each section toward the next by
-/// their areas (its driver's scaling=area) lays the area's change along the centre line as it does for its own tract.
+/**
+    The scaling written at each end of a section: none. The solver asked to scale each section toward the next by
+    their areas (its driver's scaling=area) lays the area's change along the centre line as it does for its own tract. */
 const VTL3D_FILE_SCALING: f64 = 1.0;
 
 /// A polygon's area, positive where it runs counterclockwise.
@@ -191,15 +199,16 @@ pub fn signed_area(polygon: &[P2]) -> f64 {
         .sum::<f64>()
 }
 
-/// createUniqueContour (VocalTractLab3D 1.0.2, Acoustic3dSimulation.cpp), its surfaces' indexes left out (the
-/// solver's file has none): one polygon from a section's upper and lower profiles, clockwise, as the C++ makes it.
-/// From where the profiles first part to where they last meet, every sample outside marked invalid; between, where
-/// the two come closer than CONTOUR_LEAST_OPENING_CM, each moved half of it apart; then the upper profile from left
-/// to right and the lower back, a point at each sample and points added evenly where two are farther apart than
-/// CONTOUR_POINT_SPACING_SAMPLES samples' width. Refused where the C++'s would be no polygon or a wrong one: where
-/// the profiles never part or part only to stay open to the edge (its indexes unset, or no end found), where an
-/// invalid sample lies between the contour's ends or at its last (a vertex a million centimetres away), or where the
-/// profiles end more than once (the solver's file holds one polygon a section).
+/**
+    createUniqueContour (VocalTractLab3D 1.0.2, Acoustic3dSimulation.cpp), its surfaces' indexes left out (the
+    solver's file has none): one polygon from a section's upper and lower profiles, clockwise, as the C++ makes it.
+    From where the profiles first part to where they last meet, every sample outside marked invalid; between, where
+    the two come closer than CONTOUR_LEAST_OPENING_CM, each moved half of it apart; then the upper profile from left
+    to right and the lower back, a point at each sample and points added evenly where two are farther apart than
+    CONTOUR_POINT_SPACING_SAMPLES samples' width. Refused where the C++'s would be no polygon or a wrong one: where
+    the profiles never part or part only to stay open to the edge (its indexes unset, or no end found), where an
+    invalid sample lies between the contour's ends or at its last (a vertex a million centimetres away), or where the
+    profiles end more than once (the solver's file holds one polygon a section). */
 fn unique_contour(up: &mut [f64; NUM_PROFILE_SAMPLES], lo: &mut [f64; NUM_PROFILE_SAMPLES]) -> Result<Vec<P2>, String> {
     const N: usize = NUM_PROFILE_SAMPLES;
     const INVALID: f64 = INVALID_PROFILE_SAMPLE;
@@ -269,10 +278,11 @@ fn unique_contour(up: &mut [f64; NUM_PROFILE_SAMPLES], lo: &mut [f64; NUM_PROFIL
     Ok(poly)
 }
 
-/// The contours as the solver's geometry file (Acoustic3dSimulation::extractContoursFromCsvFile reads it): two lines
-/// a section, their values parted by ';' -- the centre line's point's x, its normal's x, the section's scaling at its
-/// start, then its polygon's coordinates across the tract; the point's y, the normal's y, the scaling at its end,
-/// then the polygon's along the normal. Each number the shortest that reads back as the same double.
+/**
+    The contours as the solver's geometry file (Acoustic3dSimulation::extractContoursFromCsvFile reads it): two lines
+    a section, their values parted by ';' -- the centre line's point's x, its normal's x, the section's scaling at its
+    start, then its polygon's coordinates across the tract; the point's y, the normal's y, the scaling at its end,
+    then the polygon's along the normal. Each number the shortest that reads back as the same double. */
 pub fn vtl3d_geometry_text(contours: &[Vtl3dContour]) -> String {
     let mut out = String::new();
     for c in contours {
@@ -286,31 +296,36 @@ pub fn vtl3d_geometry_text(contours: &[Vtl3dContour]) -> String {
 }
 
 impl VocalTract {
-    /// A surface's normals as the tract has them calculated, at the crease angle it sets that surface (Surface.cpp's
-    /// own where it sets none).
+    /**
+        A surface's normals as the tract has them calculated, at the crease angle it sets that surface (Surface.cpp's
+        own where it sets none). */
     pub fn surface_normals(&self, k: usize) -> Normals {
         let crease = CREASE_SURFACES.iter().position(|&s| s == k).map_or(STANDARD_CREASE_ANGLE_DEGREE, |i| EXPORT_CREASE_ANGLES_DEG[i]);
         self.surface[k].normals(crease)
     }
 
-    /// VocalTract.cpp's saveAsObjFile, one-sided: the tract's surfaces as one Wavefront .obj naming its material file
-    /// (`material`, as mesh_material_names gives it) -- each surface's normals calculated, those where the upper and lower
-    /// covers meet made one, and the left cover's edge given the covers' -- its vertices, their normals and, surface by
-    /// surface, its group, its material and its triangles, numbered through the whole; and an empty line.
+    /**
+        VocalTract.cpp's saveAsObjFile, one-sided: the tract's surfaces as one Wavefront .obj naming its material file
+        (`material`, as mesh_material_names gives it) -- each surface's normals calculated, those where the upper and lower
+        covers meet made one, and the left cover's edge given the covers' -- its vertices, their normals and, surface by
+        surface, its group, its material and its triangles, numbered through the whole; and an empty line. */
+    /*
+        (The surfaces the mesh has, in its order: the right cover, none, has no vertices to number.)
+
+        The normals where the upper and lower covers meet, made one.
+
+        The left cover's edge: the upper cover's normal along the velum, and the lower cover's at the throat's end. */
     pub fn tract_mesh(&self, material: &str) -> String {
-        // (The surfaces the mesh has, in its order: the right cover, none, has no vertices to number.)
         let present: Vec<(usize, &str, &str)> = MESH_SURFACES.iter().filter_map(|&(k, group, material)| k.map(|k| (k, group, material))).collect();
         let mut normals: Vec<Normals> = present.iter().map(|&(k, _, _)| self.surface_normals(k)).collect();
         let place = |k: usize| present.iter().position(|&(s, _, _)| s == k).expect("a surface of the mesh");
         let (upper, lower, left) = (place(UPPER_COVER), place(LOWER_COVER), place(LEFT_COVER));
-        // The normals where the upper and lower covers meet, made one.
         for i in 0..NUM_LARYNX_RIBS + NUM_PHARYNX_RIBS {
             let mut p: P3 = normals[upper].get(i, 0) + normals[lower].get(i, 0);
             p.normalize();
             normals[upper].set(i, 0, p);
             normals[lower].set(i, 0, p);
         }
-        // The left cover's edge: the upper cover's normal along the velum, and the lower cover's at the throat's end.
         let (first_rib, last_rib) = (NUM_LARYNX_RIBS + NUM_PHARYNX_RIBS - 1, NUM_LARYNX_RIBS + NUM_PHARYNX_RIBS + NUM_VELUM_RIBS - 1);
         let p = normals[upper].get(first_rib, 0);
         for i in first_rib..=last_rib {
@@ -340,8 +355,9 @@ impl VocalTract {
         out
     }
 
-    /// exportCrossSections: for each point of the centre line, the point, its normal and the upper and lower profiles
-    /// across it (cross_profiles, the tongue considered), as the C++'s file.
+    /**
+        exportCrossSections: for each point of the centre line, the point, its normal and the upper and lower profiles
+        across it (cross_profiles, the tongue considered), as the C++'s file. */
     pub fn cross_sections_text(&mut self) -> String {
         let mut out = String::new();
         out.push_str("# x, y (coordinates of the point on the centerline in cm)\n");
@@ -365,15 +381,16 @@ impl VocalTract {
         out
     }
 
-    /// The tract as VocalTractLab3D 1.0.2's solver takes it (research/VOCALWIND_DEEPER_MODELS.md, 3.2): for each point
-    /// of the centre line, its cross-section's contour, made from the upper and lower profiles across it
-    /// (cross_profiles, the tongue considered) as the solver's own extractContours makes one from VocalTractLab's tract
-    /// (`unique_contour`), but counterclockwise, as the solver's Boolean operations on polygons take them
-    /// (reference/vtl3d/vtl3d-orientation.patch). `between` more contours are laid evenly between each two of the
-    /// centre line's points, each across the point and the normal taken linearly between theirs (the normal made a
-    /// unit again), so that the solver's segments, each its contour held from its point to the next, are that many
-    /// times as short: a measure of what the steps between them add. A section the solver could make no one polygon of
-    /// is refused, by its place on the centre line.
+    /**
+        The tract as VocalTractLab3D 1.0.2's solver takes it (research/VOCALWIND_DEEPER_MODELS.md, 3.2): for each point
+        of the centre line, its cross-section's contour, made from the upper and lower profiles across it
+        (cross_profiles, the tongue considered) as the solver's own extractContours makes one from VocalTractLab's tract
+        (`unique_contour`), but counterclockwise, as the solver's Boolean operations on polygons take them
+        (reference/vtl3d/vtl3d-orientation.patch). `between` more contours are laid evenly between each two of the
+        centre line's points, each across the point and the normal taken linearly between theirs (the normal made a
+        unit again), so that the solver's segments, each its contour held from its point to the next, are that many
+        times as short: a measure of what the steps between them add. A section the solver could make no one polygon of
+        is refused, by its place on the centre line. */
     pub fn vtl3d_contours(&mut self, between: usize) -> Result<Vec<Vtl3dContour>, String> {
         let (mut upper, mut lower) = ([0.0; NUM_PROFILE_SAMPLES], [0.0; NUM_PROFILE_SAMPLES]);
         let mut out = Vec::with_capacity(NUM_CENTERLINE_POINTS + (NUM_CENTERLINE_POINTS - 1) * between);
@@ -402,30 +419,47 @@ impl VocalTract {
         Ok(out)
     }
 
-    /// exportTractContourTxt: the midsagittal contour's points, x and y a line, from the upper lip's front along the
-    /// upper and back walls, through the glottis, and along the front and lower walls to the lower lip's front.
+    /**
+        exportTractContourTxt: the midsagittal contour's points, x and y a line, from the upper lip's front along the
+        upper and back walls, through the glottis, and along the front and lower walls to the lower lip's front. */
+    /*
+        The upper lip: its last rib, but for its first point.
+
+        The upper incisors: the second rib from the last.
+
+        The hard and soft palate.
+
+        The uvula, there and back.
+
+        The back walls of the pharynx and the larynx.
+
+        The lower cover's laryngeal part.
+
+        The epiglottis, there and back.
+
+        The tongue's middle.
+
+        The lower incisors: the second rib from the last.
+
+        The lower lip: its last rib, but for its first point. */
     pub fn tract_contour_text(&self) -> String {
         let mut out = String::from("# X and Y coordinates of 106 midsagittal points for the vocal tract contour\n");
         let mut put = |s: &Surface, rib: usize, rib_point: usize| {
             let p = s.get(rib, rib_point);
             writeln!(out, "{} {}", g(p.x), g(p.y)).expect("a string takes it");
         };
-        // The upper lip: its last rib, but for its first point.
         let s = &self.surface[UPPER_LIP];
         for i in (1..s.num_rib_points).rev() {
             put(s, s.num_ribs - 1, i);
         }
-        // The upper incisors: the second rib from the last.
         let s = &self.surface[UPPER_TEETH];
         for i in (0..s.num_rib_points - 1).rev() {
             put(s, s.num_ribs - 2, i);
         }
-        // The hard and soft palate.
         let s = &self.surface[UPPER_COVER];
         for i in (NUM_LARYNX_RIBS + NUM_PHARYNX_RIBS + 1..s.num_ribs).rev() {
             put(s, i, s.num_rib_points - 1);
         }
-        // The uvula, there and back.
         let s = &self.surface[UVULA];
         for i in 0..s.num_ribs {
             put(s, i, 0);
@@ -433,17 +467,14 @@ impl VocalTract {
         for i in (0..s.num_ribs).rev() {
             put(s, i, s.num_rib_points - 1);
         }
-        // The back walls of the pharynx and the larynx.
         let s = &self.surface[UPPER_COVER];
         for i in (0..=NUM_LARYNX_RIBS + NUM_PHARYNX_RIBS).rev() {
             put(s, i, s.num_rib_points - 1);
         }
-        // The lower cover's laryngeal part.
         let s = &self.surface[LOWER_COVER];
         for i in 0..NUM_LARYNX_RIBS - 1 {
             put(s, i, s.num_rib_points - 1);
         }
-        // The epiglottis, there and back.
         let s = &self.surface[EPIGLOTTIS];
         for i in 0..s.num_ribs {
             put(s, i, s.num_rib_points - 1);
@@ -451,17 +482,14 @@ impl VocalTract {
         for i in (0..s.num_ribs).rev() {
             put(s, i, 0);
         }
-        // The tongue's middle.
         let s = &self.surface[TONGUE];
         for i in 0..s.num_ribs {
             put(s, i, s.num_rib_points / 2);
         }
-        // The lower incisors: the second rib from the last.
         let s = &self.surface[LOWER_TEETH];
         for i in 0..s.num_rib_points - 1 {
             put(s, s.num_ribs - 2, i);
         }
-        // The lower lip: its last rib, but for its first point.
         let s = &self.surface[LOWER_LIP];
         for i in 1..s.num_rib_points {
             put(s, s.num_ribs - 1, i);
@@ -469,8 +497,29 @@ impl VocalTract {
         out
     }
 
-    /// exportTractContourSvg: the midsagittal contours as polylines, and where asked the centre line and the cuts
-    /// across it (each centre line point's normal from its least to its most), as the C++'s file.
+    /**
+        exportTractContourSvg: the midsagittal contours as polylines, and where asked the centre line and the cuts
+        across it (each centre line point's normal from its least to its most), as the C++'s file. */
+    /*
+        The upper contour: the upper cover's first part,
+
+        the uvula,
+
+        the upper cover's last part, the upper incisors and the upper lip.
+
+        The lower cover's laryngeal part,
+
+        the epiglottis,
+
+        the rest of the lower cover, the lower incisors and the lower lip.
+
+        The covers' ribs, and the border between them (not drawn: INCLUDE_RIBS).
+
+        The tongue, on the midline and stippled off it.
+
+        The teeth: each row's inner edge, outer edge and its hindmost rib whole.
+
+        The centre line, and the cuts across it. */
     pub fn tract_contour_svg(&self, add_center_line: bool, add_cut_vectors: bool) -> String {
         const STANDARD: &str = "stroke=\"black\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"";
         const STIPPLED: &str = "stroke-dasharray=\"4.158, 4.158\"";
@@ -490,18 +539,15 @@ impl VocalTract {
         let (ribs, points) = (|s: &Surface| s.num_ribs as i32, |s: &Surface| s.num_rib_points as i32);
         let (larynx, pharynx, velum) = (NUM_LARYNX_RIBS as i32, NUM_PHARYNX_RIBS as i32, NUM_VELUM_RIBS as i32);
 
-        // The upper contour: the upper cover's first part,
         open(&mut out, indent, "");
         let s = surface(UPPER_COVER);
         add_ribs_svg(&mut out, s, 0, larynx + pharynx, points(s) - 1);
         close(&mut out);
-        // the uvula,
         open(&mut out, indent, "");
         let s = surface(UVULA);
         add_ribs_svg(&mut out, s, 0, ribs(s) - 1, points(s) - 1);
         add_ribs_svg(&mut out, s, ribs(s) - 1, 0, 0);
         close(&mut out);
-        // the upper cover's last part, the upper incisors and the upper lip.
         open(&mut out, indent, "");
         let s = surface(UPPER_COVER);
         add_ribs_svg(&mut out, s, larynx + pharynx + 1, ribs(s) - 1, points(s) - 1);
@@ -510,18 +556,15 @@ impl VocalTract {
         let s = surface(UPPER_LIP);
         add_rib_points_svg(&mut out, s, ribs(s) - 1, 1, points(s) - 1);
         close(&mut out);
-        // The lower cover's laryngeal part,
         open(&mut out, indent, "");
         let s = surface(LOWER_COVER);
         add_ribs_svg(&mut out, s, 0, larynx - 1, points(s) - 1);
         close(&mut out);
-        // the epiglottis,
         open(&mut out, indent, "");
         let s = surface(EPIGLOTTIS);
         add_ribs_svg(&mut out, s, 0, ribs(s) - 1, points(s) - 1);
         add_ribs_svg(&mut out, s, ribs(s) - 1, 0, 0);
         close(&mut out);
-        // the rest of the lower cover, the lower incisors and the lower lip.
         open(&mut out, indent, "");
         let s = surface(LOWER_COVER);
         add_ribs_svg(&mut out, s, larynx, ribs(s) - 1, points(s) - 1);
@@ -530,7 +573,6 @@ impl VocalTract {
         let s = surface(LOWER_LIP);
         add_rib_points_svg(&mut out, s, ribs(s) - 1, 1, points(s) - 1);
         close(&mut out);
-        // The covers' ribs, and the border between them (not drawn: INCLUDE_RIBS).
         if INCLUDE_RIBS {
             for k in [UPPER_COVER, LOWER_COVER] {
                 let s = surface(k);
@@ -545,7 +587,6 @@ impl VocalTract {
             add_ribs_svg(&mut out, s, 0, larynx + pharynx + velum - 1, 0);
             close(&mut out);
         }
-        // The tongue, on the midline and stippled off it.
         let s = surface(TONGUE);
         open(&mut out, indent, "");
         add_ribs_svg(&mut out, s, 0, ribs(s) - 1, points(s) / 2);
@@ -553,7 +594,6 @@ impl VocalTract {
         open(&mut out, indent, &format!(" {STIPPLED}"));
         add_ribs_svg(&mut out, s, 0, ribs(s) - 1, 1);
         close(&mut out);
-        // The teeth: each row's inner edge, outer edge and its hindmost rib whole.
         if INCLUDE_TEETH {
             for (k, outer_short_of) in [(UPPER_TEETH, 5), (LOWER_TEETH, 8)] {
                 let s = surface(k);
@@ -568,7 +608,6 @@ impl VocalTract {
                 close(&mut out);
             }
         }
-        // The centre line, and the cuts across it.
         let line = |out: &mut String, indent: usize, p0: P2, p1: P2, width: &str| {
             let u = EXPORT_SVG_UNITS_PER_CM;
             writeln!(
@@ -603,8 +642,9 @@ impl VocalTract {
         out
     }
 
-    /// getCutVector: the centre line's point at a distance along it and its normal there, each drawn straight between
-    /// the two centre line points about it, the normal made a unit again.
+    /**
+        getCutVector: the centre line's point at a distance along it and its normal there, each drawn straight between
+        the two centre line points about it, the normal made a unit again. */
     pub fn cut_vector(&self, pos: f64) -> (P2, P2) {
         const N: i32 = NUM_CENTERLINE_POINTS as i32;
         let mut pos = pos;

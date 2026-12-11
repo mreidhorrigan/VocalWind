@@ -1,36 +1,55 @@
-// Where a step's work goes, counted on the engine as it plays (the owner, 23 November 2026: "when we're optimizing for
-// speed, we measure performance mainly in instructions, operations, et cetera, because the machine is usually loaded in
-// a way that makes clock time not very useful except rarely"). Built with the feature `tally` alone: on one step in
-// SAMPLED, each named piece of it is bracketed by its thread's own counts (src/counters.rs: the instructions it retired
-// and the cycles it ran, on each kind of core), and an empty bracket beside them gives what a bracket itself costs, to
-// be taken off; on every step, each wait's spins are summed. The sums are kept by piece and by part of the network,
-// read and cleared by vtl-stream's `counted`. A sampled step's pieces are slower by their brackets, so its waits are
-// not counted by bracket (the threads' totals and the spins tell them). Without the feature every bracket is nothing,
-// the code as it was; with it, none of the model's arithmetic changes: the same bytes.
+/*
+    Where a step's work goes, counted on the engine as it plays (the owner, 23 November 2026: "when we're optimizing for
+    speed, we measure performance mainly in instructions, operations, et cetera, because the machine is usually loaded in
+    a way that makes clock time not very useful except rarely"). Built with the feature `tally` alone: on one step in
+    SAMPLED, each named piece of it is bracketed by its thread's own counts (src/counters.rs: the instructions it retired
+    and the cycles it ran, on each kind of core), and an empty bracket beside them gives what a bracket itself costs, to
+    be taken off; on every step, each wait's spins are summed. The sums are kept by piece and by part of the network,
+    read and cleared by vtl-stream's `counted`. A sampled step's pieces are slower by their brackets, so its waits are
+    not counted by bracket (the threads' totals and the spins tell them). Without the feature every bracket is nothing,
+    the code as it was; with it, none of the model's arithmetic changes: the same bytes. */
 
-/// A step's pieces: the acoustics' thread's own; a part's four stages, whoever steps them; the waits; one core's.
+/**
+    A step's pieces: the acoustics' thread's own; a part's four stages, whoever steps them; the waits; one core's.
+
+    `Empty`: An empty bracket: what a bracket costs.
+
+    `Front`: The step's record waited for from the front's thread (src/v24/pipeline.rs), and then copied for the crew.
+
+    `GlottisFrom`: The glottis's step before the acoustics' and after it (synth.rs glottis_from, glottis_after).
+
+    `Take`: The noise given the step before's branch currents (each smoothed: TdsModel::take_flows), then its sources stepped
+    and posted for the parts.
+
+    `Laid`: A part's stages (passive/parallel.rs).
+
+    `WaitLaid`: What the acoustics' thread waits on, by spins: its neighbours' terms, their flows, the parts' currents, their
+    outputs; and a worker's waits: for the step's record, and for each stage it could take (to lay, to correct, to
+    solve, to finish).
+
+    `RelaidMoving`: A part's elements laid anew, counted (as a wait's spins) each time its elements are laid: of the pharynx and
+    the mouth, and the others.
+
+    `LayTract`: One core's step: the tract laid, the rest laid (the glottis's edge, the joins, the noise's sources), and the
+    step on what is laid, in its parts (PassiveModel::step_laid).
+
+    `PartLay`: A part's stages in their pieces (passive/parallel.rs laid, corrected, solved, finished): its tract laid, its
+    flows held, its drives, its terms posted and scattered; theirs read and gathered, its pressures corrected; the
+    noise added, its flows solved, posted, its currents, its flows scattered, the next step's elements laid ahead;
+    theirs read and gathered, its nodes stepped, its outputs. */
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Piece {
-    /// An empty bracket: what a bracket costs.
     Empty,
-    /// The step's record waited for from the front's thread (src/v24/pipeline.rs), and then copied for the crew.
     Front,
     Record,
-    /// The glottis's step before the acoustics' and after it (synth.rs glottis_from, glottis_after).
     GlottisFrom,
     GlottisAfter,
-    /// The noise given the step before's branch currents (each smoothed: TdsModel::take_flows), then its sources stepped
-    /// and posted for the parts.
     Take,
     Noise,
-    /// A part's stages (passive/parallel.rs).
     Laid,
     Corrected,
     Solved,
     Finished,
-    /// What the acoustics' thread waits on, by spins: its neighbours' terms, their flows, the parts' currents, their
-    /// outputs; and a worker's waits: for the step's record, and for each stage it could take (to lay, to correct, to
-    /// solve, to finish).
     WaitLaid,
     WaitSolved,
     WaitCurrents,
@@ -40,12 +59,8 @@ pub enum Piece {
     WaitToCorrect,
     WaitToSolve,
     WaitToFinish,
-    /// A part's elements laid anew, counted (as a wait's spins) each time its elements are laid: of the pharynx and
-    /// the mouth, and the others.
     RelaidMoving,
     RelaidStill,
-    /// One core's step: the tract laid, the rest laid (the glottis's edge, the joins, the noise's sources), and the
-    /// step on what is laid, in its parts (PassiveModel::step_laid).
     LayTract,
     LayRest,
     Held,
@@ -56,10 +71,6 @@ pub enum Piece {
     Nodes,
     Joins,
     Flows,
-    /// A part's stages in their pieces (passive/parallel.rs laid, corrected, solved, finished): its tract laid, its
-    /// flows held, its drives, its terms posted and scattered; theirs read and gathered, its pressures corrected; the
-    /// noise added, its flows solved, posted, its currents, its flows scattered, the next step's elements laid ahead;
-    /// theirs read and gathered, its nodes stepped, its outputs.
     PartLay,
     PartHold,
     PartTmp,
@@ -137,15 +148,17 @@ pub const PIECES: [(Piece, &str); 50] = [
 /// The parts counted apart: the crew's most (parallel.rs RING - 1), and one more.
 pub const PARTS: usize = 8;
 
-/// One step in this many is bracketed: a prime, so that each of a sample's steps is sampled alike, and rare enough that
-/// the brackets' own cost (two calls into the kernel each, some microseconds a sampled step) is under a percent of the
-/// whole.
+/**
+    One step in this many is bracketed: a prime, so that each of a sample's steps is sampled alike, and rare enough that
+    the brackets' own cost (two calls into the kernel each, some microseconds a sampled step) is under a percent of the
+    whole. */
 pub const SAMPLED: u64 = 1009;
 
-/// Every wait's spins (and every count kept as spins, as the elements laid anew), sorted into this many bins: the
-/// first for none, each after it from a power of four (1 to 3, 4 to 15, ...), the last all from 4^(SPREAD - 2) up --
-/// whether a wait's mean is its stages' phases, a few spins every step, or a thread off its core now and then,
-/// thousands at once.
+/**
+    Every wait's spins (and every count kept as spins, as the elements laid anew), sorted into this many bins: the
+    first for none, each after it from a power of four (1 to 3, 4 to 15, ...), the last all from 4^(SPREAD - 2) up --
+    whether a wait's mean is its stages' phases, a few spins every step, or a thread off its core now and then,
+    thousands at once. */
 pub const SPREAD: usize = 8;
 
 /// A bracket about a piece of a sampled step: nothing where the step is not sampled, or without the feature.
@@ -165,8 +178,9 @@ impl Bracket {
         }
     }
 
-    /// Begun where step `step` is sampled, whatever this thread's own step (a part's stage, stepped by its worker or by
-    /// the acoustics' thread helping it).
+    /**
+        Begun where step `step` is sampled, whatever this thread's own step (a part's stage, stepped by its worker or by
+        the acoustics' thread helping it). */
     #[inline(always)]
     pub fn at(step: u64) -> Bracket {
         #[cfg(feature = "tally")]
@@ -247,8 +261,9 @@ pub fn spun(piece: Piece, part: usize, spins: u64) {
     let _ = (piece, part, spins);
 }
 
-/// A crew's parts as it was made (Crew::new), said as a JSON array, kept to be read with the counts: what each part
-/// holds, against what its stages cost. Said only where built to count.
+/**
+    A crew's parts as it was made (Crew::new), said as a JSON array, kept to be read with the counts: what each part
+    holds, against what its stages cost. Said only where built to count. */
 pub fn parts(said: impl FnOnce() -> String) {
     #[cfg(feature = "tally")]
     on::parts(said());
@@ -256,10 +271,11 @@ pub fn parts(said: impl FnOnce() -> String) {
     let _ = said;
 }
 
-/// What has been counted since it was last read, as JSON (null without the feature), and cleared:
-/// `{"sampled":SAMPLED,"parts":[...]|null,"pieces":[{"piece","part","n","instructions":[P,E],"cycles":[P,E],"waits",
-/// "spins","spread":[[waits,spins],...]}]}`, the instructions and cycles summed over its `n` brackets, the spins over
-/// its `waits`, and both in their bins (SPREAD); `parts` the last crew's (`parts`), kept.
+/**
+    What has been counted since it was last read, as JSON (null without the feature), and cleared:
+    `{"sampled":SAMPLED,"parts":[...]|null,"pieces":[{"piece","part","n","instructions":[P,E],"cycles":[P,E],"waits",
+    "spins","spread":[[waits,spins],...]}]}`, the instructions and cycles summed over its `n` brackets, the spins over
+    its `waits`, and both in their bins (SPREAD); `parts` the last crew's (`parts`), kept. */
 pub fn json() -> String {
     #[cfg(feature = "tally")]
     {
@@ -283,8 +299,10 @@ mod on {
         pub static STEPS: Cell<u64> = const { Cell::new(0) };
     }
 
-    // (Each in a cache line of its own, Apple silicon's 128 bytes: a part's thread sums its waits every step, and would
-    // otherwise share its line with another part's.)
+    /// `spread`: Its waits and their spins in their bins (SPREAD).
+    /*
+        (Each in a cache line of its own, Apple silicon's 128 bytes: a part's thread sums its waits every step, and would
+        otherwise share its line with another part's.) */
     #[repr(align(128))]
     struct Slot {
         n: AtomicU64,
@@ -292,7 +310,6 @@ mod on {
         cycles: [AtomicU64; 2],
         waits: AtomicU64,
         spins: AtomicU64,
-        /// Its waits and their spins in their bins (SPREAD).
         spread: [[AtomicU64; 2]; SPREAD],
     }
 
@@ -311,8 +328,8 @@ mod on {
     const ROW: [Slot; PARTS] = [ZERO; PARTS];
     static SLOTS: [[Slot; PARTS]; PIECES.len()] = [ROW; PIECES.len()];
 
+    // (PIECES lists the pieces in their order: `in_order` below.)
     fn slot(piece: Piece, part: usize) -> &'static Slot {
-        // (PIECES lists the pieces in their order: `in_order` below.)
         &SLOTS[piece as usize][part.min(PARTS - 1)]
     }
 
@@ -379,13 +396,13 @@ mod tests {
         }
     }
 
+    // (the last part's slots, which no crew steps -- its parts are fewer -- as other tests may step one meanwhile)
     #[cfg(feature = "tally")]
     #[test]
     fn a_sampled_step_counted_and_others_not() {
         if crate::counters::Counts::now().is_none() {
             return;
         }
-        // (the last part's slots, which no crew steps -- its parts are fewer -- as other tests may step one meanwhile)
         let part = PARTS - 1;
         let mine = |read: &str, piece: &str| read.contains(&format!("\"piece\":\"{piece}\",\"part\":{part},"));
         let _ = json();
@@ -407,10 +424,10 @@ mod tests {
         assert!(!mine(&again, "laid") && !mine(&again, "empty"), "cleared once read: {again}");
     }
 
+    // (none; 1 to 3; 4 to 15; ...; the last bin all from 4^(SPREAD - 2) up)
     #[cfg(feature = "tally")]
     #[test]
     fn a_wait_binned_by_its_spins() {
-        // (none; 1 to 3; 4 to 15; ...; the last bin all from 4^(SPREAD - 2) up)
         let last = 1u64 << (2 * (SPREAD - 2));
         for (spins, bin) in [(0, 0), (1, 1), (3, 1), (4, 2), (15, 2), (16, 3), (last - 1, SPREAD - 2), (last, SPREAD - 1), (u64::MAX, SPREAD - 1)] {
             assert_eq!(on::bin(spins), bin, "{spins} spins");

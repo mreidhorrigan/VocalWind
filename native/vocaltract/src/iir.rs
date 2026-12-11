@@ -1,6 +1,7 @@
-// VocalTractLab's recursive filters (IirFilter.cpp): y[n] = sum a[i] x[n-i] + sum b[i] y[n-i], its buffers 64 long, and
-// the filters it makes -- one pole, a bilinear second order, a Chebyshev of 0.5% ripple (after Smith's "Scientist and
-// Engineer's Guide to DSP", ch. 20) -- each expression in its order.
+/*
+    VocalTractLab's recursive filters (IirFilter.cpp): y[n] = sum a[i] x[n-i] + sum b[i] y[n-i], its buffers 64 long, and
+    the filters it makes -- one pole, a bilinear second order, a Chebyshev of 0.5% ripple (after Smith's "Scientist and
+    Engineer's Guide to DSP", ch. 20) -- each expression in its order. */
 use crate::constants::PI;
 
 pub const MAX_IIR_ORDER: usize = 32;
@@ -53,8 +54,9 @@ impl IirFilter {
         self.b[0] = 1.0;
     }
 
-    /// This filter combined with `f`, in cascade or in parallel (combineWithFilter): false, and unchanged, where either's
-    /// order is over half the most.
+    /**
+        This filter combined with `f`, in cascade or in parallel (combineWithFilter): false, and unchanged, where either's
+        order is over half the most. */
     pub fn combine_with(&mut self, f: &IirFilter, cascade: bool) -> bool {
         if self.order > MAX_IIR_ORDER / 2 || f.order > MAX_IIR_ORDER / 2 {
             return false;
@@ -192,8 +194,9 @@ impl IirFilter {
     }
 }
 
-/// The Chebyshev recipe's pole pair `pol` of `np` poles on the unit circle's left half, moved for its ripple (each
-/// expression in `create_chebyshev`'s order, whose it is).
+/**
+    The Chebyshev recipe's pole pair `pol` of `np` poles on the unit circle's left half, moved for its ripple (each
+    expression in `create_chebyshev`'s order, whose it is). */
 fn chebyshev_pole(pol: usize, np: f64, percent_ripple: f64) -> (f64, f64) {
     let mut pol_real = -(PI / (2.0 * np) + (PI * (pol - 1) as f64) / np).cos();
     let mut pol_imag = (PI / (2.0 * np) + (PI * (pol - 1) as f64) / np).sin();
@@ -209,20 +212,23 @@ fn chebyshev_pole(pol: usize, np: f64, percent_ripple: f64) -> (f64, f64) {
     (pol_real, pol_imag)
 }
 
-/// `create_chebyshev`'s low-pass as its second-order sections, each stepped as a state-variable section: the bilinear
-/// transform of its pole pair, 1 / (1 + k x + x^2) with x = j tan(w / 2) / g, its two integrators trapezoidal (Simper's
-/// form of it). The same filter -- the recipe's response and the sections' agree to 47 digits of 60 -- in an
-/// arithmetic that keeps its digits where the cutoff stands far under the rate. The recipe's one recursion of the
-/// whole polynomial does not: at 25 Hz of 240 kHz its coefficients' sum stands 8e-14 from 1, and a change of one part
-/// in 1e13 of its input moves its output by 1.6e-4 (8e-7 at 48 kHz); the sections' by 1e-13.
+/**
+    `create_chebyshev`'s low-pass as its second-order sections, each stepped as a state-variable section: the bilinear
+    transform of its pole pair, 1 / (1 + k x + x^2) with x = j tan(w / 2) / g, its two integrators trapezoidal (Simper's
+    form of it). The same filter -- the recipe's response and the sections' agree to 47 digits of 60 -- in an
+    arithmetic that keeps its digits where the cutoff stands far under the rate. The recipe's one recursion of the
+    whole polynomial does not: at 25 Hz of 240 kHz its coefficients' sum stands 8e-14 from 1, and a change of one part
+    in 1e13 of its input moves its output by 1.6e-4 (8e-7 at 48 kHz); the sections' by 1e-13.
+
+    `sections`: each section's coefficients (a1, g a1, g^2 a1; a1 = 1 / (1 + g (g + k))) and its two integrators' states */
 #[derive(Clone, Default)]
 pub struct ChebyshevSections {
-    /// each section's coefficients (a1, g a1, g^2 a1; a1 = 1 / (1 + g (g + k))) and its two integrators' states
     sections: Vec<([f64; 3], [f64; 2])>,
 }
 
 impl ChebyshevSections {
     /// The low-pass of `num_poles` poles (an even number, as the recipe makes it) at `ratio` of the rate, at rest.
+    // (the pair's own frequency against the cutoff's, and its damping)
     pub fn lowpass(ratio: f64, num_poles: usize) -> ChebyshevSections {
         let percent_ripple: f64 = 0.5;
         let num_poles = (num_poles + (num_poles & 1)).min(MAX_IIR_ORDER);
@@ -230,7 +236,6 @@ impl ChebyshevSections {
         let sections = (1..=num_poles / 2)
             .map(|pol| {
                 let (pol_real, pol_imag) = chebyshev_pole(pol, np, percent_ripple);
-                // (the pair's own frequency against the cutoff's, and its damping)
                 let m = (pol_real * pol_real + pol_imag * pol_imag).sqrt();
                 let (g, k) = (m * (PI * ratio).tan(), -2.0 * pol_real / m);
                 let a1 = 1.0 / (1.0 + g * (g + k));
@@ -260,8 +265,9 @@ impl ChebyshevSections {
     }
 }
 
-/// createSecondOrderLowpass's coefficients (a0, a1, a2, b1, b2), without a filter's buffers: the noise sources make one
-/// every sample.
+/**
+    createSecondOrderLowpass's coefficients (a0, a1, a2, b1, b2), without a filter's buffers: the noise sources make one
+    every sample. */
 #[inline]
 pub fn second_order_lowpass(ratio: f64, q: f64) -> (f64, f64, f64, f64, f64) {
     let k = (PI * ratio).tan();
@@ -287,11 +293,12 @@ mod tests {
             .collect()
     }
 
-    /// The sections are the recipe's filter, and keep their digits where its one recursion loses them: at 48 kHz the
-    /// two give the same output to the recursion's own rounding; at 240 kHz a change of one part in 1e13 of the input
-    /// moves the recursion's output by more than a part in 1e6 and the sections' by less than one in 1e11; and the
-    /// sections pass a constant whole and a wave at the cutoff at the recipe's own size there (half its power, over
-    /// its ripple's 0.995).
+    /**
+        The sections are the recipe's filter, and keep their digits where its one recursion loses them: at 48 kHz the
+        two give the same output to the recursion's own rounding; at 240 kHz a change of one part in 1e13 of the input
+        moves the recursion's output by more than a part in 1e6 and the sections' by less than one in 1e11; and the
+        sections pass a constant whole and a wave at the cutoff at the recipe's own size there (half its power, over
+        its ripple's 0.995). */
     #[test]
     fn the_sections_are_the_recipes_filter_and_keep_their_digits() {
         let worst = |a: &[f64], b: &[f64]| a.iter().zip(b).fold(0.0f64, |m, (x, y)| m.max((x - y).abs())) / a.iter().fold(0.0f64, |m, x| m.max(x.abs()));

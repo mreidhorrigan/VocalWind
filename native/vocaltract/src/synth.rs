@@ -1,7 +1,8 @@
-// The synthesizer (Synthesizer.cpp): frame by frame, the tube and the glottis's parameters interpolated sample by sample
-// from the last frame's to this one's, the glottis's geometry made each sample and laid into the tube, the lungs' pressure
-// set below the trachea, the glottis moved by the pressures about it, the tube stepped; the sound the derivative of the
-// radiated flow, low-passed at 12 kHz (an 8-pole Chebyshev) and scaled into [-1, 1].
+/*
+    The synthesizer (Synthesizer.cpp): frame by frame, the tube and the glottis's parameters interpolated sample by sample
+    from the last frame's to this one's, the glottis's geometry made each sample and laid into the tube, the lungs' pressure
+    set below the trachea, the glottis moved by the pressures about it, the tube stepped; the sound the derivative of the
+    radiated flow, low-passed at 12 kHz (an 8-pole Chebyshev) and scaled into [-1, 1]. */
 use crate::constants::{SAMPLING_RATE, SYNTHETIC_SPEECH_BANDWIDTH_HZ};
 use crate::glottis::{GeometricGlottis, NUM_CONTROL_PARAMS, PRESSURE};
 use crate::iir::IirFilter;
@@ -12,6 +13,7 @@ use crate::tube::{self, Tube};
 const TDS_BUFFER_LENGTH: usize = 256;
 const TDS_BUFFER_MASK: i32 = 255;
 
+// `tract_tube`: (The tube the tract's frames are laid into, kept from frame to frame as the C++'s static one.)
 pub struct Synthesizer {
     pub glottis: GeometricGlottis,
     pub tds: TdsModel,
@@ -22,12 +24,12 @@ pub struct Synthesizer {
     output_pressure: [f64; TDS_BUFFER_LENGTH],
     output_pressure_filter: IirFilter,
     initial_shapes_set: bool,
-    // (The tube the tract's frames are laid into, kept from frame to frame as the C++'s static one.)
     tract_tube: Tube,
 }
 
-/// A frame's geometry laid into a tube as VocalTract::getTube lays it: the speaker's static cavities, the pharynx and
-/// mouth's sections, the incisors, the tongue tip's sides and the velopharyngeal port.
+/**
+    A frame's geometry laid into a tube as VocalTract::getTube lays it: the speaker's static cavities, the pharynx and
+    mouth's sections, the incisors, the tongue tip's sides and the velopharyngeal port. */
 pub fn tube_from_tract(t: &TractTube, tube: &mut Tube) {
     tube.init_piriform_fossa(t.fossa_length_cm, t.fossa_volume_cm3);
     tube.init_subglottal_cavity(t.subglottal_length_cm);
@@ -65,8 +67,9 @@ impl Synthesizer {
         self.output_pressure = [0.0; TDS_BUFFER_LENGTH];
     }
 
-    /// `out.len()` samples from the last frame's articulation to this one's (Synthesizer::add with tract parameters):
-    /// the vocal tract's geometry made for them and its tube synthesized.
+    /**
+        `out.len()` samples from the last frame's articulation to this one's (Synthesizer::add with tract parameters):
+        the vocal tract's geometry made for them and its tube synthesized. */
     pub fn add_tract(&mut self, tract: &mut VocalTract, tract_params: &[f64], new_glottis: &[f64], out: &mut [f64]) {
         tract.calculate(tract_params);
         let geometry = tract.tube();

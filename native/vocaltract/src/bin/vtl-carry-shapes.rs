@@ -1,12 +1,13 @@
-// Shapes carried from a VocalTractLab 2.3 speaker (the speech2vocaltract corpus's JD3, with the shapes vtl-speaker-fit
-// found) to one of VocalWind's 2.4 speakers by their area functions (src/carry.rs; research/VOCALWIND_LANGUAGES.md,
-// design 2), and each one's resonances in the 2.4 engine beside the source's area function laid on the carried shape's
-// length -- and, where the 2.4 speaker has a shape of the name, beside its own.
-//   vtl-carry-shapes <2.3 speaker> <2.4 speaker> [found=<found.json>] [shapes=vowels|found|a,e,...] [steps=60]
-//     [out=<carried.json>]
-// shapes=vowels (without found=, the default) carries the 2.3 speaker's own vowels that the 2.4 speaker has too: the
-// check of the carrying itself. shapes=found (with found=, the default) carries the shapes the 2.3 speaker lacked.
-// Each begins from the 2.4 speaker's shape whose area function is nearest the source's.
+/*
+    Shapes carried from a VocalTractLab 2.3 speaker (the speech2vocaltract corpus's JD3, with the shapes vtl-speaker-fit
+    found) to one of VocalWind's 2.4 speakers by their area functions (src/carry.rs; research/VOCALWIND_LANGUAGES.md,
+    design 2), and each one's resonances in the 2.4 engine beside the source's area function laid on the carried shape's
+    length -- and, where the 2.4 speaker has a shape of the name, beside its own.
+      vtl-carry-shapes <2.3 speaker> <2.4 speaker> [found=<found.json>] [shapes=vowels|found|a,e,...] [steps=60]
+        [out=<carried.json>]
+    shapes=vowels (without found=, the default) carries the 2.3 speaker's own vowels that the 2.4 speaker has too: the
+    check of the carrying itself. shapes=found (with found=, the default) carries the shapes the 2.3 speaker lacked.
+    Each begins from the 2.4 speaker's shape whose area function is nearest the source's. */
 use musebots_vocaltract::carry::{self, laid, profile_23, profile_24, resonances, resonances_with, INTERVALS};
 use musebots_vocaltract::v24::tds::Options;
 use musebots_vocaltract::speech2vocaltract::FoundSpeaker;
@@ -26,6 +27,15 @@ fn apart(reference: &[f64], other: &[f64]) -> Vec<f64> {
     reference.iter().map(|&f| other.iter().map(|&g| cents(g, f)).fold(f64::NAN, |best, c| if best.is_nan() || c.abs() < best.abs() { c } else { best })).collect()
 }
 
+/*
+    (intervals=N: the stretches the area functions are compared over.)
+
+    (check=laid: the yardstick checked -- each of the 2.4 speaker's own vowels laid on its own length as a carried
+    shape's source is, its resonances beside its own tube's.)
+
+    (fossa=0, walls=0: the piriform fossae closed, the walls rigid.)
+
+    The 2.4 speaker's shapes a carrying may begin from (not its "-raw" ones, the shapes before their contact rules). */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 2 {
@@ -46,15 +56,11 @@ fn main() {
         "found" => found.as_ref().expect("shapes=found takes found=").shapes.iter().filter(|s| !s.speaker_has).map(|s| s.name.clone()).collect(),
         list => list.split(',').map(str::to_string).collect(),
     };
-    // (intervals=N: the stretches the area functions are compared over.)
     let intervals: usize = setting("intervals").map(|s| s.parse().expect("intervals")).unwrap_or(INTERVALS);
-    // (check=laid: the yardstick checked -- each of the 2.4 speaker's own vowels laid on its own length as a carried
-    // shape's source is, its resonances beside its own tube's.)
     if setting("check").as_deref() == Some("laid") {
         let vowels: Vec<(String, [f64; 19])> = target.shapes.iter().filter(|(n, _)| !n.contains('(') && !n.ends_with("-raw")).cloned().collect();
         for (name, s) in vowels {
             let (p, t) = profile_24(&mut target, &s, intervals);
-            // (fossa=0, walls=0: the piriform fossae closed, the walls rigid.)
             let off = |o: &mut Options| {
                 o.piriform_fossa &= setting("fossa").as_deref() != Some("0");
                 o.soft_walls &= setting("walls").as_deref() != Some("0");
@@ -65,7 +71,6 @@ fn main() {
         return;
     }
     let steps: usize = setting("steps").map(|s| s.parse().expect("steps")).unwrap_or(60);
-    // The 2.4 speaker's shapes a carrying may begin from (not its "-raw" ones, the shapes before their contact rules).
     let starts: Vec<(String, [f64; 19])> = target.shapes.iter().filter(|(n, _)| !n.ends_with("-raw")).cloned().collect();
     let mut out = Vec::new();
     for name in &names {

@@ -1,15 +1,16 @@
-// The vowel space (languages/vowel-space.json; research/VOCALWIND_LANGUAGES.md, design 4; the owner, 15 November 2026):
-// every IPA vowel at its place on the IPA chart -- its row, its column, its rounding, and its rhoticity (the owner, 15
-// November 2026: "if this means the space needs extension or the addition of a dimension, extend it") -- and a
-// speaker's shape at any place made from its own vowels at theirs. The tongue, jaw, hyoid and velum (the 17 parameters but the lips')
-// interpolated over a triangulation of the anchors by row and column, the lips by row and rounding, as VocalTractLab's
-// own subspace factors a vowel (P. Birkholz 2013, PLoS ONE 8(4) e60603, doi:10.1371/journal.pone.0060603, eqs. 3-7;
-// src/gestural.rs map_to_vowel_subspace). No search: a place outside the anchors' hull is taken at the hull's nearest
-// point, as the engine limits its own subspace's coordinates (limit_vowel_subspace_coord). R-colouring is a measured
-// rhotic shape's displacement from the speaker's space where the shape's sound puts it (`anchors.rhotic`), added to a
-// place by its rhoticity: [ɝ] [ɜ˞] is [ɜ] coloured, [ɑ˞] [ɑ]. A language's vowels may stand where measured speakers of
-// it put them (languages/vowel-places.json, `Places`), spread apart by a clarity (the owner, 15 November 2026:
-// "separation of sounds within a language (e.g., on the vowel chart) is important for intelligibility").
+/*
+    The vowel space (languages/vowel-space.json; research/VOCALWIND_LANGUAGES.md, design 4; the owner, 15 November 2026):
+    every IPA vowel at its place on the IPA chart -- its row, its column, its rounding, and its rhoticity (the owner, 15
+    November 2026: "if this means the space needs extension or the addition of a dimension, extend it") -- and a
+    speaker's shape at any place made from its own vowels at theirs. The tongue, jaw, hyoid and velum (the 17 parameters but the lips')
+    interpolated over a triangulation of the anchors by row and column, the lips by row and rounding, as VocalTractLab's
+    own subspace factors a vowel (P. Birkholz 2013, PLoS ONE 8(4) e60603, doi:10.1371/journal.pone.0060603, eqs. 3-7;
+    src/gestural.rs map_to_vowel_subspace). No search: a place outside the anchors' hull is taken at the hull's nearest
+    point, as the engine limits its own subspace's coordinates (limit_vowel_subspace_coord). R-colouring is a measured
+    rhotic shape's displacement from the speaker's space where the shape's sound puts it (`anchors.rhotic`), added to a
+    place by its rhoticity: [ɝ] [ɜ˞] is [ɜ] coloured, [ɑ˞] [ɑ]. A language's vowels may stand where measured speakers of
+    it put them (languages/vowel-places.json, `Places`), spread apart by a clarity (the owner, 15 November 2026:
+    "separation of sounds within a language (e.g., on the vowel chart) is important for intelligibility"). */
 use crate::carry;
 use crate::inventory::{self, language_file, Kind};
 use crate::tract::{LD, LP, NUM_PARAMS, VO, VS};
@@ -18,8 +19,9 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-/// A vowel's place on the chart: its row, close (0) to open; its column, front (0) to back (2); its rounding,
-/// unrounded (0) to rounded (1); its rhoticity, none (0) to r-coloured (1).
+/**
+    A vowel's place on the chart: its row, close (0) to open; its column, front (0) to back (2); its rounding,
+    unrounded (0) to rounded (1); its rhoticity, none (0) to r-coloured (1). */
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
     pub row: f64,
@@ -35,10 +37,10 @@ impl Place {
     }
 }
 
+/// `Toward`: Toward a place by a share of the way: the central column (`central`) or a vowel's row and column.
 #[derive(Clone, Debug)]
 enum Mark {
     Shift { row: f64, column: f64, rounding: f64, rhotic: f64 },
-    /// Toward a place by a share of the way: the central column (`central`) or a vowel's row and column.
     Toward { to: Option<Place>, share: f64 },
 }
 
@@ -67,6 +69,18 @@ impl Chart {
     }
 }
 
+/**
+    `sources`: The inventory's vowels from these sources are a speaker's anchors.
+
+    `moved`: A shape at another place than its phone's IPA's.
+
+    `by_sound`: Whether the anchors are placed by their sound (place_by_sound), and the corners that fix the map.
+
+    `rhotic`: The shape r-colouring is measured from (`anchors.rhotic.shape`).
+
+    `extension_steps`: The even shares of a vertex's push tried, beyond a speaker's own vowels (`anchors.extension.steps`).
+
+    `hearing`: How a vowel made from a speaker's space is brought to sound where its map puts it (`heard`, Sounded::heard). */
 #[derive(Debug)]
 pub struct Space {
     chart: Chart,
@@ -74,25 +88,20 @@ pub struct Space {
     marks: BTreeMap<char, Mark>,
     precomposed: BTreeMap<char, String>,
     ignored: Vec<char>,
-    /// The inventory's vowels from these sources are a speaker's anchors.
     sources: Vec<String>,
-    /// A shape at another place than its phone's IPA's.
     moved: BTreeMap<String, Place>,
-    /// Whether the anchors are placed by their sound (place_by_sound), and the corners that fix the map.
     by_sound: bool,
     corners: Vec<Place>,
-    /// The shape r-colouring is measured from (`anchors.rhotic.shape`).
     rhotic: Option<String>,
-    /// The even shares of a vertex's push tried, beyond a speaker's own vowels (`anchors.extension.steps`).
     extension_steps: usize,
-    /// How a vowel made from a speaker's space is brought to sound where its map puts it (`heard`, Sounded::heard).
     hearing: Hearing,
 }
 
-/// How a made vowel is brought to sound at its place (vowel-space.json `heard`): within `cents` at F1 and F2, in at most
-/// `steps` steps, each step's direction from moves of the reading `probe` long on the chart, a step halved at most
-/// `halvings` times until it sounds nearer; where reading does not bring it there, its shape tuned in at most
-/// `tune_steps` least-squares steps, each parameter's whole range moved weighing `cents_per_range`.
+/**
+    How a made vowel is brought to sound at its place (vowel-space.json `heard`): within `cents` at F1 and F2, in at most
+    `steps` steps, each step's direction from moves of the reading `probe` long on the chart, a step halved at most
+    `halvings` times until it sounds nearer; where reading does not bring it there, its shape tuned in at most
+    `tune_steps` least-squares steps, each parameter's whole range moved weighing `cents_per_range`. */
 #[derive(Clone, Copy, Debug)]
 struct Hearing {
     cents: f64,
@@ -103,8 +112,9 @@ struct Hearing {
     cents_per_range: f64,
 }
 
-/// The map from a speaker's vowels' sounds to the chart (Space::sound_map): each chart coordinate a x + b y + c of the
-/// sound's (F2 - F1, F1 in Bark).
+/**
+    The map from a speaker's vowels' sounds to the chart (Space::sound_map): each chart coordinate a x + b y + c of the
+    sound's (F2 - F1, F1 in Bark). */
 #[derive(Clone, Copy, Debug)]
 pub struct SoundMap {
     chart: Chart,
@@ -272,16 +282,18 @@ impl Space {
         Ok(space)
     }
 
-    /// The place of one vowel written in IPA: its letter, displaced by its marks; marks that leave a vowel where it
-    /// is passed over. An error where it holds no vowel letter, more than one, or a mark the space does not know.
+    /**
+        The place of one vowel written in IPA: its letter, displaced by its marks; marks that leave a vowel where it
+        is passed over. An error where it holds no vowel letter, more than one, or a mark the space does not know. */
     pub fn place(&self, ipa: &str) -> Result<Place, String> {
         self.place_with(ipa, |_| None).map(|(p, _)| self.bounded(p))
     }
 
-    /// The place of a vowel written in IPA as a language says it at a clarity: its letter where measured speakers of
-    /// the language put it, spread apart by the clarity (`Places`), else the chart's; its marks displacing it as they do.
-    /// A measured letter's place may lie beyond the chart, as a clear speaker's vowels lie beyond another's: a
-    /// speaker's space reaches as far as its own extends (`anchors.extension`).
+    /**
+        The place of a vowel written in IPA as a language says it at a clarity: its letter where measured speakers of
+        the language put it, spread apart by the clarity (`Places`), else the chart's; its marks displacing it as they do.
+        A measured letter's place may lie beyond the chart, as a clear speaker's vowels lie beyond another's: a
+        speaker's space reaches as far as its own extends (`anchors.extension`). */
     pub fn place_in(&self, ipa: &str, language: &str, clarity: f64) -> Result<Place, String> {
         let measured = places().language(language);
         let (p, by_measure) = self.place_with(ipa, |c| measured.and_then(|m| m.place(c, clarity)))?;
@@ -351,8 +363,9 @@ impl Space {
         self.chart.xy(p)
     }
 
-    /// A speaker's anchors: the inventory's vowels from the anchors' sources that the speaker has a shape of, each
-    /// shape once, at its phone's IPA's place (or its own, `anchors.places`).
+    /**
+        A speaker's anchors: the inventory's vowels from the anchors' sources that the speaker has a shape of, each
+        shape once, at its phone's IPA's place (or its own, `anchors.places`). */
     pub fn anchors(&self, shape: impl Fn(&str) -> Option<[f64; NUM_PARAMS]>) -> Vec<Anchor> {
         let mut out: Vec<Anchor> = Vec::new();
         for p in inventory::inventory().phones.values() {
@@ -379,10 +392,11 @@ impl Space {
         self.by_sound
     }
 
-    /// The map from a speaker's vowels' sounds to the chart: each anchor's first two resonances (`sounds`, Hz, in the
-    /// anchors' order) in Bark, F1 down and F2 - F1 across, as Ladefoged charts vowels, carried onto the chart by the one
-    /// map (a turn, a stretch and a shift) that puts the corners -- the anchors at the corners' letters' places -- at
-    /// those places.
+    /**
+        The map from a speaker's vowels' sounds to the chart: each anchor's first two resonances (`sounds`, Hz, in the
+        anchors' order) in Bark, F1 down and F2 - F1 across, as Ladefoged charts vowels, carried onto the chart by the one
+        map (a turn, a stretch and a shift) that puts the corners -- the anchors at the corners' letters' places -- at
+        those places. */
     pub fn sound_map(&self, anchors: &[Anchor], sounds: &[(f64, f64)]) -> Result<SoundMap, String> {
         if sounds.len() != anchors.len() {
             return Err(format!("the vowel space: {} sounds for {} anchors", sounds.len(), anchors.len()));
@@ -396,9 +410,9 @@ impl Space {
     }
 
     /// The map that puts three sounds (each its first two resonances, Hz) at the corners' places, in their order.
+    // (Each chart coordinate a x + b y + c of the sound's: three equations, one for each corner, by Cramer's rule.)
     fn corner_map(&self, sounds: &[(f64, f64)]) -> Result<SoundMap, String> {
         let from: Vec<((f64, f64), (f64, f64))> = sounds.iter().zip(&self.corners).map(|(&(f1, f2), c)| ((bark(f2) - bark(f1), bark(f1)), self.chart.xy(*c))).collect();
-        // (Each chart coordinate a x + b y + c of the sound's: three equations, one for each corner, by Cramer's rule.)
         let det3 = |m: [[f64; 3]; 3]| m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
         let rows: [[f64; 3]; 3] = [0, 1, 2].map(|k| [from[k].0 .0, from[k].0 .1, 1.0]);
         let d = det3(rows);
@@ -417,8 +431,9 @@ impl Space {
         Ok(SoundMap { chart: self.chart, x: solve([0, 1, 2].map(|k| from[k].1 .0)), y: solve([0, 1, 2].map(|k| from[k].1 .1)) })
     }
 
-    /// The anchors placed by their sound (`anchors.placed` "sound") by the speaker's sound map, each keeping its
-    /// rounding; a shape at a place of its own (`anchors.places`) stays. The map, for the speaker's other shapes.
+    /**
+        The anchors placed by their sound (`anchors.placed` "sound") by the speaker's sound map, each keeping its
+        rounding; a shape at a place of its own (`anchors.places`) stays. The map, for the speaker's other shapes. */
     pub fn place_by_sound(&self, anchors: &mut [Anchor], sounds: &[(f64, f64)]) -> Result<SoundMap, String> {
         let map = self.sound_map(anchors, sounds)?;
         for (a, &sound) in anchors.iter_mut().zip(sounds) {
@@ -434,8 +449,9 @@ impl Space {
         self.rhotic.as_deref()
     }
 
-    /// Where the rhotic shape is uncoloured: where its sound puts it (by the speaker's sound map, where the anchors are
-    /// placed by their sound), else its IPA's place; its rounding its IPA's.
+    /**
+        Where the rhotic shape is uncoloured: where its sound puts it (by the speaker's sound map, where the anchors are
+        placed by their sound), else its IPA's place; its rounding its IPA's. */
     pub fn rhotic_place(&self, map: Option<&SoundMap>, sound: (f64, f64)) -> Result<Place, String> {
         let name = self.rhotic.as_deref().ok_or("the vowel space has no rhotic shape")?;
         let ipa = inventory::phone(name).and_then(|p| p.ipa.first()).ok_or_else(|| format!("the vowel space: the rhotic shape {name} is no phone's"))?;
@@ -451,8 +467,9 @@ impl Space {
         SpeakerSpace::new(self, anchors)
     }
 
-    /// A speaker's space from its own shapes, as its engine sounds them: its anchors (Space::anchors) placed by their
-    /// sound where `anchors.placed` is "sound", its r-colouring measured from its rhotic shape where it has one.
+    /**
+        A speaker's space from its own shapes, as its engine sounds them: its anchors (Space::anchors) placed by their
+        sound where `anchors.placed` is "sound", its r-colouring measured from its rhotic shape where it has one. */
     pub fn of_speaker(&self, tract: &mut VocalTract) -> Result<Sounded, String> {
         let mut anchors = self.anchors(|n| tract.shape(n));
         let corners = anchors.iter().filter(|a| self.corners.contains(&a.place)).map(|a| a.name.clone()).collect();
@@ -474,15 +491,16 @@ impl Space {
         Ok(Sounded { space, map, corners })
     }
 
-    /// The space beyond a speaker's own vowels (`anchors.extension`): each vertex of its hull pushed out from the hull's
-    /// centre, its parameters with it -- the centre's shape (at the vertex's rounding) plus the push times the vertex's
-    /// less the centre's, within the parameters' ranges -- by the most measured clarity's spread at most
-    /// (`Places::most_spread`), and only as far as the pushed shape, sounded on the speaker's engine, lies beyond the
-    /// vertex where its sound puts it (`map`), and as long as it stays a vowel: its least closable area no narrower than
-    /// languages/carry.json's `least_area_share` of the narrowest of the speaker's own vowels (narrower, it would close
-    /// the tract to a fricative's channel, or shut the lips, its resonances a stop's, which the map puts beyond anything).
-    /// The shares of the push are tried the farthest first, the vertex itself where none does. No search: each share is
-    /// tried once.
+    /**
+        The space beyond a speaker's own vowels (`anchors.extension`): each vertex of its hull pushed out from the hull's
+        centre, its parameters with it -- the centre's shape (at the vertex's rounding) plus the push times the vertex's
+        less the centre's, within the parameters' ranges -- by the most measured clarity's spread at most
+        (`Places::most_spread`), and only as far as the pushed shape, sounded on the speaker's engine, lies beyond the
+        vertex where its sound puts it (`map`), and as long as it stays a vowel: its least closable area no narrower than
+        languages/carry.json's `least_area_share` of the narrowest of the speaker's own vowels (narrower, it would close
+        the tract to a fricative's channel, or shut the lips, its resonances a stop's, which the map puts beyond anything).
+        The shares of the push are tried the farthest first, the vertex itself where none does. No search: each share is
+        tried once. */
     fn extend(&self, sp: &mut SpeakerSpace, anchors: &[Anchor], tract: &mut VocalTract, map: &SoundMap) {
         let most = places().most_spread();
         let narrowest = anchors.iter().map(|a| least_area(tract, &a.params)).fold(f64::INFINITY, f64::min);
@@ -529,10 +547,11 @@ impl Space {
     }
 }
 
-/// What a vowel asked for by its IPA is said with in a language (its BCP 47 tag, or none, ""): the speaker's own shape
-/// of the language's own phone for it, where the speaker `has` that shape (its name), as the reader's phrases say it;
-/// else its place in the language at the clarity, for the speaker's space to make its shape at. An error where the IPA
-/// is not one vowel.
+/**
+    What a vowel asked for by its IPA is said with in a language (its BCP 47 tag, or none, ""): the speaker's own shape
+    of the language's own phone for it, where the speaker `has` that shape (its name), as the reader's phrases say it;
+    else its place in the language at the clarity, for the speaker's space to make its shape at. An error where the IPA
+    is not one vowel. */
 #[derive(Clone, Debug, PartialEq)]
 pub enum Said {
     Own(String),
@@ -550,8 +569,9 @@ pub fn said_with(ipa: &str, language: &str, clarity: f64, has: impl Fn(&str) -> 
     }
 }
 
-/// A speaker's vowels as its engine sounds them (Space::of_speaker): its space, the map from its vowels' sounds to the
-/// chart (where the anchors are placed by their sound), and its shapes at the space's corners.
+/**
+    A speaker's vowels as its engine sounds them (Space::of_speaker): its space, the map from its vowels' sounds to the
+    chart (where the anchors are placed by their sound), and its shapes at the space's corners. */
 #[derive(Clone, Debug)]
 pub struct Sounded {
     pub space: SpeakerSpace,
@@ -559,10 +579,11 @@ pub struct Sounded {
     pub corners: Vec<String>,
 }
 
-/// A vowel made from a speaker's space and brought to sound at its place (Sounded::heard): its shape, the place the
-/// space was read at to make it, its first two resonances' distance (cents) from those the speaker's map puts at the
-/// place as first read and as brought, the times it was sounded in reading the space, and the least-squares steps that
-/// moved its shape's own parameters where reading the space did not bring it there (none where it did).
+/**
+    A vowel made from a speaker's space and brought to sound at its place (Sounded::heard): its shape, the place the
+    space was read at to make it, its first two resonances' distance (cents) from those the speaker's map puts at the
+    place as first read and as brought, the times it was sounded in reading the space, and the least-squares steps that
+    moved its shape's own parameters where reading the space did not bring it there (none where it did). */
 #[derive(Clone, Debug)]
 pub struct Heard {
     pub shape: [f64; NUM_PARAMS],
@@ -574,8 +595,9 @@ pub struct Heard {
 }
 
 impl Sounded {
-    /// The speaker's shape at a place, brought to sound there (SpeakerSpace::heard); where the space has no map (its
-    /// anchors not placed by their sound), the shape read at the place.
+    /**
+        The speaker's shape at a place, brought to sound there (SpeakerSpace::heard); where the space has no map (its
+        anchors not placed by their sound), the shape read at the place. */
     pub fn heard(&self, tract: &mut VocalTract, place: Place) -> Result<Heard, String> {
         match &self.map {
             Some(map) => self.space.heard(map, tract, place),
@@ -584,17 +606,19 @@ impl Sounded {
     }
 }
 
-/// A shape's least closable area on a speaker's engine (carry::least_closable_area), its parameters held within their
-/// ranges.
+/**
+    A shape's least closable area on a speaker's engine (carry::least_closable_area), its parameters held within their
+    ranges. */
 fn least_area(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> f64 {
     let v: [f64; NUM_PARAMS] = std::array::from_fn(|k| shape[k].clamp(tract.param[k].min, tract.param[k].max));
     tract.calculate(&v);
     carry::least_closable_area(&tract.tube())
 }
 
-/// A shape's first two resonances on a speaker's engine (carry::resonances_fine, below languages/carry.json's
-/// `top_hz`: moving smoothly with the shape, as bringing a made vowel to its place steps by them), its parameters held
-/// within their ranges.
+/**
+    A shape's first two resonances on a speaker's engine (carry::resonances_fine, below languages/carry.json's
+    `top_hz`: moving smoothly with the shape, as bringing a made vowel to its place steps by them), its parameters held
+    within their ranges. */
 pub fn sound(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> Result<(f64, f64), String> {
     let v: [f64; NUM_PARAMS] = std::array::from_fn(|k| shape[k].clamp(tract.param[k].min, tract.param[k].max));
     tract.calculate(&v);
@@ -604,22 +628,25 @@ pub fn sound(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> Result<(f64, 
     }
 }
 
-/// A language's vowels where measured speakers put them: each one's place on the chart at clarity 0, and their centre
-/// as drawn.
+/**
+    A language's vowels where measured speakers put them: each one's place on the chart at clarity 0, and their centre
+    as drawn.
+
+    `clear`: The measured clear speech's mean increase in vowel space area, and the most clarity allowed. */
 #[derive(Clone, Debug)]
 pub struct LanguageVowels {
     pub source: String,
     places: BTreeMap<char, Place>,
     centre: (f64, f64),
     chart: Chart,
-    /// The measured clear speech's mean increase in vowel space area, and the most clarity allowed.
     clear: f64,
     most: f64,
 }
 
 impl LanguageVowels {
-    /// A vowel letter's place at a clarity: moved from the language's centre by the square root of one plus the clarity
-    /// times clear speech's measured increase in area (clarity between 0 and the most measured); none where unmeasured.
+    /**
+        A vowel letter's place at a clarity: moved from the language's centre by the square root of one plus the clarity
+        times clear speech's measured increase in area (clarity between 0 and the most measured); none where unmeasured. */
     pub fn place(&self, letter: char, clarity: f64) -> Option<Place> {
         let p = *self.places.get(&letter)?;
         let spread = (1.0 + clarity.clamp(0.0, self.most) * self.clear).sqrt();
@@ -634,19 +661,23 @@ impl LanguageVowels {
     }
 }
 
-/// Each language's vowels where measured speakers put them (languages/vowel-places.json).
+/**
+    Each language's vowels where measured speakers put them (languages/vowel-places.json).
+
+    `most_spread`: How far the most clarity spreads a language's vowels from their centre. */
 #[derive(Debug)]
 pub struct Places {
     languages: BTreeMap<String, LanguageVowels>,
     most: f64,
-    /// How far the most clarity spreads a language's vowels from their centre.
     most_spread: f64,
 }
 
 impl Places {
-    /// The measurements carried onto the space's chart: each group's vowels by the map that puts its corners' sounds at
-    /// the space's corners (Space::sound_map's, from the group's own [i u ä]), a vowel's place its groups' mean as drawn,
-    /// its rounding its letter's.
+    /**
+        The measurements carried onto the space's chart: each group's vowels by the map that puts its corners' sounds at
+        the space's corners (Space::sound_map's, from the group's own [i u ä]), a vowel's place its groups' mean as drawn,
+        its rounding its letter's. */
+    // (The group's vowels at the space's corners, in the space's order.)
     pub fn parse(text: &str, space: &Space) -> Result<Places, String> {
         let doc: Value = serde_json::from_str(text).map_err(|e| format!("vowel places: {e}"))?;
         let clarity = doc.get("clarity").ok_or("vowel places: no `clarity`")?;
@@ -675,7 +706,6 @@ impl Places {
                         _ => Err(format!("vowel places: {tag} {group} [{letter}]: [F1, F2] in Hz")),
                     }
                 };
-                // (The group's vowels at the space's corners, in the space's order.)
                 let mut at_corners = Vec::new();
                 for c in &space.corners {
                     let letter = corners.iter().find(|(k, _)| space.place(k).ok() == Some(*c)).and_then(|(_, v)| v.as_str()).ok_or_else(|| format!("vowel places: {tag}: no vowel named for the corner {c:?}"))?;
@@ -745,37 +775,47 @@ fn is_lip(k: usize) -> bool {
     k == LP || k == LD
 }
 
-/// A speaker's vowels as a space: the tongue's parameters over the anchors' triangulation on the chart, the lips'
-/// along the rows, unrounded and rounded.
+/**
+    A speaker's vowels as a space: the tongue's parameters over the anchors' triangulation on the chart, the lips'
+    along the rows, unrounded and rounded.
+
+    `points`: The anchors' places on the chart (those at one place as one, their mean), and the parameters there.
+
+    `hull`: The points' convex hull, anticlockwise.
+
+    `lips`: The lips (LP, LD) at each row an anchor is on, unrounded and rounded (their mean where several are). By the row,
+    not on the chart as the tongue is: measured no better (research/VOCALWIND_LANGUAGES.md, design 4, "A made
+    vowel's lips, still by its row").
+
+    `rhotic`: R-colouring: the rhotic shape less the space's shape where it is uncoloured.
+
+    `ring`: The space beyond the speaker's own vowels, where it is extended (Space::extend).
+
+    `hearing`: How a vowel made from it is brought to sound at its place (`heard`). */
 #[derive(Clone, Debug)]
 pub struct SpeakerSpace {
     chart: Chart,
-    /// The anchors' places on the chart (those at one place as one, their mean), and the parameters there.
     points: Vec<((f64, f64), [f64; NUM_PARAMS])>,
     triangles: Vec<[usize; 3]>,
-    /// The points' convex hull, anticlockwise.
     hull: Vec<(f64, f64)>,
-    /// The lips (LP, LD) at each row an anchor is on, unrounded and rounded (their mean where several are). By the row,
-    /// not on the chart as the tongue is: measured no better (research/VOCALWIND_LANGUAGES.md, design 4, "A made
-    /// vowel's lips, still by its row").
     lips: [Vec<(f64, [f64; 2])>; 2],
-    /// R-colouring: the rhotic shape less the space's shape where it is uncoloured.
     rhotic: Option<[f64; NUM_PARAMS]>,
-    /// The space beyond the speaker's own vowels, where it is extended (Space::extend).
     ring: Option<Ring>,
-    /// How a vowel made from it is brought to sound at its place (`heard`).
     hearing: Hearing,
 }
 
-/// The space beyond a speaker's own vowels: its hull's vertices, each pushed out from the hull's centre along its ray
-/// (Space::extend), with the parameters at each.
+/**
+    The space beyond a speaker's own vowels: its hull's vertices, each pushed out from the hull's centre along its ray
+    (Space::extend), with the parameters at each.
+
+    `vertices`: The hull's vertices, anticlockwise, and the parameters at each.
+
+    `outer`: Each vertex pushed (itself where it is not), and the parameters there. */
 #[derive(Clone, Debug)]
 struct Ring {
     centre: (f64, f64),
-    /// The hull's vertices, anticlockwise, and the parameters at each.
     vertices: Vec<(f64, f64)>,
     inner: Vec<[f64; NUM_PARAMS]>,
-    /// Each vertex pushed (itself where it is not), and the parameters there.
     outer: Vec<((f64, f64), [f64; NUM_PARAMS])>,
 }
 
@@ -787,9 +827,10 @@ impl Ring {
         (0..n).max_by(|&a, &b| between(a).total_cmp(&between(b))).unwrap_or(0)
     }
 
-    /// A point within the pushed vertices' polygon (its sector's outer edge on the centre's side), or where its ray from
-    /// the centre meets that edge: places beyond in different directions stay apart, as a nearest point would not keep
-    /// them (two vowels spread past a vertex that could not be pushed would meet at it).
+    /**
+        A point within the pushed vertices' polygon (its sector's outer edge on the centre's side), or where its ray from
+        the centre meets that edge: places beyond in different directions stay apart, as a nearest point would not keep
+        them (two vowels spread past a vertex that could not be pushed would meet at it). */
     fn within(&self, q: (f64, f64)) -> (f64, f64) {
         let n = self.outer.len();
         let i = self.sector(q);
@@ -802,14 +843,18 @@ impl Ring {
         (self.centre.0 + t * (q.0 - self.centre.0), self.centre.1 + t * (q.1 - self.centre.1))
     }
 
-    /// The parameters at a point beyond the hull and within the pushed polygon: in its sector, between the hull edge's
-    /// two vertices and their pushed points (the triangle of the two it is most within); and the lips' push there, the
-    /// pushed points' lips less their vertices', weighed alike.
+    /**
+        The parameters at a point beyond the hull and within the pushed polygon: in its sector, between the hull edge's
+        two vertices and their pushed points (the triangle of the two it is most within); and the lips' push there, the
+        pushed points' lips less their vertices', weighed alike. */
+    /*
+        (The corners as (point, the vertex they are, pushed or not).)
+
+        (No pushed point on either side: the hull's edge itself.) */
     fn at(&self, q: (f64, f64)) -> ([f64; NUM_PARAMS], [f64; 2]) {
         let n = self.vertices.len();
         let i = self.sector(q);
         let j = (i + 1) % n;
-        // (The corners as (point, the vertex they are, pushed or not).)
         let (vi, vj, oi, oj) = ((self.vertices[i], i, false), (self.vertices[j], j, false), (self.outer[i].0, i, true), (self.outer[j].0, j, true));
         let mut best: Option<(f64, [f64; 3], [((f64, f64), usize, bool); 3])> = None;
         for t in [[vi, vj, oj], [vi, oj, oi]] {
@@ -824,7 +869,6 @@ impl Ring {
                 best = Some((least, w, t));
             }
         }
-        // (No pushed point on either side: the hull's edge itself.)
         let (w, t) = match best {
             Some((_, w, t)) => (w, t),
             None => {
@@ -961,6 +1005,7 @@ fn along(rows: &[(f64, [f64; 2])], row: f64) -> [f64; 2] {
 }
 
 impl SpeakerSpace {
+    // (Places one within a millionth: on the chart's grid, the same place; each drawn where its first anchor is.)
     fn new(space: &Space, anchors: &[Anchor]) -> Result<SpeakerSpace, String> {
         let mut s = SpeakerSpace {
             chart: space.chart,
@@ -972,7 +1017,6 @@ impl SpeakerSpace {
             ring: None,
             hearing: space.hearing,
         };
-        // (Places one within a millionth: on the chart's grid, the same place; each drawn where its first anchor is.)
         let key = |x: f64| (x * 1e6).round() as i64;
         let xy_key = |a: &Anchor| {
             let (x, y) = space.chart(a.place);
@@ -1010,11 +1054,13 @@ impl SpeakerSpace {
         self.rhotic.is_some()
     }
 
-    /// The speaker's shape at a place: the tongue's parameters from the triangle the place is in (the hull's nearest
-    /// point where it is outside), the lips' along the rows, unrounded and rounded weighed by its rounding; its
-    /// rhoticity's share of the r-colouring added. Where the space is extended (Space::extend), a place beyond the hull
-    /// is made between the hull and its pushed vertices (`Ring::at`), the lips' push added to the rows' lips; the
-    /// pushed polygon where its ray from the hull's centre meets it, where it is beyond that too.
+    /**
+        The speaker's shape at a place: the tongue's parameters from the triangle the place is in (the hull's nearest
+        point where it is outside), the lips' along the rows, unrounded and rounded weighed by its rounding; its
+        rhoticity's share of the r-colouring added. Where the space is extended (Space::extend), a place beyond the hull
+        is made between the hull and its pushed vertices (`Ring::at`), the lips' push added to the rows' lips; the
+        pushed polygon where its ray from the hull's centre meets it, where it is beyond that too. */
+    // (The triangle the place is most within: on an edge or a hair beyond it, either side's.)
     pub fn at(&self, place: Place) -> [f64; NUM_PARAMS] {
         let mut q = self.chart.xy(place);
         if let Some(ring) = &self.ring {
@@ -1026,7 +1072,6 @@ impl SpeakerSpace {
             }
         }
         let q = into_hull(&self.hull, q);
-        // (The triangle the place is most within: on an edge or a hair beyond it, either side's.)
         let mut best = (f64::MIN, [0.0; 3], [0usize; 3]);
         for t in &self.triangles {
             let [a, b, c] = t.map(|k| self.points[k].0);
@@ -1048,8 +1093,9 @@ impl SpeakerSpace {
         out
     }
 
-    /// The lips along the rows at a place's row, unrounded and rounded weighed by its rounding, with a push added; its
-    /// rhoticity's share of the r-colouring.
+    /**
+        The lips along the rows at a place's row, unrounded and rounded weighed by its rounding, with a push added; its
+        rhoticity's share of the r-colouring. */
     fn lips_and_colour(&self, out: &mut [f64; NUM_PARAMS], place: Place, push: [f64; 2]) {
         let (u, r) = (along(&self.lips[0], place.row), along(&self.lips[1], place.row));
         let f = place.rounding.clamp(0.0, 1.0);
@@ -1063,19 +1109,21 @@ impl SpeakerSpace {
         }
     }
 
-    /// The speaker's shape at a place, brought to sound there (the owner, 16 November 2026, of design 1: "Yes,
-    /// proceed"): the space read at the place, the reading moved step by step until the shape made there sounds -- its
-    /// first two resonances on the speaker's own engine -- where the speaker's map puts the place, within
-    /// `heard.cents`. Each step Newton's, its direction from the sounds of two small moves of the reading
-    /// (`heard.probe` across and down the chart, each toward where the space is made), taken whole or halved until it
-    /// sounds nearer; none taken where no move sounds nearer, the reading as far as it came. The reading kept where the
-    /// space is made (`reach`). Where no reading of the space sounds there (a sound its vowels do not make between
-    /// them, or beyond them), the shape read is moved itself: its parameters but its lips' and velum's (the lips its
-    /// rounding's) by the least squares that tune a carried shape (carry::tune: each parameter's move from the shape
-    /// read weighs as a miss, `heard.cents_per_range` its whole range's, so that of the shapes that sound there it
-    /// takes the nearest; a shape narrower than languages/carry.json's share of the speaker's narrowest vowel refused,
-    /// as closing the tract), stopping once within `heard.cents`, kept where it sounds nearer. Brought there uncoloured, its
-    /// rhoticity's r-colouring added after.
+    /**
+        The speaker's shape at a place, brought to sound there (the owner, 16 November 2026, of design 1: "Yes,
+        proceed"): the space read at the place, the reading moved step by step until the shape made there sounds -- its
+        first two resonances on the speaker's own engine -- where the speaker's map puts the place, within
+        `heard.cents`. Each step Newton's, its direction from the sounds of two small moves of the reading
+        (`heard.probe` across and down the chart, each toward where the space is made), taken whole or halved until it
+        sounds nearer; none taken where no move sounds nearer, the reading as far as it came. The reading kept where the
+        space is made (`reach`). Where no reading of the space sounds there (a sound its vowels do not make between
+        them, or beyond them), the shape read is moved itself: its parameters but its lips' and velum's (the lips its
+        rounding's) by the least squares that tune a carried shape (carry::tune: each parameter's move from the shape
+        read weighs as a miss, `heard.cents_per_range` its whole range's, so that of the shapes that sound there it
+        takes the nearest; a shape narrower than languages/carry.json's share of the speaker's narrowest vowel refused,
+        as closing the tract), stopping once within `heard.cents`, kept where it sounds nearer. Brought there uncoloured, its
+        rhoticity's r-colouring added after. */
+    // (Each parameter within what the space's own vowels span, its lips and velum held: carry::reasonable_bounds.)
     pub fn heard(&self, map: &SoundMap, tract: &mut VocalTract, place: Place) -> Result<Heard, String> {
         let chart = self.chart;
         let plain = Place { rhotic: 0.0, ..place };
@@ -1128,7 +1176,6 @@ impl SpeakerSpace {
             let start = self.at(Place { rhotic: 0.0, ..read });
             let t = carry::Tuning { formants: 2, steps: h.tune_steps, cents_per_range: h.cents_per_range, ..carry::settings().tune.clone() };
             let narrowest = self.points.iter().map(|p| least_area(tract, &p.1)).fold(f64::INFINITY, f64::min);
-            // (Each parameter within what the space's own vowels span, its lips and velum held: carry::reasonable_bounds.)
             let anchors: Vec<([f64; NUM_PARAMS], Option<f64>)> = self.points.iter().map(|p| (p.1, None)).collect();
             let bounds = carry::reasonable_bounds(&carry::whole_ranges(tract), &anchors, None, &start);
             if let Ok(d) = carry::tune(tract, &start, &[t1, t2], t.least_area_share * narrowest, &t, carry::settings().top_hz, &[LP, LD, VS, VO], Some(h.cents), &bounds) {
@@ -1143,9 +1190,10 @@ impl SpeakerSpace {
         Ok(Heard { shape, read, before, after: r, soundings, tuned })
     }
 
-    /// Where the space makes a point on the chart: the point, where it is within; else the point `at` makes it at
-    /// (where the space is extended, the pushed polygon's edge on its ray from the hull's centre; else the hull's
-    /// nearest point).
+    /**
+        Where the space makes a point on the chart: the point, where it is within; else the point `at` makes it at
+        (where the space is extended, the pushed polygon's edge on its ray from the hull's centre; else the hull's
+        nearest point). */
     fn reach(&self, q: (f64, f64)) -> (f64, f64) {
         match &self.ring {
             Some(ring) => ring.within(q),
@@ -1153,9 +1201,10 @@ impl SpeakerSpace {
         }
     }
 
-    /// How far each vertex of the hull was pushed (Space::extend): its place, its pushed point's (both unrounded), and
-    /// the pushed point's distance from the hull's centre against its own (1 where not pushed); none where the space is
-    /// not extended.
+    /**
+        How far each vertex of the hull was pushed (Space::extend): its place, its pushed point's (both unrounded), and
+        the pushed point's distance from the hull's centre against its own (1 where not pushed); none where the space is
+        not extended. */
     pub fn pushes(&self) -> Vec<(Place, Place, f64)> {
         let Some(r) = &self.ring else { return Vec::new() };
         let d = |q: (f64, f64)| (q.0 - r.centre.0).hypot(q.1 - r.centre.1);
@@ -1173,6 +1222,10 @@ impl SpeakerSpace {
 mod tests {
     use super::*;
 
+    /*
+        (The rhotic hook: r-coloured, its letter where it is; [ɚ] and [ɝ] written in one character, the same.)
+
+        (The chart's corners: the close row twice the open row's width.) */
     #[test]
     fn places_from_ipa() {
         let s = space();
@@ -1186,7 +1239,6 @@ mod tests {
         assert_eq!(p("ä"), Place::new(6.0, 1.0, 0.0));
         assert_eq!(p("o̽"), Place::new(2.5, 1.5, 1.0));
         assert_eq!(p("ɔ̜"), Place::new(4.0, 2.0, 0.5));
-        // (The rhotic hook: r-coloured, its letter where it is; [ɚ] and [ɝ] written in one character, the same.)
         assert_eq!(p("ə˞"), Place { rhotic: 1.0, ..p("ə") });
         assert_eq!(p("ɚ"), p("ə˞"));
         assert_eq!(p("ɝ"), Place { rhotic: 1.0, ..p("ɜ") });
@@ -1195,18 +1247,22 @@ mod tests {
         assert!(s.place("aɪ").is_err());
         assert!(s.place("k").is_err());
         assert!(s.place("̞e").is_err());
-        // (The chart's corners: the close row twice the open row's width.)
         assert_eq!(s.chart(p("i")), (0.0, 0.0));
         assert_eq!(s.chart(p("u")), (4.0, 0.0));
         assert_eq!(s.chart(p("a")), (2.0, 3.0));
         assert_eq!(s.chart(p("ɑ")), (4.0, 3.0));
     }
 
+    /*
+        (The corners where the chart has them; [e] heard as near [i] as it is: its place near the close row.)
+
+        (The rhotic shape by its sound, its rounding its IPA's: [ɝ] between [i] and [u] and lower, unrounded.)
+
+        (Bark back to hertz, beyond both ends' corrections too; the map back from a place to its sound.) */
     #[test]
     fn anchors_placed_by_their_sound() {
         let s = space();
         let mut anchors: Vec<Anchor> = ["i", "u", "ä", "e"].iter().map(|x| anchor(s, x, 0.0)).collect();
-        // (The corners where the chart has them; [e] heard as near [i] as it is: its place near the close row.)
         let sounds = [(275.0, 2320.0), (290.0, 705.0), (645.0, 1135.0), (290.0, 2325.0)];
         let map = s.place_by_sound(&mut anchors, &sounds).unwrap();
         for (a, x) in anchors.iter().zip(["i", "u", "ä"]) {
@@ -1214,11 +1270,9 @@ mod tests {
             assert!((want.0 - got.0).abs() < 1e-9 && (want.1 - got.1).abs() < 1e-9, "{x}: {got:?}");
         }
         assert!(anchors[3].place.row < 0.3 && anchors[3].place.column.abs() < 0.2, "{:?}", anchors[3].place);
-        // (The rhotic shape by its sound, its rounding its IPA's: [ɝ] between [i] and [u] and lower, unrounded.)
         let r = s.rhotic_place(Some(&map), (450.0, 1300.0)).unwrap();
         assert!(r.row > 1.0 && r.column > 0.5 && r.column < 1.8 && r.rounding == 0.0 && r.rhotic == 0.0, "{r:?}");
         assert!((bark(1000.0) - 8.527).abs() < 0.01);
-        // (Bark back to hertz, beyond both ends' corrections too; the map back from a place to its sound.)
         for f in [80.0, 150.0, 500.0, 2500.0, 7000.0, 9000.0] {
             assert!((hz(bark(f)) / f - 1.0).abs() < 1e-12, "{f} Hz");
         }
@@ -1228,8 +1282,15 @@ mod tests {
         }
     }
 
-    /// A language's measured vowels: its corners at the space's corners, the rest where their measured sounds put them
-    /// among them; a clarity moves each one from their centre, as far as its measured most.
+    /**
+        A language's measured vowels: its corners at the space's corners, the rest where their measured sounds put them
+        among them; a clarity moves each one from their centre, as far as its measured most. */
+    /*
+        (Each farther from the centre as the clarity grows, no farther than the most measured.)
+
+        (A language's letter in IPA with its marks, its measured place displaced; one it has not measured, the chart's.)
+
+        (Lam, Tjaden & Wilding 2012's increases: clear 0.45 of the area, overenunciating 0.79.) */
     #[test]
     fn a_languages_vowels_where_its_speakers_put_them() {
         let (s, p) = (space(), places());
@@ -1243,7 +1304,6 @@ mod tests {
                 let got = l.place(letter.chars().next().unwrap(), 0.0).unwrap();
                 assert!(near(got, s.place(corner).unwrap()) < 1e-9, "{tag} [{letter}] {got:?}");
             }
-            // (Each farther from the centre as the clarity grows, no farther than the most measured.)
             let centre = |q: Place| {
                 let (x, y) = s.chart(q);
                 (x - l.centre.0).hypot(y - l.centre.1)
@@ -1256,24 +1316,24 @@ mod tests {
         let la = p.language("la").unwrap();
         let row = |c: char| la.place(c, 0.0).unwrap().row;
         assert!(row('i') < row('e') && row('e') < row('ɛ') && row('ɛ') < row('a') && row('u') < row('o') && row('o') < row('ɔ'));
-        // (A language's letter in IPA with its marks, its measured place displaced; one it has not measured, the chart's.)
         assert!(near(s.place_in("iː", "en-us", 0.0).unwrap(), p.language("en").unwrap().place('i', 0.0).unwrap()) < 1e-9);
         assert_eq!(s.place_in("ə", "en", 1.0).unwrap(), s.place("ə").unwrap());
         assert_eq!(s.place_in("ɝ", "en", 0.0).unwrap().rhotic, 1.0);
         assert!(p.language("ko").is_none() && s.place_in("i", "ko", 1.0).unwrap() == s.place("i").unwrap());
-        // (Lam, Tjaden & Wilding 2012's increases: clear 0.45 of the area, overenunciating 0.79.)
         assert!((la.clear - 0.4525).abs() < 1e-9 && (p.most_clarity() - 0.79 / 0.4525).abs() < 1e-9);
     }
 
+    /*
+        (The speaker's own shape of the language's own phone where it has it, as the reader says it; else the space at
+        its place in the language.)
+
+        (A nearest is not its own: a speaker's /a/ is not its [ɑ] in English.) */
     #[test]
     fn a_vowel_asked_by_its_ipa() {
         let s = space();
-        // (The speaker's own shape of the language's own phone where it has it, as the reader says it; else the space at
-        // its place in the language.)
         assert_eq!(said_with("æ", "en", 0.0, |n| n == "{"), Ok(Said::Own("{".into())));
         assert_eq!(said_with("æ", "en", 1.0, |_| false), Ok(Said::At(s.place_in("æ", "en", 1.0).unwrap())));
         assert_eq!(said_with("ˈiː", "", 0.0, |n| n == "i"), Ok(Said::Own("i".into())));
-        // (A nearest is not its own: a speaker's /a/ is not its [ɑ] in English.)
         assert_eq!(said_with("ɨ", "en", 0.0, |_| true), Ok(Said::At(s.place("ɨ").unwrap())));
         assert!(said_with("aɪ", "en", 0.0, |_| true).is_err() && said_with("k", "", 0.0, |_| true).is_err());
         assert_eq!(s.bounded(Place { row: 9.0, column: -1.0, rounding: 2.0, rhotic: -1.0 }), Place::new(6.0, 0.0, 1.0));
@@ -1286,6 +1346,16 @@ mod tests {
         Anchor { name: ipa.into(), place: s.place(ipa).unwrap(), params }
     }
 
+    /*
+        (Each anchor its own, but the tongue at [i] and [y]'s place, their mean, and the lips of the rounded close
+        row, [y]'s and [u]'s.)
+
+        ([ɯ]: [u]'s tongue, [i]'s lips; half rounded, halfway to [u]'s lips.)
+
+        ([ɑ], beyond the hull: the hull's nearest point, between [ɔ] and [a].)
+
+        (Uncoloured, rhoticity passed over; coloured, the rhotic shape at its own place, its displacement added
+        elsewhere by rhoticity.) */
     #[test]
     fn a_speakers_space_is_its_anchors_between_them() {
         let s = space();
@@ -1293,8 +1363,6 @@ mod tests {
         let sp = s.speaker(&anchors).unwrap();
         let (tri, hull) = sp.coverage();
         assert!((tri - hull).abs() < 1e-9, "triangles {tri}, hull {hull}");
-        // (Each anchor its own, but the tongue at [i] and [y]'s place, their mean, and the lips of the rounded close
-        // row, [y]'s and [u]'s.)
         for a in &anchors {
             let got = sp.at(a.place);
             let tongue = if matches!(a.name.as_str(), "i" | "y") { 3.5 } else { a.params[0] };
@@ -1302,16 +1370,12 @@ mod tests {
             assert!((got[0] - tongue).abs() < 1e-9, "{}: {}", a.name, got[0]);
             assert!((got[LP] - lips[0]).abs() < 1e-9 && (got[LD] - lips[1]).abs() < 1e-9, "{}: lips", a.name);
         }
-        // ([ɯ]: [u]'s tongue, [i]'s lips; half rounded, halfway to [u]'s lips.)
         let m = sp.at(s.place("ɯ").unwrap());
         assert!((m[0] - 4.0).abs() < 1e-9 && (m[LP] - 10.0).abs() < 1e-9);
         let half = sp.at(s.place("ɯ̹").unwrap());
         assert!((half[LP] - (10.0 + 0.5 * (15.5 - 10.0))).abs() < 1e-9, "{}", half[LP]);
-        // ([ɑ], beyond the hull: the hull's nearest point, between [ɔ] and [a].)
         let back = sp.at(s.place("ɑ").unwrap())[0];
         assert!(back > 3.0 && back < 6.0, "{back}");
-        // (Uncoloured, rhoticity passed over; coloured, the rhotic shape at its own place, its displacement added
-        // elsewhere by rhoticity.)
         let mut sp = sp;
         assert!(!sp.coloured());
         assert_eq!(sp.at(s.place("ɝ").unwrap()), sp.at(s.place("ɜ").unwrap()));
@@ -1326,13 +1390,21 @@ mod tests {
         assert!((half[0] - plain[0] - 1.0).abs() < 1e-9 && (half[LP] - plain[LP] + 0.5).abs() < 1e-9);
     }
 
+    /*
+        (Each vertex pushed half again as far from the hull's centre, its parameters likewise from the centre's,
+        as Space::extend pushes them where the engine hears them beyond; [u] not pushed.)
+
+        (Within the hull, as it was.)
+
+        (At [i]'s pushed point, its pushed tongue; halfway out, halfway; beyond it on its ray, the same as at it; [u] at
+        its own.)
+
+        (The lips pushed as the tongue is: the rows' lips at the place, plus the pushed point's lips less its vertex's.) */
     #[test]
     fn a_speakers_space_extended_beyond_its_vowels() {
         let s = space();
         let anchors: Vec<Anchor> = [("i", 0.0), ("e", 1.0), ("ɛ", 2.0), ("a", 3.0), ("u", 4.0), ("o", 5.0), ("ɔ", 6.0), ("ə", 8.0)].iter().map(|&(x, v)| anchor(s, x, v)).collect();
         let plain = s.speaker(&anchors).unwrap();
-        // (Each vertex pushed half again as far from the hull's centre, its parameters likewise from the centre's,
-        // as Space::extend pushes them where the engine hears them beyond; [u] not pushed.)
         let mut sp = plain.clone();
         let n = sp.hull.len() as f64;
         let centre = (sp.hull.iter().map(|v| v.0).sum::<f64>() / n, sp.hull.iter().map(|v| v.1).sum::<f64>() / n);
@@ -1346,12 +1418,9 @@ mod tests {
             outer.push(((centre.0 + k * (v.0 - centre.0), centre.1 + k * (v.1 - centre.1)), std::array::from_fn(|j| from[j] + k * (params[j] - from[j]))));
         }
         sp.ring = Some(Ring { centre, vertices: sp.hull.clone(), inner, outer: outer.clone() });
-        // (Within the hull, as it was.)
         for ipa in ["i", "e", "ɛ", "a", "u", "o", "ɔ", "ə", "ɨ", "ø", "ɐ"] {
             assert_eq!(sp.at(s.place(ipa).unwrap()), plain.at(s.place(ipa).unwrap()), "[{ipa}]");
         }
-        // (At [i]'s pushed point, its pushed tongue; halfway out, halfway; beyond it on its ray, the same as at it; [u] at
-        // its own.)
         let ring = sp.ring.as_ref().unwrap();
         let k = ring.vertices.iter().position(|&v| v == s.chart.xy(s.place("i").unwrap())).unwrap();
         let (v, (o, pushed)) = (ring.vertices[k], ring.outer[k]);
@@ -1362,7 +1431,6 @@ mod tests {
         let far = (centre.0 + 2.0 * (o.0 - centre.0), centre.1 + 2.0 * (o.1 - centre.1));
         assert!((at(far)[0] - pushed[0]).abs() < 1e-9);
         assert_eq!(sp.at(s.place("u").unwrap()), plain.at(s.place("u").unwrap()));
-        // (The lips pushed as the tongue is: the rows' lips at the place, plus the pushed point's lips less its vertex's.)
         let lips_pushed = pushed[LP] - ring.inner[k][LP];
         let rows = plain.at(s.chart.place(o, 0.0))[LP];
         assert!((at(o)[LP] - (rows + lips_pushed)).abs() < 1e-9);

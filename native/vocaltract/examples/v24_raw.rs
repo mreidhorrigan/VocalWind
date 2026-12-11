@@ -1,9 +1,10 @@
-// A passage's sound at 1, 2 and 4 steps a sample (or the counts given), written raw (little-endian f64) to
-// <out>-<n>.f64: for comparing two builds of the crate byte for byte where 2.4 has no reference of its own
-// (research/VOCAL_TRACT_REALTIME_PLAN.md, "How to run it"). The passage is a frames file (each line a frame's tract and
-// glottis parameters, 120 samples apart, as reference/v24_gestural_parity.cpp writes them) or one of 2.4's .seg files
-// (its score made by 2.4's rules). Synthesized frame by frame from the tract (Synthesizer::add_tract), all on one thread.
-//   cargo run --release --example v24_raw -- JD2.speaker example01.seg out/example01 [1,2,4]
+/*
+    A passage's sound at 1, 2 and 4 steps a sample (or the counts given), written raw (little-endian f64) to
+    <out>-<n>.f64: for comparing two builds of the crate byte for byte where 2.4 has no reference of its own
+    (research/VOCAL_TRACT_REALTIME_PLAN.md, "How to run it"). The passage is a frames file (each line a frame's tract and
+    glottis parameters, 120 samples apart, as reference/v24_gestural_parity.cpp writes them) or one of 2.4's .seg files
+    (its score made by 2.4's rules). Synthesized frame by frame from the tract (Synthesizer::add_tract), all on one thread.
+      cargo run --release --example v24_raw -- JD2.speaker example01.seg out/example01 [1,2,4] */
 use musebots_vocaltract::segments::parse_segments;
 use musebots_vocaltract::v24::gestural::GesturalScore;
 use musebots_vocaltract::v24::speaker::Speaker;

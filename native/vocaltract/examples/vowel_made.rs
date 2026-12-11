@@ -1,8 +1,9 @@
-// A vowel one speaker lacks, made from its own vowel space where another speaker's sound puts that one's own (src/blend.rs
-// vowels_made): the place the other's map gives, the lacking speaker's anchors where their sound puts them, the shape its
-// space makes there, its first three resonances beside the other's own and the lacking speaker's nearest, and each
-// parameter beside theirs.
-//   cargo run --release --example vowel_made -- M01 JD2 M
+/*
+    A vowel one speaker lacks, made from its own vowel space where another speaker's sound puts that one's own (src/blend.rs
+    vowels_made): the place the other's map gives, the lacking speaker's anchors where their sound puts them, the shape its
+    space makes there, its first three resonances beside the other's own and the lacking speaker's nearest, and each
+    parameter beside theirs.
+      cargo run --release --example vowel_made -- M01 JD2 M */
 use musebots_vocaltract::blend::{self, Voices};
 use musebots_vocaltract::carry::resonances;
 use musebots_vocaltract::v24::speaker::Speaker;

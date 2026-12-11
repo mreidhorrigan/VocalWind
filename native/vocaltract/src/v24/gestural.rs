@@ -1,22 +1,24 @@
-// VocalTractLab 2.4's gestural score (its GesturalScore.cpp): 2.3's (src/gestural.rs), its tiers and the fifth-order
-// approach to their targets, with what 2.4 changed. Its tiers' ranges: a vowel's time constant 8 to 20 ms, the velic
-// tier in cm^2 (to 1.5) from 5 ms, F0's slopes to 200 st/s, 10 ms the default time constant. A gesture put into a tier
-// is held to the tier's ranges and a remnant under a millisecond joins its neighbour (putGesture, limitGestureParams).
-// The tract's targets: a consonantal tier's neutral gesture after an active one is a release ("RET"), whose time
-// constant takes over; the active consonants' shapes are averaged, then the tongue body's, the tip's and the lips' each
-// given what it moves, in that order, its time constant all the tract's; the velic opening's own. A target slower than
-// the one before it is entered with the curve's derivatives scaled down by the ratio of their time constants. The
-// curves are 60 s at most. Synthesized as 2.3's are, read every 120 samples at 48 kHz (Synthesizer::
-// synthesizeGesturalScore). Scores read from .ges files, the tiers a file leaves out the test score's, as 2.4's API
-// reads them.
+/*
+    VocalTractLab 2.4's gestural score (its GesturalScore.cpp): 2.3's (src/gestural.rs), its tiers and the fifth-order
+    approach to their targets, with what 2.4 changed. Its tiers' ranges: a vowel's time constant 8 to 20 ms, the velic
+    tier in cm^2 (to 1.5) from 5 ms, F0's slopes to 200 st/s, 10 ms the default time constant. A gesture put into a tier
+    is held to the tier's ranges and a remnant under a millisecond joins its neighbour (putGesture, limitGestureParams).
+    The tract's targets: a consonantal tier's neutral gesture after an active one is a release ("RET"), whose time
+    constant takes over; the active consonants' shapes are averaged, then the tongue body's, the tip's and the lips' each
+    given what it moves, in that order, its time constant all the tract's; the velic opening's own. A target slower than
+    the one before it is entered with the curve's derivatives scaled down by the ratio of their time constants. The
+    curves are 60 s at most. Synthesized as 2.3's are, read every 120 samples at 48 kHz (Synthesizer::
+    synthesizeGesturalScore). Scores read from .ges files, the tiers a file leaves out the test score's, as 2.4's API
+    reads them. */
 use crate::gestural::{context_dependent_consonant, f0_hz, f0_st, limit_vowel_subspace_coord, map_to_vowel_subspace, parse_tiers, tiers_xml, Gesture, GestureSequence, Target};
 pub use crate::gestural::{F0, GLOTTAL_SHAPE, LIP, LUNG_PRESSURE, NUM_GESTURE_TYPES, TONGUE_BODY, TONGUE_TIP, VELIC, VOWEL};
 use crate::v24::constants::AUDIO_SAMPLING_RATE_HZ;
 use crate::v24::glottis::{Glottis2025, FREQUENCY, PRESSURE};
 use crate::v24::tract::*;
 
-// (2.4's time constants, its curves' rate and bounds, its synthesizer's chunk, its tiers' ranges and its test score: acoustics/tract.json
-// "gesturalCurves" and "gestural".)
+/*
+    (2.4's time constants, its curves' rate and bounds, its synthesizer's chunk, its tiers' ranges and its test score: acoustics/tract.json
+    "gesturalCurves" and "gestural".) */
 include!(concat!(env!("OUT_DIR"), "/tract-v24-gestural.rs"));
 pub const MAX_CURVE_SAMPLES: usize = CURVE_SAMPLING_RATE as usize * MAX_CURVE_SECONDS;
 const MAX_SLICES: usize = 1024;
@@ -27,8 +29,9 @@ pub struct Curves {
     pub glottis: Vec<Vec<f64>>,
 }
 
-/// A score's every parameter taken up at one moment (`GesturalScore::curves_from`): the tract's, and the glottis's
-/// controls (F0's in semitones, as its targets are: `f0_st`).
+/**
+    A score's every parameter taken up at one moment (`GesturalScore::curves_from`): the tract's, and the glottis's
+    controls (F0's in semitones, as its targets are: `f0_st`). */
 #[derive(Clone, Debug)]
 pub struct Joined {
     pub tract: Vec<Taken>,
@@ -177,8 +180,9 @@ impl GesturalScore {
         s
     }
 
-    /// A .ges file's score, and whether every value was in its range; a tier it leaves out the test score's, as the
-    /// API's new score keeps it.
+    /**
+        A .ges file's score, and whether every value was in its range; a tier it leaves out the test score's, as the
+        API's new score keeps it. */
     pub fn parse(text: &str) -> Result<(GesturalScore, bool), String> {
         let mut score = GesturalScore::test();
         let in_range = parse_tiers(text, &mut score.seq)?;
@@ -201,10 +205,11 @@ impl GesturalScore {
         d
     }
 
-    /// Where along its vowel tier the tract is at `t_s` on the score's time line: the gesture `t_s` falls in, the one
-    /// before it, and the share of the way from that one's target toward its own the tract has come since it began
-    /// (`step_response` at its time constant, as each of the tract's parameters approaches its target); none before
-    /// the tier's start or past its end. Each gesture by its place in the tier.
+    /**
+        Where along its vowel tier the tract is at `t_s` on the score's time line: the gesture `t_s` falls in, the one
+        before it, and the share of the way from that one's target toward its own the tract has come since it began
+        (`step_response` at its time constant, as each of the tract's parameters approaches its target); none before
+        the tier's start or past its end. Each gesture by its place in the tier. */
     pub fn vowels_at(&self, t_s: f64) -> Option<(Option<usize>, usize, f64)> {
         let mut begun = 0.0;
         for (k, g) in self.seq[VOWEL].gestures.iter().enumerate() {
@@ -220,13 +225,23 @@ impl GesturalScore {
     }
 
     /// The tract's targets (calcTractParamTargets).
+    /*
+        (The C++ reuses one gesture for a tier that has run out: its slope stays from the last one copied.)
+
+        A neutral gesture right after an active one: its release.
+
+        (No more than 1023 slices: past them the last is written over, as the C++ does.)
+
+        The tongue body's consonant, then the tip's, then the lips': each what it moves, and its time constant
+        the whole tract's, where it is active or released.
+
+        Each articulator's own speed rising and falling. */
     fn tract_targets(&self, vt: &VocalTract) -> Vec<Vec<Target>> {
         const N: usize = 5;
         let mut slices: Vec<[Gesture; N]> = Vec::new();
         let mut index = [0usize; N];
         let mut gesture_pos = [0.0; N];
         let mut pos = 0.0;
-        // (The C++ reuses one gesture for a tier that has run out: its slope stays from the last one copied.)
         let mut g = Gesture::default();
         while (0..N).any(|i| index[i] < self.seq[i].gestures.len()) {
             let mut k: i64 = -1;
@@ -245,7 +260,6 @@ impl GesturalScore {
                     for i in 0..N {
                         if index[i] < self.seq[i].gestures.len() {
                             g = self.seq[i].gestures[index[i]].clone();
-                            // A neutral gesture right after an active one: its release.
                             if i > 0 && g.neutral && index[i] > 0 && !self.seq[i].gestures[index[i] - 1].neutral {
                                 g.s_val = "RET".to_string();
                             }
@@ -258,7 +272,6 @@ impl GesturalScore {
                         g.duration_s = slice_duration;
                         slice[i] = g.clone();
                     }
-                    // (No more than 1023 slices: past them the last is written over, as the C++ does.)
                     if slices.len() < MAX_SLICES - 1 {
                         slices.push(slice);
                     } else {
@@ -306,8 +319,6 @@ impl GesturalScore {
                     value[m] = param_sum[m] / active as f64;
                 }
             }
-            // The tongue body's consonant, then the tip's, then the lips': each what it moves, and its time constant
-            // the whole tract's, where it is active or released.
             const MOVED: [&[usize]; 3] = [&[JX, JA, LP, LD], &[TBX, TBY, TTX, TTY, JX, JA, LP, LD, TS3], &[TCX, TCY, TBX, TBY, TTX, TTY, JX, JA, LP, LD, TS2, TS3]];
             for kind in [2, 1, 0] {
                 if exists[kind] {
@@ -329,7 +340,6 @@ impl GesturalScore {
                 targets[k].push(Target { duration: sl[VOWEL].duration_s, value: value[k], tau_s: tau[k], slope: 0.0 });
             }
         }
-        // Each articulator's own speed rising and falling.
         const EPSILON: f64 = 0.001;
         for (k, t) in targets.iter_mut().enumerate() {
             for i in 1..t.len() {
@@ -343,9 +353,10 @@ impl GesturalScore {
         targets
     }
 
-    /// The tract's parameters at `pos_s` as calcCurves and getParams give them -- the curves computed only to the two
-    /// samples about it, the same numbers; past the score's end the neutral values calcCurves leaves there. For the
-    /// rules' searches (src/v24/segments.rs).
+    /**
+        The tract's parameters at `pos_s` as calcCurves and getParams give them -- the curves computed only to the two
+        samples about it, the same numbers; past the score's end the neutral values calcCurves leaves there. For the
+        rules' searches (src/v24/segments.rs). */
     pub(crate) fn tract_params_at(&self, vt: &VocalTract, pos_s: f64) -> [f64; NUM_PARAMS] {
         let mut final_index = ((self.duration_s() + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         if final_index >= MAX_CURVE_SAMPLES {
@@ -394,9 +405,10 @@ impl GesturalScore {
         targets
     }
 
-    /// How far the glottis is in its shape `name` along the curves (0 to 1, at 400 Hz as they are): its shape gestures'
-    /// targets 1 where they are that shape and 0 elsewhere, approached as its controls are (calcCurves) -- each control's
-    /// share that is that shape's (the fold law, crate::fold_law: the modal shape's).
+    /**
+        How far the glottis is in its shape `name` along the curves (0 to 1, at 400 Hz as they are): its shape gestures'
+        targets 1 where they are that shape and 0 elsewhere, approached as its controls are (calcCurves) -- each control's
+        share that is that shape's (the fold law, crate::fold_law: the modal shape's). */
     pub fn glottal_shape_weight(&self, name: &str) -> Vec<f64> {
         let mut final_index = ((self.duration_s() + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         if final_index >= MAX_CURVE_SAMPLES {
@@ -414,8 +426,9 @@ impl GesturalScore {
         self.curves_from(vt, glottis, None)
     }
 
-    /// `curves`, every parameter taken up where `from` says -- the state the voice is in where the score begins -- in
-    /// place of VocalTractLab's start, at rest on the first targets (src/stream.rs, a phrase's first frame).
+    /**
+        `curves`, every parameter taken up where `from` says -- the state the voice is in where the score begins -- in
+        place of VocalTractLab's start, at rest on the first targets (src/stream.rs, a phrase's first frame). */
     pub fn curves_from(&self, vt: &VocalTract, glottis: &Glottis2025, from: Option<&Joined>) -> Curves {
         let mut final_index = ((self.duration_s() + CURVES_TAIL_S) * CURVE_SAMPLING_RATE as f64) as usize;
         if final_index >= MAX_CURVE_SAMPLES {
@@ -437,9 +450,10 @@ impl GesturalScore {
         Curves { tract, glottis: curves }
     }
 
-    /// Every parameter's state `t_s` into the score, on the way `curves_from` gives it (none: a parameter with no
-    /// target): the tract's, then the glottis's controls (F0's in semitones). What takes the voice up where it leaves
-    /// the score begins from them.
+    /**
+        Every parameter's state `t_s` into the score, on the way `curves_from` gives it (none: a parameter with no
+        target): the tract's, then the glottis's controls (F0's in semitones). What takes the voice up where it leaves
+        the score begins from them. */
     pub fn states_at(&self, vt: &VocalTract, glottis: &Glottis2025, from: Option<&Joined>, t_s: f64) -> (Vec<Option<Taken>>, Vec<Option<Taken>>) {
         let (mut tt, mut gt) = (self.tract_targets(vt), self.glottis_targets(glottis));
         let tract = tt.iter_mut().enumerate().map(|(k, t)| param_state(t, from.map(|j| j.tract[k]), t_s)).collect();
@@ -447,14 +461,16 @@ impl GesturalScore {
         (tract, controls)
     }
 
-    /// The frames 2.4 synthesizes the score from (Synthesizer::synthesizeGesturalScore): the curves read at 0 and then
-    /// every 120 samples, one more chunk than the score's whole length holds.
+    /**
+        The frames 2.4 synthesizes the score from (Synthesizer::synthesizeGesturalScore): the curves read at 0 and then
+        every 120 samples, one more chunk than the score's whole length holds. */
     pub fn frames(&self, vt: &VocalTract, glottis: &Glottis2025) -> Vec<(Vec<f64>, Vec<f64>)> {
         self.frames_of(&self.curves(vt, glottis))
     }
 
-    /// The same frames read off its curves already made (`curves`: given the larynx, where asked, as
-    /// v24::setup::Larynx::lay_on_score gives them).
+    /**
+        The same frames read off its curves already made (`curves`: given the larynx, where asked, as
+        v24::setup::Larynx::lay_on_score gives them). */
     pub fn frames_of(&self, curves: &Curves) -> Vec<(Vec<f64>, Vec<f64>)> {
         let length_pt = (self.duration_s() * AUDIO_SAMPLING_RATE_HZ as f64) as i64;
         let chunks = (length_pt / NUM_CHUNK_SAMPLES as i64) as usize + 1;
@@ -489,9 +505,10 @@ pub fn params_at(c: &Curves, pos_s: f64) -> (Vec<f64>, Vec<f64>) {
 /// The order of the approach to a target: a parameter's value and its first four derivatives.
 pub const APPROACH_ORDER: usize = 5;
 
-/// Where a parameter is taken up on its way (`param_curve_from`, `param_state`): the time on the score's clock (s;
-/// before the score's start where less than nothing), its value and its first four derivatives there (a second, ...),
-/// and the time constant it was moving with (s; none, at rest).
+/**
+    Where a parameter is taken up on its way (`param_curve_from`, `param_state`): the time on the score's clock (s;
+    before the score's start where less than nothing), its value and its first four derivatives there (a second, ...),
+    and the time constant it was moving with (s; none, at rest). */
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Taken {
     pub at_s: f64,
@@ -499,9 +516,10 @@ pub struct Taken {
     pub tau_s: f64,
 }
 
-/// A parameter on its way through its targets (calcParamCurve's own state): the target it is in, where that target
-/// began on the score's clock (s), and within it the fifth-order critically damped approach -- minus one over its
-/// time constant, and its coefficients.
+/**
+    A parameter on its way through its targets (calcParamCurve's own state): the target it is in, where that target
+    began on the score's clock (s), and within it the fifth-order critically damped approach -- minus one over its
+    time constant, and its coefficients. */
 struct Approaching {
     ti: usize,
     target_pos: f64,
@@ -510,9 +528,10 @@ struct Approaching {
 }
 
 impl Approaching {
-    /// At rest on its first target at the score's start, as VocalTractLab begins a curve; or taken up where `from`
-    /// says, in the target that moment falls in -- the rest of that target a target of its own from there, entered as
-    /// a target is.
+    /**
+        At rest on its first target at the score's start, as VocalTractLab begins a curve; or taken up where `from`
+        says, in the target that moment falls in -- the rest of that target a target of its own from there, entered as
+        a target is. */
     fn begin(targets: &mut [Target], from: Option<Taken>) -> Approaching {
         const EPSILON: f64 = 0.000000001;
         if targets[0].tau_s.abs() < EPSILON {
@@ -559,9 +578,10 @@ impl Approaching {
         [f0, f1, f2, f3, f4]
     }
 
-    /// The target it stands at entered with the state the way before it leaves, which moved with the time constant
-    /// `before`: continuous in value and four derivatives, those derivatives scaled down by the ratio of the time
-    /// constants where the new target is the slower.
+    /**
+        The target it stands at entered with the state the way before it leaves, which moved with the time constant
+        `before`: continuous in value and four derivatives, those derivatives scaled down by the ratio of the time
+        constants where the new target is the slower. */
     fn enter(&mut self, targets: &mut [Target], [f0, mut f1, mut f2, mut f3, mut f4]: [f64; APPROACH_ORDER], before: f64) {
         const EPSILON: f64 = 0.000000001;
         let ti = self.ti;
@@ -605,17 +625,19 @@ impl Approaching {
     }
 }
 
-/// The targets approached by a fifth-order critically damped system, solved analytically target by target and sampled
-/// at 400 Hz (calcParamCurve): each target's start continuous in value and four derivatives with the last's end, those
-/// derivatives scaled down by the ratio of the time constants where the new target is the slower. (f0_targets fits a
-/// read contour's targets on it.)
+/**
+    The targets approached by a fifth-order critically damped system, solved analytically target by target and sampled
+    at 400 Hz (calcParamCurve): each target's start continuous in value and four derivatives with the last's end, those
+    derivatives scaled down by the ratio of the time constants where the new target is the slower. (f0_targets fits a
+    read contour's targets on it.) */
 pub(crate) fn param_curve(targets: &mut [Target], curve: &mut [f64], final_index: usize) {
     param_curve_from(targets, curve, final_index, None)
 }
 
-/// `param_curve`, the parameter taken up where `from` says in place of VocalTractLab's start, at rest on its first
-/// target: the curve from that moment on, its samples before it the value taken up. A voice already in a posture
-/// begins a score from that posture, as a body does (src/stream.rs, a phrase's first frame).
+/**
+    `param_curve`, the parameter taken up where `from` says in place of VocalTractLab's start, at rest on its first
+    target: the curve from that moment on, its samples before it the value taken up. A voice already in a posture
+    begins a score from that posture, as a body does (src/stream.rs, a phrase's first frame). */
 pub(crate) fn param_curve_from(targets: &mut [Target], curve: &mut [f64], final_index: usize, from: Option<Taken>) {
     if targets.is_empty() {
         return;
@@ -633,8 +655,9 @@ pub(crate) fn param_curve_from(targets: &mut [Target], curve: &mut [f64], final_
     }
 }
 
-/// The parameter's state at `t_s` on the score's clock, on the way `param_curve_from` gives it (none: no target): what
-/// takes it up next begins from.
+/**
+    The parameter's state at `t_s` on the score's clock, on the way `param_curve_from` gives it (none: no target): what
+    takes it up next begins from. */
 pub(crate) fn param_state(targets: &mut [Target], from: Option<Taken>, t_s: f64) -> Option<Taken> {
     if targets.is_empty() {
         return None;
@@ -648,8 +671,9 @@ pub(crate) fn param_state(targets: &mut [Target], from: Option<Taken>, t_s: f64)
 /// The target approximation's order: the terms of its step response's polynomial (getTimeToStepResponseValue_s).
 const RESPONSE_TERMS: usize = 5;
 
-/// A step response's rate (-1 over its time constant, the least kept from nothing) and the coefficients of its
-/// polynomial (getTimeToStepResponseValue_s's): the target approximation's, of the fifth order.
+/**
+    A step response's rate (-1 over its time constant, the least kept from nothing) and the coefficients of its
+    polynomial (getTimeToStepResponseValue_s's): the target approximation's, of the fifth order. */
 fn step_response_of(tau_s: f64) -> (f64, [f64; RESPONSE_TERMS]) {
     const EPSILON: f64 = 0.000000001;
     let tau_s = if tau_s.abs() < EPSILON { EPSILON } else { tau_s };
@@ -673,8 +697,9 @@ fn step_response_at(a: f64, [c0, c1, c2, c3, c4]: [f64; RESPONSE_TERMS], t: f64)
     (a * t).exp() * ((c0) + (c1) * t + (c2) * t2 + (c3) * t3 + (c4) * t4) + 1.0
 }
 
-/// The time a step response (from 0 toward 1) takes to reach `norm`, in steps of a twentieth of its time constant, at
-/// most twelve of them (getTimeToStepResponseValue_s).
+/**
+    The time a step response (from 0 toward 1) takes to reach `norm`, in steps of a twentieth of its time constant, at
+    most twelve of them (getTimeToStepResponseValue_s). */
 pub fn time_to_step_response_value_s(norm: f64, tau_s: f64) -> f64 {
     let (a, c) = step_response_of(tau_s);
     let step = RESPONSE_STEP_TAU * tau_s;
@@ -690,8 +715,9 @@ pub fn time_to_step_response_value_s(norm: f64, tau_s: f64) -> f64 {
     t_s
 }
 
-/// How far a step response (from 0 toward 1) has come `t_s` after its step, at the time constant `tau_s`: the target
-/// approximation's of the fifth order, as `time_to_step_response_value_s` reads it; nothing before the step.
+/**
+    How far a step response (from 0 toward 1) has come `t_s` after its step, at the time constant `tau_s`: the target
+    approximation's of the fifth order, as `time_to_step_response_value_s` reads it; nothing before the step. */
 pub fn step_response(t_s: f64, tau_s: f64) -> f64 {
     if t_s <= 0.0 {
         return 0.0;
@@ -704,10 +730,11 @@ pub fn step_response(t_s: f64, tau_s: f64) -> f64 {
 mod tests {
     use super::*;
 
-    /// A step response read at a time is nothing before its step and at it, and is a critically damped system's of the
-    /// fifth order -- 1 - e^-x (1 + x + x^2/2 + x^3/6 + x^4/24), x the time over the time constant -- rising to within a
-    /// thousandth of its target by twenty time constants; where it first reaches a value the time
-    /// `time_to_step_response_value_s` gives, and not the step before.
+    /**
+        A step response read at a time is nothing before its step and at it, and is a critically damped system's of the
+        fifth order -- 1 - e^-x (1 + x + x^2/2 + x^3/6 + x^4/24), x the time over the time constant -- rising to within a
+        thousandth of its target by twenty time constants; where it first reaches a value the time
+        `time_to_step_response_value_s` gives, and not the step before. */
     #[test]
     fn a_step_response_read_at_a_time_is_the_one_timed() {
         const TAU_S: f64 = 0.012;
@@ -725,8 +752,9 @@ mod tests {
         }
     }
 
-    /// Along a score's vowels: the gesture a time falls in, the one before it, and how far the tract has come from that
-    /// one's target to its own since it began; none before the tier or past it.
+    /**
+        Along a score's vowels: the gesture a time falls in, the one before it, and how far the tract has come from that
+        one's target to its own since it began; none before the tier or past it. */
     #[test]
     fn the_vowel_tier_is_read_where_the_tract_has_come() {
         const TAU_S: f64 = 0.012;

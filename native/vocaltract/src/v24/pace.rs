@@ -1,28 +1,31 @@
-// The folds' length as their muscles move it (VocalWind's own; the owner, 5 December 2026, of the walls: "make sure a
-// similar principle applies everywhere (nothing can press with infinite force)"). Where the folds' strain is paced
-// (masses.rs Masses::paced) it is a state of their body, moved each step toward the strain the law lays at the pitch
-// told. Two things bound how a muscle moves it. Its speed: no faster than the muscle shortens unloaded
-// (LAW_SHORTENING_PER_S, the thyroarytenoid's, shortening the folds; LAW_LENGTHENING_PER_S, the cricothyroid's,
-// lengthening them). And its force: a speed is a force's doing, and a muscle's force is neither made nor let go at
-// once -- the fastest it changes is a twitch, whose contraction and whose half relaxation take alike (LAW_TWITCH_S)
-// -- so that the speed a muscle moves the folds at is made and unmade no faster than its greatest in its twitch's
-// time (PACE_SHORTENING_PER_S2, PACE_LENGTHENING_PER_S2). Until 6 December 2026 the speed alone was bounded: the folds
-// came to the law's strain at their muscle's greatest speed and stopped in one step, a stop no force makes
-// (research/VOCALWIND_DEEPER_MODELS.md, *The folds' length is moved, not laid*).
-//
-// Within both bounds the folds stand at the strain asked, to the bit. Beyond them they go toward it as fast as the
-// bounds allow and still meet it at its own speed: no faster, over what is left, than their muscle can brake them
-// from -- the square root of twice the rate times the distance, as any body a bounded force stops. A strain asked
-// that stops dead while they follow it is passed by what their speed carries them, and come back to.
+/*
+    The folds' length as their muscles move it (VocalWind's own; the owner, 5 December 2026, of the walls: "make sure a
+    similar principle applies everywhere (nothing can press with infinite force)"). Where the folds' strain is paced
+    (masses.rs Masses::paced) it is a state of their body, moved each step toward the strain the law lays at the pitch
+    told. Two things bound how a muscle moves it. Its speed: no faster than the muscle shortens unloaded
+    (LAW_SHORTENING_PER_S, the thyroarytenoid's, shortening the folds; LAW_LENGTHENING_PER_S, the cricothyroid's,
+    lengthening them). And its force: a speed is a force's doing, and a muscle's force is neither made nor let go at
+    once -- the fastest it changes is a twitch, whose contraction and whose half relaxation take alike (LAW_TWITCH_S)
+    -- so that the speed a muscle moves the folds at is made and unmade no faster than its greatest in its twitch's
+    time (PACE_SHORTENING_PER_S2, PACE_LENGTHENING_PER_S2). Until 6 December 2026 the speed alone was bounded: the folds
+    came to the law's strain at their muscle's greatest speed and stopped in one step, a stop no force makes
+    (research/VOCALWIND_DEEPER_MODELS.md, *The folds' length is moved, not laid*).
+
+    Within both bounds the folds stand at the strain asked, to the bit. Beyond them they go toward it as fast as the
+    bounds allow and still meet it at its own speed: no faster, over what is left, than their muscle can brake them
+    from -- the square root of twice the rate times the distance, as any body a bounded force stops. A strain asked
+    that stops dead while they follow it is passed by what their speed carries them, and come back to. */
 use super::masses::{LAW_HALF_FORCE_S, LAW_LENGTHENING_PER_S, LAW_SHORTENING_PER_S, LAW_TWITCH_S};
 
-/// The fastest the folds' shortening speed is made or unmade (strain a second squared): the thyroarytenoid's greatest
-/// speed in its twitch's contraction time.
+/**
+    The fastest the folds' shortening speed is made or unmade (strain a second squared): the thyroarytenoid's greatest
+    speed in its twitch's contraction time. */
 pub const PACE_SHORTENING_PER_S2: f64 = LAW_SHORTENING_PER_S / LAW_TWITCH_S;
 
-/// The fastest their lengthening speed is (strain a second squared): the cricothyroid's greatest speed in its
-/// twitch's time -- unmeasured where the thyroarytenoid's is, and taken as longer than it by the two muscles' times to
-/// half their tetanic force, the cricothyroid's two parts' mean over the thyroarytenoid's (LAW_HALF_FORCE_S): designed.
+/**
+    The fastest their lengthening speed is (strain a second squared): the cricothyroid's greatest speed in its
+    twitch's time -- unmeasured where the thyroarytenoid's is, and taken as longer than it by the two muscles' times to
+    half their tetanic force, the cricothyroid's two parts' mean over the thyroarytenoid's (LAW_HALF_FORCE_S): designed. */
 pub const PACE_LENGTHENING_PER_S2: f64 = LAW_LENGTHENING_PER_S * LAW_HALF_FORCE_S[0] / (LAW_TWITCH_S * MEAN_OF_TWO * (LAW_HALF_FORCE_S[1] + LAW_HALF_FORCE_S[2]));
 
 /// The mean of two: half their sum.
@@ -31,13 +34,16 @@ const MEAN_OF_TWO: f64 = 0.5;
 /// Twice: a body braked at a bounded rate over a distance comes from the square root of twice their product.
 const TWICE: f64 = 2.0;
 
-/// The folds' strain as their muscles move it: where they stand, at what speed, and the strain asked of them at the
-/// step before (the asked's own speed is read from it).
+/**
+    The folds' strain as their muscles move it: where they stand, at what speed, and the strain asked of them at the
+    step before (the asked's own speed is read from it).
+
+    `strain`: The strain the folds stand at.
+
+    `speed`: Its speed (strain a second; lengthening positive). */
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pace {
-    /// The strain the folds stand at.
     pub strain: f64,
-    /// Its speed (strain a second; lengthening positive).
     pub speed: f64,
     asked: f64,
 }
@@ -54,12 +60,20 @@ impl Pace {
     }
 
     /// One step `dt` (s) toward the strain `asked`; the strain stood at after it.
+    /*
+        (the asked's own speed over the step)
+
+        (the speeds the muscles can bring the folds to in the step: each muscle's speed made or unmade at its own
+        rate -- one through rest by the one muscle's and then the other's -- and none past its greatest)
+
+        (at the asked itself, where the muscles reach it in the step and come to its speed in the next)
+
+        (else toward it as fast as they can be braked to its speed over what is left: the speed after which,
+        the step taken, the rest is still enough -- `closing`, its square and twice its step's braking twice
+        the rate times what is left) */
     pub fn step(&mut self, dt: f64, asked: f64) -> f64 {
         let (shortening, lengthening) = (PACE_SHORTENING_PER_S2, PACE_LENGTHENING_PER_S2);
-        // (the asked's own speed over the step)
         let its = (asked - self.asked) / dt;
-        // (the speeds the muscles can bring the folds to in the step: each muscle's speed made or unmade at its own
-        // rate -- one through rest by the one muscle's and then the other's -- and none past its greatest)
         let speed = self.speed;
         let (least, most) = if speed < 0.0 {
             let to_rest = -speed / shortening;
@@ -72,14 +86,10 @@ impl Pace {
         };
         let (least, most) = (least.max(-LAW_SHORTENING_PER_S), most.min(LAW_LENGTHENING_PER_S));
         let rate = |speed: f64| if speed < 0.0 { shortening } else { lengthening };
-        // (at the asked itself, where the muscles reach it in the step and come to its speed in the next)
         let reaching = (asked - self.strain) / dt;
         if reaching >= least && reaching <= most && (reaching - its).abs() <= rate(reaching) * dt {
             (self.strain, self.speed) = (asked, reaching);
         } else {
-            // (else toward it as fast as they can be braked to its speed over what is left: the speed after which,
-            // the step taken, the rest is still enough -- `closing`, its square and twice its step's braking twice
-            // the rate times what is left)
             let apart = self.strain - self.asked;
             let (toward, left) = (if apart > 0.0 { -1.0 } else { 1.0 }, apart.abs());
             let closing = |rate: f64| (rate * rate * dt * dt + TWICE * rate * left).sqrt() - rate * dt;
@@ -106,8 +116,9 @@ mod tests {
     const DT: f64 = 1.0 / 240_000.0;
 
 
-    /// A strain their muscles can follow -- a vibrato's, 0.8 % of the folds' length either way 5.5 times a second,
-    /// from its turn: 0.28 a second and 9.6 a second squared at the most -- the folds stand at, each step, to the bit.
+    /**
+        A strain their muscles can follow -- a vibrato's, 0.8 % of the folds' length either way 5.5 times a second,
+        from its turn: 0.28 a second and 9.6 a second squared at the most -- the folds stand at, each step, to the bit. */
     #[test]
     fn the_folds_stand_at_a_strain_their_muscles_follow() {
         let (extent, hz) = (0.008, 5.5);
@@ -120,9 +131,10 @@ mod tests {
         }
     }
 
-    /// A strain asked at once -- 15 % of the folds' length shorter, or longer, as the law lays where the cover hangs
-    /// slack -- is gone to at the muscle's greatest speed and no faster, that speed made and unmade at the muscle's
-    /// rate and no faster, and met at rest: never passed, and stood at to the bit.
+    /**
+        A strain asked at once -- 15 % of the folds' length shorter, or longer, as the law lays where the cover hangs
+        slack -- is gone to at the muscle's greatest speed and no faster, that speed made and unmade at the muscle's
+        rate and no faster, and met at rest: never passed, and stood at to the bit. */
     #[test]
     fn a_strain_asked_at_once_is_gone_to_at_the_muscles_speed_and_met_at_rest() {
         for (jump, greatest, rate) in [(-0.15, LAW_SHORTENING_PER_S, PACE_SHORTENING_PER_S2), (0.15, LAW_LENGTHENING_PER_S, PACE_LENGTHENING_PER_S2)] {
@@ -145,9 +157,10 @@ mod tests {
         }
     }
 
-    /// A strain followed that stops dead -- lengthening at 1 a second, then held -- is passed by what the folds'
-    /// speed carries them, that speed squared over twice their rate, and come back to and stood at; a strain that
-    /// starts at once is fallen behind by as much, and caught up with.
+    /**
+        A strain followed that stops dead -- lengthening at 1 a second, then held -- is passed by what the folds'
+        speed carries them, that speed squared over twice their rate, and come back to and stood at; a strain that
+        starts at once is fallen behind by as much, and caught up with. */
     #[test]
     fn a_strain_that_stops_dead_is_passed_by_what_the_folds_speed_carries_them() {
         let (speed, moving, held) = (1.0, (0.2 / DT) as usize, (0.3 / DT) as usize);

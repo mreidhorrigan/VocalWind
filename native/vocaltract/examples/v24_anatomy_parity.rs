@@ -1,10 +1,11 @@
-// The port's anatomy from measures (src/v24/anatomy.rs) against VocalTractLab 2.4's own (reference/
-// v24_anatomy_parity.cpp): the same speaker, the measures from an age and a sex or given, laid on the tract, and the
-// same numbers -- the measures as held; each articulatory parameter's min, max, neutral value and value; each shape's
-// 19 values carried over and its tube's 40 sections' areas and lengths -- compared with the reference's file, to the bit
-// or by how far.
-//   cargo run --release --example v24_anatomy_parity -- JD2.speaker reference.f64 age 120 female
-//   cargo run --release --example v24_anatomy_parity -- JD2.speaker reference.f64 measures 1.0,1.2,...
+/*
+    The port's anatomy from measures (src/v24/anatomy.rs) against VocalTractLab 2.4's own (reference/
+    v24_anatomy_parity.cpp): the same speaker, the measures from an age and a sex or given, laid on the tract, and the
+    same numbers -- the measures as held; each articulatory parameter's min, max, neutral value and value; each shape's
+    19 values carried over and its tube's 40 sections' areas and lengths -- compared with the reference's file, to the bit
+    or by how far.
+      cargo run --release --example v24_anatomy_parity -- JD2.speaker reference.f64 age 120 female
+      cargo run --release --example v24_anatomy_parity -- JD2.speaker reference.f64 measures 1.0,1.2,... */
 use musebots_vocaltract::v24::anatomy::{self, NUM_ANATOMY_PARAMS};
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tract::NUM_PARAMS;

@@ -1,11 +1,12 @@
-// VocalTractLab 2.4's instability at a closing glottis (docs/VOCAL_TRACT.md, "Found in reading"): a fricative's glottis
-// held open on 800 Pa, then closed over 1, 10, 120 or 480 samples of 48 kHz while its flow (some 430 cm3/s) still runs,
-// at 48, 96 and 192 kHz. 2.4 figures a constriction's turbulence noise from the cube of its speed, its smoothed flow
-// over its area as they are: the flow of before over the area of after, speeds past sound's, and the noise put into the
-// pharynx runs the tract away to NaN. Run as 2.4 is, without its noise (VTL_SNAP_OFF=noise, or walls, contacts, skin,
-// fossa), and with the speed held to what the pressure across the constriction can drive (Options::
-// bound_noise_velocity); the largest pressure after the closing (dPa), against its lungs' 8000.
-//   cargo run --release --example v24_snap -- JD2.speaker
+/*
+    VocalTractLab 2.4's instability at a closing glottis (docs/VOCAL_TRACT.md, "Found in reading"): a fricative's glottis
+    held open on 800 Pa, then closed over 1, 10, 120 or 480 samples of 48 kHz while its flow (some 430 cm3/s) still runs,
+    at 48, 96 and 192 kHz. 2.4 figures a constriction's turbulence noise from the cube of its speed, its smoothed flow
+    over its area as they are: the flow of before over the area of after, speeds past sound's, and the noise put into the
+    pharynx runs the tract away to NaN. Run as 2.4 is, without its noise (VTL_SNAP_OFF=noise, or walls, contacts, skin,
+    fossa), and with the speed held to what the pressure across the constriction can drive (Options::
+    bound_noise_velocity); the largest pressure after the closing (dPa), against its lungs' 8000.
+      cargo run --release --example v24_snap -- JD2.speaker */
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tds::TdsModel;
 use musebots_vocaltract::v24::tube::{Tube, FIRST_TRACHEA_SECTION, MIN_AREA_CM2, UPPER_GLOTTIS_SECTION};

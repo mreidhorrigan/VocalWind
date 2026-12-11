@@ -1,8 +1,9 @@
-// The geometric glottis (GeometricGlottis.cpp): a kinematic model of the vocal folds after Titze's four-parameter model,
-// extended by Birkholz -- its folds' lower and upper edges swinging at F0 with a phase lag between them, their
-// displacement integrated along the folds' length into the areas of the glottis's two tube sections. F0 drives its phase
-// directly, so a note's pitch is the pitch it is given, at any frequency (with Klatt & Klatt's flutter, as set). Its
-// parameters read from a speaker file (speaker.rs), each clamped to its range before it is used, as the C++ clamps it.
+/*
+    The geometric glottis (GeometricGlottis.cpp): a kinematic model of the vocal folds after Titze's four-parameter model,
+    extended by Birkholz -- its folds' lower and upper edges swinging at F0 with a phase lag between them, their
+    displacement integrated along the folds' length into the areas of the glottis's two tube sections. F0 drives its phase
+    directly, so a note's pitch is the pitch it is given, at any frequency (with Klatt & Klatt's flutter, as set). Its
+    parameters read from a speaker file (speaker.rs), each clamped to its range before it is used, as the C++ clamps it. */
 use crate::constants::{PI, SAMPLING_RATE};
 use crate::iir::IirFilter;
 use crate::v24::glottis::{LEAST_CHINK_LENGTH_CM, SUPRAGLOTTAL_BOUND_DPA, SUPRAGLOTTAL_CUTOFF_HZ, SUPRAGLOTTAL_POLES};
@@ -62,15 +63,17 @@ pub struct Derived {
     pub chink_width: f64,
 }
 
+/**
+    `shapes`: Its named shapes ("modal", "breathy", ...): control values in the order of `control`.
+
+    `mended`: VocalTractLab's bug in its area mended: its 32 intervals each a 32nd of the folds' length, not a 31st (their area
+    3.2% large). Off: VocalTractLab's own, to the bit. */
 #[derive(Clone)]
 pub struct GeometricGlottis {
     pub control: Vec<Parameter>,
     pub statics: Vec<Parameter>,
     pub derived: Derived,
-    /// Its named shapes ("modal", "breathy", ...): control values in the order of `control`.
     pub shapes: Vec<(String, Vec<f64>)>,
-    /// VocalTractLab's bug in its area mended: its 32 intervals each a 32nd of the folds' length, not a 31st (their area
-    /// 3.2% large). Off: VocalTractLab's own, to the bit.
     pub mended: bool,
     phase: f64,
     time_s: f64,
@@ -140,6 +143,7 @@ impl GeometricGlottis {
         }
     }
 
+    // (The two edges' phases modulo two periods.)
     pub fn calc_geometry(&mut self) {
         Self::restrict(&mut self.control);
         Self::restrict(&mut self.statics);
@@ -148,7 +152,6 @@ impl GeometricGlottis {
         let length = s(REST_LENGTH) * (c(FREQUENCY) / s(REST_F0)).sqrt();
         let thickness = (s(REST_THICKNESS) * s(REST_LENGTH)) / length;
         let skewness = c(PULSE_SKEWNESS);
-        // (The two edges' phases modulo two periods.)
         let mut orig = [self.phase, self.phase + 4.0 * PI - c(PHASE_LAG)];
         for p in orig.iter_mut() {
             let n = (*p / (4.0 * PI)) as i32;

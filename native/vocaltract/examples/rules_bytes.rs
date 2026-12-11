@@ -1,12 +1,13 @@
-// The gestural scores VocalTractLab's segment rules make, 2.3's (src/segments.rs) and 2.4's (src/v24/segments.rs),
-// each written as its .ges text, so that a change in how the rules are held -- their phones and constants read from
-// languages/ (the owner, 15 November 2026: "moving constants and other hardcodings OUT of the Rust and into
-// configuration files") -- is held to the same bytes: `diff -r` the folders written before and after. The inputs:
-// VocalTractLab's own segment sequences (2.3's examples on JD3; 2.4's API and GUI examples on JD2, M01 and W02 in
-// turn), the speech2vocaltract corpus's first sentences of each language (by 2.3's rules with the corpus's own, and by
-// 2.4's on JD2), and the reader's SSML in German, English, Portuguese and Korean (eSpeak NG's phones by
-// languages/ipa.json, both rule sets).
-//   cargo run --release --features espeak --example rules_bytes -- <out folder> [sentences=N]
+/*
+    The gestural scores VocalTractLab's segment rules make, 2.3's (src/segments.rs) and 2.4's (src/v24/segments.rs),
+    each written as its .ges text, so that a change in how the rules are held -- their phones and constants read from
+    languages/ (the owner, 15 November 2026: "moving constants and other hardcodings OUT of the Rust and into
+    configuration files") -- is held to the same bytes: `diff -r` the folders written before and after. The inputs:
+    VocalTractLab's own segment sequences (2.3's examples on JD3; 2.4's API and GUI examples on JD2, M01 and W02 in
+    turn), the speech2vocaltract corpus's first sentences of each language (by 2.3's rules with the corpus's own, and by
+    2.4's on JD2), and the reader's SSML in German, English, Portuguese and Korean (eSpeak NG's phones by
+    languages/ipa.json, both rule sets).
+      cargo run --release --features espeak --example rules_bytes -- <out folder> [sentences=N] */
 use musebots_vocaltract::gestural::GesturalScore;
 use musebots_vocaltract::segments::{parse_segments, Segment};
 use musebots_vocaltract::speech2vocaltract::Corpus;
@@ -54,6 +55,12 @@ fn by24(segs: &[Segment], vt: &mut v24::tract::VocalTract) -> String {
     score.to_xml()
 }
 
+/*
+    VocalTractLab's own sequences.
+
+    The corpus's sentences, as its authors' engine made them and as 2.4's rules make the same phones.
+
+    The reader's SSML in four languages, by both rule sets. */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = PathBuf::from(args.first().expect("usage: rules_bytes <out folder> [sentences=N]"));
@@ -65,7 +72,6 @@ fn main() {
     let (pitches_jd3, pitches_jd2) = (pitches23(&home.join("vocaltractlab-src/resources/JD3.speaker")), pitches24("JD2"));
     let mut v24s: Vec<(&str, v24::tract::VocalTract)> = ["JD2", "M01", "W02"].iter().map(|id| (*id, tract24(id))).collect();
     let mut count = 0;
-    // VocalTractLab's own sequences.
     let read_seg = |p: &Path| parse_segments(&std::fs::read_to_string(p).expect("seg"));
     let examples23 = home.join("vocaltractlab-src/examples");
     for f in sorted(&examples23, "seg") {
@@ -80,7 +86,6 @@ fn main() {
         write(&format!("vtl24-{id}-{}.ges", stem(f)), &by24(&read_seg(f), vt));
         count += 1;
     }
-    // The corpus's sentences, as its authors' engine made them and as 2.4's rules make the same phones.
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let root = musebots_vocaltract::places::place("research-downloads", &["voice", "speech2vocaltract"]);
     match root.and_then(|root| Corpus::open(&crate_dir.join("languages/speech2vocaltract.json"), &root).map_err(|e| e.to_string())) {
@@ -106,7 +111,6 @@ fn main() {
             }
         }
     }
-    // The reader's SSML in four languages, by both rule sets.
     let settings = Settings { base_hz: 110.0, pitch_levels_st: [-6.0, -3.0, 0.0, 3.0, 6.0], volume_levels_db: [-12.0, -6.0, 0.0, 4.0, 8.0], f0_tau_s: 0.01, intonation: true, manner: None };
     let docs = [
         ("de", "Die Apfelsine liegt im Schatten, und zwei kleine Vögel singen leise über der Brücke."),

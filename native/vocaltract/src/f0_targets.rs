@@ -1,20 +1,21 @@
-// The reader's F0 tier as targets fitted to its contour (the owner, 15 November 2026, of the read contour: "Targets
-// fitted"; the languages session, whose reader it is, agreeing). The reader's contour -- eSpeak NG's vowels' measured
-// F0 with lines between, over the document's pitches (ssml.rs) -- is the pitch as heard. Given to the engine as its
-// targets, it was approached at the F0 time constant: delayed some five of them and narrowed wherever it moved faster
-// (research/RESEARCH_BACKLOG.md, "A read contour smoothed twice"). Here each of its pieces, point to point, is one target
-// (a value and a slope, at the tier's own time constant), and the targets are those that make the engine's own approach
-// pass nearest the contour where the engine samples its curves, every 2.5 ms: v24::gestural param_curve, the fifth-order
-// critically damped system as 2.4 plays it (2.3's the same at one time constant), while the utterance is spoken: the
-// rules' pause after its phones, where a contour falls back to the document's pitch outside a <prosody>, and the tail
-// the engine plays the last target on through keep the contour's own lines. The curve is linear in the targets,
-// each column of the system the engine's own curve for one target's value or slope, so the targets are linear least
-// squares: once an utterance, no search. They are the least squares within bounds: each target's slope within the
-// tier's range (2.4's 200 st/s, 2.3's 80) and its line, where the engine reads it (`reads`), within the pitches the
-// voice has (`range`) -- the reader asks no pitch its voice has not, in its tail either (`run_on`) -- found, where the
-// least with no bound lies beyond one, by the active set method (`least_within`). A target the samples hardly decide
-// (a piece within a sample of the next) keeps nearly its contour's own line: the squares weigh it a millionth, by
-// what it moves the curve, toward that line.
+/*
+    The reader's F0 tier as targets fitted to its contour (the owner, 15 November 2026, of the read contour: "Targets
+    fitted"; the languages session, whose reader it is, agreeing). The reader's contour -- eSpeak NG's vowels' measured
+    F0 with lines between, over the document's pitches (ssml.rs) -- is the pitch as heard. Given to the engine as its
+    targets, it was approached at the F0 time constant: delayed some five of them and narrowed wherever it moved faster
+    (research/RESEARCH_BACKLOG.md, "A read contour smoothed twice"). Here each of its pieces, point to point, is one target
+    (a value and a slope, at the tier's own time constant), and the targets are those that make the engine's own approach
+    pass nearest the contour where the engine samples its curves, every 2.5 ms: v24::gestural param_curve, the fifth-order
+    critically damped system as 2.4 plays it (2.3's the same at one time constant), while the utterance is spoken: the
+    rules' pause after its phones, where a contour falls back to the document's pitch outside a <prosody>, and the tail
+    the engine plays the last target on through keep the contour's own lines. The curve is linear in the targets,
+    each column of the system the engine's own curve for one target's value or slope, so the targets are linear least
+    squares: once an utterance, no search. They are the least squares within bounds: each target's slope within the
+    tier's range (2.4's 200 st/s, 2.3's 80) and its line, where the engine reads it (`reads`), within the pitches the
+    voice has (`range`) -- the reader asks no pitch its voice has not, in its tail either (`run_on`) -- found, where the
+    least with no bound lies beyond one, by the active set method (`least_within`). A target the samples hardly decide
+    (a piece within a sample of the next) keeps nearly its contour's own line: the squares weigh it a millionth, by
+    what it moves the curve, toward that line. */
 use crate::gestural::{f0_st, Gesture, GestureSequence, Target};
 use crate::speaker_fit::{cholesky_factor, cholesky_solve, cholesky_solved};
 use crate::v24::gestural::{param_curve, APPROACH_ORDER, CURVE_SAMPLING_RATE};
@@ -31,8 +32,9 @@ const AT_A_BOUND: f64 = 1e-9;
 /// How far under none a held bound's pull may lie, as a share of the greatest, and count as none: their rounding.
 const NO_PULL: f64 = 1e-12;
 
-/// The most bounds taken up or let go for each target fitted, and as many again: a stop for a rounding's circle, many
-/// times what the method takes. The lines lie within the bounds at every one.
+/**
+    The most bounds taken up or let go for each target fitted, and as many again: a stop for a rounding's circle, many
+    times what the method takes. The lines lie within the bounds at every one. */
 const BOUND_MOVES: usize = 8;
 
 /// A piece's value and slope among `x`, the pieces' targets in their order.
@@ -62,9 +64,10 @@ pub fn approach(tier: &[Gesture], n: usize) -> Vec<f64> {
     curve
 }
 
-/// The contour a tier of lines draws (each piece from its value at its start, at its slope) at its first `n` samples,
-/// each sample on the piece the engine's walk gives it (one on a cut the earlier piece's), the last piece's line
-/// continued beyond it.
+/**
+    The contour a tier of lines draws (each piece from its value at its start, at its slope) at its first `n` samples,
+    each sample on the piece the engine's walk gives it (one on a cut the earlier piece's), the last piece's line
+    continued beyond it. */
 pub fn contour(tier: &[Gesture], n: usize) -> Vec<f64> {
     let mut out = Vec::with_capacity(n);
     if tier.is_empty() {
@@ -82,8 +85,9 @@ pub fn contour(tier: &[Gesture], n: usize) -> Vec<f64> {
     out
 }
 
-/// What of a piece's line a bound is on: the line where the engine first reads it, the line where it last does, or
-/// its slope.
+/**
+    What of a piece's line a bound is on: the line where the engine first reads it, the line where it last does, or
+    its slope. */
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Measure {
     First,
@@ -94,8 +98,9 @@ enum Measure {
 /// Every measure of a line.
 const MEASURES: &[Measure] = &[Measure::First, Measure::Last, Measure::Slope];
 
-/// One bound of a fitted piece's line: of which piece (among those fitted), on which of its measures, and whether
-/// from above.
+/**
+    One bound of a fitted piece's line: of which piece (among those fitted), on which of its measures, and whether
+    from above. */
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Bound {
     piece: usize,
@@ -103,8 +108,9 @@ struct Bound {
     upper: bool,
 }
 
-/// The bounds of the fitted pieces' lines: where the engine reads each (`reads`), and the values and the slopes they
-/// are held within.
+/**
+    The bounds of the fitted pieces' lines: where the engine reads each (`reads`), and the values and the slopes they
+    are held within. */
 struct Bounds {
     reads: Vec<(f64, f64)>,
     values: (f64, f64),
@@ -152,8 +158,9 @@ impl Bounds {
         (0..self.reads.len()).all(|piece| MEASURES.iter().all(|&measure| [false, true].iter().all(|&upper| self.room(Bound { piece, measure, upper }, line_of(lines, piece)) >= -AT_A_BOUND)))
     }
 
-    /// A line laid exactly on the bounds held of its piece (none, one or two of `held`): on one, its slope kept and
-    /// its value the bound's (its value kept, where the bound is its slope's); on two, where they meet.
+    /**
+        A line laid exactly on the bounds held of its piece (none, one or two of `held`): on one, its slope kept and
+        its value the bound's (its value kept, where the bound is its slope's); on two, where they meet. */
     fn laid_on(&self, piece: usize, held: &[Bound], line: (f64, f64)) -> (f64, f64) {
         let on: Vec<Bound> = held.iter().copied().filter(|b| b.piece == piece).collect();
         let read = |b: Bound| self.weights(piece, b.measure).1;
@@ -170,20 +177,26 @@ impl Bounds {
     }
 }
 
-/// The least squares within bounds, by the active set method (J. Nocedal & S. J. Wright, Numerical Optimization, 2nd
-/// ed., Springer 2006, algorithm 16.3, doi:10.1007/978-0-387-40065-5): from `start`, every piece's line within every
-/// bound, toward the least on the bounds held -- none at first -- as far as the first bound met on the way, which is
-/// held from there; at the least on those held, the bound whose pull is the wrong way -- it holds the squares up -- is
-/// let go; where none is, that is the least within the bounds. `free` is the least with no bound and `inverse` the
-/// squares' matrix's: the least on the bounds held is the free one moved by each held bound's pull, so much that it
-/// lies on them.
+/**
+    The least squares within bounds, by the active set method (J. Nocedal & S. J. Wright, Numerical Optimization, 2nd
+    ed., Springer 2006, algorithm 16.3, doi:10.1007/978-0-387-40065-5): from `start`, every piece's line within every
+    bound, toward the least on the bounds held -- none at first -- as far as the first bound met on the way, which is
+    held from there; at the least on those held, the bound whose pull is the wrong way -- it holds the squares up -- is
+    let go; where none is, that is the least within the bounds. `free` is the least with no bound and `inverse` the
+    squares' matrix's: the least on the bounds held is the free one moved by each held bound's pull, so much that it
+    lies on them. */
+/*
+    (each held bound's way of moving every target: the inverse's columns of its piece, by its weights)
+
+    (the pulls: what brings the free least onto every held bound at once)
+
+    (the way there: as far as the first bound met) */
 fn least_within(bounds: &Bounds, free: &[f64], inverse: &[f64], start: Vec<f64>) -> Vec<f64> {
     let (k, pieces) = (free.len(), bounds.reads.len());
     let mut x = start;
     let mut held: Vec<Bound> = Vec::new();
     for _ in 0..BOUND_MOVES * (k + 1) {
         let q = held.len();
-        // (each held bound's way of moving every target: the inverse's columns of its piece, by its weights)
         let ways: Vec<Vec<f64>> = held
             .iter()
             .map(|&b| {
@@ -196,7 +209,6 @@ fn least_within(bounds: &Bounds, free: &[f64], inverse: &[f64], start: Vec<f64>)
                     .collect()
             })
             .collect();
-        // (the pulls: what brings the free least onto every held bound at once)
         let mut among = vec![0.0; q * q];
         let mut short = vec![0.0; q];
         for (c, &b) in held.iter().enumerate() {
@@ -219,7 +231,6 @@ fn least_within(bounds: &Bounds, free: &[f64], inverse: &[f64], start: Vec<f64>)
             let laid = bounds.laid_on(piece, &held, line_of(&least, piece));
             lay(&mut least, piece, laid);
         }
-        // (the way there: as far as the first bound met)
         let (mut step, mut met) = (1.0, None);
         for piece in 0..pieces {
             for &measure in MEASURES {
@@ -262,8 +273,9 @@ fn least_within(bounds: &Bounds, free: &[f64], inverse: &[f64], start: Vec<f64>)
     x
 }
 
-/// The values a reader may ask of a voice (st): its F0 tier's range, which a score's gestures are held to, within the
-/// pitches the voice has (`pitches`, Hz: its glottis's pitch control's least and most).
+/**
+    The values a reader may ask of a voice (st): its F0 tier's range, which a score's gestures are held to, within the
+    pitches the voice has (`pitches`, Hz: its glottis's pitch control's least and most). */
 pub fn range(tier: &GestureSequence, pitches: (f64, f64)) -> Result<(f64, f64), String> {
     let values = (tier.min_value.max(f0_st(pitches.0)), tier.max_value.min(f0_st(pitches.1)));
     if values.0 > values.1 {
@@ -272,18 +284,20 @@ pub fn range(tier: &GestureSequence, pitches: (f64, f64)) -> Result<(f64, f64), 
     Ok(values)
 }
 
-/// How far on from its start (s) the engine reads each piece's line, as it enters the piece and as it leaves it. The
-/// engine's approach comes to a line itself, not to behind it: it is the line read ahead by the approach's order of
-/// time constants -- five of them -- and passed through as many lags of one time constant each, and a lag's output is
-/// a mean of what came into it. So a curve lies within a range where every line, read so, does, and where it starts:
-/// it starts on its first piece's line, at that line's own start.
+/**
+    How far on from its start (s) the engine reads each piece's line, as it enters the piece and as it leaves it. The
+    engine's approach comes to a line itself, not to behind it: it is the line read ahead by the approach's order of
+    time constants -- five of them -- and passed through as many lags of one time constant each, and a lag's output is
+    a mean of what came into it. So a curve lies within a range where every line, read so, does, and where it starts:
+    it starts on its first piece's line, at that line's own start. */
 fn reads(lines: &[Gesture]) -> Vec<(f64, f64)> {
     let ahead = |g: &Gesture| APPROACH_ORDER as f64 * g.tau_s;
     lines.iter().enumerate().map(|(i, g)| (if i == 0 { 0.0 } else { ahead(g) }, g.duration_s + ahead(g))).collect()
 }
 
-/// A line from `value` at `slope` brought within `values` where it is read (`read`, s on from its start, first and
-/// last): there each to the nearest of them, the line between; one within them already is itself.
+/**
+    A line from `value` at `slope` brought within `values` where it is read (`read`, s on from its start, first and
+    last): there each to the nearest of them, the line between; one within them already is itself. */
 fn within(value: f64, slope: f64, read: (f64, f64), values: (f64, f64)) -> (f64, f64) {
     let (first, last) = (value + slope * read.0, value + slope * read.1);
     let inside = |x: f64| x >= values.0 && x <= values.1;
@@ -295,17 +309,18 @@ fn within(value: f64, slope: f64, read: (f64, f64), values: (f64, f64)) -> (f64,
     (first - slope * read.0, slope)
 }
 
-/// A tier played on to `until` (s from its start) -- the engine plays a tier's last target on, at its slope, wherever
-/// its score outlasts it: a reading's tail -- kept within `values`: where its last line, read as the engine reads it
-/// (`reads`), would leave them before then, the tier is given that line to where it meets their edge and the edge from
-/// there, a target of its own, so that the pitch asked comes to the edge and rests; a line that stays within them is
-/// left as it is.
+/**
+    A tier played on to `until` (s from its start) -- the engine plays a tier's last target on, at its slope, wherever
+    its score outlasts it: a reading's tail -- kept within `values`: where its last line, read as the engine reads it
+    (`reads`), would leave them before then, the tier is given that line to where it meets their edge and the edge from
+    there, a target of its own, so that the pitch asked comes to the edge and rests; a line that stays within them is
+    left as it is. */
+// (how long past its end the line read meets the edge: never, where it is level or the edge is none)
 pub fn run_on(tier: &mut Vec<Gesture>, until: f64, values: (f64, f64)) {
     let length: f64 = tier.iter().map(|g| g.duration_s).sum();
     let Some(last) = tier.last_mut() else { return };
     let read = last.d_val + last.slope * (last.duration_s + APPROACH_ORDER as f64 * last.tau_s);
     let edge = if last.slope < 0.0 { values.0 } else { values.1 };
-    // (how long past its end the line read meets the edge: never, where it is level or the edge is none)
     let meets = if last.slope == 0.0 { f64::INFINITY } else { ((edge - read) / last.slope).max(0.0) };
     if !(length + meets < until) {
         return;
@@ -315,21 +330,35 @@ pub fn run_on(tier: &mut Vec<Gesture>, until: f64, values: (f64, f64)) {
     tier.push(rests);
 }
 
-/// The tier whose approach passes nearest the contour `lines` draws where it is `heard` (s from the tier's start: its
-/// first phone's start to its last's end): the same pieces, lengths and time constants, each piece's value and slope
-/// fitted, its slope within `slopes` (the tier's range, st/s) and its line, read as the engine reads it (`reads`),
-/// within `values` (st: the tier's range within the pitches the voice has, `range`): the least squares within those
-/// bounds (`least_within`), and where the least with no bound lies within them, that. A piece wholly after the heard
-/// -- the rules' pause, and the engine plays the last target on through the score's tail -- moves none of its samples
-/// and keeps its contour's line, as the reader's lines did, brought within the values; one before it is fitted for
-/// what it leaves the first phone.
-///
-/// The values bound the targets and so the curve, at the curve's own pace (a tier of one time constant, as the
-/// reader's is) -- where a curve held to a range itself stops dead at its edge. Until 6 December 2026 only the slopes
-/// were held, each at its range and the rest solved again: a piece the samples hardly decide went where the squares
-/// sent it (in one read utterance to 15.65 Hz, to 2,865.64 Hz and to -792.771 st), and the pitch asked dived to the
-/// glottis's own floor of 40 Hz, which held it there at once: the folds' length, laid by the pitch, stopped in a step,
-/// a click (research/VOCALWIND_DEEPER_MODELS.md, *The reader asks no pitch its voice has not*).
+/**
+    The tier whose approach passes nearest the contour `lines` draws where it is `heard` (s from the tier's start: its
+    first phone's start to its last's end): the same pieces, lengths and time constants, each piece's value and slope
+    fitted, its slope within `slopes` (the tier's range, st/s) and its line, read as the engine reads it (`reads`),
+    within `values` (st: the tier's range within the pitches the voice has, `range`): the least squares within those
+    bounds (`least_within`), and where the least with no bound lies within them, that. A piece wholly after the heard
+    -- the rules' pause, and the engine plays the last target on through the score's tail -- moves none of its samples
+    and keeps its contour's line, as the reader's lines did, brought within the values; one before it is fitted for
+    what it leaves the first phone.
+
+    The values bound the targets and so the curve, at the curve's own pace (a tier of one time constant, as the
+    reader's is) -- where a curve held to a range itself stops dead at its edge. Until 6 December 2026 only the slopes
+    were held, each at its range and the rest solved again: a piece the samples hardly decide went where the squares
+    sent it (in one read utterance to 15.65 Hz, to 2,865.64 Hz and to -792.771 st), and the pitch asked dived to the
+    glottis's own floor of 40 Hz, which held it there at once: the folds' length, laid by the pitch, stopped in a step,
+    a click (research/VOCALWIND_DEEPER_MODELS.md, *The reader asks no pitch its voice has not*). */
+/*
+    (The samples weighed: those within the heard.)
+
+    Each target's value's and slope's column -- the engine's curve with that one 1 and the rest 0 -- and the first
+    sample weighed that it moves.
+
+    (A piece that moves no sample keeps its contour's line, brought within the values; the rest are fitted.)
+
+    The squares: the columns' products, each target drawn toward its contour's line by what it moves; and their
+    least with no bound.
+
+    Within the bounds as it is, that is the fit; else the least within them, from the contour's own lines brought
+    within them. */
 pub fn fitted(lines: &[Gesture], slopes: (f64, f64), values: (f64, f64), heard: (f64, f64)) -> Vec<Gesture> {
     let m = PER_PIECE * lines.len();
     let n = samples(lines);
@@ -338,13 +367,10 @@ pub fn fitted(lines: &[Gesture], slopes: (f64, f64), values: (f64, f64), heard: 
     }
     let z = contour(lines, n);
     let own: Vec<f64> = lines.iter().flat_map(|g| [g.d_val, g.slope]).collect();
-    // (The samples weighed: those within the heard.)
     let rate = CURVE_SAMPLING_RATE as f64;
     let last = (heard.1 * rate).floor();
     let to = if last >= (n - 1) as f64 { n } else if last < 0.0 { 0 } else { last as usize + 1 };
     let from = ((heard.0 * rate).ceil().max(0.0) as usize).min(to);
-    // Each target's value's and slope's column -- the engine's curve with that one 1 and the rest 0 -- and the first
-    // sample weighed that it moves.
     let mut unit: Vec<Gesture> = lines.iter().map(|g| Gesture { d_val: 0.0, slope: 0.0, ..g.clone() }).collect();
     let mut columns = Vec::with_capacity(m);
     let mut first = Vec::with_capacity(m);
@@ -361,7 +387,6 @@ pub fn fitted(lines: &[Gesture], slopes: (f64, f64), values: (f64, f64), heard: 
     let gram: Vec<f64> = (0..m * m).map(|x| if x % m >= x / m { dot(x / m, x % m) } else { 0.0 }).collect();
     let gram = |j: usize, l: usize| gram[j.min(l) * m + j.max(l)];
     let toward: Vec<f64> = (0..m).map(|j| (first[j]..n).map(|i| columns[j][i] * z[i]).sum()).collect();
-    // (A piece that moves no sample keeps its contour's line, brought within the values; the rest are fitted.)
     let reads = reads(lines);
     let mut out = lines.to_vec();
     for (g, &read) in out.iter_mut().zip(&reads) {
@@ -372,16 +397,12 @@ pub fn fitted(lines: &[Gesture], slopes: (f64, f64), values: (f64, f64), heard: 
     if k == 0 {
         return out;
     }
-    // The squares: the columns' products, each target drawn toward its contour's line by what it moves; and their
-    // least with no bound.
     let target = |p: usize| PER_PIECE * fitted[p / PER_PIECE] + p % PER_PIECE;
     let squares: Vec<f64> = (0..k * k).map(|x| gram(target(x / k), target(x % k)) + if x / k == x % k { TOWARD_CONTOUR * gram(target(x / k), target(x / k)) } else { 0.0 }).collect();
     let right: Vec<f64> = (0..k).map(|p| toward[target(p)] + TOWARD_CONTOUR * gram(target(p), target(p)) * own[target(p)]).collect();
     let mut factor = squares;
     cholesky_factor(&mut factor, k).expect("the targets' normal equations, drawn toward the contour, are positive definite");
     let free = cholesky_solved(&factor, &right, k);
-    // Within the bounds as it is, that is the fit; else the least within them, from the contour's own lines brought
-    // within them.
     let bounds = Bounds { reads: fitted.iter().map(|&i| reads[i]).collect(), values, slopes };
     let least = if bounds.hold(&free) {
         free
@@ -442,13 +463,15 @@ mod tests {
         (i as f64 / CURVE_SAMPLING_RATE as f64, v)
     }
 
+    /*
+        (One line cut in four: the engine follows its first target exactly, and the next continue it.)
+
+        (Each target within a hundredth of a cent and a hundredth of a semitone a second of its line, the rounding the
+        normal equations allow; the curve itself within a millionth of a semitone.) */
     #[test]
     fn a_line_the_engine_follows_is_its_own_target() {
-        // (One line cut in four: the engine follows its first target exactly, and the next continue it.)
         let tier = lines(&[(0.0, 84.0), (0.13, 85.3), (0.2, 86.0), (0.41, 88.1), (0.6, 90.0)]);
         let fit = fitted(&tier, SLOPES, ANY, ALL);
-        // (Each target within a hundredth of a cent and a hundredth of a semitone a second of its line, the rounding the
-        // normal equations allow; the curve itself within a millionth of a semitone.)
         for (f, t) in fit.iter().zip(&tier) {
             assert!((f.d_val - t.d_val).abs() < 1e-4 && (f.slope - t.slope).abs() < 1e-2, "{f:?} for {t:?}");
         }
@@ -456,10 +479,11 @@ mod tests {
         assert!(rms(&approach(&fit, n), &contour(&tier, n)) < 1e-6);
     }
 
+    /*
+        (A rise of 4 st over 120 ms to an accent and a fall of 6 over 200 ms, level between: the contour's own lines,
+        approached, peak late and low; the fitted targets' approach passes nearest the contour.) */
     #[test]
     fn an_accent_on_time_and_at_its_height() {
-        // (A rise of 4 st over 120 ms to an accent and a fall of 6 over 200 ms, level between: the contour's own lines,
-        // approached, peak late and low; the fitted targets' approach passes nearest the contour.)
         let tier = lines(&[(0.0, 84.0), (0.2, 84.0), (0.32, 88.0), (0.52, 82.0), (0.9, 82.0)]);
         let n = samples(&tier);
         let want = contour(&tier, n);
@@ -478,10 +502,11 @@ mod tests {
         assert!(fit.iter().all(|g| g.slope >= SLOPES.0 && g.slope <= SLOPES.1));
     }
 
+    /*
+        (A step of 7 st within 10 ms, as a <prosody pitch> begins: its pieces' fitted slopes would pass the tier's
+        range; those are held at it and the rest solved again, still nearer than the contour's own lines.) */
     #[test]
     fn a_slope_beyond_the_tier_is_held_at_its_range() {
-        // (A step of 7 st within 10 ms, as a <prosody pitch> begins: its pieces' fitted slopes would pass the tier's
-        // range; those are held at it and the rest solved again, still nearer than the contour's own lines.)
         let tier = lines(&[(0.0, 80.0), (0.25, 80.0), (0.26, 87.0), (0.6, 87.0), (0.61, 80.0), (0.9, 80.0)]);
         let n = samples(&tier);
         let want = contour(&tier, n);
@@ -497,13 +522,14 @@ mod tests {
         assert!(e_fit < e_plain, "rms {e_plain} -> {e_fit}");
     }
 
+    /*
+        (The test document's "Sie sind süß." at +5 st: 65 ms of the rules before its first phone, at the document's
+        pitch outside the <prosody>; its phones; the rules' 50 ms pause after them, back at that pitch. Fitted
+        throughout, the pause drew the last vowel's held part down (2.3's 30 ms and its slopes to 80 st/s, and 2.4's)
+        and its target, decided by two samples, went to -177 st, played on through the tail; fitted where it is
+        spoken, the vowel holds its pitch and the pause keeps its line.) */
     #[test]
     fn the_pause_after_the_phones_keeps_its_line() {
-        // (The test document's "Sie sind süß." at +5 st: 65 ms of the rules before its first phone, at the document's
-        // pitch outside the <prosody>; its phones; the rules' 50 ms pause after them, back at that pitch. Fitted
-        // throughout, the pause drew the last vowel's held part down (2.3's 30 ms and its slopes to 80 st/s, and 2.4's)
-        // and its target, decided by two samples, went to -177 st, played on through the tail; fitted where it is
-        // spoken, the vowel holds its pitch and the pause keeps its line.)
         let level = 86.38;
         for (tau, slopes) in [(0.03, (-80.0, 80.0)), (TAU, SLOPES)] {
             let tier: Vec<Gesture> = [(0.065, 81.38), (0.778, level), (0.05, 81.38)].iter().map(|&(d, v)| Gesture { duration_s: d, d_val: v, slope: 0.0, s_val: String::new(), tau_s: tau, neutral: false }).collect();
@@ -516,9 +542,10 @@ mod tests {
         }
     }
 
-    /// The reading test's second utterance, "Is that true?" (test/audio/vocaltract.test.mjs, "VocalWind reads SSML"),
-    /// as the reader laid it on 6 December 2026: its contour's seven lines (s, st, st/s, to the thousandth) at the
-    /// test's 30 ms, its phones heard from 0.1 to 0.831 s. A voice of pitches from 40 Hz, its F0 tier's range to 108 st.
+    /**
+        The reading test's second utterance, "Is that true?" (test/audio/vocaltract.test.mjs, "VocalWind reads SSML"),
+        as the reader laid it on 6 December 2026: its contour's seven lines (s, st, st/s, to the thousandth) at the
+        test's 30 ms, its phones heard from 0.1 to 0.831 s. A voice of pitches from 40 Hz, its F0 tier's range to 108 st. */
     fn read_utterance() -> (Vec<Gesture>, (f64, f64), (f64, f64)) {
         let pieces = [(0.1, 79.789, 8.68), (0.029, 80.657, 8.68), (0.225, 80.909, 1.58), (0.393, 81.264, -3.91), (0.055, 79.729, 39.39), (0.029, 81.895, -6.89), (0.1, 81.695, -6.89)];
         let tier = pieces.iter().map(|&(d, v, s)| Gesture { duration_s: d, d_val: v, slope: s, s_val: String::new(), tau_s: 0.03, neutral: false }).collect();
@@ -530,12 +557,18 @@ mod tests {
         tier.iter().zip(reads(tier)).flat_map(|(g, read)| [g.d_val + g.slope * read.0, g.d_val + g.slope * read.1]).map(|x| (values.0 - x).max(x - values.1)).fold(f64::NEG_INFINITY, f64::max)
     }
 
-    /// The reader asks no pitch its voice has not. Fitted within its slopes alone, that utterance's short pieces --
-    /// 29 and 55 ms where the engine's approach takes some 150 -- go where the squares send them, octaves beyond any
-    /// voice, and the approach, played on through the pause and the tail, dives through the voice's floor. Fitted
-    /// within the voice's pitches, every target's line lies within them where the engine reads it; so does the
-    /// approach, through a tail of 0.4 s; and it is still nearer the contour, where it is heard, than the contour's own
-    /// lines approached.
+    /**
+        The reader asks no pitch its voice has not. Fitted within its slopes alone, that utterance's short pieces --
+        29 and 55 ms where the engine's approach takes some 150 -- go where the squares send them, octaves beyond any
+        voice, and the approach, played on through the pause and the tail, dives through the voice's floor. Fitted
+        within the voice's pitches, every target's line lies within them where the engine reads it; so does the
+        approach, through a tail of 0.4 s; and it is still nearer the contour, where it is heard, than the contour's own
+        lines approached. */
+    /*
+        (the defect: a target more than an octave beyond the voice, and the approach under its floor)
+
+        (the fit within the voice's pitches: its lines within them to the rounding of a line read, its slopes in
+        the tier's, its approach within them through the tail) */
     #[test]
     fn the_reader_asks_no_pitch_its_voice_has_not() {
         let (tier, heard, values) = read_utterance();
@@ -551,19 +584,17 @@ mod tests {
         for (f, b) in free.iter().zip(&bound) {
             println!("  {:.3} s: {:.3} st at {:.2} st/s -> {:.3} st at {:.2} st/s", f.duration_s, f.d_val, f.slope, b.d_val, b.slope);
         }
-        // (the defect: a target more than an octave beyond the voice, and the approach under its floor)
         assert!(lines_past(&free, values) > 12.0 && lowest(&free) < values.0, "its slopes held alone: {free:?}");
-        // (the fit within the voice's pitches: its lines within them to the rounding of a line read, its slopes in
-        // the tier's, its approach within them through the tail)
         assert!(lines_past(&bound, values) < 1e-9, "{bound:?}");
         assert!(bound.iter().all(|g| g.slope >= SLOPES.0 && g.slope <= SLOPES.1), "{bound:?}");
         assert!(lowest(&bound) >= values.0 - 1e-9 && highest(&bound) <= values.1 + 1e-9, "the approach {} to {} st", lowest(&bound), highest(&bound));
         assert!(off(&bound) < off(&tier), "{} st off the contour, its own lines approached {}", off(&bound), off(&tier));
     }
 
-    /// A contour that itself asks what the voice has not -- a <prosody> an octave and a half under a low voice, its
-    /// pause back at the document's pitch -- is fitted within the voice's pitches too, the piece kept at its own line
-    /// brought within them; and one within them throughout is fitted as it was, to the bit.
+    /**
+        A contour that itself asks what the voice has not -- a <prosody> an octave and a half under a low voice, its
+        pause back at the document's pitch -- is fitted within the voice's pitches too, the piece kept at its own line
+        brought within them; and one within them throughout is fitted as it was, to the bit. */
     #[test]
     fn a_contour_beyond_the_voice_is_fitted_within_it() {
         let values = (f0_st(40.0), 108.0);
@@ -580,11 +611,16 @@ mod tests {
         assert!(any.iter().zip(&within_them).all(|(a, b)| a.d_val == b.d_val && a.slope == b.slope), "{any:?} {within_them:?}");
     }
 
-    /// A tier played on through a tail comes to the edge of the voice's pitches and rests there: its last line, falling
-    /// 40 st/s from 78 st, would as the engine reads it pass a floor of 40 Hz 155 ms into the tail, and the pitch asked
-    /// stand some 6 st under that floor at the tail's end; run on, the tier has that line to there and the floor after,
-    /// its approach the same to the bit until then and never under the floor. A line that stays within them is left as
-    /// it is.
+    /**
+        A tier played on through a tail comes to the edge of the voice's pitches and rests there: its last line, falling
+        40 st/s from 78 st, would as the engine reads it pass a floor of 40 Hz 155 ms into the tail, and the pitch asked
+        stand some 6 st under that floor at the tail's end; run on, the tier has that line to there and the floor after,
+        its approach the same to the bit until then and never under the floor. A line that stays within them is left as
+        it is. */
+    /*
+        (where the line read meets the floor, s from the tier's start: its piece's end and what is left to the floor)
+
+        (a rising line to the ceiling the same; a line within them, and a level one, as they are) */
     #[test]
     fn a_tier_played_on_rests_at_the_edge_of_the_voices_pitches() {
         let values = (f0_st(40.0), 108.0);
@@ -592,7 +628,6 @@ mod tests {
         let tier = vec![piece(0.3, 84.0, 0.0), piece(0.1, 78.0, -40.0)];
         let (until, mut run) = (0.8, tier.clone());
         run_on(&mut run, until, values);
-        // (where the line read meets the floor, s from the tier's start: its piece's end and what is left to the floor)
         let read = 78.0 - 40.0 * (0.1 + APPROACH_ORDER as f64 * TAU);
         let meets = 0.4 + (values.0 - read) / -40.0;
         assert_eq!(run.len(), 3, "{run:?}");
@@ -605,7 +640,6 @@ mod tests {
         println!("the line read meets the floor {:.4} s into the tail; left to run the approach falls to {:.3} st, run on to {:.4} st for a floor of {:.4}", meets - 0.4, low(&left), low(&kept), values.0);
         assert!(left[..=met] == kept[..=met], "the approach before the line meets the floor");
         assert!(low(&left) < values.0 - 5.0 && low(&kept) >= values.0, "left {} st, run on {} st", low(&left), low(&kept));
-        // (a rising line to the ceiling the same; a line within them, and a level one, as they are)
         let mut rising = vec![piece(0.3, 100.0, 0.0), piece(0.1, 100.0, 20.0)];
         run_on(&mut rising, until, values);
         assert!(rising.len() == 3 && (rising[2].d_val, rising[2].slope) == (values.1, 0.0), "{rising:?}");

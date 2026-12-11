@@ -1,8 +1,9 @@
-// Diagnosis (research/VOCAL_TRACT_PASSIVE_CORE.md): one vowel sung by VocalTractLab 2.4's network at 192 kHz and by
-// VocalFork 3.0's acoustics at its own rate, stepped here as the synthesizer steps them, the glottis's flow and the
-// mouth's written each step as raw 64-bit floats (`<folder>/<vowel>-{2.4,vocalfork}-{glottis,mouth}.f64`, with the rate
-// in the name's companion `.rate`), for their spectra to be compared before radiation and decimation.
-//   cargo run --release --example vocalfork_flows -- <speaker.speaker> <vowel> <folder> [steps for VocalFork]
+/*
+    Diagnosis (research/VOCAL_TRACT_PASSIVE_CORE.md): one vowel sung by VocalTractLab 2.4's network at 192 kHz and by
+    VocalFork 3.0's acoustics at its own rate, stepped here as the synthesizer steps them, the glottis's flow and the
+    mouth's written each step as raw 64-bit floats (`<folder>/<vowel>-{2.4,vocalfork}-{glottis,mouth}.f64`, with the rate
+    in the name's companion `.rate`), for their spectra to be compared before radiation and decimation.
+      cargo run --release --example vocalfork_flows -- <speaker.speaker> <vowel> <folder> [steps for VocalFork] */
 use musebots_vocaltract::v24::glottis::PRESSURE;
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -10,6 +11,21 @@ use musebots_vocaltract::v24::synth::{StepRecord, Synthesizer, NUM_CHUNK_SAMPLES
 use musebots_vocaltract::v24::tds::TdsModel;
 use musebots_vocaltract::v24::tube::{Tube, FIRST_PHARYNX_SECTION, FIRST_TRACHEA_SECTION, LAST_TRACHEA_SECTION, LOWER_GLOTTIS_SECTION, UPPER_GLOTTIS_SECTION};
 
+/*
+    (FORK_SNAP=1: the glottis held open, its folds still, then snapped shut at 0.3 s; each VocalFork step from then
+    printed until a value is not finite)
+
+    (FORK_F0=HZ, FORK_DPA=DPA: the pitch and the lung pressure in place of the modal shape's and 8,000 dPa;
+    FORK_GLOTTIS=INDEX=VALUE,...: the modal shape's controls by index -- 2 and 3 the folds' rest gap, 4 the chink)
+
+    (FORK_SWITCHES: VocalFork's physics' switches, as a renderer takes them -- walls, folds, reattachment, borda,
+    velocity, tract, noise, each =0|1: PassiveModel::take_switches; trachea=: layout_switches; its defaults
+    otherwise)
+
+    (FORK_EDGE: the edge recorded, by its name; else the trachea's top)
+
+    (the edges' reversals over the last tenth of a second: each edge's count of steps whose change
+    reverses the last's, and its stiffness then) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let sp = Speaker::read(&args[0]).expect("speaker");
@@ -24,11 +40,7 @@ fn main() {
     let mut tube = Tube::new();
     tube.set_from_tract(&tract.tube());
     let mut g: Vec<f64> = glottis.shapes.iter().find(|(n, _)| n == "modal").unwrap().1.clone();
-    // (FORK_SNAP=1: the glottis held open, its folds still, then snapped shut at 0.3 s; each VocalFork step from then
-    // printed until a value is not finite)
     let snap = std::env::var("FORK_SNAP").is_ok();
-    // (FORK_F0=HZ, FORK_DPA=DPA: the pitch and the lung pressure in place of the modal shape's and 8,000 dPa;
-    // FORK_GLOTTIS=INDEX=VALUE,...: the modal shape's controls by index -- 2 and 3 the folds' rest gap, 4 the chink)
     let dpa: f64 = std::env::var("FORK_DPA").ok().map_or(8000.0, |x| x.parse().expect("FORK_DPA"));
     if let Ok(f0) = std::env::var("FORK_F0") {
         g[0] = f0.parse().expect("FORK_F0");
@@ -46,9 +58,6 @@ fn main() {
     for (label, n, fork) in [("2.4", 4usize, false), ("vocalfork", fork_steps, true)] {
         let mut synth = Synthesizer::new(glottis.clone(), TdsModel::new());
         if fork {
-            // (FORK_SWITCHES: VocalFork's physics' switches, as a renderer takes them -- walls, folds, reattachment, borda,
-            // velocity, tract, noise, each =0|1: PassiveModel::take_switches; trachea=: layout_switches; its defaults
-            // otherwise)
             let switches: Vec<String> = std::env::var("FORK_SWITCHES").unwrap_or_default().split_whitespace().map(String::from).collect();
             let mut options = synth.tds.options;
             PassiveModel::layout_switches(&mut options, &switches);
@@ -104,13 +113,10 @@ fn main() {
                     }
                     gl.push(p.glottal_flow());
                     mo.push(r.mouth);
-                    // (FORK_EDGE: the edge recorded, by its name; else the trachea's top)
                     let wanted = std::env::var("FORK_EDGE").unwrap_or_else(|_| "section 22 flow node 1".into());
                     if let Some((_, _, u)) = p.edges_now().into_iter().find(|(w, _, _)| *w == wanted) {
                         tr.push(u);
                     }
-                    // (the edges' reversals over the last tenth of a second: each edge's count of steps whose change
-                    // reverses the last's, and its stiffness then)
                     if c * NUM_CHUNK_SAMPLES >= 19200 {
                         let now = p.edges_now();
                         if prev.len() == now.len() {

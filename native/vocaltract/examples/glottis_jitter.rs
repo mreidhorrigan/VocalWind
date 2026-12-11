@@ -1,12 +1,14 @@
-// The glottis's jitter alone (no acoustics): a speaker's modal glottis stepped at a rate, its phase's crossings of each
-// whole cycle timed (interpolated between steps), and the jitter measured as clinicians measure it -- the mean absolute
-// difference of consecutive periods over the mean period, percent -- with 2.4's white phase kicks and with them
-// band-limited at f0 (Glottis2025::jitter_band_limited); and the glottal area's spectrum, third-octave bands relative to
-// its whole, where the white kicks leave their floor (GLOTTIS_JITTER_BANDS=1: a plain DFT, slow).
-//   cargo run --release --example glottis_jitter -- <speaker.speaker> [seconds] [steps a sample]
+/*
+    The glottis's jitter alone (no acoustics): a speaker's modal glottis stepped at a rate, its phase's crossings of each
+    whole cycle timed (interpolated between steps), and the jitter measured as clinicians measure it -- the mean absolute
+    difference of consecutive periods over the mean period, percent -- with 2.4's white phase kicks and with them
+    band-limited at f0 (Glottis2025::jitter_band_limited); and the glottal area's spectrum, third-octave bands relative to
+    its whole, where the white kicks leave their floor (GLOTTIS_JITTER_BANDS=1: a plain DFT, slow).
+      cargo run --release --example glottis_jitter -- <speaker.speaker> [seconds] [steps a sample] */
 use musebots_vocaltract::v24::glottis::PRESSURE;
 use musebots_vocaltract::v24::speaker::Speaker;
 
+// (the area's last second's third-octave bands, re its whole, from a plain DFT on a decimated grid of bins)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let sp = Speaker::read(&args[0]).expect("speaker");
@@ -45,7 +47,6 @@ fn main() {
         let periods: Vec<f64> = crossings.windows(2).map(|w| w[1] - w[0]).collect();
         let mean = periods.iter().sum::<f64>() / periods.len() as f64;
         let jitter = periods.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f64>() / (periods.len() - 1) as f64 / mean * 100.0;
-        // (the area's last second's third-octave bands, re its whole, from a plain DFT on a decimated grid of bins)
         let x: Vec<f64> = area[area.len() - 48000 * n..].to_vec();
         let m = x.iter().sum::<f64>() / x.len() as f64;
         let len = x.len();

@@ -1,10 +1,11 @@
-// The vocal tract's geometry (VocalTract.cpp; Birkholz 2005, 2013): a speaker's anatomy (palate, jaw and teeth, lips,
-// velum, pharynx, larynx, tongue) as surfaces of triangles in three dimensions, shaped each frame by its 19 parameters
-// (hyoid, jaw, lips, velum, tongue body, tip, blade, root and sides); a center line from glottis to lips; at each of its
-// 129 points the tract cut by the plane normal to it, the cut's upper and lower profiles giving the cross-section's area
-// and perimeter; and those read into the tube's 40 pharynx and mouth sections. Here the anatomy, the frame's surfaces,
-// lips and radiation surface; tongue.rs the tongue; sections.rs the center line, the cross-sections and the tube. Each
-// expression in the C++'s order; the surfaces only drawn (two-sided copies, normals) are not made.
+/*
+    The vocal tract's geometry (VocalTract.cpp; Birkholz 2005, 2013): a speaker's anatomy (palate, jaw and teeth, lips,
+    velum, pharynx, larynx, tongue) as surfaces of triangles in three dimensions, shaped each frame by its 19 parameters
+    (hyoid, jaw, lips, velum, tongue body, tip, blade, root and sides); a center line from glottis to lips; at each of its
+    129 points the tract cut by the plane normal to it, the cut's upper and lower profiles giving the cross-section's area
+    and perimeter; and those read into the tube's 40 pharynx and mouth sections. Here the anatomy, the frame's surfaces,
+    lips and radiation surface; tongue.rs the tongue; sections.rs the center line, the cross-sections and the tube. Each
+    expression in the C++'s order; the surfaces only drawn (two-sided copies, normals) are not made. */
 use crate::geometry::{ellipse_tangent, p2, p3, P2, P3};
 use crate::splines::{BezierCurve3D, Curve3, LineStrip2D, LineStrip3D};
 use crate::surface::Surface;
@@ -114,7 +115,30 @@ pub struct Param {
     pub neutral: f64,
 }
 
-/// The speaker's articulation-invariant anatomy (VocalTract::Anatomy).
+/**
+    The speaker's articulation-invariant anatomy (VocalTract::Anatomy).
+
+    `tongue_root_rule`: How far the tongue root follows 2.4's rule (automatic_calc: 1 on, 0 off) from the tongue body's place and the
+    hyoid's: between the two for a speaker weighed from speakers of both kinds (src/blend.rs), its root as set and
+    as ruled mixed so.
+
+    `tongue_tonsil_length_cm`: The tongue tonsil at the root (2.4).
+
+    `default_f0_hz`: The speaker's own F0, for static vowels (2.4's vocal_folds).
+
+    `ventricle_cm3`: The laryngeal ventricle's volume (cm3): the pouch between the vocal and the ventricular folds, which 2.4's
+    larynx has not. Laid as area on the first section above the folds (v24::tube::Tube::set_from_tract; 17 November
+    2026, docs/VOCAL_TRACT.md, "The larynx tube's resonance"). 0, a speaker file's and the default: 2.4's larynx.
+
+    `epilarynx_widened`: The epilarynx widened, for an experiment: the tube's sections from the folds to the piriform fossae's opening
+    (v24::tube::FOSSA_COUPLING_SECTION) given this many times their area (vtl-stream epilarynx=FACTOR;
+    research/RESEARCH_BACKLOG.md, "The folds moved by the air pinned under a resonance"). None, a speaker file's and
+    the default: 2.4's larynx.
+
+    `airways`: The airways below the glottis: 2.4's one duct as long as `subglottal_cavity_length_cm` (the default, a speaker
+    file's), or the airways as measured, men's or women's, their own length (v24::tube::Airways; vtl-stream airways=).
+
+    `positive_velocity_factor`: Each parameter's intrinsic speed rising and falling: a gesture's time constant divided by it (GesturalScore). */
 #[derive(Clone, Debug, Default)]
 pub struct Anatomy {
     pub palate_points: [P3; NUM_PALATE_RIBS],
@@ -135,9 +159,6 @@ pub struct Anatomy {
     pub tongue_tip_radius_cm: f64,
     pub tongue_center_radius_x_cm: f64,
     pub tongue_center_radius_y_cm: f64,
-    /// How far the tongue root follows 2.4's rule (automatic_calc: 1 on, 0 off) from the tongue body's place and the
-    /// hyoid's: between the two for a speaker weighed from speakers of both kinds (src/blend.rs), its root as set and
-    /// as ruled mixed so.
     pub tongue_root_rule: f64,
     pub tongue_root_trx_slope: f64,
     pub tongue_root_trx_intercept: f64,
@@ -150,10 +171,8 @@ pub struct Anatomy {
     pub velum_low_points: [P2; NUM_VELUM_RIBS - 1],
     pub velum_mid_points: [P2; NUM_VELUM_RIBS - 1],
     pub velum_high_points: [P2; NUM_VELUM_RIBS - 1],
-    /// The tongue tonsil at the root (2.4).
     pub tongue_tonsil_length_cm: f64,
     pub tongue_tonsil_height_cm: f64,
-    /// The speaker's own F0, for static vowels (2.4's vocal_folds).
     pub default_f0_hz: f64,
     pub pharynx_fulcrum: P2,
     pub pharynx_rotation_angle_deg: f64,
@@ -171,21 +190,11 @@ pub struct Anatomy {
     pub larynx_narrow_points: [P2; 8],
     pub piriform_fossa_length_cm: f64,
     pub piriform_fossa_volume_cm3: f64,
-    /// The laryngeal ventricle's volume (cm3): the pouch between the vocal and the ventricular folds, which 2.4's
-    /// larynx has not. Laid as area on the first section above the folds (v24::tube::Tube::set_from_tract; 17 November
-    /// 2026, docs/VOCAL_TRACT.md, "The larynx tube's resonance"). 0, a speaker file's and the default: 2.4's larynx.
     pub ventricle_cm3: f64,
-    /// The epilarynx widened, for an experiment: the tube's sections from the folds to the piriform fossae's opening
-    /// (v24::tube::FOSSA_COUPLING_SECTION) given this many times their area (vtl-stream epilarynx=FACTOR;
-    /// research/RESEARCH_BACKLOG.md, "The folds moved by the air pinned under a resonance"). None, a speaker file's and
-    /// the default: 2.4's larynx.
     pub epilarynx_widened: Option<f64>,
     pub subglottal_cavity_length_cm: f64,
-    /// The airways below the glottis: 2.4's one duct as long as `subglottal_cavity_length_cm` (the default, a speaker
-    /// file's), or the airways as measured, men's or women's, their own length (v24::tube::Airways; vtl-stream airways=).
     pub airways: crate::v24::tube::Airways,
     pub nasal_cavity_length_cm: f64,
-    /// Each parameter's intrinsic speed rising and falling: a gesture's time constant divided by it (GesturalScore).
     pub positive_velocity_factor: [f64; NUM_PARAMS],
     pub negative_velocity_factor: [f64; NUM_PARAMS],
 }
@@ -214,29 +223,33 @@ pub struct CenterLinePoint {
     pub reserved: f64,
 }
 
+/**
+    `whole`: Its whole area between its walls (cm^2): the open passage's (`area`) and what a contact across it cuts off
+    beside the passage (sections.rs, `whole_area`). The passage's where nothing is cut, to the bit.
+
+    `under`: Of the whole, the air under the tongue's own top (cm^2; sections.rs, `cut_passage_over`): what lies under a
+    tip that overhangs, which opens toward the lips under the tip's face. Never more than the whole holds beside
+    the passage. */
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CrossSection {
     pub area: f64,
-    /// Its whole area between its walls (cm^2): the open passage's (`area`) and what a contact across it cuts off
-    /// beside the passage (sections.rs, `whole_area`). The passage's where nothing is cut, to the bit.
     pub whole: f64,
-    /// Of the whole, the air under the tongue's own top (cm^2; sections.rs, `cut_passage_over`): what lies under a
-    /// tip that overhangs, which opens toward the lips under the tip's face. Never more than the whole holds beside
-    /// the passage.
     pub under: f64,
     pub circ: f64,
     pub pos: f64,
     pub articulator: Articulator,
 }
 
+/**
+    `cut_off`: The air beside a contact (cm^2): its whole area between its walls less its open passage's, each the least
+    over the section as the passage's is; nothing where no contact cuts the section.
+
+    `under`: Of the air beside its passage, what lies under the tongue's own top (cm^2; CrossSection::under): the whole's
+    least over the section less the least of the whole without that air, so never more than `cut_off`. */
 #[derive(Clone, Copy, Debug, Default)]
 pub struct TubeSection {
     pub area: f64,
-    /// The air beside a contact (cm^2): its whole area between its walls less its open passage's, each the least
-    /// over the section as the passage's is; nothing where no contact cuts the section.
     pub cut_off: f64,
-    /// Of the air beside its passage, what lies under the tongue's own top (cm^2; CrossSection::under): the whole's
-    /// least over the section less the least of the whole without that air, so never more than `cut_off`.
     pub under: f64,
     pub circ: f64,
     pub pos: f64,
@@ -244,56 +257,67 @@ pub struct TubeSection {
     pub articulator: Articulator,
 }
 
-/// What a frame's geometry hands the tube (VocalTract::getTube): the pharynx and mouth's 40 sections, the incisors'
-/// position along them, the tongue tip's sides and the velopharyngeal port.
+/**
+    What a frame's geometry hands the tube (VocalTract::getTube): the pharynx and mouth's 40 sections, the incisors'
+    position along them, the tongue tip's sides and the velopharyngeal port.
+
+    `cut_off_cm2`: Each section's air beside a contact (cm^2; TubeSection::cut_off): what lies between its walls beyond its open
+    passage. Not 2.4's, whose tube is the passage alone: VocalWind's walls displace air by the whole and its
+    sound travels in the passage (src/v24/passive.rs, `cut_q`).
+
+    `under_cm2`: Of each section's air beside its passage, what lies under the tongue's own top (cm^2; TubeSection::under):
+    the air under a tip that overhangs, which opens toward the lips under the tip's face. Not 2.4's: of what
+    its walls displace, VocalWind's passive core sends the passage in front of the tip what would leave its
+    account (src/v24/tds.rs, `TubeCoefficients::sent`).
+
+    `shape`: Each section's wall against its equal-area circle's (VocalTract::section_shapes). Not 2.4's, whose acoustics
+    take every section as a circle: VocalWind's boundary layer's (src/v24/passive.rs, `own_circumference`).
+
+    `incisor_found`: Whether this frame found its incisors along the center line; where not, the C++ keeps the last frame's position
+    (live.rs carries it so across the workers that make the frames).
+
+    `fossa_length_cm`: The speaker's static cavities: (piriform fossa length, its volume, subglottal length, nasal length).
+
+    `ventricle_cm3`: The laryngeal ventricle's volume (cm3), where the anatomy is given one; 0 for 2.4's larynx.
+
+    `epilarynx_widened`: The epilarynx widened, where an experiment asks it (Anatomy::epilarynx_widened).
+
+    `airways`: The airways below the glottis (Anatomy::airways).
+
+    `held`: This frame's tissue as the cutting planes of the frame before it lay it, where the frame was made after one
+    (`VocalTract::calculate_after`); none where a posture is laid alone. Not 2.4's, which takes every change of
+    a section's area for its walls': these are a second ruler's account of what the walls did since that frame
+    (v24::tube::Section::anew_cm2, what the frame's sections hold beyond them), and the walls' part of a
+    section's change is taken from the two (v24::tube::planes_part); the rest is the planes' own motion, which
+    displaces no air. */
 #[derive(Clone, Debug)]
 pub struct TractTube {
     pub length_cm: [f64; NUM_TUBE_SECTIONS],
     pub area_cm2: [f64; NUM_TUBE_SECTIONS],
-    /// Each section's air beside a contact (cm^2; TubeSection::cut_off): what lies between its walls beyond its open
-    /// passage. Not 2.4's, whose tube is the passage alone: VocalWind's walls displace air by the whole and its
-    /// sound travels in the passage (src/v24/passive.rs, `cut_q`).
     pub cut_off_cm2: [f64; NUM_TUBE_SECTIONS],
-    /// Of each section's air beside its passage, what lies under the tongue's own top (cm^2; TubeSection::under):
-    /// the air under a tip that overhangs, which opens toward the lips under the tip's face. Not 2.4's: of what
-    /// its walls displace, VocalWind's passive core sends the passage in front of the tip what would leave its
-    /// account (src/v24/tds.rs, `TubeCoefficients::sent`).
     pub under_cm2: [f64; NUM_TUBE_SECTIONS],
     pub articulator: [Articulator; NUM_TUBE_SECTIONS],
-    /// Each section's wall against its equal-area circle's (VocalTract::section_shapes). Not 2.4's, whose acoustics
-    /// take every section as a circle: VocalWind's boundary layer's (src/v24/passive.rs, `own_circumference`).
     pub shape: [f64; NUM_TUBE_SECTIONS],
     pub incisor_pos_cm: f64,
-    /// Whether this frame found its incisors along the center line; where not, the C++ keeps the last frame's position
-    /// (live.rs carries it so across the workers that make the frames).
     pub incisor_found: bool,
     pub tongue_tip_side_elevation: f64,
     pub velum_opening_cm2: f64,
-    /// The speaker's static cavities: (piriform fossa length, its volume, subglottal length, nasal length).
     pub fossa_length_cm: f64,
     pub fossa_volume_cm3: f64,
     pub subglottal_length_cm: f64,
     pub nasal_length_cm: f64,
-    /// The laryngeal ventricle's volume (cm3), where the anatomy is given one; 0 for 2.4's larynx.
     pub ventricle_cm3: f64,
-    /// The epilarynx widened, where an experiment asks it (Anatomy::epilarynx_widened).
     pub epilarynx_widened: Option<f64>,
-    /// The airways below the glottis (Anatomy::airways).
     pub airways: crate::v24::tube::Airways,
-    /// This frame's tissue as the cutting planes of the frame before it lay it, where the frame was made after one
-    /// (`VocalTract::calculate_after`); none where a posture is laid alone. Not 2.4's, which takes every change of
-    /// a section's area for its walls': these are a second ruler's account of what the walls did since that frame
-    /// (v24::tube::Section::anew_cm2, what the frame's sections hold beyond them), and the walls' part of a
-    /// section's change is taken from the two (v24::tube::planes_part); the rest is the planes' own motion, which
-    /// displaces no air.
     pub held: Option<HeldSections>,
 }
 
-/// A frame's tissue on the cutting planes, and in the sections' spans, of the frame before it (`TractTube::held`;
-/// research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*): each section's length, its
-/// passage and the air beside it, as the frame's own sections give them on its own planes; and whether that laying
-/// found its incisors along those planes (as `TractTube::incisor_found`: where not, it was shaped by the position
-/// its tract held).
+/**
+    A frame's tissue on the cutting planes, and in the sections' spans, of the frame before it (`TractTube::held`;
+    research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*): each section's length, its
+    passage and the air beside it, as the frame's own sections give them on its own planes; and whether that laying
+    found its incisors along those planes (as `TractTube::incisor_found`: where not, it was shaped by the position
+    its tract held). */
 #[derive(Clone, Debug)]
 pub struct HeldSections {
     pub length_cm: [f64; NUM_TUBE_SECTIONS],
@@ -302,6 +326,23 @@ pub struct HeldSections {
     pub incisor_found: bool,
 }
 
+/**
+    `mended`: VocalTractLab's bugs in its geometry mended (docs/VOCAL_TRACT.md, "Found in reading"): a cut's P0 bounded, no
+    triangle list's tiles dropped, the pharynx's angle normalized in degrees, a cut in a point left out of the
+    profiles (`surface::is_line`). Off: VocalTractLab's own, to the bit.
+
+    `scratch_crossings`: The tongue's cuts by the last cutting plane laid (`sections::wall_profiles`, `sections::Crossing`). Kept
+    between planes.
+
+    `whole_lower`: The lower wall the whole between the walls is taken from, at the last cutting plane laid
+    (`sections::wall_profiles`): the lower profile, and under it where air lies under the tongue's own surface.
+
+    `held`: The frame's tissue on the planes of the frame before, where it was made after one (`calculate_after`), for
+    its tube (`TractTube::held`).
+
+    `laid_for`: The parameters its geometry now stands on, as bits (none before its first): whether its cutting planes are
+    a given frame's (`calculate_after`). */
+// `scratch_list`: Scratch for the cuts, kept to allocate nothing per frame.
 #[derive(Clone)]
 pub struct VocalTract {
     pub anatomy: Anatomy,
@@ -321,9 +362,6 @@ pub struct VocalTract {
     pub nasal_port_area_cm2: f64,
     pub incisor_pos_cm: f64,
     pub incisor_found: bool,
-    /// VocalTractLab's bugs in its geometry mended (docs/VOCAL_TRACT.md, "Found in reading"): a cut's P0 bounded, no
-    /// triangle list's tiles dropped, the pharynx's angle normalized in degrees, a cut in a point left out of the
-    /// profiles (`surface::is_line`). Off: VocalTractLab's own, to the bit.
     pub mended: bool,
     pub(crate) upper_gums_inner_edge: [P3; NUM_JAW_RIBS],
     pub(crate) upper_gums_outer_edge: [P3; NUM_JAW_RIBS],
@@ -335,20 +373,11 @@ pub struct VocalTract {
     pub lower_outline: LineStrip2D,
     pub tongue_outline: LineStrip2D,
     pub epiglottis_outline: LineStrip2D,
-    // Scratch for the cuts, kept to allocate nothing per frame.
     pub(crate) scratch_list: Vec<usize>,
     pub(crate) scratch_cuts: Vec<crate::v24::sections::Cut>,
-    /// The tongue's cuts by the last cutting plane laid (`sections::wall_profiles`, `sections::Crossing`). Kept
-    /// between planes.
     pub(crate) scratch_crossings: Vec<crate::v24::sections::Crossing>,
-    /// The lower wall the whole between the walls is taken from, at the last cutting plane laid
-    /// (`sections::wall_profiles`): the lower profile, and under it where air lies under the tongue's own surface.
     pub(crate) whole_lower: [f64; NUM_PROFILE_SAMPLES],
-    /// The frame's tissue on the planes of the frame before, where it was made after one (`calculate_after`), for
-    /// its tube (`TractTube::held`).
     pub(crate) held: Option<HeldSections>,
-    /// The parameters its geometry now stands on, as bits (none before its first): whether its cutting planes are
-    /// a given frame's (`calculate_after`).
     pub(crate) laid_for: Vec<u64>,
 }
 
@@ -360,6 +389,7 @@ fn rotate_jaw(a: &Anatomy, jx: f64, cosinus: f64, sinus: f64, v: P3) -> P3 {
 
 impl VocalTract {
     /// The vocal tract of a speaker file's <vocal_tract_model>, its geometry made for its parameters' neutral values.
+    // (As the C++ turns them for drawing: it turns the triangles' normals, which the profiles read.)
     pub fn from_xml(node: &Node) -> Result<VocalTract, String> {
         let mut surface: Vec<Surface> = (0..NUM_SURFACES).map(|_| Surface::default()).collect();
         let dims: [(usize, usize, usize); 20] = [
@@ -390,7 +420,6 @@ impl VocalTract {
         surface[MANDIBLE] = Surface::new(NUM_JAW_RIBS, NUM_LOWER_COVER_POINTS);
         surface[EPIGLOTTIS_ORIGINAL] = Surface::new(NUM_EPIGLOTTIS_RIBS, NUM_EPIGLOTTIS_POINTS);
         surface[UVULA_ORIGINAL] = Surface::new(NUM_UVULA_RIBS, NUM_UVULA_POINTS);
-        // (As the C++ turns them for drawing: it turns the triangles' normals, which the profiles read.)
         for i in [LOWER_COVER, UPPER_TEETH, UPPER_LIP, TONGUE, LEFT_COVER, EPIGLOTTIS] {
             surface[i].swap_triangle_orientation();
         }
@@ -558,10 +587,11 @@ impl VocalTract {
         Ok(())
     }
 
-    /// Its anatomy, each parameter's range and neutral value, and its shapes written into a speaker file's
-    /// <vocal_tract_model> as `from_xml` reads them: every attribute it reads set, whatever else the element holds
-    /// kept, a shape the file has not added after its own. What a speaker made from another by an anatomy laid on it
-    /// is written with (src/children.rs); read again, it is this tract.
+    /**
+        Its anatomy, each parameter's range and neutral value, and its shapes written into a speaker file's
+        <vocal_tract_model> as `from_xml` reads them: every attribute it reads set, whatever else the element holds
+        kept, a shape the file has not added after its own. What a speaker made from another by an anatomy laid on it
+        is written with (src/children.rs); read again, it is this tract. */
     pub fn write_xml(&self, model: &mut Node) -> Result<(), String> {
         fn child<'a>(n: &'a mut Node, name: &str) -> Result<&'a mut Node, String> {
             let own = n.name.clone();
@@ -671,19 +701,23 @@ impl VocalTract {
         Ok(())
     }
 
-    /// The larynx's, jaws' and velum's reference surfaces made from the anatomy (initReferenceSurfaces): as it is read,
-    /// and again where it is changed (src/v24/anatomy.rs).
+    /**
+        The larynx's, jaws' and velum's reference surfaces made from the anatomy (initReferenceSurfaces): as it is read,
+        and again where it is changed (src/v24/anatomy.rs). */
     pub fn init_reference_surfaces(&mut self) {
         self.init_larynx();
         self.init_jaws();
         self.init_velum();
     }
 
+    /*
+        (The C++ enforces its conditions on the points, saying so.)
+
+        The epiglottis. */
     fn init_larynx(&mut self) {
         const EPSILON: f64 = 0.000001;
         for k in 0..2 {
             let l = if k == 0 { &mut self.anatomy.larynx_narrow_points } else { &mut self.anatomy.larynx_wide_points };
-            // (The C++ enforces its conditions on the points, saying so.)
             if l[0].y != l[7].y {
                 l[7].y = l[0].y;
             }
@@ -772,7 +806,6 @@ impl VocalTract {
                 }
             }
         }
-        // The epiglottis.
         let (width, height, depth) = (a.epiglottis_width_cm, a.epiglottis_height_cm, a.epiglottis_depth_cm);
         let mut p = [p3(0.0, 0.0, 0.0), p3(-0.25 * width, 0.0, -0.75 * 0.5 * depth), p3(-0.5 * width, 0.0, -0.5 * depth), p3(-width, 0.0, -0.75 * 0.5 * depth), p3(-width, 0.0, 0.0)];
         let s = &mut self.surface[EPIGLOTTIS_ORIGINAL];
@@ -855,6 +888,15 @@ impl VocalTract {
         (th, ttw, tbw, tp, tn)
     }
 
+    /*
+        (The most posterior jaw ribs a little oblique.)
+
+        The upper teeth.
+
+        The lower teeth.
+
+        The lines the mouth's corner moves along: the outer teeth edge from the second premolar to the canine's gap,
+        then 1 cm in front of the upper incisors. */
     fn init_jaws(&mut self) {
         const MIN_ANGLE_DEG: f64 = 0.000001;
         const MAX_ANGLE_DEG: f64 = 89.999999;
@@ -879,7 +921,6 @@ impl VocalTract {
             let c0 = a.jaw_points[i];
             let height_cm = a.jaw_height_cm[i];
             let angle_deg = a.jaw_angle_deg[i].clamp(MIN_ANGLE_DEG, MAX_ANGLE_DEG);
-            // (The most posterior jaw ribs a little oblique.)
             let delta = (a.jaw_points[8].x - a.jaw_points[0].x) * 1.0 / JAW_OBLIQUE_PARTS;
             let bottom_x = if c0.x - a.jaw_points[0].x < delta { a.jaw_points[0].x + delta } else { c0.x };
             let mut c1 = p3(bottom_x, -height_cm, c0.z + height_cm / (angle_deg * PI / 180.0).tan());
@@ -894,7 +935,6 @@ impl VocalTract {
                 self.surface[MANDIBLE].set(i, j, q);
             }
         }
-        // The upper teeth.
         let (th, ttw, tbw, tp, tn) = Self::teeth_ribs(&a.palate_points, &a.upper_teeth_height_cm, &a.upper_teeth_width_top_cm, &a.upper_teeth_width_bottom_cm);
         for i in 0..NUM_TEETH_RIBS {
             let s = &mut self.surface[UPPER_TEETH];
@@ -913,7 +953,6 @@ impl VocalTract {
             self.upper_gums_inner_edge[i] = a.palate_points[i];
             self.upper_gums_outer_edge[i] = a.palate_points[i] + a.upper_teeth_width_top_cm[i] * tn[3 * i];
         }
-        // The lower teeth.
         let (th, ttw, tbw, tp, tn) = Self::teeth_ribs(&a.jaw_points, &a.lower_teeth_height_cm, &a.lower_teeth_width_top_cm, &a.lower_teeth_width_bottom_cm);
         for i in 0..NUM_TEETH_RIBS {
             let s = &mut self.surface[LOWER_TEETH_ORIGINAL];
@@ -932,8 +971,6 @@ impl VocalTract {
             self.lower_gums_inner_edge_orig[i] = a.jaw_points[i];
             self.lower_gums_outer_edge_orig[i] = a.jaw_points[i] + a.lower_teeth_width_bottom_cm[i] * tn[3 * i];
         }
-        // The lines the mouth's corner moves along: the outer teeth edge from the second premolar to the canine's gap,
-        // then 1 cm in front of the upper incisors.
         let mut wide = Vec::new();
         let mut narrow = Vec::new();
         for i in 4..=6 {
@@ -1008,8 +1045,9 @@ impl VocalTract {
         }
     }
 
-    /// The x of the pharynx's back wall at height y. (The C++'s getPharynxBackX: an angle above zero, in degrees, has
-    /// 2 pi subtracted -- as if in radians; no speaker file's angle is positive.)
+    /**
+        The x of the pharynx's back wall at height y. (The C++'s getPharynxBackX: an angle above zero, in degrees, has
+        2 pi subtracted -- as if in radians; no speaker file's angle is positive.) */
     pub fn pharynx_back_x(&self, y: f64) -> f64 {
         const MIN_ANGLE_DEG: f64 = -135.0;
         const MAX_ANGLE_DEG: f64 = -45.0;
@@ -1041,9 +1079,10 @@ impl VocalTract {
         self.calculate_all();
     }
 
+    /*
+        (2.4 restricts the parameters in calc_surfaces only, after their limited values are taken as given; 2.3
+        restricted them here too.) */
     pub fn calculate_all(&mut self) {
-        // (2.4 restricts the parameters in calc_surfaces only, after their limited values are taken as given; 2.3
-        // restricted them here too.)
         for i in 0..NUM_PARAMS {
             self.param[i].limited_x = self.param[i].x;
         }
@@ -1061,20 +1100,21 @@ impl VocalTract {
         self.laid_for.extend(self.param.iter().map(|p| p.x.to_bits()));
     }
 
-    /// The whole geometry for these parameters as the frame after the frame of `before`'s (research/
-    /// VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*; the owner, 5 December 2026, of the
-    /// designs then waiting: "yes, to the extent that they improve the physics, as always"). VocalTractLab lays its
-    /// cutting planes anew for every frame, through the middle of the airway as it then is, and divides them into
-    /// sections anew: between two frames a section's area changes by its walls' motion and by the planes' own, and
-    /// seven in ten of its leaps are no wall's (`sections::tests::the_planes_motion_is_told_from_the_walls`:
-    /// 2,036 leaps of a section's whole along JD2's postures, 616 of its walls' part). So the frame's tissue is
-    /// laid twice: on the planes and in the spans of the frame before -- a second ruler's account of what its
-    /// walls did, in sections that stood (`TractTube::held`), which has leaps of its own where the tissue's edges
-    /// pass planes that stand; the walls' part is taken from the two, v24::tube::planes_part -- and on its own, as
-    /// `calculate` lays it, to the bit. The planes before are this
-    /// tract's own where it stands on that frame, else laid from its parameters: its surfaces, its centre line and
-    /// its port's place, which are its parameters' alone. The incisors' position, kept from the last frame where a
-    /// laying finds none, is the frame's own laying's to keep: the laying on the planes before leaves it as it was.
+    /**
+        The whole geometry for these parameters as the frame after the frame of `before`'s (research/
+        VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*; the owner, 5 December 2026, of the
+        designs then waiting: "yes, to the extent that they improve the physics, as always"). VocalTractLab lays its
+        cutting planes anew for every frame, through the middle of the airway as it then is, and divides them into
+        sections anew: between two frames a section's area changes by its walls' motion and by the planes' own, and
+        seven in ten of its leaps are no wall's (`sections::tests::the_planes_motion_is_told_from_the_walls`:
+        2,036 leaps of a section's whole along JD2's postures, 616 of its walls' part). So the frame's tissue is
+        laid twice: on the planes and in the spans of the frame before -- a second ruler's account of what its
+        walls did, in sections that stood (`TractTube::held`), which has leaps of its own where the tissue's edges
+        pass planes that stand; the walls' part is taken from the two, v24::tube::planes_part -- and on its own, as
+        `calculate` lays it, to the bit. The planes before are this
+        tract's own where it stands on that frame, else laid from its parameters: its surfaces, its centre line and
+        its port's place, which are its parameters' alone. The incisors' position, kept from the last frame where a
+        laying finds none, is the frame's own laying's to keep: the laying on the planes before leaves it as it was. */
     pub fn calculate_after(&mut self, before: &[f64], params: &[f64]) {
         if self.laid_for.len() != before.len() || self.laid_for.iter().zip(before).any(|(&bits, x)| bits != x.to_bits()) {
             for (p, &x) in self.param.iter_mut().zip(before) {
@@ -1109,6 +1149,27 @@ impl VocalTract {
         self.note_laid();
     }
 
+    /*
+        HY no higher than the most posterior jaw rib's lowest point; the hyoid not right of that rib (limit HX).
+
+        The upper cover: the larynx's back (sheared to the oblique pharynx wall), the pharynx's back, the velum, the
+        hard palate.
+
+        (2.4: VO in cm^2, its position in its range the velum's.)
+
+        (The posterior hard palate's heights drawn toward the most anterior velum rib, up to 1.2 cm.)
+
+        The lower cover: the larynx's front, the throat, the mandible.
+
+        The fill between the upper and lower teeth.
+
+        (These two carry from one rib, and from the upper gums to the lower, as in the C++.)
+
+        The upper and lower covers' midsagittal contours.
+
+        The epiglottis, after the tongue.
+
+        The uvula, after the tongue. */
     fn calc_surfaces(&mut self) {
         let a = self.anatomy.clone();
         let shear_coeff = (a.pharynx_rotation_angle_deg * PI / 180.0).cos() / (a.pharynx_rotation_angle_deg * PI / 180.0).sin();
@@ -1116,7 +1177,6 @@ impl VocalTract {
         for i in 0..NUM_PARAMS {
             self.restrict_param(i);
         }
-        // HY no higher than the most posterior jaw rib's lowest point; the hyoid not right of that rib (limit HX).
         let angle_rad = self.param[JA].x * PI / 180.0;
         let (cosinus, sinus) = (angle_rad.cos(), angle_rad.sin());
         let jx = self.param[JX].x;
@@ -1143,8 +1203,6 @@ impl VocalTract {
             hx.limited_x = hx.max;
         }
         let hy = self.param[HY].limited_x;
-        // The upper cover: the larynx's back (sheared to the oblique pharynx wall), the pharynx's back, the velum, the
-        // hard palate.
         let mut rib = 0;
         let t = self.param[HX].limited_x;
         let x = self.pharynx_back_x(hy);
@@ -1175,7 +1233,6 @@ impl VocalTract {
             rib += 1;
         }
         let s = (self.param[VS].x - self.param[VS].min) / (self.param[VS].max - self.param[VS].min);
-        // (2.4: VO in cm^2, its position in its range the velum's.)
         let t = ((self.param[VO].x - self.param[VO].min) / (self.param[VO].max - self.param[VO].min)).clamp(0.0, 1.0);
         for i in 0..NUM_VELUM_RIBS {
             for k in 0..NUM_UPPER_COVER_POINTS {
@@ -1190,7 +1247,6 @@ impl VocalTract {
         }
         let last_velum_rib = rib - 1;
         for i in 0..NUM_JAW_RIBS {
-            // (The posterior hard palate's heights drawn toward the most anterior velum rib, up to 1.2 cm.)
             let factor = a.palate_points[i].x / VELUM_DRAW_CM;
             for k in 0..NUM_UPPER_COVER_POINTS {
                 let q = self.surface[PALATE].get(i, k);
@@ -1204,7 +1260,6 @@ impl VocalTract {
             }
             rib += 1;
         }
-        // The lower cover: the larynx's front, the throat, the mandible.
         rib = 0;
         let t = self.param[HX].limited_x;
         let x = self.pharynx_back_x(hy);
@@ -1248,7 +1303,6 @@ impl VocalTract {
             }
         }
         self.calc_lips();
-        // The fill between the upper and lower teeth.
         let uc = |s: &Self, rib: usize| s.surface[UPPER_COVER].get(rib, 0);
         let lc = |s: &Self, rib: usize| s.surface[LOWER_COVER].get(rib, 0);
         let fills = [
@@ -1264,7 +1318,6 @@ impl VocalTract {
             s.set(rib, 3, low);
         }
         let z_lip = [self.surface[UPPER_LIP].get(0, 0).z, self.surface[LOWER_LIP].get(0, 0).z];
-        // (These two carry from one rib, and from the upper gums to the lower, as in the C++.)
         let mut inner_point = P3::default();
         let mut outer_point = P3::default();
         for k in 0..2 {
@@ -1300,7 +1353,6 @@ impl VocalTract {
                 s.set(NUM_FILL_RIBS - 1, 3, inner_point);
             }
         }
-        // The upper and lower covers' midsagittal contours.
         let teeth_rib = NUM_TEETH_RIBS - 1;
         let lip_rib = NUM_LIP_RIBS - 1;
         let mut up: Vec<P2> = (0..NUM_UPPER_COVER_RIBS).map(|i| self.surface[UPPER_COVER].get(i, NUM_UPPER_COVER_POINTS - 1).to_p2()).collect();
@@ -1318,7 +1370,6 @@ impl VocalTract {
         }
         self.lower_outline.set_points(&low);
         self.calc_tongue();
-        // The epiglottis, after the tongue.
         let p = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS - 2, NUM_LOWER_COVER_POINTS - 1);
         let q = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS - 1, NUM_LOWER_COVER_POINTS - 1);
         let mut v = q - p;
@@ -1354,7 +1405,6 @@ impl VocalTract {
                 self.surface[EPIGLOTTIS].set(i, k, p3(x + anchor.x, y + anchor.y, p.z + anchor.z));
             }
         }
-        // The uvula, after the tongue.
         let anchor = self.surface[UPPER_COVER].get(NUM_LARYNX_RIBS + NUM_PHARYNX_RIBS + 1, NUM_UPPER_COVER_POINTS - 1);
         for i in 0..NUM_UVULA_RIBS {
             for k in 0..NUM_UVULA_POINTS {
@@ -1371,6 +1421,7 @@ impl VocalTract {
         self.epiglottis_outline.set_points(&epi);
     }
 
+    // (2.4: the closure lowered as the jaw comes forward.)
     fn important_lip_points(&mut self) -> (P3, P3, P3, P3, f64) {
         let a = &self.anatomy;
         let n = self.narrow_lip_corner_path.num_points();
@@ -1416,7 +1467,6 @@ impl VocalTract {
         if t < MIN_T {
             t = MIN_T;
         }
-        // (2.4: the closure lowered as the jaw comes forward.)
         f0.y = y_close + t - self.param[JX].x;
         f1.y = y_close - t - self.param[JX].x;
         if f0.y > t0p.y {
@@ -1437,10 +1487,12 @@ impl VocalTract {
         (onset, corner, f0, f1, y_close)
     }
 
-    // One lip's ribs' origins along its gums, the fixed ones and those inserted between them (calcLips).
+    /*
+        One lip's ribs' origins along its gums, the fixed ones and those inserted between them (calcLips).
+
+        (Room for every rib the C++ could make: its arrays hold NUM_LIP_RIBS, which a jaw this wide never passes.) */
     fn lip_origins(outer_edge: &[P3; NUM_JAW_RIBS], inner_edge: &[P3; NUM_JAW_RIBS], onset: P3, corner: P3) -> ([P3; NUM_LIP_RIBS], [P3; NUM_LIP_RIBS], usize) {
         const EPSILON: f64 = 0.000001;
-        // (Room for every rib the C++ could make: its arrays hold NUM_LIP_RIBS, which a jaw this wide never passes.)
         let mut outer = [P3::default(); NUM_LIP_RIBS + 3];
         let mut inner = [P3::default(); NUM_LIP_RIBS + 3];
         let mut num_ribs = 0;
@@ -1505,6 +1557,10 @@ impl VocalTract {
         (to, ti, n)
     }
 
+    /*
+        The inner lip points.
+
+        The outer lip points. */
     fn calc_lips(&mut self) {
         const EPSILON: f64 = 0.000001;
         let mut lip_radius = self.anatomy.lips_width_cm - LIP_RADIUS_CM[0];
@@ -1555,7 +1611,6 @@ impl VocalTract {
                 let p0 = outer[i];
                 let t = i as f64 / (num_ribs - 1) as f64;
                 let p1 = path.point(t);
-                // The inner lip points.
                 let t = INNER_LIP_SHARE;
                 let mut q = p1;
                 q.y = p0.y;
@@ -1574,7 +1629,6 @@ impl VocalTract {
                     let v = curve.point(t);
                     self.surface[lip].set(i, k + 1, v);
                 }
-                // The outer lip points.
                 let mut q = p1;
                 let mut radius = lip_radius * (q.x - corner.x) / (max_x - corner.x);
                 if radius < 0.0 {
@@ -1598,6 +1652,7 @@ impl VocalTract {
         self.calc_radiation(corner);
     }
 
+    // (The last lip rib's L, v and h kept.)
     fn calc_radiation(&mut self, lip_corner: P3) {
         let lip_point = NUM_INNER_LIP_POINTS;
         let mut h = 0.0;
@@ -1635,7 +1690,6 @@ impl VocalTract {
                     h = m.z - min_z;
                 }
             } else {
-                // (The last lip rib's L, v and h kept.)
                 let angle_rad = 0.5 * PI - 0.5 * PI * (i - NUM_LIP_RIBS + 1) as f64 / (NUM_RADIATION_RIBS - NUM_LIP_RIBS) as f64;
                 n = p3(angle_rad.cos(), 0.0, -angle_rad.sin());
             }

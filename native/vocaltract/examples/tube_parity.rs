@@ -1,13 +1,15 @@
-// The parity check's port side for the tube's acoustics: the frames reference/tube_parity.c wrote, played through the port
-// as VocalTractLab's API plays them (vtlSynthesisReset, then vtlSynthesisAddTube a frame at a time: its persistent tube
-// given each frame's pharynx and mouth, velum and no aspiration, the synthesizer interpolating), the audio compared with
-// the reference's sample for sample.
-//   cargo run --release --example tube_parity -- JD3.speaker frames.txt audio.f64 [port.f64]
+/*
+    The parity check's port side for the tube's acoustics: the frames reference/tube_parity.c wrote, played through the port
+    as VocalTractLab's API plays them (vtlSynthesisReset, then vtlSynthesisAddTube a frame at a time: its persistent tube
+    given each frame's pharynx and mouth, velum and no aspiration, the synthesizer interpolating), the audio compared with
+    the reference's sample for sample.
+      cargo run --release --example tube_parity -- JD3.speaker frames.txt audio.f64 [port.f64] */
 use musebots_vocaltract::speaker::Speaker;
 use musebots_vocaltract::synth::Synthesizer;
 use musebots_vocaltract::tds::TdsModel;
 use musebots_vocaltract::tube::{Articulator, Tube, NUM_PHARYNX_MOUTH_SECTIONS as NT};
 
+// (vtlSynthesisReset)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speaker = Speaker::read(&args[0]).expect("speaker");
@@ -17,7 +19,6 @@ fn main() {
     tds.options.generate_noise_sources = !args.iter().any(|a| a == "quiet");
     let mut synth = Synthesizer::new(speaker.glottis, tds);
     let mut tube = Tube::new();
-    // (vtlSynthesisReset)
     synth.reset();
     tube.reset_dynamic_part();
     let mut out = Vec::with_capacity(reference.len());

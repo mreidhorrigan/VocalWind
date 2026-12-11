@@ -1,7 +1,8 @@
-// VocalTractLab 2.4's tract in the port (src/v24), its intermediate values dumped one per line -- each parameter, every
-// surface's vertices, the tongue's ribs, the center line, its length and the nasal port's place -- as a C++ harness
-// dumps 2.4's own, to find where the two part when their tubes do.
-//   cargo run --release --example v24_dump -- JD2.speaker params.txt > port.txt
+/*
+    VocalTractLab 2.4's tract in the port (src/v24), its intermediate values dumped one per line -- each parameter, every
+    surface's vertices, the tongue's ribs, the center line, its length and the nasal port's place -- as a C++ harness
+    dumps 2.4's own, to find where the two part when their tubes do.
+      cargo run --release --example v24_dump -- JD2.speaker params.txt > port.txt */
 use musebots_vocaltract::v24::tract::{VocalTract, NUM_PARAMS, NUM_TONGUE_RIBS};
 use musebots_vocaltract::xml;
 

@@ -1,12 +1,13 @@
-// A speaker's shapes found from frames VocalTractLab's rules made of them (the speech2vocaltract corpus; the owner, 14
-// November 2026, of the design in research/VOCALWIND_LANGUAGES.md: "Yes, proceed, and you have permission to do the
-// speaker-recovery"). Each sentence's segments are made a gestural score by this port's 2.3 rules (segments.rs), the
-// score's frames read (gestural.rs) and compared with the frames given, and every shape the scores read is moved by least
-// squares (Levenberg-Marquardt) until they agree. The Jacobian is taken through the same code: one parameter of one shape
-// moved, the score's targets made again, and the curves of the parameters whose targets changed read again. A score's
-// timing -- its closing and velic gestures, placed by the tract's geometry -- is held while the shapes are solved, then
-// made again from the shapes found and the solve repeated. Computed on the engine itself: nothing but the port's rules
-// and curves. The tongue's sides (TS1-3) are in no frame: they are held.
+/*
+    A speaker's shapes found from frames VocalTractLab's rules made of them (the speech2vocaltract corpus; the owner, 14
+    November 2026, of the design in research/VOCALWIND_LANGUAGES.md: "Yes, proceed, and you have permission to do the
+    speaker-recovery"). Each sentence's segments are made a gestural score by this port's 2.3 rules (segments.rs), the
+    score's frames read (gestural.rs) and compared with the frames given, and every shape the scores read is moved by least
+    squares (Levenberg-Marquardt) until they agree. The Jacobian is taken through the same code: one parameter of one shape
+    moved, the score's targets made again, and the curves of the parameters whose targets changed read again. A score's
+    timing -- its closing and velic gestures, placed by the tract's geometry -- is held while the shapes are solved, then
+    made again from the shapes found and the solve repeated. Computed on the engine itself: nothing but the port's rules
+    and curves. The tongue's sides (TS1-3) are in no frame: they are held. */
 use crate::gestural::{param_frames, GesturalScore, Reads, Target, LIP, TONGUE_BODY, TONGUE_TIP, VELIC, VOWEL};
 use crate::segments::{Extra, Segment};
 use crate::tract::VocalTract;
@@ -24,8 +25,9 @@ pub struct Made {
     pub unknowns: Vec<usize>,
 }
 
-/// The shapes a score's targets read: its vowels' (schwa's, where a vowel gesture names none), and for its consonants
-/// their (a), (i) and (u) prototypes and the /a/, /i/ and /u/ that place each vowel between them.
+/**
+    The shapes a score's targets read: its vowels' (schwa's, where a vowel gesture names none), and for its consonants
+    their (a), (i) and (u) prototypes and the /a/, /i/ and /u/ that place each vowel between them. */
 pub fn shapes_read(score: &GesturalScore) -> Vec<String> {
     let mut out: Vec<String> = vec!["@".into()];
     out.extend(score.seq[VOWEL].gestures.iter().filter(|g| !g.s_val.is_empty()).map(|g| g.s_val.clone()));
@@ -44,8 +46,9 @@ pub fn shapes_read(score: &GesturalScore) -> Vec<String> {
     out
 }
 
-/// The shape a score begins on, where its first frame is that shape exactly: the score's first vowel gesture begins it
-/// and no consonant's or velic gesture is under way yet. (VocalTractLab's curves begin at their first target.)
+/**
+    The shape a score begins on, where its first frame is that shape exactly: the score's first vowel gesture begins it
+    and no consonant's or velic gesture is under way yet. (VocalTractLab's curves begin at their first target.) */
 pub fn first_shape(score: &GesturalScore) -> Option<&str> {
     let v = score.seq[VOWEL].gestures.first()?;
     if v.neutral || v.s_val.is_empty() {
@@ -59,8 +62,9 @@ pub fn first_shape(score: &GesturalScore) -> Option<&str> {
     Some(&v.s_val)
 }
 
-/// A shape read from the first frames of the sentences that begin on it: its kept parameters, the sentences, and the
-/// largest difference between them (none, where they are the shape).
+/**
+    A shape read from the first frames of the sentences that begin on it: its kept parameters, the sentences, and the
+    largest difference between them (none, where they are the shape). */
 pub struct FirstFrames {
     pub name: String,
     pub params: Vec<f64>,
@@ -85,25 +89,32 @@ pub fn first_frames(items: &[Item], made: &[Made]) -> Vec<FirstFrames> {
     out
 }
 
-/// What a pass over the sentences adds up.
+/**
+    What a pass over the sentences adds up.
+
+    `cost`: The sum of the squared residuals, and the number of them.
+
+    `counts_differ`: Sentences whose frames are not as many as the given. */
 #[derive(Clone, Debug, Default)]
 pub struct Totals {
-    /// The sum of the squared residuals, and the number of them.
     pub cost: f64,
     pub residuals: usize,
-    /// Sentences whose frames are not as many as the given.
     pub counts_differ: usize,
 }
 
+/**
+    `kept`: The parameters compared and fitted (indices among VocalTractLab's), in the order of the given frames.
+
+    `every`: Every how many of the score's frames the given ones are.
+
+    `unknowns`: The shapes fitted, by name; each must be among the tract's shapes.
+
+    `step`: The finite difference's step, in the parameters' units. */
 pub struct Fit {
-    /// The parameters compared and fitted (indices among VocalTractLab's), in the order of the given frames.
     pub kept: Vec<usize>,
-    /// Every how many of the score's frames the given ones are.
     pub every: usize,
-    /// The shapes fitted, by name; each must be among the tract's shapes.
     pub unknowns: Vec<String>,
     pub threads: usize,
-    /// The finite difference's step, in the parameters' units.
     pub step: f64,
 }
 
@@ -167,8 +178,9 @@ impl Fit {
             .collect()
     }
 
-    /// The residuals of one sentence, given less made, frame by frame (each frame's kept parameters); and whether as
-    /// many frames were made as given.
+    /**
+        The residuals of one sentence, given less made, frame by frame (each frame's kept parameters); and whether as
+        many frames were made as given. */
     pub fn residuals(&self, item: &Item, made: &Made, vt: &VocalTract) -> (Vec<f64>, bool) {
         let f0 = self.frames_of(&made.score.targets(vt), vt, &made.reads);
         let nf = f0[0].len().min(item.frames.len());
@@ -196,8 +208,10 @@ impl Fit {
         .fold(Totals::default(), |a, b| Totals { cost: a.cost + b.cost, residuals: a.residuals + b.residuals, counts_differ: a.counts_differ + b.counts_differ })
     }
 
-    /// The normal equations J'J and J'r over the sentences (J the made frames' derivatives by the unknowns), with the
-    /// cost, and how many frames each unknown shape moves.
+    /**
+        The normal equations J'J and J'r over the sentences (J the made frames' derivatives by the unknowns), with the
+        cost, and how many frames each unknown shape moves. */
+    // Each row's entries: (column, derivative).
     pub fn normal(&self, items: &[Item], made: &[Made], vt: &VocalTract) -> (Vec<f64>, Vec<f64>, Totals, Vec<usize>) {
         let n = self.n();
         let kn = self.kept.len();
@@ -221,7 +235,6 @@ impl Fit {
                 t.cost += r.iter().map(|x| x * x).sum::<f64>();
                 t.residuals += rows;
                 t.counts_differ += (f0[0].len() != item.frames.len()) as usize;
-                // Each row's entries: (column, derivative).
                 let mut by_row: Vec<Vec<(usize, f64)>> = vec![Vec::new(); rows];
                 for &u in &m.unknowns {
                     let slot = self.shape_slot(own, u);
@@ -296,10 +309,11 @@ impl Fit {
         }
     }
 
-    /// The scores made, the shapes solved with them held, and again, `outer` times or until the scores no longer change;
-    /// each solve at most `inner` steps. Before the scores are made each time, `prepare` sets what the shapes take from
-    /// one another (a shape's parameters no frame holds). Returns the totals at the end and how many frames each unknown
-    /// moves.
+    /**
+        The scores made, the shapes solved with them held, and again, `outer` times or until the scores no longer change;
+        each solve at most `inner` steps. Before the scores are made each time, `prepare` sets what the shapes take from
+        one another (a shape's parameters no frame holds). Returns the totals at the end and how many frames each unknown
+        moves. */
     pub fn run(&self, items: &[Item], vt: &mut VocalTract, extra: &Extra, outer: usize, inner: usize, mut prepare: impl FnMut(&mut VocalTract), mut log: impl FnMut(&str)) -> (Totals, Vec<usize>) {
         let mut moved = vec![0; self.unknowns.len()];
         let mut previous: Option<Vec<GesturalScore>> = None;
@@ -354,8 +368,9 @@ pub(crate) fn cholesky_solve(a: &mut [f64], b: &[f64], n: usize) -> Option<Vec<f
     Some(cholesky_solved(a, b, n))
 }
 
-/// A symmetric positive definite a (n by n, row major) overwritten by its factor, its lower triangle; None where it
-/// is not positive definite.
+/**
+    A symmetric positive definite a (n by n, row major) overwritten by its factor, its lower triangle; None where it
+    is not positive definite. */
 pub(crate) fn cholesky_factor(a: &mut [f64], n: usize) -> Option<()> {
     for j in 0..n {
         let mut d = a[j * n + j];

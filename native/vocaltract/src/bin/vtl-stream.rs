@@ -1,161 +1,162 @@
-// The voice played live (src/stream.rs), driven over its standard input a line at a time, each answered with one JSON
-// line on its standard output: `set key=value ...` (vowel, vowel2, blend, pitch, pressure, glottis, tau, ramp,
-// vibrato_hz, vibrato_cents, sounding 0|1; t.NAME and g.NAME, a tract or glottis parameter by its speaker-file name, a
-// number or none; s.NAME, a static parameter of the glottis; jitter_share, the folds' jitter as a share of the pitch
-// they sound, percent a hertz, or none) answered with the controls and the targets they give -- a shape chosen (vowel, vowel2, blend; glottis)
-// lets go of the parameters set by themselves; vowel and vowel2 also take a vowel by its IPA, `[æ]`, said in `language`
-// (a BCP 47 tag, or none) at `clarity` (0 to the most measured), and place and place2 a place on the IPA chart,
-// `row,column,rounding[,rhotic]` (src/vowel_space.rs): the speaker's own shape where the reader says the vowel with one,
-// else the shape its vowel space has there -- 2.4's, sounded once at start on its own thread so the sound never waits
-// (the answer's `vowels`: where the space stands, what each was said with, why one was refused; the chart, its letters
-// and the language's, first and as the language or clarity changes); `pull N` answered with what is heard now (the pharynx's and mouth's
-// sections, 40 or 50, F0, pressure; the pace it was made at by the clock on the wall, and its capacity -- the times real
-// time its acoustics' thread could make, counted on that thread, src/counters.rs; its steps a sample; what it last read
-// of itself, src/stream.rs Reading, and the steps it asks for where they are its own; how many times its model has gone
-// unstable and been started again from rest, and the last time, in s of its sound; the share of its steps since the last
-// pull in which its folds stood apart, `open`) and then N samples, 32-bit floats,
-// at its rate. It first says its rate, the speaker's shapes, glottal shapes and parameters (as its file describes them)
-// and the controls it begins with. VocalTractLab 2.3 (44.1 kHz) or 2.4 (48 kHz, stepped `oversampling` times a sample
-// -- held, or, `adapt=1`, beginning there and then as many as its reading of itself allows -- each step's system solved
-// in 2.4's order or the tube's own, `solver`: research/VOCAL_TRACT_REALTIME_PLAN.md, 1, 3 and 4), as asked; 2.4's with
-// acoustics=vocalwind, the passive core with its fitted wall-loss law (VocalWind 4.0, step 1 of 4), or acoustics=vocalfork,
-// the same core with 2.4's loss laws (VocalFork 3.0: PassiveModel::acoustics), its switches as vtl-sing and vtl-say take
-// them -- losses=, trachea=, cores=, ... -- stepped as its physics asks, or `oversampling` if more, held: adapt=0). A 2.4 voice sings a phrase:
-// `sing at=S pressure=S:DPA,... f0tau=S phones=IPA:S:STRESS[:TOWARD:SHARE],... f0=S:HZ,... [flutter=PERCENT]
-// [gap=S:CM,...] [chink=S:CM2,...] [register=S:SHARE,...] [lead=S]` (its breath begun `lead` s before each run of its
-// phones where asked, as long as its voice takes to arrive, its score the rules' least pause before that, else the
-// rules' leads: LiveVoice::sing_with; its folds opened along the phrase where asked -- what is
-// added to the gap at the vocal processes and to the chink behind them, each a line as the pressure's or one value held,
-// less than nothing pressing them together: LiveVoice::sing_with, stream::Folds, from a closing glottis to a breathy one
-// and between; its register along it, a share from chest, 0, to falsetto and head voice, 1: v24::glottis::REGISTER; a vowel
-// phone opened toward a more open vowel TOWARD by SHARE of the way where asked: LiveVoice::sing_opened; its glottis's flutter
-// over the phrase where asked, else its speaker's shapes' own: LiveVoice::sing; its phones in IPA, each its length and
-// stress, laid end to end from `at`, s on its clock, `_` a pause; its lung pressure's line and its F0's, s from `at`, a
-// step two points at one time; `pressure=DPA` a pressure held), answered with its score's start
-// and length on its clock, how much of its score had passed when it came (`late`, s), the phones taken at the nearest of
-// the speaker's and those refused (sung as a pause): each
-// phone made VocalTractLab's German SAMPA as the reader makes it (src/phones.rs). Its clock is the seconds of sound it
-// has given, said with each pull (`seconds`, as of the pull's last sample).
-// `resonance lang=L phone=IPA[:TOWARD:SHARE] [near=HZ]`: that vowel's first resonance on its own acoustics, or the vowel
-// opened toward TOWARD by SHARE, answered as {"resonance":{"hz","bandwidth"}} (VocalWind's: LiveVoice::first_resonance);
-// with `below=N`, the subglottal system's lowest N resonances on the vowel's acoustics, its glottis shut, answered as
-// {"below":[{"hz","bandwidth","impedance"},...]}, the impedance the glottis sees below it at each, dPa s/cm^3
-// (LiveVoice::resonances_below).
-// `response lang=L phone=IPA[:TOWARD:SHARE] at=HZ,HZ,...`: that vowel's transfer at each frequency on the same network
-// -- the size of the lips' flow for a tone of unit flow put in above the glottis -- answered as
-// {"response":{"hz":[...],"size":[...]}} (LiveVoice::response_at).
-// `counted`: what each of its threads has cost the processor since it began, by kind of core, and -- built with the
-// feature `tally` -- where its steps' work has gone since last asked (src/tally.rs), answered as {"seconds",
-// "oversampling","cores","threads":[{"name","id","instructions":[P,E],"cycles":[P,E],"ns":[P,E]}],"tally"}.
-// native/vocaltract/live.mjs runs it behind the Studio page.
-//   vtl-stream JD3.speaker version=2.3 oversampling=1 workers=1 lookahead=4 mended=0
-//   vtl-stream JD2.speaker version=2.4 oversampling=4 adapt=1 solver=envelope workers=2 lookahead=4 mended=0
-//   vtl-stream JD2.speaker version=2.4 oversampling=1 adapt=0 solver=envelope acoustics=vocalwind cores=3 workers=2 lookahead=4 mended=1
-//   vtl-stream JD2.speaker ... jitter=0.0196            (the folds' jitter that percent a hertz of the pitch they
-//                                                        sound, as recorded singers': voices/singing.json `jitter`)
-//   vtl-stream JD2.speaker ... anatomy=age,96,female    (2.4's anatomy: none, an age and sex, or thirteen measures;
-//                                                        or singer,<thirteen>: a chorister's, src/singers.rs)
-//   vtl-stream JD2.speaker ... subglottal=19.5          (the subglottal system's length, cm, in place of the
-//                                                        speaker file's; fossa= and ventricle= likewise its parts)
-//   vtl-stream JD2.speaker ... acoustics=vocalwind airways=men
-//                                                       (the airways as measured below the glottis, men's or
-//                                                        women's, in place of 2.4's duct: tract.json `airways`)
-//   vtl-stream JD2.speaker ... epilarynx=2              (an experiment: the epilarynx's sections, from the folds to
-//                                                        the piriform fossae's opening, twice their area)
-//   vtl-stream JD2.speaker ... lower-tract=tenor        (the lower tract as singers': the larynx tube widened to its
-//                                                        exit, each vowel's larynx height, tongue root and tongue body
-//                                                        moved as the type's fit found -- src/lower_tract.rs,
-//                                                        voices/lower-tract.json)
-//   vtl-stream JD2.speaker ... masses=1                (the folds moved by the air, the speaker's triangular
-//                                                        glottis, its shapes and its rest: research/VOCALWIND_DEEPER_MODELS.md 1.4)
-//   vtl-stream JD2.speaker ... masses=centred           (the same, stepped centred: second order in the step, 1.5)
-//   vtl-stream JD2.speaker ... masses=exact             (the same, the folds and the air stepped as one body: what the
-//                                                        folds gain the air loses, to rounding -- 1.10, "The exchange
-//                                                        made exact"; on the passive core, its thermal half and the
-//                                                        airways as measured too; the last film between the folds
-//                                                        laid by the wave law: each
-//                                                        section's displaced air a plug only as far as it leaves their
-//                                                        opening no faster than their contact travels -- 1.10, *The
-//                                                        wave law*)
-//   vtl-stream JD2.speaker ... masses=exact film=area   (the same, the film laid by its designed area instead: the
-//                                                        inferior law, kept to measure against)
-//   vtl-stream JD2.speaker ... masses=exact inertia=escape
-//                                                       (the wave law with the squeezed air's own inertia laid by its
-//                                                        share, laid again each step passively: what leaves the plug
-//                                                        takes its energy out, what joins it joins from rest -- the
-//                                                        inferior today, a man's 120 Hz unsteady with it)
-//   vtl-stream JD2.speaker ... masses=exact medial=steps
-//                                                       (the glottis's air in two even sections, to measure against
-//                                                        the paper's plate it is laid on by default: one straight
-//                                                        medial surface through the two masses, each at the middle
-//                                                        of its region, the column's energy and its losses laid along
-//                                                        its depth, the flow separating past its narrowest -- 1.6,
-//                                                        *Its design*; the better, *Measured behind medial=plate*)
-//   vtl-stream JD2.speaker ... masses=classical         (VocalTractLab's classical two-mass model in its place, its
-//                                                        edges parallel: the triangular glottis's witness, 5)
-//   vtl-stream JD2.speaker ... masses=centred pitchhold=1
-//                                                       (their pitch held, their own cycles moving the pitch their
-//                                                        tension law is told: 1.6)
-//   vtl-stream JD2.speaker ... masses=centred pitchmap=HZ:DPA:CENTS:...,HZ/a:DPA:CENTS:...,HZ:...[;SHARE@...]
-//                                                       (the pitch they are told, measured for the body: the cents
-//                                                        at each pitch asked and lung pressure, 1.6 (a), the vowels'
-//                                                        mean and each vowel corner's own after it, read where the
-//                                                        tract stands among them; in chest and in each other register
-//                                                        measured after its share, read at the register sung; with
-//                                                        the hold or without)
-//   vtl-stream JD2.speaker ... masses=centred tension=measured
-//                                                      (the tension law from measured larynges in 2.4's place: Titze &
-//                                                       Story 2002's rules, v24::masses::MeasuredLaw; 1.6, "The tension
-//                                                       law" -- the paper's three masses, the cover on its body,
-//                                                       stepped centred, the paper's model whole: its cover's tissue
-//                                                       as human covers measure, its own contact (no contact spring
-//                                                       nor damping where the folds meet, the closed part pressed by
-//                                                       the mean of the pressures below and above) and its own
-//                                                       damping -- 1.6, *The cover as measured*; a note's register
-//                                                       lays its thyroarytenoid's activity; tension=cover, its cover
-//                                                       alone on a body held still, the witness of what the body adds)
-//   vtl-stream JD2.speaker ... masses=exact tension=measured
-//                                                      (the same three masses stepped as one body with the air: the
-//                                                       body's energy in the account with the folds' and the air's,
-//                                                       its contact the spring's -- closure=paper refused, a pressure
-//                                                       no air's energy pays for; 1.6, *Stepped as one body with the
-//                                                       air*)
-//   vtl-stream JD2.speaker ... masses=centred tension=measured covertissue=table
-//                                                      (the same with the paper's Table I's row for its mucosa, the
-//                                                       tissue's measured damping and 2.4's contact, as built until 24
-//                                                       November 2026; closure=paper the paper's contact with it,
-//                                                       closure=spring 2.4's with the cover as measured;
-//                                                       covertissue=measured the measured cover with tension=cover)
-//   vtl-stream JD2.speaker ... masses=centred tension=measured fibres=cartilages
-//                                                      (an experiment: the cover's fibres strung between the
-//                                                       cartilages, each of its masses' string term a spring of its
-//                                                       own to the wall and the tissue's measured damping, where the
-//                                                       paper's lumping hangs the cover on its body -- 1.6, *The
-//                                                       cover's fibres strung between the cartilages*; fibres=body
-//                                                       the paper's, the law's own)
-//   vtl-stream JD2.speaker ... masses=centred tension=measured muscles=HZ:REGISTER:TA:LC:...,HZ:...
-//                                                      (each note's thyroarytenoid and lateral cricoarytenoid
-//                                                       activities by the pitch asked and the register, found for
-//                                                       the body on the engine -- fold-muscles.mjs, voices/
-//                                                       fold-muscles.json; the folds' rest then the law's own
-//                                                       posture, the paper's eqs. 62 and 63, in the place of the
-//                                                       speaker's modal shape's: 1.6, *Each note's muscles*)
-//   vtl-stream JD2.speaker ... masses=centred tension=measured margin=radiating
-//                                                      (an experiment: the upper margin's wave carried off into the
-//                                                       tissue it runs on into, where the paper's plate ends at the
-//                                                       margin -- 1.6, *The upper margin's wave carried off*;
-//                                                       margin=free the paper's)
-//   vtl-stream JD2.speaker ... masses=exact tension=measured modes=own
-//                                                      (an experiment: the folds stepped on every mode of their
-//                                                       section, where the default steps the two lumped ones --
-//                                                       1.6, *The folds stepped on their modes, and their
-//                                                       section's own carried*; modes=lumped the default)
-//   vtl-stream JD2.speaker ... masses=exact tension=measured posture=instant
-//                                                      (the folds' posture laid by the law at once, its flutter read
-//                                                       through it, as built until 28 November 2026; posture=paced,
-//                                                       the default with a law, moves it no faster than their
-//                                                       muscles and lays the flutter on their own frequency --
-//                                                       research/VOCALWIND_SPEAKING.md 17, *The model's clicks*)
+/*
+    The voice played live (src/stream.rs), driven over its standard input a line at a time, each answered with one JSON
+    line on its standard output: `set key=value ...` (vowel, vowel2, blend, pitch, pressure, glottis, tau, ramp,
+    vibrato_hz, vibrato_cents, sounding 0|1; t.NAME and g.NAME, a tract or glottis parameter by its speaker-file name, a
+    number or none; s.NAME, a static parameter of the glottis; jitter_share, the folds' jitter as a share of the pitch
+    they sound, percent a hertz, or none) answered with the controls and the targets they give -- a shape chosen (vowel, vowel2, blend; glottis)
+    lets go of the parameters set by themselves; vowel and vowel2 also take a vowel by its IPA, `[æ]`, said in `language`
+    (a BCP 47 tag, or none) at `clarity` (0 to the most measured), and place and place2 a place on the IPA chart,
+    `row,column,rounding[,rhotic]` (src/vowel_space.rs): the speaker's own shape where the reader says the vowel with one,
+    else the shape its vowel space has there -- 2.4's, sounded once at start on its own thread so the sound never waits
+    (the answer's `vowels`: where the space stands, what each was said with, why one was refused; the chart, its letters
+    and the language's, first and as the language or clarity changes); `pull N` answered with what is heard now (the pharynx's and mouth's
+    sections, 40 or 50, F0, pressure; the pace it was made at by the clock on the wall, and its capacity -- the times real
+    time its acoustics' thread could make, counted on that thread, src/counters.rs; its steps a sample; what it last read
+    of itself, src/stream.rs Reading, and the steps it asks for where they are its own; how many times its model has gone
+    unstable and been started again from rest, and the last time, in s of its sound; the share of its steps since the last
+    pull in which its folds stood apart, `open`) and then N samples, 32-bit floats,
+    at its rate. It first says its rate, the speaker's shapes, glottal shapes and parameters (as its file describes them)
+    and the controls it begins with. VocalTractLab 2.3 (44.1 kHz) or 2.4 (48 kHz, stepped `oversampling` times a sample
+    -- held, or, `adapt=1`, beginning there and then as many as its reading of itself allows -- each step's system solved
+    in 2.4's order or the tube's own, `solver`: research/VOCAL_TRACT_REALTIME_PLAN.md, 1, 3 and 4), as asked; 2.4's with
+    acoustics=vocalwind, the passive core with its fitted wall-loss law (VocalWind 4.0, step 1 of 4), or acoustics=vocalfork,
+    the same core with 2.4's loss laws (VocalFork 3.0: PassiveModel::acoustics), its switches as vtl-sing and vtl-say take
+    them -- losses=, trachea=, cores=, ... -- stepped as its physics asks, or `oversampling` if more, held: adapt=0). A 2.4 voice sings a phrase:
+    `sing at=S pressure=S:DPA,... f0tau=S phones=IPA:S:STRESS[:TOWARD:SHARE],... f0=S:HZ,... [flutter=PERCENT]
+    [gap=S:CM,...] [chink=S:CM2,...] [register=S:SHARE,...] [lead=S]` (its breath begun `lead` s before each run of its
+    phones where asked, as long as its voice takes to arrive, its score the rules' least pause before that, else the
+    rules' leads: LiveVoice::sing_with; its folds opened along the phrase where asked -- what is
+    added to the gap at the vocal processes and to the chink behind them, each a line as the pressure's or one value held,
+    less than nothing pressing them together: LiveVoice::sing_with, stream::Folds, from a closing glottis to a breathy one
+    and between; its register along it, a share from chest, 0, to falsetto and head voice, 1: v24::glottis::REGISTER; a vowel
+    phone opened toward a more open vowel TOWARD by SHARE of the way where asked: LiveVoice::sing_opened; its glottis's flutter
+    over the phrase where asked, else its speaker's shapes' own: LiveVoice::sing; its phones in IPA, each its length and
+    stress, laid end to end from `at`, s on its clock, `_` a pause; its lung pressure's line and its F0's, s from `at`, a
+    step two points at one time; `pressure=DPA` a pressure held), answered with its score's start
+    and length on its clock, how much of its score had passed when it came (`late`, s), the phones taken at the nearest of
+    the speaker's and those refused (sung as a pause): each
+    phone made VocalTractLab's German SAMPA as the reader makes it (src/phones.rs). Its clock is the seconds of sound it
+    has given, said with each pull (`seconds`, as of the pull's last sample).
+    `resonance lang=L phone=IPA[:TOWARD:SHARE] [near=HZ]`: that vowel's first resonance on its own acoustics, or the vowel
+    opened toward TOWARD by SHARE, answered as {"resonance":{"hz","bandwidth"}} (VocalWind's: LiveVoice::first_resonance);
+    with `below=N`, the subglottal system's lowest N resonances on the vowel's acoustics, its glottis shut, answered as
+    {"below":[{"hz","bandwidth","impedance"},...]}, the impedance the glottis sees below it at each, dPa s/cm^3
+    (LiveVoice::resonances_below).
+    `response lang=L phone=IPA[:TOWARD:SHARE] at=HZ,HZ,...`: that vowel's transfer at each frequency on the same network
+    -- the size of the lips' flow for a tone of unit flow put in above the glottis -- answered as
+    {"response":{"hz":[...],"size":[...]}} (LiveVoice::response_at).
+    `counted`: what each of its threads has cost the processor since it began, by kind of core, and -- built with the
+    feature `tally` -- where its steps' work has gone since last asked (src/tally.rs), answered as {"seconds",
+    "oversampling","cores","threads":[{"name","id","instructions":[P,E],"cycles":[P,E],"ns":[P,E]}],"tally"}.
+    native/vocaltract/live.mjs runs it behind the Studio page.
+      vtl-stream JD3.speaker version=2.3 oversampling=1 workers=1 lookahead=4 mended=0
+      vtl-stream JD2.speaker version=2.4 oversampling=4 adapt=1 solver=envelope workers=2 lookahead=4 mended=0
+      vtl-stream JD2.speaker version=2.4 oversampling=1 adapt=0 solver=envelope acoustics=vocalwind cores=3 workers=2 lookahead=4 mended=1
+      vtl-stream JD2.speaker ... jitter=0.0196            (the folds' jitter that percent a hertz of the pitch they
+                                                           sound, as recorded singers': voices/singing.json `jitter`)
+      vtl-stream JD2.speaker ... anatomy=age,96,female    (2.4's anatomy: none, an age and sex, or thirteen measures;
+                                                           or singer,<thirteen>: a chorister's, src/singers.rs)
+      vtl-stream JD2.speaker ... subglottal=19.5          (the subglottal system's length, cm, in place of the
+                                                           speaker file's; fossa= and ventricle= likewise its parts)
+      vtl-stream JD2.speaker ... acoustics=vocalwind airways=men
+                                                          (the airways as measured below the glottis, men's or
+                                                           women's, in place of 2.4's duct: tract.json `airways`)
+      vtl-stream JD2.speaker ... epilarynx=2              (an experiment: the epilarynx's sections, from the folds to
+                                                           the piriform fossae's opening, twice their area)
+      vtl-stream JD2.speaker ... lower-tract=tenor        (the lower tract as singers': the larynx tube widened to its
+                                                           exit, each vowel's larynx height, tongue root and tongue body
+                                                           moved as the type's fit found -- src/lower_tract.rs,
+                                                           voices/lower-tract.json)
+      vtl-stream JD2.speaker ... masses=1                (the folds moved by the air, the speaker's triangular
+                                                           glottis, its shapes and its rest: research/VOCALWIND_DEEPER_MODELS.md 1.4)
+      vtl-stream JD2.speaker ... masses=centred           (the same, stepped centred: second order in the step, 1.5)
+      vtl-stream JD2.speaker ... masses=exact             (the same, the folds and the air stepped as one body: what the
+                                                           folds gain the air loses, to rounding -- 1.10, "The exchange
+                                                           made exact"; on the passive core, its thermal half and the
+                                                           airways as measured too; the last film between the folds
+                                                           laid by the wave law: each
+                                                           section's displaced air a plug only as far as it leaves their
+                                                           opening no faster than their contact travels -- 1.10, *The
+                                                           wave law*)
+      vtl-stream JD2.speaker ... masses=exact film=area   (the same, the film laid by its designed area instead: the
+                                                           inferior law, kept to measure against)
+      vtl-stream JD2.speaker ... masses=exact inertia=escape
+                                                          (the wave law with the squeezed air's own inertia laid by its
+                                                           share, laid again each step passively: what leaves the plug
+                                                           takes its energy out, what joins it joins from rest -- the
+                                                           inferior today, a man's 120 Hz unsteady with it)
+      vtl-stream JD2.speaker ... masses=exact medial=steps
+                                                          (the glottis's air in two even sections, to measure against
+                                                           the paper's plate it is laid on by default: one straight
+                                                           medial surface through the two masses, each at the middle
+                                                           of its region, the column's energy and its losses laid along
+                                                           its depth, the flow separating past its narrowest -- 1.6,
+                                                           *Its design*; the better, *Measured behind medial=plate*)
+      vtl-stream JD2.speaker ... masses=classical         (VocalTractLab's classical two-mass model in its place, its
+                                                           edges parallel: the triangular glottis's witness, 5)
+      vtl-stream JD2.speaker ... masses=centred pitchhold=1
+                                                          (their pitch held, their own cycles moving the pitch their
+                                                           tension law is told: 1.6)
+      vtl-stream JD2.speaker ... masses=centred pitchmap=HZ:DPA:CENTS:...,HZ/a:DPA:CENTS:...,HZ:...[;SHARE@...]
+                                                          (the pitch they are told, measured for the body: the cents
+                                                           at each pitch asked and lung pressure, 1.6 (a), the vowels'
+                                                           mean and each vowel corner's own after it, read where the
+                                                           tract stands among them; in chest and in each other register
+                                                           measured after its share, read at the register sung; with
+                                                           the hold or without)
+      vtl-stream JD2.speaker ... masses=centred tension=measured
+                                                         (the tension law from measured larynges in 2.4's place: Titze &
+                                                          Story 2002's rules, v24::masses::MeasuredLaw; 1.6, "The tension
+                                                          law" -- the paper's three masses, the cover on its body,
+                                                          stepped centred, the paper's model whole: its cover's tissue
+                                                          as human covers measure, its own contact (no contact spring
+                                                          nor damping where the folds meet, the closed part pressed by
+                                                          the mean of the pressures below and above) and its own
+                                                          damping -- 1.6, *The cover as measured*; a note's register
+                                                          lays its thyroarytenoid's activity; tension=cover, its cover
+                                                          alone on a body held still, the witness of what the body adds)
+      vtl-stream JD2.speaker ... masses=exact tension=measured
+                                                         (the same three masses stepped as one body with the air: the
+                                                          body's energy in the account with the folds' and the air's,
+                                                          its contact the spring's -- closure=paper refused, a pressure
+                                                          no air's energy pays for; 1.6, *Stepped as one body with the
+                                                          air*)
+      vtl-stream JD2.speaker ... masses=centred tension=measured covertissue=table
+                                                         (the same with the paper's Table I's row for its mucosa, the
+                                                          tissue's measured damping and 2.4's contact, as built until 24
+                                                          November 2026; closure=paper the paper's contact with it,
+                                                          closure=spring 2.4's with the cover as measured;
+                                                          covertissue=measured the measured cover with tension=cover)
+      vtl-stream JD2.speaker ... masses=centred tension=measured fibres=cartilages
+                                                         (an experiment: the cover's fibres strung between the
+                                                          cartilages, each of its masses' string term a spring of its
+                                                          own to the wall and the tissue's measured damping, where the
+                                                          paper's lumping hangs the cover on its body -- 1.6, *The
+                                                          cover's fibres strung between the cartilages*; fibres=body
+                                                          the paper's, the law's own)
+      vtl-stream JD2.speaker ... masses=centred tension=measured muscles=HZ:REGISTER:TA:LC:...,HZ:...
+                                                         (each note's thyroarytenoid and lateral cricoarytenoid
+                                                          activities by the pitch asked and the register, found for
+                                                          the body on the engine -- fold-muscles.mjs, voices/
+                                                          fold-muscles.json; the folds' rest then the law's own
+                                                          posture, the paper's eqs. 62 and 63, in the place of the
+                                                          speaker's modal shape's: 1.6, *Each note's muscles*)
+      vtl-stream JD2.speaker ... masses=centred tension=measured margin=radiating
+                                                         (an experiment: the upper margin's wave carried off into the
+                                                          tissue it runs on into, where the paper's plate ends at the
+                                                          margin -- 1.6, *The upper margin's wave carried off*;
+                                                          margin=free the paper's)
+      vtl-stream JD2.speaker ... masses=exact tension=measured modes=own
+                                                         (an experiment: the folds stepped on every mode of their
+                                                          section, where the default steps the two lumped ones --
+                                                          1.6, *The folds stepped on their modes, and their
+                                                          section's own carried*; modes=lumped the default)
+      vtl-stream JD2.speaker ... masses=exact tension=measured posture=instant
+                                                         (the folds' posture laid by the law at once, its flutter read
+                                                          through it, as built until 28 November 2026; posture=paced,
+                                                          the default with a law, moves it no faster than their
+                                                          muscles and lays the flutter on their own frequency --
+                                                          research/VOCALWIND_SPEAKING.md 17, *The model's clicks*) */
 use musebots_vocaltract::speaker::Speaker;
 use musebots_vocaltract::counters::Counts;
 use musebots_vocaltract::stream::LiveVoice;
@@ -196,15 +197,17 @@ fn held(v: &[Option<f64>]) -> String {
     format!("[{}]", v.iter().map(|x| x.map(|x| x.to_string()).unwrap_or("null".into())).collect::<Vec<_>>().join(","))
 }
 
-// (A parameter's key, as `set` takes it: its abbreviation where the speaker file gives one -- 2.4's glottis names its
-// parameters in words, "Lower displacement", abbreviated x_bottom -- else its name.)
+/*
+    (A parameter's key, as `set` takes it: its abbreviation where the speaker file gives one -- 2.4's glottis names its
+    parameters in words, "Lower displacement", abbreviated x_bottom -- else its name.) */
 fn key(n: &Node) -> &str {
     n.attr("abbr").filter(|a| !a.is_empty()).or(n.attr("name")).unwrap_or("")
 }
 
-// (Each parameter as the speaker file describes it: its key, and its description -- its name in words where it has no
-// other; its neutral value, or, `own`, the speaker's own value where the file gives one -- a static parameter's; one
-// that no `set` sets said so, `"set":false` -- the folds moved by the air's own, which are their file's.)
+/*
+    (Each parameter as the speaker file describes it: its key, and its description -- its name in words where it has no
+    other; its neutral value, or, `own`, the speaker's own value where the file gives one -- a static parameter's; one
+    that no `set` sets said so, `"set":false` -- the folds moved by the air's own, which are their file's.) */
 fn described(n: &Node) -> &str {
     n.attr("description").filter(|d| !d.is_empty()).or_else(|| n.attr("abbr").and(n.attr("name"))).unwrap_or("")
 }
@@ -226,16 +229,18 @@ fn and_one(list: &str, one: &str) -> String {
 // (The register as the page and a reader name it, in words.)
 const REGISTER_SAID: &str = "The register, from chest (0) to falsetto and head voice (1)";
 
-// (Or as the model now has them: each its range and its neutral value, (min, max, neutral), in the file's order; a
-// bound it does not have, none.)
+/*
+    (Or as the model now has them: each its range and its neutral value, (min, max, neutral), in the file's order; a
+    bound it does not have, none.) */
 fn params_now(nodes: &[&Node], ranges: &[(f64, f64, f64)]) -> String {
     let x = |v: f64| if v.is_finite() { v.to_string() } else { "null".into() };
     let one = |n: &Node, (min, max, neutral): (f64, f64, f64)| format!("{{\"name\":{},\"description\":{},\"unit\":{},\"min\":{},\"max\":{},\"neutral\":{}}}", json(key(n)), json(described(n)), json(n.attr("unit").unwrap_or("")), x(min), x(max), x(neutral));
     format!("[{}]", nodes.iter().zip(ranges).map(|(n, r)| one(n, *r)).collect::<Vec<_>>().join(","))
 }
 
-// (The speaker's anatomy as its file gives it, a line for each part: its measures, and its parts' -- the palate's and
-// jaw's outlines and the velum's and larynx's shapes left out, being lists of points.)
+/*
+    (The speaker's anatomy as its file gives it, a line for each part: its measures, and its parts' -- the palate's and
+    jaw's outlines and the velum's and larynx's shapes left out, being lists of points.) */
 fn anatomy(model: &Node) -> Vec<String> {
     let short = |v: &str| if v.contains('.') { v.trim_end_matches('0').trim_end_matches('.').to_string() } else { v.to_string() };
     let measures = |n: &Node| n.attributes.iter().filter(|(_, v)| v.trim().parse::<f64>().is_ok()).map(|(k, v)| format!("{} {}", k.replace('_', " "), short(v.trim()))).collect::<Vec<_>>();
@@ -283,9 +288,10 @@ impl VowelSpace {
     }
 }
 
-// (The chart, said where it is asked for -- first, and as the language or clarity changes: its corners as drawn (close
-// front, close back, open back, open front), its open row; the IPA's vowel letters at their places, and the language's
-// measured ones where it puts them at the clarity; the languages measured and the most clarity.)
+/*
+    (The chart, said where it is asked for -- first, and as the language or clarity changes: its corners as drawn (close
+    front, close back, open back, open front), its open row; the IPA's vowel letters at their places, and the language's
+    measured ones where it puts them at the clarity; the languages measured and the most clarity.) */
 fn chart(language: &str, clarity: f64) -> String {
     let (s, p) = (space(), places());
     let at = |ipa: &str, place: Place| {
@@ -333,12 +339,132 @@ fn controls(v: &LiveVoice) -> String {
     )
 }
 
+/*
+    (A live instrument: its acoustics on this thread, its geometry and frames on the threads it starts, all asked for on
+    the performance cores.)
+
+    (A setting given again holds over the one before it, as the acoustics' switches do: a trial's over a tool's own.)
+
+    (The parameters' names, as the tract and the glottis take them, and as the speaker file describes them; with
+    2.4's anatomy, `anatomy=` (laid by v24::setup::lay_body), the tract's ranges as it then has them, and the
+    measures and the speaker's own, to describe.)
+
+    (The glottis's, where the masses are laid on: the triangular glottis's ranges and neutral values, as it declares
+    them -- as the laid glottis's are its file's -- before VocalWind opens the pitch's and the pressure's.)
+
+    (The register's, the model's own control after the file's -- v24::glottis::REGISTER -- its range and neutral value
+    as the model declares them, whatever glottis is laid: described where the sung folds sing, which run without the
+    masses.)
+
+    (A refusal, said in its name.)
+
+    (The folds moved by the air, where asked -- masses=1, centred, exact or classical, their pitch held or mapped and
+    their tension law as asked: v24::setup::Masses, research/VOCALWIND_DEEPER_MODELS.md 1.4 to 1.10 -- each setting
+    checked against the others, as every program checks them. 2.4's alone.)
+
+    (2.4's own network 1 to 4 times a sample; the passive core as its physics asks, or more where a check
+    asks it -- as many as the decimator's buffer holds.)
+
+    (Its body laid as asked, as every program lays it -- its piriform fossa, laryngeal ventricle, epilarynx,
+    subglottal system and airways, its anatomy, the folds moved by the air and its lower tract:
+    v24::setup::lay_body.)
+
+    (With the masses, the triangular glottis's ranges and neutral values, as it declares them.)
+
+    (Each step's system solved in 2.4's order, or the tube's own: research/VOCAL_TRACT_REALTIME_PLAN.md, 1.)
+
+    (adapt=1: its steps its own, from its reading of itself; 0: held as its player chose. VocalWind's its
+    physics', or more as chosen, held.)
+
+    (Its folds' control traced frame by frame to the file VOCALWIND_TRACE names, where one is named: research's, read
+    by a probe beside the sound -- what they are told and where they stand -- and never a setting of the voice.)
+
+    (With masses, the static parameters described are theirs, the triangular glottis's as the file gives them, and
+    none is set by `set s.`, each said so: the geometric glottis's are not read by them, and theirs are the file's,
+    a singer's given its size by vtl-blend (research/VOCALWIND_DEEPER_MODELS.md 1.9). Their values in force are
+    theirs too: LiveVoice::statics.)
+
+    (The tract's parameters as its file describes them, their ranges and neutral values as its anatomy now has them.)
+
+    (The glottis's as its file describes them: 2.4's, the model's first in their order, ours after them -- the
+    register, v24::glottis::REGISTER -- described below where it acts.)
+
+    (Its larynx, where asked, as every program takes it: the sung folds' law -- sungfolds=SPEAKER:WEIGHT,...,
+    voices/sung-folds.json: the fold law's table with the chink, the folds' rest gap, their contact softness and
+    the open quotient's law on the glottis -- or the fold law, foldlaw=SPEAKER:WEIGHT,... (design C,
+    src/fold_law.rs; none by default), and said; how softly the folds meet, contact=CM (Glottis2025::contact_cm;
+    2.4's hard contact by default); their jitter a share of the pitch they sound, jitter=PERCENT_PER_HZ (2.4's
+    percent a hertz, voices/singing.json `jitter`; the speaker's static, one size at every pitch, by default; `set
+    jitter_share=` changes it as it plays); M2's soft end on the sung folds, m2zone=RATIO (SungFolds::m2_zone: each
+    speaker's own at each pitch, voices/sung-folds.json `m2.zone`, by default; asked, one ratio at every pitch, 0
+    none, inf no contact at any level):
+    v24::setup::larynx_asked, LiveVoice::take_larynx. The masses move as their own physics has them, and the five are
+    refused with them (research/VOCALWIND_DEEPER_MODELS.md 1.4); 2.3's glottis has none of the sung folds, the
+    contact and the jitter.)
+
+    (The register, where it acts -- v24::glottis::REGISTER, a share from chest, 0, to falsetto and head voice, 1: on
+    the sung folds, and on the folds moved by the air where the law from measured larynges lays them, whose
+    thyroarytenoid it lays and, with `muscles=`, whose rows it reads (v24::masses::MeasuredLaw::at_register,
+    Muscles::at; 2.4's own law reads none of it) -- described after the file's parameters by the model's name, its
+    range the model's, as `set g.Register=` takes it: falsetto played live, on the Studio page as anywhere (the
+    owner, 22 November 2026: "Do our voices yet support falsetto? This is now a priority").)
+
+    (Each parameter set by its key, as described: the glottis's the file describes, the model's first, each by its
+    key, and ours after them by the model's name. Found 22 November 2026: the register made the model's ten to the
+    file's nine, and each was refused by its key -- the Studio page's, held by hand, among them.)
+
+    (The cores its acoustics step on are said with each pull: its crew is made at its first step.)
+
+    (A parameter by itself: a number held, or none to follow the shapes -- or the speaker -- again.)
+
+    (The glottis's static parameters, the speaker's larynx.)
+
+    (The folds' jitter as a share of their pitch, percent a hertz, or none: the static's own again. Not
+    the masses'.)
+
+    (A vowel by its IPA or its place: the speaker's own shape, or one made from its vowel space.)
+
+    (What its acoustics' thread could make, counted on it: its cycles at the clock it ran at, over the
+    sound's length -- what the Mac's load does not move.)
+
+    (The share of its steps since the last pull in which its folds stood apart -- its open quotient, as
+    its glottis counts it, Glottis2025::open_steps, read and cleared; null where none was counted.)
+
+    (The masses' own cycles since the last pull -- how many, their mean pitch, their mean error from the
+    pitch asked in cents -- read and cleared (Masses::take_cycles); and the pitch their law is told over
+    the pitch asked now, cents, the map's and the hold's together, and the hold's alone; null without
+    masses.)
+
+    (the classical model's cycles read the same way; its law is told the pitch asked)
+
+    (and the most the folds' contact pressed each closed part with, dPa: Masses::met)
+
+    (What its threads have cost the processor since each began -- the one that makes its samples named
+    "acoustics" -- each kind of core's instructions, cycles and time on core: src/counters.rs; and, built to
+    count (the feature `tally`), where its steps' work has gone since it was last asked, read and cleared:
+    src/tally.rs. The owner, 23 November 2026: "when we're optimizing for speed, we measure performance
+    mainly in instructions, operations, et cetera".)
+
+    (A phrase sung: its phones made VocalTractLab's SAMPA as the reader makes them, in its language (lang=, a
+    BCP 47 tag; without one, the shared table), a sound the speaker lacks at the nearest of its, said, and a
+    phone it makes as several sharing its length equally; one it has none for refused and sung as a pause of
+    its length.)
+
+    (an IPA vowel as the reader names it: its first vowel phone)
+
+    (A vowel's transfer at given frequencies, on the network `resonance` reads: LiveVoice::response_at.)
+
+    (the folds opened along the phrase: a line as the pressure's, or one value held)
+
+    (the register along the phrase, a share from chest to falsetto and head voice: a line, or
+    one value held)
+
+    (its breath's lead: how long before each run of its phones its lung pressure begins, s)
+
+    (a vowel opened toward a more open one, where asked: its phone as the reader names it, and the share) */
 fn main() {
-    // (A live instrument: its acoustics on this thread, its geometry and frames on the threads it starts, all asked for on
-    // the performance cores.)
     musebots_vocaltract::counters::prefer_performance_cores();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // (A setting given again holds over the one before it, as the acoustics' switches do: a trial's over a tool's own.)
     let get = |k: &str| -> String {
         args.iter().rev().find_map(|a| a.strip_prefix(&format!("{k}=")).map(str::to_string)).unwrap_or_else(|| {
             eprintln!("vtl-stream: {k}= is asked for (none is assumed)");
@@ -349,27 +475,15 @@ fn main() {
     let mended = num("mended") != 0.0;
     let (workers, lookahead) = (num("workers") as usize, num("lookahead") as usize);
     let oversampling = num("oversampling") as usize;
-    // (The parameters' names, as the tract and the glottis take them, and as the speaker file describes them; with
-    // 2.4's anatomy, `anatomy=` (laid by v24::setup::lay_body), the tract's ranges as it then has them, and the
-    // measures and the speaker's own, to describe.)
     let mut ranges: Option<Vec<(f64, f64, f64)>> = None;
-    // (The glottis's, where the masses are laid on: the triangular glottis's ranges and neutral values, as it declares
-    // them -- as the laid glottis's are its file's -- before VocalWind opens the pitch's and the pressure's.)
     let mut glottis_ranges: Option<Vec<(f64, f64, f64)>> = None;
-    // (The register's, the model's own control after the file's -- v24::glottis::REGISTER -- its range and neutral value
-    // as the model declares them, whatever glottis is laid: described where the sung folds sing, which run without the
-    // masses.)
     let mut register_range: Option<(f64, f64, f64)> = None;
     let mut anatomy_described = String::from("null");
     let mut space_of = VowelSpace { sounding: None, sounded: None };
-    // (A refusal, said in its name.)
     let refused = |e: String| -> ! {
         eprintln!("vtl-stream: {e}");
         std::process::exit(2)
     };
-    // (The folds moved by the air, where asked -- masses=1, centred, exact or classical, their pitch held or mapped and
-    // their tension law as asked: v24::setup::Masses, research/VOCALWIND_DEEPER_MODELS.md 1.4 to 1.10 -- each setting
-    // checked against the others, as every program checks them. 2.4's alone.)
     let folds = v24::setup::masses_asked(&args).unwrap_or_else(|e| refused(e));
     let (masses, centred, exact, classical, wave, escape, held) = (folds.on, folds.centred, folds.exact, folds.classical, folds.wave, folds.escape, folds.held);
     let (mut voice, mut tract_names, mut glottis_names, root) = match get("version").as_str() {
@@ -388,8 +502,6 @@ fn main() {
             (LiveVoice::new(tract, speaker.glottis.clone(), workers, lookahead), tract_names, glottis_names, speaker.root)
         }
         "2.4" => {
-            // (2.4's own network 1 to 4 times a sample; the passive core as its physics asks, or more where a check
-            // asks it -- as many as the decimator's buffer holds.)
             let most = if v24::passive::PassiveModel::acoustics(&args).is_some() { v24::synth::MOST_OVERSAMPLING } else { 4 };
             if !(1..=most).contains(&oversampling) {
                 eprintln!("vtl-stream: 2.4 steps 1 to 4 times a sample, VocalWind and VocalFork to {} where asked", v24::synth::MOST_OVERSAMPLING);
@@ -398,11 +510,7 @@ fn main() {
             let mut speaker = Speaker24::read(&args[0]).unwrap_or_else(|e| panic!("{e}"));
             speaker.tract.mended = mended;
             speaker.glottis.mended = mended;
-            // (Its body laid as asked, as every program lays it -- its piriform fossa, laryngeal ventricle, epilarynx,
-            // subglottal system and airways, its anatomy, the folds moved by the air and its lower tract:
-            // v24::setup::lay_body.)
             let v24::setup::Laid { own, now } = v24::setup::lay_body(&mut speaker, &args, &folds, &args[0]).unwrap_or_else(|e| refused(e));
-            // (With the masses, the triangular glottis's ranges and neutral values, as it declares them.)
             if masses {
                 glottis_ranges = Some(speaker.glottis.control.iter().map(|p| (p.min, p.max, p.neutral)).collect());
             }
@@ -424,7 +532,6 @@ fn main() {
             let tract_names: Vec<String> = speaker.tract.param.iter().map(|p| p.name.clone()).collect();
             let glottis_names: Vec<String> = speaker.glottis.control.iter().map(|p| p.name.clone()).collect();
             register_range = speaker.glottis.control.get(v24::glottis::REGISTER).map(|p| (p.min, p.max, p.neutral));
-            // (Each step's system solved in 2.4's order, or the tube's own: research/VOCAL_TRACT_REALTIME_PLAN.md, 1.)
             let solver = match get("solver").as_str() {
                 "envelope" => Solver::Envelope,
                 "tree" => Solver::Tree,
@@ -433,8 +540,6 @@ fn main() {
                     std::process::exit(2)
                 }
             };
-            // (adapt=1: its steps its own, from its reading of itself; 0: held as its player chose. VocalWind's its
-            // physics', or more as chosen, held.)
             let passive = v24::passive::PassiveModel::acoustics(&args);
             if passive.is_some() && num("adapt") != 0.0 {
                 eprintln!("vtl-stream: acoustics=vocalwind or vocalfork steps as its physics asks, held (adapt=0)");
@@ -454,8 +559,6 @@ fn main() {
             std::process::exit(2)
         }
     };
-    // (Its folds' control traced frame by frame to the file VOCALWIND_TRACE names, where one is named: research's, read
-    // by a probe beside the sound -- what they are told and where they stand -- and never a setting of the voice.)
     if let Ok(path) = std::env::var(TRACE_FILE) {
         voice.trace_to(&path).expect("the trace's file, VOCALWIND_TRACE");
     }
@@ -464,43 +567,18 @@ fn main() {
     let models = root.child("glottis_models").expect("glottis models");
     let selected = models.children.iter().find(|m| m.attr("selected").map(|s| s.trim() == "1").unwrap_or(false)).or_else(|| models.children.first()).expect("a glottis");
     let glottis_nodes: Vec<&Node> = selected.child("control_params").map(|p| p.children_named("param").collect()).unwrap_or_default();
-    // (With masses, the static parameters described are theirs, the triangular glottis's as the file gives them, and
-    // none is set by `set s.`, each said so: the geometric glottis's are not read by them, and theirs are the file's,
-    // a singer's given its size by vtl-blend (research/VOCALWIND_DEEPER_MODELS.md 1.9). Their values in force are
-    // theirs too: LiveVoice::statics.)
     let statics_of = if masses { models.children.iter().find(|m| m.attr("type") == Some("Triangular glottis")).expect("a triangular glottis") } else { selected };
     let static_nodes: Vec<&Node> = statics_of.child("static_params").map(|p| p.children_named("param").collect()).unwrap_or_default();
     let static_names: Vec<String> = if masses { Vec::new() } else { static_nodes.iter().map(|n| key(n).to_string()).collect() };
-    // (The tract's parameters as its file describes them, their ranges and neutral values as its anatomy now has them.)
     let tract_described = match &ranges {
         Some(r) if r.len() == tract_nodes.len() => params_now(&tract_nodes, r),
         _ => params(&tract_nodes, false, true),
     };
-    // (The glottis's as its file describes them: 2.4's, the model's first in their order, ours after them -- the
-    // register, v24::glottis::REGISTER -- described below where it acts.)
     let glottis_described = match &glottis_ranges {
         Some(r) if r.len() >= glottis_nodes.len() => params_now(&glottis_nodes, r),
         _ => params(&glottis_nodes, false, true),
     };
-    // (Its larynx, where asked, as every program takes it: the sung folds' law -- sungfolds=SPEAKER:WEIGHT,...,
-    // voices/sung-folds.json: the fold law's table with the chink, the folds' rest gap, their contact softness and
-    // the open quotient's law on the glottis -- or the fold law, foldlaw=SPEAKER:WEIGHT,... (design C,
-    // src/fold_law.rs; none by default), and said; how softly the folds meet, contact=CM (Glottis2025::contact_cm;
-    // 2.4's hard contact by default); their jitter a share of the pitch they sound, jitter=PERCENT_PER_HZ (2.4's
-    // percent a hertz, voices/singing.json `jitter`; the speaker's static, one size at every pitch, by default; `set
-    // jitter_share=` changes it as it plays); M2's soft end on the sung folds, m2zone=RATIO (SungFolds::m2_zone: each
-    // speaker's own at each pitch, voices/sung-folds.json `m2.zone`, by default; asked, one ratio at every pitch, 0
-    // none, inf no contact at any level):
-    // v24::setup::larynx_asked, LiveVoice::take_larynx. The masses move as their own physics has them, and the five are
-    // refused with them (research/VOCALWIND_DEEPER_MODELS.md 1.4); 2.3's glottis has none of the sung folds, the
-    // contact and the jitter.)
     let larynx = v24::setup::larynx_asked(&args, masses).unwrap_or_else(|e| refused(e));
-    // (The register, where it acts -- v24::glottis::REGISTER, a share from chest, 0, to falsetto and head voice, 1: on
-    // the sung folds, and on the folds moved by the air where the law from measured larynges lays them, whose
-    // thyroarytenoid it lays and, with `muscles=`, whose rows it reads (v24::masses::MeasuredLaw::at_register,
-    // Muscles::at; 2.4's own law reads none of it) -- described after the file's parameters by the model's name, its
-    // range the model's, as `set g.Register=` takes it: falsetto played live, on the Studio page as anywhere (the
-    // owner, 22 November 2026: "Do our voices yet support falsetto? This is now a priority").)
     let glottis_described = match (larynx.sung.is_some() || folds.law.is_some(), register_range, glottis_names.get(v24::glottis::REGISTER)) {
         (true, Some((min, max, neutral)), Some(name)) => {
             let register = format!("{{\"name\":{},\"description\":{},\"unit\":\"\",\"min\":{min},\"max\":{max},\"neutral\":{neutral}}}", json(name), json(REGISTER_SAID));
@@ -512,9 +590,6 @@ fn main() {
     voice.take_larynx(larynx).unwrap_or_else(|e| refused(e));
     let jitter_described = voice.jitter_share().map_or("null".to_string(), |x| x.to_string());
     let described = format!("\"masses\":{masses},\"masses_classical\":{classical},\"masses_centred\":{centred},\"masses_exact\":{exact},\"film_wave\":{wave},\"inertia_escape\":{escape},\"pitch_held\":{held},\"pitch_map\":{},\"muscles\":{},\"jitter_share\":{jitter_described},\"fold_law\":{fold_law_described},\"tract_params\":{},\"glottis_params\":{},\"glottis_statics\":{},\"anatomy\":{},\"anatomy_params\":{anatomy_described}", folds.pitch_map.as_ref().map_or("null".into(), |m| m.rows().to_string()), folds.muscles.as_ref().map_or("null".into(), |m| m.rows().to_string()), tract_described, glottis_described, params(&static_nodes, true, !masses), list(&anatomy(model)));
-    // (Each parameter set by its key, as described: the glottis's the file describes, the model's first, each by its
-    // key, and ours after them by the model's name. Found 22 November 2026: the register made the model's ten to the
-    // file's nine, and each was refused by its key -- the Studio page's, held by hand, among them.)
     if tract_nodes.len() == tract_names.len() {
         tract_names = tract_nodes.iter().map(|n| key(n).to_string()).collect();
     }
@@ -527,7 +602,6 @@ fn main() {
     let mut out = stdout.lock();
     let own_shapes = voice.shapes();
     let (mut language, mut clarity) = (String::new(), 0.0);
-    // (The cores its acoustics step on are said with each pull: its crew is made at its first step.)
     writeln!(out, "{{\"rate\":{},\"frame\":{},\"oversampling\":{},\"adapting\":{},\"sings\":{},\"rules_reach_s\":{},\"shapes\":{},\"glottis\":{},{described},\"controls\":{},\"targets\":{},\"vowels\":{}}}", voice.rate, voice.frame, voice.oversampling(), voice.wanted().is_some(), voice.sings(), musebots_vocaltract::phones::RULES_REACH_24_S, list(&voice.shapes()), list(&voice.glottis_shapes()), controls(&voice), targets(&voice), vowels(&mut space_of, &language, clarity, &[], &[], true)).unwrap();
     out.flush().unwrap();
     for line in std::io::stdin().lock().lines() {
@@ -542,9 +616,7 @@ fn main() {
                         continue;
                     };
                     let n = v.parse::<f64>();
-                    // (A parameter by itself: a number held, or none to follow the shapes -- or the speaker -- again.)
                     let value = if v == "none" { Some(None) } else { n.as_ref().ok().map(|x| Some(*x)) };
-                    // (The glottis's static parameters, the speaker's larynx.)
                     if let (Some(name), Some(value)) = (k.strip_prefix("s."), value) {
                         let set = static_names.iter().position(|x| x == name).map_or(false, |j| voice.set_static(j, value));
                         if !set {
@@ -552,8 +624,6 @@ fn main() {
                         }
                         continue;
                     }
-                    // (The folds' jitter as a share of their pitch, percent a hertz, or none: the static's own again. Not
-                    // the masses'.)
                     if let ("jitter_share", Some(value)) = (k, value) {
                         if masses || value.is_some_and(|x| !(x >= 0.0)) || !voice.set_jitter_share(value) {
                             refused.push(w.to_string());
@@ -570,7 +640,6 @@ fn main() {
                         charted = true;
                         continue;
                     }
-                    // (A vowel by its IPA or its place: the speaker's own shape, or one made from its vowel space.)
                     let ipa = v.strip_prefix('[').and_then(|v| v.strip_suffix(']')).filter(|_| k == "vowel" || k == "vowel2");
                     let asked = if let Some(ipa) = ipa {
                         Some(said_with(ipa, &language, clarity, |s| own_shapes.iter().any(|x| x == s)))
@@ -665,8 +734,6 @@ fn main() {
                 let samples = voice.pull(n);
                 let wall = t0.elapsed().as_secs_f64();
                 let pace = if wall > 0.0 { n as f64 / voice.rate / wall } else { 0.0 };
-                // (What its acoustics' thread could make, counted on it: its cycles at the clock it ran at, over the
-                // sound's length -- what the Mac's load does not move.)
                 let capacity = c0.and_then(|c0| {
                     let c = Counts::now()?.since(&c0);
                     Some(n as f64 / voice.rate / (c.performance_cycles()? / c.clock_hz(0)?))
@@ -681,21 +748,14 @@ fn main() {
                     format!("{{\"pace\":{:.3},\"steps\":{},\"threads\":[{}]}}", r.pace, r.steps, threads.join(","))
                 });
                 let wanted = voice.wanted().map_or("null".into(), |m| m.to_string());
-                // (The share of its steps since the last pull in which its folds stood apart -- its open quotient, as
-                // its glottis counts it, Glottis2025::open_steps, read and cleared; null where none was counted.)
                 let open = voice.glottis24().and_then(|g| {
                     let (steps, apart) = std::mem::take(&mut g.open_steps);
                     (steps > 0).then(|| format!("{:.4}", apart as f64 / steps as f64))
                 });
                 let open = open.unwrap_or("null".into());
-                // (The masses' own cycles since the last pull -- how many, their mean pitch, their mean error from the
-                // pitch asked in cents -- read and cleared (Masses::take_cycles); and the pitch their law is told over
-                // the pitch asked now, cents, the map's and the hold's together, and the hold's alone; null without
-                // masses.)
                 let cycles = voice.glottis24().map_or("null".into(), |g| {
                     let asked = g.control[v24::glottis::FREQUENCY].x;
                     let or_null = |x: Option<f64>, digits: usize| x.map_or("null".into(), |x| format!("{x:.digits$}"));
-                    // (the classical model's cycles read the same way; its law is told the pitch asked)
                     if let Some(m) = g.classical.as_mut() {
                         let c = m.take_cycles();
                         return format!("{{\"n\":{},\"hz\":{},\"cents\":{},\"told_cents\":{:.3},\"hold_cents\":{:.3}}}", c.n, or_null(c.hz, 4), or_null(c.cents, 3), 0.0, 0.0);
@@ -703,7 +763,6 @@ fn main() {
                     g.masses.as_mut().map_or("null".into(), |m| {
                         let c = m.take_cycles();
                         let told = if asked > 0.0 { v24::masses::OCTAVE_CENTS * (m.told(asked) / asked).log2() } else { 0.0 };
-                        // (and the most the folds' contact pressed each closed part with, dPa: Masses::met)
                         let met = m.take_met();
                         format!("{{\"n\":{},\"hz\":{},\"cents\":{},\"told_cents\":{told:.3},\"hold_cents\":{:.3},\"met\":[{:.1},{:.1}]}}", c.n, or_null(c.hz, 4), or_null(c.cents, 3), m.hold.as_ref().map_or(0.0, |h| h.cents), met[0], met[1])
                     })
@@ -712,11 +771,6 @@ fn main() {
                 let bytes: Vec<u8> = samples.iter().flat_map(|x| x.to_le_bytes()).collect();
                 out.write_all(&bytes).unwrap();
             }
-            // (What its threads have cost the processor since each began -- the one that makes its samples named
-            // "acoustics" -- each kind of core's instructions, cycles and time on core: src/counters.rs; and, built to
-            // count (the feature `tally`), where its steps' work has gone since it was last asked, read and cleared:
-            // src/tally.rs. The owner, 23 November 2026: "when we're optimizing for speed, we measure performance
-            // mainly in instructions, operations, et cetera".)
             Some("counted") => {
                 let me = musebots_vocaltract::counters::thread_id();
                 let threads: Vec<String> = musebots_vocaltract::counters::threads()
@@ -739,10 +793,6 @@ fn main() {
                     .collect();
                 writeln!(out, "{{\"seconds\":{},\"oversampling\":{},\"cores\":{},\"threads\":[{}],\"tally\":{}}}", voice.clock_s, voice.oversampling(), voice.cores(), threads.join(","), musebots_vocaltract::tally::json()).unwrap();
             }
-            // (A phrase sung: its phones made VocalTractLab's SAMPA as the reader makes them, in its language (lang=, a
-            // BCP 47 tag; without one, the shared table), a sound the speaker lacks at the nearest of its, said, and a
-            // phone it makes as several sharing its length equally; one it has none for refused and sung as a pause of
-            // its length.)
             Some("resonance") => {
                 let (mut asked, mut near, mut below, mut bad) = (None, None, None, Vec::new());
                 let lang = words.clone().find_map(|w| w.strip_prefix("lang=")).unwrap_or("").to_string();
@@ -758,7 +808,6 @@ fn main() {
                         _ => bad.push(w.to_string()),
                     }
                 }
-                // (an IPA vowel as the reader names it: its first vowel phone)
                 let vowel = |ipa: &str| musebots_vocaltract::phones::phones_in(ipa, &lang).and_then(|(names, _)| names.into_iter().find(|n| musebots_vocaltract::segments::is_vowel(n)).map(|n| n.to_string()));
                 if let (Some(a), Some(n), true) = (&asked, below, bad.is_empty()) {
                     match vowel(a).ok_or_else(|| format!("resonance: phone= is a vowel: {a}")).and_then(|own| voice.resonances_below(&own, n)) {
@@ -786,7 +835,6 @@ fn main() {
                     Err(e) => writeln!(out, "{{\"error\":{}}}", json(&e)).unwrap(),
                 }
             }
-            // (A vowel's transfer at given frequencies, on the network `resonance` reads: LiveVoice::response_at.)
             Some("response") => {
                 let (mut asked, mut at, mut bad) = (None, Vec::new(), Vec::new());
                 let lang = words.clone().find_map(|w| w.strip_prefix("lang=")).unwrap_or("").to_string();
@@ -846,7 +894,6 @@ fn main() {
                             }
                         }
                         Some(("f0tau", v)) => tau = v.parse::<f64>().ok(),
-                        // (the folds opened along the phrase: a line as the pressure's, or one value held)
                         Some((key @ ("gap" | "chink"), v)) => {
                             let line = if key == "gap" { &mut folds.gap_cm } else { &mut folds.chink_cm2 };
                             for p in v.split(',') {
@@ -861,8 +908,6 @@ fn main() {
                             }
                             line.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
                         }
-                        // (the register along the phrase, a share from chest to falsetto and head voice: a line, or
-                        // one value held)
                         Some(("register", v)) => {
                             for p in v.split(',') {
                                 let share = |x: &str| x.parse::<f64>().ok().filter(|x| (0.0..=1.0).contains(x));
@@ -881,7 +926,6 @@ fn main() {
                             Ok(percent) if (0.0..=100.0).contains(&percent) => flutter = Some(percent),
                             _ => bad.push(w.to_string()),
                         },
-                        // (its breath's lead: how long before each run of its phones its lung pressure begins, s)
                         Some(("lead", v)) => match v.parse::<f64>() {
                             Ok(s) if s.is_finite() && s >= 0.0 => lead = Some(s),
                             _ => bad.push(w.to_string()),
@@ -891,7 +935,6 @@ fn main() {
                             for p in v.split(',') {
                                 let mut parts = p.split(':');
                                 let (ipa, length, stress) = (parts.next().unwrap_or(""), parts.next().and_then(|x| x.parse::<f64>().ok()), parts.next().and_then(|x| x.parse::<u8>().ok()).unwrap_or(0));
-                                // (a vowel opened toward a more open one, where asked: its phone as the reader names it, and the share)
                                 let opened = match (parts.next(), parts.next()) {
                                     (Some(toward), Some(share)) => {
                                         let to = musebots_vocaltract::phones::phones_in(toward, &lang).and_then(|(names, _)| names.into_iter().find(|n| musebots_vocaltract::segments::is_vowel(n)).map(|n| n.to_string()));

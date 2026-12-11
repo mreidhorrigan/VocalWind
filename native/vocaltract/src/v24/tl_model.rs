@@ -1,13 +1,14 @@
-// VocalTractLab 2.4's tract in frequency as a transmission line (TlModel.cpp): each tube section a two-port of lumped
-// elements (or, asked, a lossy line's own wave), their products along each branch -- the airways with the glottis and
-// the pharynx, the mouth, the nose with its four sinuses beside it, the piriform fossa beside the pharynx -- and from them
-// the impedances looking either way from a section, the transfer from a flow or a pressure put into a section to the
-// flows the lips and the nostrils radiate, the radiation's characteristic at a microphone, an impulse response, and the
-// formants as 2.4 reads them off the transfer. A second opinion on the engine's own network in frequency
-// (src/v24/passive/frequency.rs), and what the synthesizer's frequency side and the vowel on the Liljencrants-Fant pulse
-// are built on (research/VOCALTRACTLAB_PORT_LEDGER.md, rows 1 to 3). Each expression in the C++'s order; its complex
-// arithmetic std::complex<double>'s as 2.4's build computes it here (ComplexValue); the two helpers of Dsp.cpp it uses
-// with it (complex_fft, generate_negative_frequencies). Its numbers: acoustics/tract.json `tlModel`.
+/*
+    VocalTractLab 2.4's tract in frequency as a transmission line (TlModel.cpp): each tube section a two-port of lumped
+    elements (or, asked, a lossy line's own wave), their products along each branch -- the airways with the glottis and
+    the pharynx, the mouth, the nose with its four sinuses beside it, the piriform fossa beside the pharynx -- and from them
+    the impedances looking either way from a section, the transfer from a flow or a pressure put into a section to the
+    flows the lips and the nostrils radiate, the radiation's characteristic at a microphone, an impulse response, and the
+    formants as 2.4 reads them off the transfer. A second opinion on the engine's own network in frequency
+    (src/v24/passive/frequency.rs), and what the synthesizer's frequency side and the vowel on the Liljencrants-Fant pulse
+    are built on (research/VOCALTRACTLAB_PORT_LEDGER.md, rows 1 to 3). Each expression in the C++'s order; its complex
+    arithmetic std::complex<double>'s as 2.4's build computes it here (ComplexValue); the two helpers of Dsp.cpp it uses
+    with it (complex_fft, generate_negative_frequencies). Its numbers: acoustics/tract.json `tlModel`. */
 use super::constants::{AC_EXPONENT, AC_FREQUENCY_HZ, AC_R0, AIR_VISCOSITY_CGS, AMBIENT_DENSITY_CGS, AUDIO_SAMPLING_RATE_HZ, DC_EXPONENT, DC_R0, REF_AREA_CM2, SOUND_VELOCITY_CGS, WALL_DAMPING_PER_UNIT_AREA_CGS, WALL_MASS_PER_UNIT_AREA_CGS, WALL_STIFFNESS_PER_UNIT_AREA_CGS};
 use super::tube::{self, Section, Tube, NUM_SECTIONS};
 // (the C++'s M_PI)
@@ -21,12 +22,13 @@ pub const PAST_THE_LIPS: i32 = -1;
 
 // ---- std::complex<double> as 2.4's build computes it -----------------------------------------------------------------
 
-/// std::complex<double> as clang compiles 2.4 here (-ffp-contract=off, libc++): a product as written, unfused; a
-/// quotient as the compiler's runtime divides (compiler-rt's __divdc3): the divisor scaled by its larger part's binary
-/// exponent, its three sums of products each fused, the quotient scaled back -- the form this machine's runtime gave for
-/// every one of 200,000 random quotients over twelve decades, and held so by the parity's own quotients
-/// (examples/v24_tl_model_parity.rs). Where both parts of a product or a quotient come out NaN, C's recovery of an
-/// infinity is not ported: the model's least area and least frequency keep every value it reckons finite.
+/**
+    std::complex<double> as clang compiles 2.4 here (-ffp-contract=off, libc++): a product as written, unfused; a
+    quotient as the compiler's runtime divides (compiler-rt's __divdc3): the divisor scaled by its larger part's binary
+    exponent, its three sums of products each fused, the quotient scaled back -- the form this machine's runtime gave for
+    every one of 200,000 random quotients over twelve decades, and held so by the parity's own quotients
+    (examples/v24_tl_model_parity.rs). Where both parts of a product or a quotient come out NaN, C's recovery of an
+    infinity is not ported: the model's least area and least frequency keep every value it reckons finite. */
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ComplexValue {
     pub re: f64,
@@ -124,6 +126,7 @@ fn polar(rho: f64, theta: f64) -> ComplexValue {
 }
 
 /// C's logb: x's binary exponent, exactly; -infinity for 0, x's magnitude for an infinity or NaN.
+// (a subnormal: its mantissa's leading bit's place, below 2^-1022)
 fn logb(x: f64) -> f64 {
     if x == 0.0 {
         return f64::NEG_INFINITY;
@@ -134,13 +137,13 @@ fn logb(x: f64) -> f64 {
     let bits = x.to_bits();
     let exponent = ((bits >> 52) & 0x7ff) as i32;
     if exponent == 0 {
-        // (a subnormal: its mantissa's leading bit's place, below 2^-1022)
         return (-1011 - (bits & ((1u64 << 52) - 1)).leading_zeros() as i32) as f64;
     }
     (exponent - 1023) as f64
 }
 
 /// C's scalbn, x times 2^n rounded once (musl's steps, which keep a subnormal result from being rounded twice).
+// (2^-1022 times 2^53)
 fn scalbn(x: f64, mut n: i32) -> f64 {
     let mut y = x;
     if n > 1023 {
@@ -152,7 +155,6 @@ fn scalbn(x: f64, mut n: i32) -> f64 {
             n = n.min(1023);
         }
     } else if n < -1022 {
-        // (2^-1022 times 2^53)
         let down = f64::from_bits((1 + 53) << 52);
         y *= down;
         n += 1022 - 53;
@@ -256,8 +258,9 @@ pub struct Matrix2x2 {
 impl Matrix2x2 {
     pub const UNIT: Matrix2x2 = Matrix2x2 { a: ComplexValue::ONE, b: ComplexValue::ZERO, c: ComplexValue::ZERO, d: ComplexValue::ONE };
 
-    /// Matrix2x2::invert: A and D swapped, B and C negated -- the inverse of a two-port whose determinant is one, as every
-    /// section's and coupling's here is (a sinus's is not, and is never inverted).
+    /**
+        Matrix2x2::invert: A and D swapped, B and C negated -- the inverse of a two-port whose determinant is one, as every
+        section's and coupling's here is (a sinus's is not, and is never inverted). */
     pub fn invert(&mut self) {
         std::mem::swap(&mut self.a, &mut self.d);
         self.b = -self.b;
@@ -285,13 +288,14 @@ pub fn generate_negative_frequencies(s: &mut [ComplexValue]) {
     }
 }
 
-/// complexFFT: the transform in place of the signal's first 2^length_exponent values, radix 2 with its twiddle stepped
-/// by recurrence, over the length where asked.
+/**
+    complexFFT: the transform in place of the signal's first 2^length_exponent values, radix 2 with its twiddle stepped
+    by recurrence, over the length where asked. */
+// (bit reordering)
 pub fn complex_fft(s: &mut [ComplexValue], length_exponent: u32, normalize: bool) {
     let n = 1usize << length_exponent;
     assert!(s.len() >= n, "complex_fft: a signal of {} values for 2^{length_exponent}", s.len());
     let (nm1, nd2) = (n - 1, n / 2);
-    // (bit reordering)
     let mut j = nd2;
     for i in 1..=n.saturating_sub(2) {
         if i < j {
@@ -349,30 +353,40 @@ pub fn complex_ifft(s: &mut [ComplexValue], length_exponent: u32, normalize: boo
 
 // ---- TlModel.cpp -----------------------------------------------------------------------------------------------------
 
-/// The radiation's impedance at the lips and the nostrils (RadiationType).
+/**
+    The radiation's impedance at the lips and the nostrils (RadiationType).
+
+    `PistonInSphere`: A piston in a sphere (Wakita, Fant).
+
+    `PistonInWall`: A piston in an infinite wall.
+
+    `Parallel`: A resistance and an inertance in parallel, a piston's in a wall at its low frequencies (2.4's own). */
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RadiationType {
     NoRadiation,
-    /// A piston in a sphere (Wakita, Fant).
     PistonInSphere,
-    /// A piston in an infinite wall.
     PistonInWall,
-    /// A resistance and an inertance in parallel, a piston's in a wall at its low frequencies (2.4's own).
     Parallel,
 }
 
-/// What a spectrum is of (SpectrumType).
+/**
+    What a spectrum is of (SpectrumType).
+
+    `InputImpedance`: Looking into the section toward the lips (and the nostrils), from its left end.
+
+    `OutputImpedance`: Looking into the section toward the lungs, from its right end.
+
+    `FlowSourceTf`: The flows radiated over a flow put into the middle of the section.
+
+    `PressureSourceTf`: The flows radiated over a pressure put in just before the section (PAST_THE_LIPS: after the last oral one).
+
+    `RadiationCharacteristic`: The pressure at the microphone over the flow radiated. */
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpectrumType {
-    /// Looking into the section toward the lips (and the nostrils), from its left end.
     InputImpedance,
-    /// Looking into the section toward the lungs, from its right end.
     OutputImpedance,
-    /// The flows radiated over a flow put into the middle of the section.
     FlowSourceTf,
-    /// The flows radiated over a pressure put in just before the section (PAST_THE_LIPS: after the last oral one).
     PressureSourceTf,
-    /// The pressure at the microphone over the flow radiated.
     RadiationCharacteristic,
 }
 
@@ -394,16 +408,20 @@ impl Default for Options {
     }
 }
 
-/// The formants getFormants reads off the transfer from the pharynx's first section, with its three judgments.
+/**
+    The formants getFormants reads off the transfer from the pharynx's first section, with its three judgments.
+
+    `friction_noise`: The spectrum shows a critical constriction's friction.
+
+    `closure`: The tract is closed.
+
+    `nasal`: The nasal port is open. */
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Formants {
     pub frequencies_hz: Vec<f64>,
     pub bandwidths_hz: Vec<f64>,
-    /// The spectrum shows a critical constriction's friction.
     pub friction_noise: bool,
-    /// The tract is closed.
     pub closure: bool,
-    /// The nasal port is open.
     pub nasal: bool,
 }
 
@@ -415,22 +433,28 @@ pub struct Peak {
     pub amplitude: f64,
 }
 
-/// getFormants' reading of a magnitude spectrum on lines `f0` apart, as the C++ reads it: between `first_sample` and
-/// `last_sample`, each local maximum of at least TL_FORMANT_LEAST_PEAK that falls a decibel on each side before it rises
-/// again, at most `max_peaks` of them, placed by a parabola through its three lines and its bandwidth read where the
-/// magnitude falls to -3 dB (from both sides where it can, else twice one side's, else the fallback). The formants' own
-/// reading, and any other magnitude's read the same way (examples/tl_model_apart.rs reads the engine's by it).
+/**
+    getFormants' reading of a magnitude spectrum on lines `f0` apart, as the C++ reads it: between `first_sample` and
+    `last_sample`, each local maximum of at least TL_FORMANT_LEAST_PEAK that falls a decibel on each side before it rises
+    again, at most `max_peaks` of them, placed by a parabola through its three lines and its bandwidth read where the
+    magnitude falls to -3 dB (from both sides where it can, else twice one side's, else the fallback). The formants' own
+    reading, and any other magnitude's read the same way (examples/tl_model_apart.rs reads the engine's by it). */
+/*
+    (a local maximum?)
+
+    (parabolic interpolation)
+
+    (a decibel's drop to each side before any rise?)
+
+    (the bandwidth, at -3 dB) */
 pub fn read_peaks(magnitude: &[f64], f0: f64, first_sample: usize, last_sample: usize, max_peaks: usize) -> Vec<Peak> {
     let mut peaks = Vec::new();
     let (mut left_bw_freq, mut right_bw_freq) = (0.0, 0.0);
     for i in first_sample..last_sample {
-        // (a local maximum?)
         let (a0, a1, a2) = (magnitude[i - 1], magnitude[i], magnitude[i + 1]);
         if a1 >= a0 && a1 > a2 && a1 >= TL_FORMANT_LEAST_PEAK && peaks.len() < max_peaks {
-            // (parabolic interpolation)
             let frequency = f0 * (i as f64 + 0.5 * (a2 - a0) / (2.0 * a1 - a0 - a2));
             let amplitude = a1 + (a2 - a0) * (a2 - a0) / (8.0 * (2.0 * a1 - a0 - a2));
-            // (a decibel's drop to each side before any rise?)
             let curr_height = magnitude[i];
             let mut threshold = curr_height * TL_FORMANT_PEAK_DROP;
             let mut k = i - 1;
@@ -444,7 +468,6 @@ pub fn read_peaks(magnitude: &[f64], f0: f64, first_sample: usize, last_sample: 
             }
             let right_ok = magnitude[k] <= threshold;
             if left_ok && right_ok {
-                // (the bandwidth, at -3 dB)
                 let (mut left_ok, mut right_ok) = (false, false);
                 threshold = curr_height * TL_FORMANT_BANDWIDTH_DROP;
                 k = i - 1;
@@ -489,18 +512,21 @@ pub fn read_peaks(magnitude: &[f64], f0: f64, first_sample: usize, last_sample: 
     peaks
 }
 
-/// The tract in frequency: its options and tube, and what it has reckoned for them on its present grid of lines.
+/**
+    The tract in frequency: its options and tube, and what it has reckoned for them on its present grid of lines.
+
+    `matrix_product`: The product of the sections' matrices along each branch, from its first section to each, at each line:
+    [section * TL_MOST_LINES + line]. Unit matrices to begin with, as the C++ begins them.
+
+    `f0`: The lines' spacing (Hz) and how many are reckoned. (The C++'s first grid, 20 Hz to 8 kHz, is never used: the
+    first spectrum lays its own.) */
 pub struct TlModel {
     pub options: Options,
     pub tube: Tube,
     prev_options: Options,
     prev_tube: Tube,
-    /// The product of the sections' matrices along each branch, from its first section to each, at each line:
-    /// [section * TL_MOST_LINES + line]. Unit matrices to begin with, as the C++ begins them.
     matrix_product: Vec<Matrix2x2>,
     reset_calculations: bool,
-    /// The lines' spacing (Hz) and how many are reckoned. (The C++'s first grid, 20 Hz to 8 kHz, is never used: the
-    /// first spectrum lays its own.)
     f0: f64,
     num_freq: usize,
     lung_pressure_dpa: f64,
@@ -559,8 +585,9 @@ impl TlModel {
         (0..length).map(|i| 0.5 - 0.5 * (PI + (PI * i as f64) / (length - 1) as f64).cos()).collect()
     }
 
-    /// getImpulseResponse: the transfer from a flow in the pharynx's first section to the pressure at the microphone,
-    /// 2^length_exponent samples of it, windowed.
+    /**
+        getImpulseResponse: the transfer from a flow in the pharynx's first section to the pressure at the microphone,
+        2^length_exponent samples of it, windowed. */
     pub fn impulse_response(&mut self, length_exponent: u32) -> Vec<f64> {
         let signal_length = 1usize << length_exponent;
         let mut flow_source_tf = self.spectrum(SpectrumType::FlowSourceTf, signal_length, tube::FIRST_PHARYNX_SECTION as i32);
@@ -573,9 +600,10 @@ impl TlModel {
         flow_source_tf.iter().zip(&window).map(|(f, w)| f.re * w).collect()
     }
 
-    /// getSpectrum: a spectrum `spectrum_length` lines long (the negative frequencies with them) of the kind asked, at
-    /// `section`; its lines up to the cutoff reckoned, those above it the least value. The lines are laid again, and
-    /// every product reckoned again, when the grid, the options or the tube has changed.
+    /**
+        getSpectrum: a spectrum `spectrum_length` lines long (the negative frequencies with them) of the kind asked, at
+        `section`; its lines up to the cutoff reckoned, those above it the least value. The lines are laid again, and
+        every product reckoned again, when the grid, the options or the tube has changed. */
     pub fn spectrum(&mut self, kind: SpectrumType, spectrum_length: usize, section: i32) -> Vec<ComplexValue> {
         assert!(spectrum_length >= 4, "a spectrum of {spectrum_length} lines");
         let new_f0 = AUDIO_SAMPLING_RATE_HZ as f64 / spectrum_length as f64;
@@ -625,8 +653,9 @@ impl TlModel {
         k
     }
 
-    /// getMeanFlow: the flow (cm3/s) the lungs' pressure drives through the glottis and the narrowest constriction,
-    /// Bernoulli's drops at both and nothing else; and the pressure kept.
+    /**
+        getMeanFlow: the flow (cm3/s) the lungs' pressure drives through the glottis and the narrowest constriction,
+        Bernoulli's drops at both and nothing else; and the pressure kept. */
     pub fn mean_flow(&mut self, lung_pressure_dpa: f64) -> f64 {
         let mut a_g = self.tube.section[tube::LOWER_GLOTTIS_SECTION].area_cm2;
         let mut a_c = self.tube.section[self.most_constricted_section()].area_cm2;
@@ -648,11 +677,18 @@ impl TlModel {
         self.lung_pressure_dpa = lung_pressure_dpa;
     }
 
-    /// getFormants: the peaks of the transfer from a flow in the pharynx's first section, between its lowest and
-    /// highest frequencies, that stand a decibel clear on each side, at most `max_formants`, each placed by a parabola
-    /// through its three lines and its bandwidth read at -3 dB; whether the tract is closed (fewer than two of the first
-    /// three peaking at 0 dB below 4 kHz); whether it makes friction (the Reynolds number at its narrowest with the
-    /// glottis open for a fricative); whether it is nasal (its port open).
+    /**
+        getFormants: the peaks of the transfer from a flow in the pharynx's first section, between its lowest and
+        highest frequencies, that stand a decibel clear on each side, at most `max_formants`, each placed by a parabola
+        through its three lines and its bandwidth read at -3 dB; whether the tract is closed (fewer than two of the first
+        three peaking at 0 dB below 4 kHz); whether it makes friction (the Reynolds number at its narrowest with the
+        glottis open for a fricative); whether it is nasal (its port open). */
+    /*
+        (a closure?)
+
+        (friction at a critical constriction, the glottis opened for a fricative?)
+
+        (the nasal port open?) */
     pub fn formants(&mut self, max_formants: usize) -> Formants {
         let spectrum_length = 1usize << TL_FORMANTS_LENGTH_EXPONENT;
         let s = self.spectrum(SpectrumType::FlowSourceTf, spectrum_length, tube::FIRST_PHARYNX_SECTION as i32);
@@ -662,10 +698,8 @@ impl TlModel {
         let last_sample = (TL_FORMANTS_HIGHEST_HZ / f0) as usize;
         let peaks = read_peaks(&magnitude, f0, first_sample, last_sample, max_formants);
         let mut out = Formants { frequencies_hz: peaks.iter().map(|p| p.frequency_hz).collect(), bandwidths_hz: peaks.iter().map(|p| p.bandwidth_hz).collect(), ..Formants::default() };
-        // (a closure?)
         let peaking = peaks.iter().take(TL_CLOSURE_FORMANTS).filter(|p| p.amplitude >= TL_CLOSURE_LEAST_PEAK && p.frequency_hz < TL_CLOSURE_BELOW_HZ).count();
         out.closure = peaking < TL_CLOSURE_FEWEST;
-        // (friction at a critical constriction, the glottis opened for a fricative?)
         let old_glottal_area0 = self.tube.section[tube::LOWER_GLOTTIS_SECTION].area_cm2;
         let old_glottal_area1 = self.tube.section[tube::LOWER_GLOTTIS_SECTION + 1].area_cm2;
         self.tube.section[tube::LOWER_GLOTTIS_SECTION].area_cm2 = TL_FRICATIVE_GLOTTIS_CM2;
@@ -681,7 +715,6 @@ impl TlModel {
         out.friction_noise = re * re - TL_FRICTION_CRITICAL_REYNOLDS * TL_FRICTION_CRITICAL_REYNOLDS > TL_FRICTION_THRESHOLD;
         self.tube.section[tube::LOWER_GLOTTIS_SECTION].area_cm2 = old_glottal_area0;
         self.tube.section[tube::UPPER_GLOTTIS_SECTION].area_cm2 = old_glottal_area1;
-        // (the nasal port open?)
         out.nasal = self.tube.section[tube::FIRST_NOSE_SECTION].area_cm2 > TL_NASAL_PORT_CM2;
         out
     }
@@ -691,11 +724,20 @@ impl TlModel {
         2.0 * (area * PI).sqrt()
     }
 
-    /// prepareCalculations: at every line of the grid, the radiation's impedances and characteristic, and each branch's
-    /// products of its sections' matrices -- the fossa's, beside the pharynx; the airways', the glottis's and the
-    /// pharynx's, the fossa coupled where the C++ couples it; the mouth's; the nose's, each sinus coupled at its section --
-    /// with Sondhi's inner length corrections between sections where asked. (The C++ reckons the mean flow here too, and
-    /// uses it nowhere.)
+    /**
+        prepareCalculations: at every line of the grid, the radiation's impedances and characteristic, and each branch's
+        products of its sections' matrices -- the fossa's, beside the pharynx; the airways', the glottis's and the
+        pharynx's, the fossa coupled where the C++ couples it; the mouth's; the nose's, each sinus coupled at its section --
+        with Sondhi's inner length corrections between sections where asked. (The C++ reckons the mean flow here too, and
+        uses it nowhere.) */
+    /*
+        (the piriform fossa's input impedance)
+
+        (the airways, the glottis and the pharynx)
+
+        (the mouth)
+
+        (the nose, its sinuses coupled) */
     fn prepare_calculations(&mut self) {
         self.prev_options = self.options;
         self.prev_tube = self.tube.clone();
@@ -714,14 +756,12 @@ impl TlModel {
         let at = |section: usize, line: usize| section * TL_MOST_LINES + line;
         for i in 0..self.num_freq {
             let omega = self.discrete_omega[i];
-            // (the piriform fossa's input impedance)
             let mut k = Matrix2x2::UNIT;
             for s in tube::FIRST_FOSSA_SECTION..=tube::LAST_FOSSA_SECTION {
                 k *= self.section_matrix(omega, s);
                 self.matrix_product[at(s, i)] = k;
             }
             let fossa_input_impedance = k.a / k.c;
-            // (the airways, the glottis and the pharynx)
             k = Matrix2x2::UNIT;
             for s in tube::FIRST_TRACHEA_SECTION..=tube::LAST_PHARYNX_SECTION {
                 if s > tube::FIRST_PHARYNX_SECTION && s <= tube::LAST_MOUTH_SECTION && self.options.inner_length_corrections {
@@ -737,7 +777,6 @@ impl TlModel {
                     k *= m;
                 }
             }
-            // (the mouth)
             k = Matrix2x2::UNIT;
             for s in tube::FIRST_MOUTH_SECTION..=tube::LAST_MOUTH_SECTION {
                 if s > tube::FIRST_PHARYNX_SECTION && s <= tube::LAST_MOUTH_SECTION && self.options.inner_length_corrections {
@@ -748,7 +787,6 @@ impl TlModel {
                 k *= self.section_matrix(omega, s);
                 self.matrix_product[at(s, i)] = k;
             }
-            // (the nose, its sinuses coupled)
             k = Matrix2x2::UNIT;
             for s in tube::FIRST_NOSE_SECTION..=tube::LAST_NOSE_SECTION {
                 k *= self.section_matrix(omega, s);
@@ -776,8 +814,9 @@ impl TlModel {
         h * ComplexValue::new(re, im)
     }
 
-    /// getRadiationImpedance: the radiating end's, by the option asked. The coefficients are the pistons' own: a
-    /// piston's end correction 8/(3 pi) of its radius, its resistance 128/(9 pi^2) of rho c over its area.
+    /**
+        getRadiationImpedance: the radiating end's, by the option asked. The coefficients are the pistons' own: a
+        piston's end correction 8/(3 pi) of its radius, its resistance 128/(9 pi^2) of rho c over its area. */
     fn radiation_impedance(&self, mut omega: f64, mut radiation_area_cm2: f64) -> ComplexValue {
         let mut radiation_impedance = ComplexValue::ZERO;
         if omega < TL_LEAST_OMEGA_RAD_S {
@@ -811,9 +850,14 @@ impl TlModel {
         radiation_impedance
     }
 
-    /// getLumpedSectionImpedances: a section's T-network, half its inertance and losses in each series arm (Za), its
-    /// compliance and, where asked, its walls in the shunt (Zb); its losses the greater of the flow's and the sound's
-    /// resistance where the flow's are asked, the sound's alone otherwise.
+    /**
+        getLumpedSectionImpedances: a section's T-network, half its inertance and losses in each series arm (Za), its
+        compliance and, where asked, its walls in the shunt (Zb); its losses the greater of the flow's and the sound's
+        resistance where the flow's are asked, the sound's alone otherwise. */
+    /*
+        (the resistance per length times half the length)
+
+        (from admittance to impedance) */
     fn lumped_section_impedances(&self, mut omega: f64, ts: &Section) -> (ComplexValue, ComplexValue) {
         if omega < TL_LEAST_OMEGA_RAD_S {
             omega = TL_LEAST_OMEGA_RAD_S;
@@ -832,20 +876,25 @@ impl TlModel {
         if dc_resistance > ac_resistance && self.options.viscous_loss_for_flow {
             rs = dc_resistance;
         }
-        // (the resistance per length times half the length)
         rs *= 0.5 * length;
         let za = ComplexValue::new(rs, omega * ls);
         let mut zb = ComplexValue::new(0.0, omega * cp);
         if self.options.soft_walls {
             zb += 1.0 / (ComplexValue::new(WALL_DAMPING_PER_UNIT_AREA_CGS, omega * WALL_MASS_PER_UNIT_AREA_CGS - WALL_STIFFNESS_PER_UNIT_AREA_CGS / omega) / (length * circ));
         }
-        // (from admittance to impedance)
         zb = 1.0 / zb;
         (za, zb)
     }
 
-    /// getSectionMatrix: a section's two-port -- a sinus as a Helmholtz resonator, its neck's losses damped as 2.4's
-    /// time-domain model damps them; any other section of lumped elements, or, where asked, the lossy line's own wave.
+    /**
+        getSectionMatrix: a section's two-port -- a sinus as a Helmholtz resonator, its neck's losses damped as 2.4's
+        time-domain model damps them; any other section of lumped elements, or, where asked, the lossy line's own wave. */
+    /*
+        (1 over the sum of the conductances)
+
+        (per length)
+
+        (the impedance in series and the admittance in shunt, per length) */
     fn section_matrix(&self, mut omega: f64, section: usize) -> Matrix2x2 {
         let ts = &self.tube.section[section];
         let mut m = Matrix2x2::default();
@@ -865,7 +914,6 @@ impl TlModel {
             let cp = cp_factor() * ts.volume_cm3;
             let gp = inner_surface / TL_SINUS_SURFACE_PER_CONDUCTANCE;
             let za = ComplexValue::new(rs, omega * ls);
-            // (1 over the sum of the conductances)
             let zb = 1.0 / ComplexValue::new(gp, omega * cp);
             m.d = ComplexValue::new(-1.0, 0.0);
             m.b = -zb;
@@ -882,12 +930,10 @@ impl TlModel {
             let cp = cp_factor() * area;
             let dc_resistance = DC_R0 * (REF_AREA_CM2 / area).powf(DC_EXPONENT);
             let ac_resistance = AC_R0 * (REF_AREA_CM2 / area).powf(AC_EXPONENT) * AC_FREQUENCY_HZ.sqrt();
-            // (per length)
             let mut rs = ac_resistance;
             if dc_resistance > ac_resistance && self.options.viscous_loss_for_flow {
                 rs = dc_resistance;
             }
-            // (the impedance in series and the admittance in shunt, per length)
             let z = ComplexValue::new(rs, omega * ls);
             let mut y = ComplexValue::new(0.0, omega * cp);
             if self.options.soft_walls {
@@ -904,8 +950,10 @@ impl TlModel {
         m
     }
 
-    /// getJunctionImpedance: Sondhi's (1983) inner length correction between two sections, an inertance from the
-    /// narrower's radius and the ratio of the two.
+    /**
+        getJunctionImpedance: Sondhi's (1983) inner length correction between two sections, an inertance from the
+        narrower's radius and the ratio of the two. */
+    // (the radii of the wider and the narrower)
     fn junction_impedance(&self, omega: f64, mut a1_cm2: f64, mut a2_cm2: f64) -> ComplexValue {
         if a1_cm2 < TL_LEAST_AREA_CM2 {
             a1_cm2 = TL_LEAST_AREA_CM2;
@@ -913,7 +961,6 @@ impl TlModel {
         if a2_cm2 < TL_LEAST_AREA_CM2 {
             a2_cm2 = TL_LEAST_AREA_CM2;
         }
-        // (the radii of the wider and the narrower)
         let (a, b) = if a1_cm2 > a2_cm2 { ((a1_cm2 / PI).sqrt(), (a2_cm2 / PI).sqrt()) } else { ((a2_cm2 / PI).sqrt(), (a1_cm2 / PI).sqrt()) };
         let h = 1.0 - b / a;
         ComplexValue::new(0.0, omega * 8.0 * AMBIENT_DENSITY_CGS * h / (3.0 * PI * PI * b))
@@ -928,8 +975,9 @@ impl TlModel {
         }
     }
 
-    /// getInputImpedance: looking into the section toward the lips and the nostrils, its branch's load carried back
-    /// through the sections between.
+    /**
+        getInputImpedance: looking into the section toward the lips and the nostrils, its branch's load carried back
+        through the sections between. */
     fn input_impedance(&self, freq_index: usize, section: i32) -> ComplexValue {
         let f = Self::line(freq_index);
         let mut m = Matrix2x2::default();
@@ -965,6 +1013,10 @@ impl TlModel {
     }
 
     /// getOutputImpedance: looking into the section toward the lungs, the other upper branch coupled at the velum.
+    /*
+        (the nose's coupling)
+
+        (the mouth's coupling) */
     fn output_impedance(&self, freq_index: usize, section: i32) -> ComplexValue {
         let lung_impedance = self.lung_termination_impedance[freq_index];
         let f = Self::line(freq_index);
@@ -975,32 +1027,41 @@ impl TlModel {
             m = self.product(tube::LAST_PHARYNX_SECTION, f);
             let mut k = Matrix2x2::UNIT;
             k.c = 1.0 / self.input_impedance(f, tube::FIRST_NOSE_SECTION as i32);
-            // (the nose's coupling)
             m *= k;
             m *= self.product(section as usize, f);
         } else if within(section, tube::FIRST_NOSE_SECTION, tube::LAST_NOSE_SECTION) {
             m = self.product(tube::LAST_PHARYNX_SECTION, f);
             let mut k = Matrix2x2::UNIT;
             k.c = 1.0 / self.input_impedance(f, tube::FIRST_MOUTH_SECTION as i32);
-            // (the mouth's coupling)
             m *= k;
             m *= self.product(section as usize, f);
         }
         (lung_impedance * m.d + m.b) / (m.a + lung_impedance * m.c)
     }
 
-    /// getPressureSourceTF: the flows radiated at the lips and at the nostrils over a pressure put in just before the
-    /// section (PAST_THE_LIPS: after the last oral section).
+    /**
+        getPressureSourceTF: the flows radiated at the lips and at the nostrils over a pressure put in just before the
+        section (PAST_THE_LIPS: after the last oral section). */
+    /*
+        (looking right, and left)
+
+        (from the section to the pharynx's end)
+
+        (to the lips, the nose coupled)
+
+        (to the nostrils, the mouth coupled)
+
+        (from the section to the lips)
+
+        (from the section back to the velum, the airways coupled there, and through the nose) */
     fn pressure_source_tf(&self, freq_index: usize, section: i32) -> ComplexValue {
         let f = Self::line(freq_index);
         let mut result = ComplexValue::ZERO;
         if within(section, tube::FIRST_TRACHEA_SECTION, tube::LAST_PHARYNX_SECTION) {
             result = ComplexValue::ZERO;
-            // (looking right, and left)
             let input_impedance = self.input_impedance(f, section);
             let output_impedance = if section == tube::FIRST_TRACHEA_SECTION as i32 { self.lung_termination_impedance[f] } else { self.output_impedance(f, section - 1) };
             let factor = 1.0 / (output_impedance + input_impedance);
-            // (from the section to the pharynx's end)
             let mut m = Matrix2x2::UNIT;
             if section > tube::FIRST_TRACHEA_SECTION as i32 {
                 m = self.product(section as usize - 1, f);
@@ -1008,14 +1069,12 @@ impl TlModel {
             m.invert();
             m *= self.product(tube::LAST_PHARYNX_SECTION, f);
             let pharynx_matrix = m;
-            // (to the lips, the nose coupled)
             let mut k = pharynx_matrix;
             m = Matrix2x2::UNIT;
             m.c = 1.0 / self.input_impedance(f, tube::FIRST_NOSE_SECTION as i32);
             k *= m;
             k *= self.product(tube::LAST_MOUTH_SECTION, f);
             result += factor / (k.c * self.mouth_radiation_impedance[f] + k.d);
-            // (to the nostrils, the mouth coupled)
             k = pharynx_matrix;
             m = Matrix2x2::UNIT;
             m.c = 1.0 / self.input_impedance(f, tube::FIRST_MOUTH_SECTION as i32);
@@ -1035,7 +1094,6 @@ impl TlModel {
                 self.output_impedance(f, section - 1)
             };
             let factor = 1.0 / (output_impedance + input_impedance);
-            // (from the section to the lips)
             let mut m = if section == PAST_THE_LIPS {
                 Matrix2x2::UNIT
             } else if section > tube::FIRST_MOUTH_SECTION as i32 {
@@ -1047,7 +1105,6 @@ impl TlModel {
                 self.product(tube::LAST_MOUTH_SECTION, f)
             };
             result += factor / (m.c * self.mouth_radiation_impedance[f] + m.d);
-            // (from the section back to the velum, the airways coupled there, and through the nose)
             m = Matrix2x2::UNIT;
             if section == PAST_THE_LIPS {
                 m = self.product(tube::LAST_MOUTH_SECTION, f);
@@ -1064,9 +1121,24 @@ impl TlModel {
         result
     }
 
-    /// getFlowSourceTF: the flows radiated at the lips and at the nostrils over a flow put into the middle of the
-    /// section, its own T-network's shunt the source's impedance; from the nose's first section, the nose alone as if
-    /// closed behind.
+    /**
+        getFlowSourceTF: the flows radiated at the lips and at the nostrils over a flow put into the middle of the
+        section, its own T-network's shunt the source's impedance; from the nose's first section, the nose alone as if
+        closed behind. */
+    /*
+        (looking right, and left)
+
+        (the section's own arms in series either side, its shunt the source's)
+
+        (from the section to the pharynx's end)
+
+        (to the lips, the nose coupled)
+
+        (to the nostrils, the mouth coupled)
+
+        (from the section to the lips)
+
+        (from the section back to the velum, the airways coupled there, and through the nose) */
     fn flow_source_tf(&self, freq_index: usize, section: i32) -> ComplexValue {
         let f = Self::line(freq_index);
         if section == tube::FIRST_NOSE_SECTION as i32 {
@@ -1076,7 +1148,6 @@ impl TlModel {
         let mut result = ComplexValue::ZERO;
         if within(section, tube::FIRST_TRACHEA_SECTION, tube::LAST_PHARYNX_SECTION) {
             result = ComplexValue::ZERO;
-            // (looking right, and left)
             let mut input_impedance = if section == tube::LAST_PHARYNX_SECTION as i32 {
                 let za = self.input_impedance(f, tube::FIRST_MOUTH_SECTION as i32);
                 let zb = self.input_impedance(f, tube::FIRST_NOSE_SECTION as i32);
@@ -1085,28 +1156,24 @@ impl TlModel {
                 self.input_impedance(f, section + 1)
             };
             let mut output_impedance = if section == tube::FIRST_TRACHEA_SECTION as i32 { self.lung_termination_impedance[f] } else { self.output_impedance(f, section - 1) };
-            // (the section's own arms in series either side, its shunt the source's)
             let (za, zb) = self.lumped_section_impedances(self.discrete_omega[f], &self.tube.section[section as usize]);
             input_impedance += za;
             output_impedance += za;
             let source_impedance = zb;
             let mut factor = (source_impedance * output_impedance) / (source_impedance + output_impedance);
             factor = factor / (input_impedance + factor);
-            // (from the section to the pharynx's end)
             let mut m = self.product(section as usize, f);
             m.invert();
             m *= self.product(tube::LAST_PHARYNX_SECTION, f);
             let mut pharynx_matrix = Matrix2x2::UNIT;
             pharynx_matrix.b = za;
             pharynx_matrix *= m;
-            // (to the lips, the nose coupled)
             let mut k = pharynx_matrix;
             m = Matrix2x2::UNIT;
             m.c = 1.0 / self.input_impedance(f, tube::FIRST_NOSE_SECTION as i32);
             k *= m;
             k *= self.product(tube::LAST_MOUTH_SECTION, f);
             result += factor / (k.c * self.mouth_radiation_impedance[f] + k.d);
-            // (to the nostrils, the mouth coupled)
             k = pharynx_matrix;
             m = Matrix2x2::UNIT;
             m.c = 1.0 / self.input_impedance(f, tube::FIRST_MOUTH_SECTION as i32);
@@ -1129,7 +1196,6 @@ impl TlModel {
             let source_impedance = zb;
             let mut factor = (source_impedance * output_impedance) / (source_impedance + output_impedance);
             factor = factor / (input_impedance + factor);
-            // (from the section to the lips)
             let mut m = self.product(section as usize, f);
             m.invert();
             m *= self.product(tube::LAST_MOUTH_SECTION, f);
@@ -1137,7 +1203,6 @@ impl TlModel {
             k.b = za;
             k *= m;
             result += factor / (k.c * self.mouth_radiation_impedance[f] + k.d);
-            // (from the section back to the velum, the airways coupled there, and through the nose)
             m = self.product(section as usize, f);
             m.invert();
             k = Matrix2x2::UNIT;

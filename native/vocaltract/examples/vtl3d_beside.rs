@@ -1,17 +1,18 @@
-// The engine's own transfer for one of a speaker's shapes, written as VocalTractLab3D's solver writes its input
-// impedance -- a line each frequency: Hz, magnitude, phase -- so that one reading of resonances reads both (step 3.2's
-// last check, research/VOCALWIND_DEEPER_MODELS.md: the tract written by vtl-contours, its resonances under 4 kHz by the
-// solver within 2 percent of the engine's). The engine's network in frequency (src/v24/passive/frequency.rs), d/dt as
-// s, its default laws but as the solver's file has the tract: every wall rigid (tissue=rigid) and the piriform fossa
-// shut to the least area (the file is the one duct); a flow put into the pharynx's first section, the glottis shut
-// beneath it as 2.4 shuts a tube for its transfer, to the flows out at the lips and the nostrils together. Measurement
-// only. With TUBE.txt, the tract's geometry beside it, for a plane wave's reading of either: a line `tube LENGTH AREA`
-// for each of the tube's pharynx and mouth sections, from the glottis (each the least area within its span, as 2.4
-// lays them: sections.rs cross_sections_to_tube_sections), and `cross POS AREA` for each cross-section on the centre
-// line (cm, cm^2), from which the solver's file is made.
-// `stepped`, anywhere after STEP_HZ: the network's answer as the engine steps it at its rate (Stepping::Stepped), where
-// it is otherwise read in continuous time.
-//   cargo run --release --example vtl3d_beside -- SPEAKER.speaker SHAPE OUT.txt HIGHEST_HZ STEP_HZ [TUBE.txt] [stepped]
+/*
+    The engine's own transfer for one of a speaker's shapes, written as VocalTractLab3D's solver writes its input
+    impedance -- a line each frequency: Hz, magnitude, phase -- so that one reading of resonances reads both (step 3.2's
+    last check, research/VOCALWIND_DEEPER_MODELS.md: the tract written by vtl-contours, its resonances under 4 kHz by the
+    solver within 2 percent of the engine's). The engine's network in frequency (src/v24/passive/frequency.rs), d/dt as
+    s, its default laws but as the solver's file has the tract: every wall rigid (tissue=rigid) and the piriform fossa
+    shut to the least area (the file is the one duct); a flow put into the pharynx's first section, the glottis shut
+    beneath it as 2.4 shuts a tube for its transfer, to the flows out at the lips and the nostrils together. Measurement
+    only. With TUBE.txt, the tract's geometry beside it, for a plane wave's reading of either: a line `tube LENGTH AREA`
+    for each of the tube's pharynx and mouth sections, from the glottis (each the least area within its span, as 2.4
+    lays them: sections.rs cross_sections_to_tube_sections), and `cross POS AREA` for each cross-section on the centre
+    line (cm, cm^2), from which the solver's file is made.
+    `stepped`, anywhere after STEP_HZ: the network's answer as the engine steps it at its rate (Stepping::Stepped), where
+    it is otherwise read in continuous time.
+      cargo run --release --example vtl3d_beside -- SPEAKER.speaker SHAPE OUT.txt HIGHEST_HZ STEP_HZ [TUBE.txt] [stepped] */
 use musebots_vocaltract::v24::passive::frequency::{Complex, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -19,8 +20,9 @@ use musebots_vocaltract::v24::tds::{TdsModel, TubeCoefficients};
 use musebots_vocaltract::v24::tl_model::TL_LEAST_AREA_CM2;
 use musebots_vocaltract::v24::tube::{self, Tube};
 
-/// The glottis's two sections' length as 2.4 resets them (Tube::resetGlottisSections), at its least area; the
-/// engine's rate (its network read as d/dt, which the rate does not move); the switches that make the tract the file's.
+/**
+    The glottis's two sections' length as 2.4 resets them (Tube::resetGlottisSections), at its least area; the
+    engine's rate (its network read as d/dt, which the rate does not move); the switches that make the tract the file's. */
 const GLOTTIS_SECTION_CM: f64 = 0.3;
 const SAMPLING_RATE_HZ: f64 = 48000.0;
 const AS_THE_FILE: [&str; 1] = ["tissue=rigid"];

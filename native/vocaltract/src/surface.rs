@@ -1,8 +1,9 @@
-// A surface of the vocal tract (Surface.cpp): a grid of vertices (ribs by rib points), two triangles between each four,
-// and the edges between them; its bounding box in the midsagittal (xy) plane tiled, each tile listing the triangles over
-// it, so that a plane through the z-axis cuts only the triangles near its line; and its normals, as the mesh written
-// out carries them (src/v24/exports.rs). What only drew it (the painting order) is left out. Each expression in the
-// C++'s order.
+/*
+    A surface of the vocal tract (Surface.cpp): a grid of vertices (ribs by rib points), two triangles between each four,
+    and the edges between them; its bounding box in the midsagittal (xy) plane tiled, each tile listing the triangles over
+    it, so that a plane through the z-axis cuts only the triangles near its line; and its normals, as the mesh written
+    out carries them (src/v24/exports.rs). What only drew it (the painting order) is left out. Each expression in the
+    C++'s order. */
 use crate::geometry::{cross, dot3, p2, P2, P3};
 
 pub const MAX_TILES_X: usize = 15;
@@ -15,8 +16,9 @@ pub const CUT_TOLERANCE_CM: f64 = 0.000001;
 
 /// The corners of a triangle on the cutting plane that put an edge of it there (`Surface::triangle_met_along_an_edge`).
 const CORNERS_OF_AN_EDGE: usize = 2;
-/// Two triangles at a vertex whose planes turn further apart than a surface's crease angle keep their own normals
-/// there, an edge seen sharp: this one where its owner sets none (STANDARD_CREASE_ANGLE_DEGREE).
+/**
+    Two triangles at a vertex whose planes turn further apart than a surface's crease angle keep their own normals
+    there, an edge seen sharp: this one where its owner sets none (STANDARD_CREASE_ANGLE_DEGREE). */
 pub const STANDARD_CREASE_ANGLE_DEGREE: f64 = 70.0;
 /// Pi as calculateNormals writes it in turning that angle into radians, and the degrees of a half-turn.
 const CREASE_PI: f64 = 3.1415;
@@ -24,18 +26,20 @@ const DEGREES_A_HALF_TURN: f64 = 180.0;
 /// A triangle's area over the length of its two sides' cross product.
 const TRIANGLE_AREA_OF_CROSS: f64 = 0.5;
 
-/// Whether a triangle's cut (`Surface::triangle_intersection`) is a line: its two ends further apart than the cutting's
-/// tolerance. A triangle of no area -- two of a surface's points in one place -- or one that touches the plane at a
-/// corner is cut in a point, which has neither a direction to be sampled along nor a facing. VocalTractLab samples it
-/// all the same, a tenth of a millimetre each way along the direction its rounding leaves, facing as its rounding
-/// says (insertLowerProfileLine and its siblings; mended in src/v24/sections.rs, `cross_profiles`).
+/**
+    Whether a triangle's cut (`Surface::triangle_intersection`) is a line: its two ends further apart than the cutting's
+    tolerance. A triangle of no area -- two of a surface's points in one place -- or one that touches the plane at a
+    corner is cut in a point, which has neither a direction to be sampled along nor a facing. VocalTractLab samples it
+    all the same, a tenth of a millimetre each way along the direction its rounding leaves, facing as its rounding
+    says (insertLowerProfileLine and its siblings; mended in src/v24/sections.rs, `cross_profiles`). */
 pub fn is_line(p0: P2, p1: P2) -> bool {
     (p1 - p0).square_magnitude() > CUT_TOLERANCE_CM * CUT_TOLERANCE_CM
 }
 
-/// A surface's normals as calculateNormals leaves them in its triangles (Surface.cpp): each triangle's corners'
-/// normals, and at each vertex the triangles that meet it and the corner each meets it at, in the triangles' order (the
-/// C++'s associatedTriangle and associatedCorner, which it makes again whenever the triangles are turned).
+/**
+    A surface's normals as calculateNormals leaves them in its triangles (Surface.cpp): each triangle's corners'
+    normals, and at each vertex the triangles that meet it and the corner each meets it at, in the triangles' order (the
+    C++'s associatedTriangle and associatedCorner, which it makes again whenever the triangles are turned). */
 #[derive(Clone, Debug, Default)]
 pub struct Normals {
     rib_points: usize,
@@ -61,16 +65,21 @@ impl Normals {
     }
 }
 
+/*
+    `tested_at`: (The cut it was last tested for: the C++ clears a flag on every edge and vertex before each cut; a stamp that
+    differs is the same as a cleared flag, without touching them all.) */
 #[derive(Clone, Copy, Debug, Default)]
 struct Edge {
     vertex: [usize; 2],
     is_intersected: bool,
-    // (The cut it was last tested for: the C++ clears a flag on every edge and vertex before each cut; a stamp that
-    // differs is the same as a cleared flag, without touching them all.)
     tested_at: u32,
     intersection: P2,
 }
 
+/*
+    `reserved`: Each vertex's side of the cutting line (-1 left, +1 right, 0 on it), and whether it was found yet.
+
+    `tile`: The tiles: their triangles, row-major over (x, y). */
 #[derive(Clone, Debug, Default)]
 pub struct Surface {
     pub num_ribs: usize,
@@ -79,11 +88,9 @@ pub struct Surface {
     triangle_vertex: Vec<[usize; 3]>,
     triangle_edge: Vec<[usize; 3]>,
     edge: Vec<Edge>,
-    // Each vertex's side of the cutting line (-1 left, +1 right, 0 on it), and whether it was found yet.
     reserved: Vec<i32>,
     vertex_tested_at: Vec<u32>,
     cut: u32,
-    // The tiles: their triangles, row-major over (x, y).
     tile: Vec<Vec<usize>>,
     left_border: f64,
     right_border: f64,
@@ -100,6 +107,7 @@ pub struct Surface {
 }
 
 impl Surface {
+    // (Edges: across the ribs, along them, then the diagonals.)
     pub fn new(ribs: usize, rib_points: usize) -> Surface {
         let mut s = Surface { num_ribs: ribs, num_rib_points: rib_points, ..Default::default() };
         if ribs == 0 || rib_points == 0 {
@@ -110,7 +118,6 @@ impl Surface {
         s.reserved = vec![0; num_vertices];
         s.vertex_tested_at = vec![0; num_vertices];
         let (nr, np) = (ribs, rib_points);
-        // (Edges: across the ribs, along them, then the diagonals.)
         for j in 0..np {
             for i in 0..nr - 1 {
                 s.edge.push(Edge { vertex: [i * np + j, (i + 1) * np + j], ..Edge::default() });
@@ -163,9 +170,10 @@ impl Surface {
         self.triangle_vertex[i]
     }
 
-    /// calculateNormals: each triangle's plane normal and area; each of its corners' normals its plane's weighed by its
-    /// area, with the plane of every other triangle at that vertex added, weighed by its own area, where the two planes
-    /// turn apart by less than the surface's crease angle (creaseAngle_deg); each corner's made a unit.
+    /**
+        calculateNormals: each triangle's plane normal and area; each of its corners' normals its plane's weighed by its
+        area, with the plane of every other triangle at that vertex added, weighed by its own area, where the two planes
+        turn apart by less than the surface's crease angle (creaseAngle_deg); each corner's made a unit. */
     pub fn normals(&self, crease_angle_deg: f64) -> Normals {
         let cos_crease_angle = (crease_angle_deg * CREASE_PI / DEGREES_A_HALF_TURN).cos();
         let n = self.triangle_vertex.len();
@@ -280,11 +288,11 @@ impl Surface {
     }
 
     /// The line of the cutting plane: q and its direction v (normalized here).
+    // (After 2^32 cuts the stamps start again: every one cleared once.)
     pub fn prepare_intersection(&mut self, q: P2, mut v: P2) {
         const EPSILON: f64 = CUT_TOLERANCE_CM;
         self.cut = self.cut.wrapping_add(1);
         if self.cut == 0 {
-            // (After 2^32 cuts the stamps start again: every one cleared once.)
             self.vertex_tested_at.iter_mut().for_each(|t| *t = 0);
             self.edge.iter_mut().for_each(|e| e.tested_at = 0);
             self.cut = 1;
@@ -309,19 +317,23 @@ impl Surface {
         true
     }
 
-    /// The triangles the cutting line may cross, tile by tile along it (a triangle once a tile it overlaps), at most
-    /// max: as the C++ (getTriangleList), the walk stops at the first tile that would not fit.
+    /**
+        The triangles the cutting line may cross, tile by tile along it (a triangle once a tile it overlaps), at most
+        max: as the C++ (getTriangleList), the walk stops at the first tile that would not fit. */
     pub fn triangle_list(&self, list: &mut Vec<usize>, max: usize) {
         list.clear();
         let _ = self.walk_tiles(list, max);
     }
 
+    /*
+        (Rather horizontal: walk the columns.)
+
+        (Rather vertical: walk the rows.) */
     fn walk_tiles(&self, list: &mut Vec<usize>, max: usize) -> bool {
         let q = self.line_point;
         let mut v = self.line_vector;
         let (nx, ny) = (self.num_tiles_x as i32, self.num_tiles_y as i32);
         if v.y.abs() <= v.x.abs() * self.tile_height / self.tile_width {
-            // (Rather horizontal: walk the columns.)
             if v.x < 0.0 {
                 v.x = -v.x;
                 v.y = -v.y;
@@ -361,7 +373,6 @@ impl Surface {
                 }
             }
         } else {
-            // (Rather vertical: walk the rows.)
             if v.y < 0.0 {
                 v.x = -v.x;
                 v.y = -v.y;
@@ -484,10 +495,11 @@ impl Surface {
         }
     }
 
-    /// Whether the cutting plane meets triangle i along an edge: two of its corners on the plane, within the
-    /// cutting's tolerance (`side`). Asked once its cut has been (`triangle_intersection`, which finds its corners'
-    /// sides). Such a cut is the edge itself -- a rib of the surface seen edge on, or a fold of it -- and which of
-    /// the triangles at that edge report it is their rounding's to say.
+    /**
+        Whether the cutting plane meets triangle i along an edge: two of its corners on the plane, within the
+        cutting's tolerance (`side`). Asked once its cut has been (`triangle_intersection`, which finds its corners'
+        sides). Such a cut is the edge itself -- a rib of the surface seen edge on, or a fold of it -- and which of
+        the triangles at that edge report it is their rounding's to say. */
     pub fn triangle_met_along_an_edge(&self, i: usize) -> bool {
         self.triangle_vertex[i].iter().filter(|&&v| self.vertex_tested_at[v] == self.cut && self.reserved[v] == 0).count() >= CORNERS_OF_AN_EDGE
     }
@@ -498,10 +510,11 @@ mod tests {
     use super::*;
     use crate::geometry::p3;
 
-    /// A cut in a point is no line. A strip between two ribs of three points each, cut half way between them: its
-    /// triangles are cut in lines, but for the one between two points of a rib that are in one place to a few
-    /// roundings -- a triangle of no area, whose two long sides the plane meets at one point. That cut's two ends are
-    /// not the same to the bit, so VocalTractLab's own check (insertLowerProfileLine's P0.x == P1.x) lets it through.
+    /**
+        A cut in a point is no line. A strip between two ribs of three points each, cut half way between them: its
+        triangles are cut in lines, but for the one between two points of a rib that are in one place to a few
+        roundings -- a triangle of no area, whose two long sides the plane meets at one point. That cut's two ends are
+        not the same to the bit, so VocalTractLab's own check (insertLowerProfileLine's P0.x == P1.x) lets it through. */
     #[test]
     fn a_cut_in_a_point_is_no_line() {
         const ROUNDINGS: f64 = 4.0;

@@ -1,27 +1,31 @@
-// A VocalTractLab 2.4 speaker file (JD2, M01, W02): its vocal tract (src/v24/tract.rs), its selected glottis, the
-// "Geometric glottis 2025" (src/v24/glottis.rs), and its "Triangular glottis", the folds moved by the air
-// (src/v24/masses.rs), where it has one -- 2019's not ported.
+/*
+    A VocalTractLab 2.4 speaker file (JD2, M01, W02): its vocal tract (src/v24/tract.rs), its selected glottis, the
+    "Geometric glottis 2025" (src/v24/glottis.rs), and its "Triangular glottis", the folds moved by the air
+    (src/v24/masses.rs), where it has one -- 2019's not ported. */
 use super::glottis::{Glottis2025, CHINK_AREA, FLUTTER, FREQUENCY, LOWER_END_X, PRESSURE, UPPER_END_X};
 use super::masses::{Masses, NAMES, NUM_STATIC_PARAMS, TRIANGULAR_NEUTRAL_CHINK_CM2, TRIANGULAR_NEUTRAL_F0_HZ, TRIANGULAR_NEUTRAL_LOWER_REST_CM, TRIANGULAR_NEUTRAL_PRESSURE_DPA, TRIANGULAR_NEUTRAL_UPPER_REST_CM, TRIANGULAR_OWN_FLUTTER_PERCENT};
 use super::tract::VocalTract;
 use crate::xml::{self, Node};
 
-/// The triangular glottis's control parameters in its shapes, in its order: f0, pressure, the lower and upper rest
-/// displacements, the arytenoid area, the aspiration strength.
+/**
+    The triangular glottis's control parameters in its shapes, in its order: f0, pressure, the lower and upper rest
+    displacements, the arytenoid area, the aspiration strength. */
 const TRIANGULAR_CONTROLS: usize = 6;
-/// Where each of them goes among the geometric glottis's nine (None: the aspiration strength, which 2.4's acoustics
-/// never read).
+/**
+    Where each of them goes among the geometric glottis's nine (None: the aspiration strength, which 2.4's acoustics
+    never read). */
 const INTO_NINE: [Option<usize>; TRIANGULAR_CONTROLS] = [Some(FREQUENCY), Some(PRESSURE), Some(LOWER_END_X), Some(UPPER_END_X), Some(CHINK_AREA), None];
 
-/// A speaker file's "Triangular glottis": its masses, their static parameters the file's, and its shapes and its
-/// controls' neutral values laid into the geometric glottis's nine controls (`INTO_NINE`) -- the three the masses do
-/// not read (the phase lag, the relative amplitude, the pulse shape) at the geometric glottis's neutral values, the
-/// flutter at the triangular glottis's own (TRIANGULAR_OWN_FLUTTER_PERCENT). Its neutral values are the model's own
-/// (TRIANGULAR_NEUTRAL_F0_HZ to TRIANGULAR_NEUTRAL_CHINK_CM2, TriangularGlottis.cpp's), which 2.4 keeps whatever the
-/// file says, or a `default` the file gives, as the geometric glottis's are read (Glottis2025::from_xml); a shape
-/// starts from them where it leaves a control out, as 2.4's do. Its shapes rest the folds where its masses voice as
-/// their names say: its modal 0.0074 and 0.0067 cm apart, where on the masses the geometric glottis's modal 0.04 is a
-/// breathy voice; and its neutral 0.01 cm with no chink, where the geometric glottis's 0.02 and 0.03 cm2 breathe.
+/**
+    A speaker file's "Triangular glottis": its masses, their static parameters the file's, and its shapes and its
+    controls' neutral values laid into the geometric glottis's nine controls (`INTO_NINE`) -- the three the masses do
+    not read (the phase lag, the relative amplitude, the pulse shape) at the geometric glottis's neutral values, the
+    flutter at the triangular glottis's own (TRIANGULAR_OWN_FLUTTER_PERCENT). Its neutral values are the model's own
+    (TRIANGULAR_NEUTRAL_F0_HZ to TRIANGULAR_NEUTRAL_CHINK_CM2, TriangularGlottis.cpp's), which 2.4 keeps whatever the
+    file says, or a `default` the file gives, as the geometric glottis's are read (Glottis2025::from_xml); a shape
+    starts from them where it leaves a control out, as 2.4's do. Its shapes rest the folds where its masses voice as
+    their names say: its modal 0.0074 and 0.0067 cm apart, where on the masses the geometric glottis's modal 0.04 is a
+    breathy voice; and its neutral 0.01 cm with no chink, where the geometric glottis's 0.02 and 0.03 cm2 breathe. */
 #[derive(Clone, Debug)]
 pub struct Triangular {
     pub masses: Masses,
@@ -69,8 +73,9 @@ impl Triangular {
         Ok(Triangular { masses, shapes, neutral })
     }
 
-    /// Laid on a geometric glottis: its masses attached (Glottis2025::attach_masses, which widens the controls' ranges
-    /// to the triangular glottis's), its shapes in place of the glottis's own, and its controls at its neutral values.
+    /**
+        Laid on a geometric glottis: its masses attached (Glottis2025::attach_masses, which widens the controls' ranges
+        to the triangular glottis's), its shapes in place of the glottis's own, and its controls at its neutral values. */
     pub fn lay_on(&self, glottis: &mut Glottis2025) {
         glottis.attach_masses(self.masses.clone());
         glottis.shapes = self.shapes.clone();
@@ -108,8 +113,9 @@ impl Speaker {
     }
 }
 
-/// A speaker file's "Triangular glottis" given the static parameters `statics` (each by its index, its name checked):
-/// a singer's masses (src/singers.rs `masses_statics`), carried in its file wherever the file goes.
+/**
+    A speaker file's "Triangular glottis" given the static parameters `statics` (each by its index, its name checked):
+    a singer's masses (src/singers.rs `masses_statics`), carried in its file wherever the file goes. */
 pub fn set_triangular_statics(root: &mut Node, statics: &[f64; NUM_STATIC_PARAMS]) -> Result<(), String> {
     let block = root
         .children

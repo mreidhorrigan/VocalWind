@@ -1,19 +1,21 @@
-// The parity check's port side for VocalTractLab 2.4's tract in frequency (src/v24/tl_model.rs): what
-// reference/v24_tl_model_parity.cpp writes -- complex quotients and products; on four tubes under eleven sets of
-// options the impedances, the sources' transfers and the radiation's characteristic; under 2.4's own a long spectrum,
-// an impulse response, the formants, the mean flow and the narrowest section; the window -- made by the port, in the
-// same order, every value held to the C++'s bit for bit.
-//   cargo run --release --example v24_tl_model_parity -- JD2.speaker values.f64
+/*
+    The parity check's port side for VocalTractLab 2.4's tract in frequency (src/v24/tl_model.rs): what
+    reference/v24_tl_model_parity.cpp writes -- complex quotients and products; on four tubes under eleven sets of
+    options the impedances, the sources' transfers and the radiation's characteristic; under 2.4's own a long spectrum,
+    an impulse response, the formants, the mean flow and the narrowest section; the window -- made by the port, in the
+    same order, every value held to the C++'s bit for bit.
+      cargo run --release --example v24_tl_model_parity -- JD2.speaker values.f64 */
 use musebots_vocaltract::v24::tl_model::{ComplexValue, Options, RadiationType, SpectrumType, TlModel, PAST_THE_LIPS};
 use musebots_vocaltract::v24::tract::{VocalTract, NUM_PARAMS, VO};
 use musebots_vocaltract::v24::tube::{self, Tube};
 use musebots_vocaltract::xml;
 
-/// The harness's own, as reference/v24_tl_model_parity.cpp has them: its stream of operands (a linear congruential
-/// generator's, its high bits taken: a 53-bit mantissa from 27 bits of one draw and 26 of the next, so that a product
-/// of two rounds and a fused product shows; its power of two, from -30 to 9, from a third), how many pairs it draws,
-/// the shapes and their velum (-1: the shape's own), the lines of a spectrum, the long spectrum's, the impulse
-/// response's length, the formants asked, the mean flow's pressure, the window's length.
+/**
+    The harness's own, as reference/v24_tl_model_parity.cpp has them: its stream of operands (a linear congruential
+    generator's, its high bits taken: a 53-bit mantissa from 27 bits of one draw and 26 of the next, so that a product
+    of two rounds and a fused product shows; its power of two, from -30 to 9, from a third), how many pairs it draws,
+    the shapes and their velum (-1: the shape's own), the lines of a spectrum, the long spectrum's, the impulse
+    response's length, the formants asked, the mean flow's pressure, the window's length. */
 const SEED: u32 = 20261122;
 const LCG_MULTIPLIER: u32 = 1103515245;
 const LCG_INCREMENT: u32 = 12345;
@@ -32,8 +34,9 @@ const RESPONSE_EXPONENT: u32 = 10;
 const MAX_FORMANTS: usize = 10;
 const MEAN_FLOW_DPA: f64 = 8000.0;
 const WINDOW: usize = 64;
-/// Sections within the branches it asks at: the pharynx's eleventh, the one past the fossa's coupling, the mouth's
-/// seventeenth, the nose's tenth.
+/**
+    Sections within the branches it asks at: the pharynx's eleventh, the one past the fossa's coupling, the mouth's
+    seventeenth, the nose's tenth. */
 const WITHIN_PHARYNX: usize = 10;
 const PAST_THE_FOSSA: usize = 5;
 const WITHIN_MOUTH: usize = 16;
@@ -117,6 +120,7 @@ fn asks() -> Vec<(SpectrumType, i32)> {
     ]
 }
 
+// (a power of two from its bits: exact, as ldexp is)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     assert!(args.len() == 2, "usage: v24_tl_model_parity speaker values.f64");
@@ -130,7 +134,6 @@ fn main() {
         seed = seed.wrapping_mul(LCG_MULTIPLIER).wrapping_add(LCG_INCREMENT);
         seed
     };
-    // (a power of two from its bits: exact, as ldexp is)
     let two_to = |n: i32| f64::from_bits(((1023 + n) as u64) << 52);
     let mut operand = || {
         let high = draw() >> HIGH_SHIFT;

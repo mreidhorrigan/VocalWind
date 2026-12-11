@@ -1,25 +1,26 @@
-// A speaker's vowels in frequency, as VocalWind's network answers them (src/v24/passive/frequency.rs of
-// native/vocaltract: the engine's own equations at each frequency, d/dt as s), under changes to the tract -- the
-// physical counterpart of the voice's effects (docs/VOICE_EFFECTS.md). For each variant and vowel: the radiated flow's
-// transfer on a grid (the lips' and the nostrils' flows out for a unit flow in at the glottis, |U|, and that flow
-// radiated, |s U|, the +6 dB an octave a mouth's radiation adds), and its resonances, each a pole found from a peak of
-// the grid by the network's own secant search (Network::resonance), with its bandwidth, and kept where it lies nearer
-// that peak than the next. A shape that shuts the tract is said to (`closed`), with no resonances. The glottis shut as its sections
-// stand and the noise silent, as vocalfork_frequency lays them. Each row carries the tract's midsagittal profile as the
-// vowel lays it (`profile`: VocalTract's upper, lower, tongue and epiglottis outlines and its centre line, [x, y] cm,
-// VocalTractLab's own 2-D drawing of the tract), the tube's length= changes not drawn in it; and the tube that shape
-// makes, as the network is laid on it (`tube`: each section's length, cm, and area, cm2, from the glottis to the lips,
-// a length= change in it).
-//   voice-spectra speaker=JD2 [vowels=a,i,u] [variant=LABEL:CHANGE;CHANGE...]... [from=50] [to=24000] [step=10]
-//                 [losses=fitted] [stepping=continuous|stepped]
-// A speaker is a file in the synthesis folder's vocaltractlab-2.4/ by its name, or a path. A variant's changes, each
-// applied in order: `own` (none); `anatomy=...` as the tools take it (src/v24/anatomy.rs asked: age,MONTHS,male|female,
-// the thirteen measures, or singer and a chorister's thirteen); `MEASURE=VALUE` for one of the thirteen (cm, or degrees
-// for the oral-pharyngeal angle), the others the speaker's; `length=FACTOR`, every section of the pharynx and mouth
-// that many times as long, as the tube is laid (the formants' spacing scaled by 1 / FACTOR, the areas kept). The answer
-// is JSON on standard output.
-// This is the library the command line (src/main.rs) and a page (src/wasm.rs, for wasm32: a speaker's text handed in,
-// no file read) both call.
+/*
+    A speaker's vowels in frequency, as VocalWind's network answers them (src/v24/passive/frequency.rs of
+    native/vocaltract: the engine's own equations at each frequency, d/dt as s), under changes to the tract -- the
+    physical counterpart of the voice's effects (docs/VOICE_EFFECTS.md). For each variant and vowel: the radiated flow's
+    transfer on a grid (the lips' and the nostrils' flows out for a unit flow in at the glottis, |U|, and that flow
+    radiated, |s U|, the +6 dB an octave a mouth's radiation adds), and its resonances, each a pole found from a peak of
+    the grid by the network's own secant search (Network::resonance), with its bandwidth, and kept where it lies nearer
+    that peak than the next. A shape that shuts the tract is said to (`closed`), with no resonances. The glottis shut as its sections
+    stand and the noise silent, as vocalfork_frequency lays them. Each row carries the tract's midsagittal profile as the
+    vowel lays it (`profile`: VocalTract's upper, lower, tongue and epiglottis outlines and its centre line, [x, y] cm,
+    VocalTractLab's own 2-D drawing of the tract), the tube's length= changes not drawn in it; and the tube that shape
+    makes, as the network is laid on it (`tube`: each section's length, cm, and area, cm2, from the glottis to the lips,
+    a length= change in it).
+      voice-spectra speaker=JD2 [vowels=a,i,u] [variant=LABEL:CHANGE;CHANGE...]... [from=50] [to=24000] [step=10]
+                    [losses=fitted] [stepping=continuous|stepped]
+    A speaker is a file in the synthesis folder's vocaltractlab-2.4/ by its name, or a path. A variant's changes, each
+    applied in order: `own` (none); `anatomy=...` as the tools take it (src/v24/anatomy.rs asked: age,MONTHS,male|female,
+    the thirteen measures, or singer and a chorister's thirteen); `MEASURE=VALUE` for one of the thirteen (cm, or degrees
+    for the oral-pharyngeal angle), the others the speaker's; `length=FACTOR`, every section of the pharynx and mouth
+    that many times as long, as the tube is laid (the formants' spacing scaled by 1 / FACTOR, the areas kept). The answer
+    is JSON on standard output.
+    This is the library the command line (src/main.rs) and a page (src/wasm.rs, for wasm32: a speaker's text handed in,
+    no file read) both call. */
 use musebots_vocaltract::v24::anatomy::{self, ANATOMY_PARAMS};
 use musebots_vocaltract::v24::passive::frequency::{Complex, Network, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;
@@ -41,8 +42,9 @@ const GUESS_WIDTH_HZ: f64 = 60.0;
 const SAME_POLE_HZ: f64 = 1.0;
 /// A pole is the peak's it was sought from only within half the way to the next peak on either side.
 const HALF: f64 = 0.5;
-/// A tract whose flow nowhere comes within this of the flow put in (dB) is closed: its shape shuts it, and its poles are
-/// not looked for (a stop's, not a vowel's).
+/**
+    A tract whose flow nowhere comes within this of the flow put in (dB) is closed: its shape shuts it, and its poles are
+    not looked for (a stop's, not a vowel's). */
 const CLOSED_BELOW_DB: f64 = -60.0;
 const DEFAULT_FROM_HZ: f64 = 50.0;
 /// Read up to the audio rate's Nyquist frequency: all of what a voice sung at that rate can sound.
@@ -89,8 +91,9 @@ fn laid(reference: &Speaker, text: &str, variant: &Variant) -> Result<(Speaker, 
     Ok((speaker, length))
 }
 
-/// The network of a speaker's vowel, its tube `length` times as long -> the network and the tube's length (cm).
-/// Points as JSON, [[x, y], ...], to a hundredth of a millimetre.
+/**
+    The network of a speaker's vowel, its tube `length` times as long -> the network and the tube's length (cm).
+    Points as JSON, [[x, y], ...], to a hundredth of a millimetre. */
 fn points(p: &[P2]) -> String {
     let inner: Vec<String> = p.iter().map(|q| format!("[{:.4},{:.4}]", q.x, q.y)).collect();
     format!("[{}]", inner.join(","))
@@ -162,8 +165,9 @@ fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// The answer's JSON for a speaker, given as its file's text and named `name`, asked as the command line asks (its
-/// key=value arguments, `speaker=` among them or not).
+/**
+    The answer's JSON for a speaker, given as its file's text and named `name`, asked as the command line asks (its
+    key=value arguments, `speaker=` among them or not). */
 pub fn answer(name: &str, text: &str, args: &[String]) -> Result<String, String> {
     let speaker_name = name.to_string();
     let mut vowels: Vec<String> = vec!["a".into(), "i".into(), "u".into()];

@@ -1,19 +1,20 @@
-// Shapes carried from measured area functions (an MRI's sections from the glottis to the lips) to one of VocalWind's 2.4
-// speakers (src/carry.rs; research/VOCALWIND_LANGUAGES.md, design 2, and "Rhotic vowels"), and each one's resonances in
-// the 2.4 engine beside the measured area function laid on the carried shape's length and on its own; with `tune=yes`, its
-// first resonances then brought to the laid area function's on the engine itself (carry::tune; languages/carry.json
-// `tune`, whose settings, and the carrying's steps and the resonances' ceiling, are this tool's defaults).
-//   vtl-carry-area <area-functions.json> <speaker id> [name=<shape name>] [steps=60] [sublingual=extend|none]
-//     [tune=yes] [out=<carried.json>]
-// The area functions' file: {"source": {...}, "area_functions": [{"name", "ipa", "section_cm", "areas_cm2": [glottis ...
-// lips], "sublingual": {"areas_cm2", "section_cm", "opening_from_lips_cm"}, "predicted_hz": {...}, "measured_hz": {...}}]}.
-// The speaker is voices/speakers.json's (with the shapes learned for it), each carrying begun from its shape whose area
-// function is nearest the measured one's, its velum held at that shape's. A sublingual space (the cavity below a raised
-// tongue, which the 2.4 tube has no branch for) is taken as Espy-Wilson et al. 2000 take it in their experiment 3 (JASA
-// 108(1) 343-356, doi:10.1121/1.429469: "a uniform tube ... the largest area of the sublingual space ... the measured
-// length of the sublingual space", inserted into the front cavity at its opening), which they found "essentially
-// equivalent" to it as a side branch for the resonances; `sublingual=none` leaves it out. `name` names the carried shape
-// (its phone's shape, languages/phones.json), else the area function's own name.
+/*
+    Shapes carried from measured area functions (an MRI's sections from the glottis to the lips) to one of VocalWind's 2.4
+    speakers (src/carry.rs; research/VOCALWIND_LANGUAGES.md, design 2, and "Rhotic vowels"), and each one's resonances in
+    the 2.4 engine beside the measured area function laid on the carried shape's length and on its own; with `tune=yes`, its
+    first resonances then brought to the laid area function's on the engine itself (carry::tune; languages/carry.json
+    `tune`, whose settings, and the carrying's steps and the resonances' ceiling, are this tool's defaults).
+      vtl-carry-area <area-functions.json> <speaker id> [name=<shape name>] [steps=60] [sublingual=extend|none]
+        [tune=yes] [out=<carried.json>]
+    The area functions' file: {"source": {...}, "area_functions": [{"name", "ipa", "section_cm", "areas_cm2": [glottis ...
+    lips], "sublingual": {"areas_cm2", "section_cm", "opening_from_lips_cm"}, "predicted_hz": {...}, "measured_hz": {...}}]}.
+    The speaker is voices/speakers.json's (with the shapes learned for it), each carrying begun from its shape whose area
+    function is nearest the measured one's, its velum held at that shape's. A sublingual space (the cavity below a raised
+    tongue, which the 2.4 tube has no branch for) is taken as Espy-Wilson et al. 2000 take it in their experiment 3 (JASA
+    108(1) 343-356, doi:10.1121/1.429469: "a uniform tube ... the largest area of the sublingual space ... the measured
+    length of the sublingual space", inserted into the front cavity at its opening), which they found "essentially
+    equivalent" to it as a side branch for the resonances; `sublingual=none` leaves it out. `name` names the carried shape
+    (its phone's shape, languages/phones.json), else the area function's own name. */
 use musebots_vocaltract::blend::{self, Voices};
 use musebots_vocaltract::carry::{self, laid, profile, profile_24, resonances, resonances_fine, Profile, INTERVALS};
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -49,14 +50,15 @@ struct Sublingual {
     opening_from_lips_cm: f64,
 }
 
-/// The measured sections end to end from the glottis (their lengths and areas), the sublingual space inserted as a
-/// uniform tube where it opens, if asked.
+/**
+    The measured sections end to end from the glottis (their lengths and areas), the sublingual space inserted as a
+    uniform tube where it opens, if asked. */
+// (Its opening at a section's edge: the nearest edge to it.)
 fn sections(a: &AreaFunction, extend: bool) -> (Vec<f64>, Vec<f64>) {
     let mut lengths = vec![a.section_cm; a.areas_cm2.len()];
     let mut areas = a.areas_cm2.clone();
     if let (true, Some(s)) = (extend, &a.sublingual) {
         let total: f64 = lengths.iter().sum();
-        // (Its opening at a section's edge: the nearest edge to it.)
         let at = ((total - s.opening_from_lips_cm) / a.section_cm).round() as usize;
         let largest = s.areas_cm2.iter().cloned().fold(0.0, f64::max);
         let length = s.section_cm * s.areas_cm2.len() as f64;
@@ -80,6 +82,18 @@ fn show(f: &[f64]) -> String {
     f.iter().take(4).map(|x| format!("{x:.0}")).collect::<Vec<_>>().join(" ")
 }
 
+/*
+    (Begun from none of the speaker's shapes carried before under the same name: carried again, it is made as it
+    was first.)
+
+    (profile=N: the measured and the carried area functions side by side over N equal stretches, glottis first.)
+
+    The carried shape's first resonances brought to the laid area function's (each found to a hundredth of a hertz),
+    no section where the tongue and lips bound it narrower than a share of the measured area function's least.
+
+    (Each parameter within what the speaker's own vowels span and where the carrying itself put it -- a
+    rhotic's tongue lies beyond its vowels', as its measured area function asks, and goes no further:
+    carry::reasonable_bounds. Its own shape kept before, learned for the speaker, is not among them.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 2 {
@@ -100,8 +114,6 @@ fn main() {
     let mut out = Vec::new();
     for a in &file.area_functions {
         let name = setting("name").unwrap_or_else(|| a.name.clone());
-        // (Begun from none of the speaker's shapes carried before under the same name: carried again, it is made as it
-        // was first.)
         let starts: Vec<(String, [f64; 19])> = target.shapes.iter().filter(|(n, _)| !n.ends_with("-raw") && *n != name).cloned().collect();
         let (lengths, areas) = sections(a, extend);
         let from = profile(&lengths, &areas, INTERVALS);
@@ -117,7 +129,6 @@ fn main() {
         let carried = carry::carry(&mut target, &from, &start, start[VO], steps);
         let (made, tube) = profile_24(&mut target, &carried.params, INTERVALS);
         let (f_own, f_laid, f_carried) = (resonances(&on_its_own_length(&tube, &from), top_hz), resonances(&laid(&tube, &from), top_hz), resonances(&tube, top_hz));
-        // (profile=N: the measured and the carried area functions side by side over N equal stretches, glottis first.)
         if let Some(n) = setting("profile").map(|s| s.parse::<usize>().expect("profile")) {
             let (m, c) = (profile(&lengths, &areas, n), profile_24(&mut target, &carried.params, n).0);
             let begun = profile_24(&mut target, &start, n).0;
@@ -140,15 +151,10 @@ fn main() {
             a.predicted_hz,
             a.measured_hz.get("mean").cloned().unwrap_or_default()
         );
-        // The carried shape's first resonances brought to the laid area function's (each found to a hundredth of a hertz),
-        // no section where the tongue and lips bound it narrower than a share of the measured area function's least.
         let tuned = tuning.then(|| {
             let t = &settings.tune;
             let goal: Vec<f64> = resonances_fine(&laid(&tube, &from), top_hz).into_iter().take(t.formants).collect();
             let floor = t.least_area_share * from.log_area.iter().cloned().fold(f64::INFINITY, f64::min).exp();
-            // (Each parameter within what the speaker's own vowels span and where the carrying itself put it -- a
-            // rhotic's tongue lies beyond its vowels', as its measured area function asks, and goes no further:
-            // carry::reasonable_bounds. Its own shape kept before, learned for the speaker, is not among them.)
             let vowels: Vec<([f64; NUM_PARAMS], Option<f64>)> = target.shapes.iter().filter(|(n, _)| blend::is_vowel_shape(n) && *n != name).map(|(n, p)| (*p, blend::vowel_rounding(n))).collect();
             let bounds = carry::reasonable_bounds(&carry::whole_ranges(&target), &vowels, blend::vowel_rounding(&name), &carried.params);
             match carry::tune(&mut target, &carried.params, &goal, floor, t, top_hz, &[VO], None, &bounds) {

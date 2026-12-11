@@ -1,16 +1,17 @@
-// The larynx tube's flare and each sung vowel's lower tract (research/VOCALWIND_DEEPER_MODELS.md, 6, "The larynx tube's
-// flare"; docs/VOCAL_TRACT.md, "The larynx tube's flare"). 2.4's larynx narrows from its folds to its exit, to 0.27 and
-// 0.44 of the folds' length front to back in its narrow and its wide outline, where every measured singer's widens to
-// it: their exit's area some 0.29 of the hypopharynx's a centimetre above it in a sung [a], 2.4's 0.09 (A. Mainka et
-// al. 2015, PLoS ONE 10(7), e0132241, doi:10.1371/journal.pone.0132241, their S1 Table: thirteen men singing, by MRI).
-// Fitted on the engine's own geometry and its own network: the exit's width as a share of the folds' length in each
-// outline, and each sung vowel's larynx height, tongue root and tongue body moved from its spoken shape, by least squares
-// (Levenberg-Marquardt) on the singers' measures by their logarithms over their spread, each vowel's first resonances
-// held where its spoken shape has them (`carry::resonances_fine`), the larynx's lowering from speech to song and the
-// moves weighed lightly, each move held within reasonable bounds: the tongue's root and body within what the body's own
-// vowels span (`carry::reasonable_bounds`), the larynx's lowering within the singers' own. The fit's measures, its
-// settings and each voice type's result are voices/lower-tract.json's; a body's lower tract is laid as its type's was
-// fitted by `lay` (vtl-stream lower-tract=TYPE).
+/*
+    The larynx tube's flare and each sung vowel's lower tract (research/VOCALWIND_DEEPER_MODELS.md, 6, "The larynx tube's
+    flare"; docs/VOCAL_TRACT.md, "The larynx tube's flare"). 2.4's larynx narrows from its folds to its exit, to 0.27 and
+    0.44 of the folds' length front to back in its narrow and its wide outline, where every measured singer's widens to
+    it: their exit's area some 0.29 of the hypopharynx's a centimetre above it in a sung [a], 2.4's 0.09 (A. Mainka et
+    al. 2015, PLoS ONE 10(7), e0132241, doi:10.1371/journal.pone.0132241, their S1 Table: thirteen men singing, by MRI).
+    Fitted on the engine's own geometry and its own network: the exit's width as a share of the folds' length in each
+    outline, and each sung vowel's larynx height, tongue root and tongue body moved from its spoken shape, by least squares
+    (Levenberg-Marquardt) on the singers' measures by their logarithms over their spread, each vowel's first resonances
+    held where its spoken shape has them (`carry::resonances_fine`), the larynx's lowering from speech to song and the
+    moves weighed lightly, each move held within reasonable bounds: the tongue's root and body within what the body's own
+    vowels span (`carry::reasonable_bounds`), the larynx's lowering within the singers' own. The fit's measures, its
+    settings and each voice type's result are voices/lower-tract.json's; a body's lower tract is laid as its type's was
+    fitted by `lay` (vtl-stream lower-tract=TYPE). */
 use crate::blend::{is_vowel_shape, vowel_rounding};
 use crate::carry::{reasonable_bounds, resonances_fine};
 use crate::geometry::{p2, P2};
@@ -40,8 +41,9 @@ const LEAST_GAIN: f64 = 1e-9;
 /// The normal equations' diagonal raised by this share of its largest, to stay definite.
 const RIDGE: f64 = 1e-12;
 
-/// A shape's lower tract as Mainka et al. measured singers': where its larynx's exit lies along the centre line from the
-/// glottis, the area under it (their ELA) and the area over it (their HPA).
+/**
+    A shape's lower tract as Mainka et al. measured singers': where its larynx's exit lies along the centre line from the
+    glottis, the area under it (their ELA) and the area over it (their HPA). */
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measures {
     pub exit_cm: f64,
@@ -85,8 +87,9 @@ fn area_at(t: &VocalTract, pos: f64) -> f64 {
     c[c.len() - 1].area
 }
 
-/// The lower tract's measures as the geometry stands (after `calculate`): the exit the midpoint of its rib's front and
-/// back walls in the midsagittal plane, the areas `below_cm` under it and `above_cm` over it along the centre line.
+/**
+    The lower tract's measures as the geometry stands (after `calculate`): the exit the midpoint of its rib's front and
+    back walls in the midsagittal plane, the areas `below_cm` under it and `above_cm` over it along the centre line. */
 pub fn measures(t: &VocalTract, below_cm: f64, above_cm: f64) -> Measures {
     let front = t.surface[LOWER_COVER].get(EXIT_RIB, NUM_LOWER_COVER_POINTS - 1);
     let back = t.surface[UPPER_COVER].get(EXIT_RIB, NUM_UPPER_COVER_POINTS - 1);
@@ -106,8 +109,9 @@ pub fn widest_shares(t: &VocalTract) -> [f64; 2] {
     [widest(&t.anatomy.larynx_narrow_points), widest(&t.anatomy.larynx_wide_points)]
 }
 
-/// The exit laid at these shares of the folds' length (its back where it was, its front moved), and the larynx's
-/// surfaces made again from the outlines.
+/**
+    The exit laid at these shares of the folds' length (its back where it was, its front moved), and the larynx's
+    surfaces made again from the outlines. */
 pub fn set_exit_shares(t: &mut VocalTract, shares: [f64; 2]) {
     for (l, s) in [(&mut t.anatomy.larynx_narrow_points, shares[0]), (&mut t.anatomy.larynx_wide_points, shares[1])] {
         l[2].x = l[5].x + s * (l[3].x - l[4].x);
@@ -115,9 +119,10 @@ pub fn set_exit_shares(t: &mut VocalTract, shares: [f64; 2]) {
     t.init_reference_surfaces();
 }
 
-/// What singers' lower tract measures (voices/lower-tract.json `measured`): where ELA and HPA are taken from the exit,
-/// and for each vowel sung, the mean and standard deviation of the log of ELA over HPA and of HPA (mm^2), each singer's
-/// own, and of the larynx's lowering from speech to song (mm), with that lowering's least and most among the singers.
+/**
+    What singers' lower tract measures (voices/lower-tract.json `measured`): where ELA and HPA are taken from the exit,
+    and for each vowel sung, the mean and standard deviation of the log of ELA over HPA and of HPA (mm^2), each singer's
+    own, and of the larynx's lowering from speech to song (mm), with that lowering's least and most among the singers. */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Measured {
@@ -135,10 +140,11 @@ pub struct Sung {
     pub lowering_span_mm: [f64; 2],
 }
 
-/// How the fit is made (voices/lower-tract.json `fit`): how many first resonances are held, and how many cents of one
-/// weigh as much as a standard deviation of the singers'; the lowering's weight and the moves' (a parameter's whole range
-/// weighing that many deviations); the least share the exit is laid at; the steps; each derivative's difference, a share
-/// of its unknown's range; and the top of the band the resonances are found in.
+/**
+    How the fit is made (voices/lower-tract.json `fit`): how many first resonances are held, and how many cents of one
+    weigh as much as a standard deviation of the singers'; the lowering's weight and the moves' (a parameter's whole range
+    weighing that many deviations); the least share the exit is laid at; the steps; each derivative's difference, a share
+    of its unknown's range; and the top of the band the resonances are found in. */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
@@ -159,8 +165,9 @@ pub struct Heard {
     pub resonances_hz: Vec<f64>,
 }
 
-/// A vowel fitted: its spoken shape's tongue body (TCX, TCY, where it is anchored when laid), its moves (MOVED's), the
-/// bounds they were held within, and what it was spoken and is sung.
+/**
+    A vowel fitted: its spoken shape's tongue body (TCX, TCY, where it is anchored when laid), its moves (MOVED's), the
+    bounds they were held within, and what it was spoken and is sung. */
 #[derive(Clone, Debug)]
 pub struct FittedVowel {
     pub vowel: String,
@@ -171,17 +178,18 @@ pub struct FittedVowel {
     pub sung: Heard,
 }
 
-/// The bounds a vowel's moves (MOVED's) are held within, from its spoken shape `spoken` (the owner, 24 November 2026:
-/// "We shouldn't be allowing tunings to take parameters out of reasonable bounds"): its tongue's root and body within
-/// what the body's own vowels span (`carry::reasonable_bounds` over `vowels`, its own spoken shape among them), its
-/// larynx's lowering from speech to song within the least and the most the measured singers' was for it (`sung`); each
-/// within its parameter's range.
+/**
+    The bounds a vowel's moves (MOVED's) are held within, from its spoken shape `spoken` (the owner, 24 November 2026:
+    "We shouldn't be allowing tunings to take parameters out of reasonable bounds"): its tongue's root and body within
+    what the body's own vowels span (`carry::reasonable_bounds` over `vowels`, its own spoken shape among them), its
+    larynx's lowering from speech to song within the least and the most the measured singers' was for it (`sung`); each
+    within its parameter's range. */
+// (A lowering is the larynx's height spoken less its height sung.)
 pub fn move_bounds(range: &[(f64, f64)], vowels: &[([f64; NUM_PARAMS], Option<f64>)], rounding: Option<f64>, spoken: &[f64; NUM_PARAMS], sung: &Sung) -> [(f64, f64); MOVED.len()] {
     let within = reasonable_bounds(range, vowels, rounding, spoken);
     std::array::from_fn(|k| {
         let i = MOVED[k];
         let (lo, hi) = if i == HY {
-            // (A lowering is the larynx's height spoken less its height sung.)
             let [least, most] = sung.lowering_span_mm;
             ((spoken[HY] - most / MM_PER_CM).clamp(range[HY].0, range[HY].1), (spoken[HY] - least / MM_PER_CM).clamp(range[HY].0, range[HY].1))
         } else {
@@ -191,8 +199,9 @@ pub fn move_bounds(range: &[(f64, f64)], vowels: &[([f64; NUM_PARAMS], Option<f6
     })
 }
 
-/// The fit: the exit's shares, each vowel's, its cost (the sum of its squared residuals) where it began and ended, and
-/// the steps it took.
+/**
+    The fit: the exit's shares, each vowel's, its cost (the sum of its squared residuals) where it began and ended, and
+    the steps it took. */
 #[derive(Clone, Debug)]
 pub struct Fitted {
     pub shares: [f64; 2],
@@ -232,8 +241,9 @@ impl Problem<'_> {
         (resonances_hz.len() >= self.settings.formants && measures.ela_cm2 > 0.0 && measures.hpa_cm2 > 0.0).then_some(Heard { measures, resonances_hz })
     }
 
-    /// Vowel `v`'s residuals with these moves: its log ratio and (but for `ratio_only`) its log HPA from the singers'
-    /// means over their deviations, its lowering likewise and weighed, its held resonances' cents, and its moves.
+    /**
+        Vowel `v`'s residuals with these moves: its log ratio and (but for `ratio_only`) its log HPA from the singers'
+        means over their deviations, its lowering likewise and weighed, its held resonances' cents, and its moves. */
     fn residuals(&self, t: &mut VocalTract, v: usize, moves: &[f64]) -> Option<Vec<f64>> {
         let h = self.heard(t, v, moves)?;
         let (s, w) = (self.sung[v], self.settings);
@@ -259,9 +269,23 @@ fn cost(r: &[Vec<f64>]) -> f64 {
     r.iter().flatten().map(|x| x * x).sum()
 }
 
-/// The lower tract fitted to what singers measure (`measured`), on a body's own tract: its exit's shares and each of
-/// `vowels`' moves, from its spoken shapes and its exit as they are; `ratio_only` fits ELA over HPA alone (a body whose
-/// HPA nobody measured). The tract is left with its exit at the fitted shares.
+/**
+    The lower tract fitted to what singers measure (`measured`), on a body's own tract: its exit's shares and each of
+    `vowels`' moves, from its spoken shapes and its exit as they are; `ratio_only` fits ELA over HPA alone (a body whose
+    HPA nobody measured). The tract is left with its exit at the fitted shares. */
+/*
+    (The unknowns, their bounds and their ranges: the shares between the least and the widest; each move within its
+    reasonable bounds from its vowel's spoken shape, `move_bounds`, over the body's own vowels as it has them.)
+
+    (Each move begins at none, or at its bounds' nearer edge where its spoken shape stands outside them: a larynx
+    every singer lowered.)
+
+    (The Jacobian by columns, each a forward difference of its unknown's range's share, backward where the forward
+    is out of bounds or refused; a share's column moves every vowel, a move's its own vowel's rows alone.)
+
+    (The shares' columns done, the exit laid back where it stands for the moves'.)
+
+    (The normal equations, a column left empty -- neither way allowed -- holding its unknown this step.) */
 pub fn fit(t: &mut VocalTract, vowels: &[&str], measured: &Measured, settings: &Settings, ratio_only: bool) -> Result<Fitted, String> {
     let shapes = vowels.iter().map(|v| t.shape(v).ok_or_else(|| format!("no shape {v} in the body"))).collect::<Result<Vec<_>, _>>()?;
     let sung = vowels.iter().map(|v| measured.vowels.get(*v).ok_or_else(|| format!("no measures for a sung {v} (voices/lower-tract.json measured)"))).collect::<Result<Vec<_>, _>>()?;
@@ -273,8 +297,6 @@ pub fn fit(t: &mut VocalTract, vowels: &[&str], measured: &Measured, settings: &
         .map(|v| problem.heard(t, v, &[0.0; MOVED.len()]).ok_or_else(|| format!("{}: fewer than {} resonances spoken", vowels[v], settings.formants)))
         .collect::<Result<Vec<_>, _>>()?;
     problem.spoken_hz = spoken.iter().map(|h| h.resonances_hz[..settings.formants].to_vec()).collect();
-    // (The unknowns, their bounds and their ranges: the shares between the least and the widest; each move within its
-    // reasonable bounds from its vowel's spoken shape, `move_bounds`, over the body's own vowels as it has them.)
     let (nv, nm) = (vowels.len(), MOVED.len());
     let m = 2 + nm * nv;
     let widest = widest_shares(t);
@@ -289,8 +311,6 @@ pub fn fit(t: &mut VocalTract, vowels: &[&str], measured: &Measured, settings: &
     if (0..2).any(|k| hi[k] <= lo[k]) {
         return Err(format!("the exit's widest shares {widest:?} are under the least asked, {}", settings.share_least));
     }
-    // (Each move begins at none, or at its bounds' nearer edge where its spoken shape stands outside them: a larynx
-    // every singer lowered.)
     let mut x: Vec<f64> = (0..m).map(|j| 0.0_f64.clamp(lo[j], hi[j])).collect();
     for k in 0..2 {
         x[k] = spoken_shares[k].clamp(lo[k], hi[k]);
@@ -303,12 +323,9 @@ pub fn fit(t: &mut VocalTract, vowels: &[&str], measured: &Measured, settings: &
     let mut steps = 0;
     while steps < settings.steps {
         steps += 1;
-        // (The Jacobian by columns, each a forward difference of its unknown's range's share, backward where the forward
-        // is out of bounds or refused; a share's column moves every vowel, a move's its own vowel's rows alone.)
         let mut jac: Vec<Vec<Vec<f64>>> = vec![Vec::new(); m];
         for j in 0..m {
             if j == 2 {
-                // (The shares' columns done, the exit laid back where it stands for the moves'.)
                 set_exit_shares(t, [x[0], x[1]]);
             }
             let h = settings.difference_share * width[j];
@@ -334,7 +351,6 @@ pub fn fit(t: &mut VocalTract, vowels: &[&str], measured: &Measured, settings: &
                 }
             }
         }
-        // (The normal equations, a column left empty -- neither way allowed -- holding its unknown this step.)
         let flat = |col: &Vec<Vec<f64>>| -> Vec<f64> { if col.is_empty() { vec![0.0; r.iter().map(Vec::len).sum()] } else { col.iter().flatten().copied().collect() } };
         let cols: Vec<Vec<f64>> = jac.iter().map(flat).collect();
         let rf: Vec<f64> = r.iter().flatten().copied().collect();
@@ -385,8 +401,9 @@ pub fn fit(t: &mut VocalTract, vowels: &[&str], measured: &Measured, settings: &
     Ok(Fitted { shares: [x[0], x[1]], spoken_shares, vowels: fitted, cost: [first, c], steps })
 }
 
-/// A voice type's lower tract as fitted (voices/lower-tract.json `types`): its exit's shares, and each fitted vowel's
-/// spoken tongue body and moves, by its parameters' names.
+/**
+    A voice type's lower tract as fitted (voices/lower-tract.json `types`): its exit's shares, and each fitted vowel's
+    spoken tongue body and moves, by its parameters' names. */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Laid {
@@ -411,10 +428,11 @@ pub fn laid(voice_type: &str) -> Result<Laid, String> {
     serde_json::from_value(entry.clone()).map_err(|e| format!("{path}: types.{voice_type}: {e}"))
 }
 
-/// A body's lower tract laid as its voice type's was fitted: its exit at the fitted shares (within its own widest), and
-/// each of its shapes moved as the fitted vowels nearest it by the tongue body's place were, weighed by the inverse
-/// square of the distance -- each fitted vowel's own shape, anchored at the body's own tongue body for it, exactly as
-/// fitted -- a vowel's shape by all of MOVED, another's by its lower tract's alone; each within its parameter's range.
+/**
+    A body's lower tract laid as its voice type's was fitted: its exit at the fitted shares (within its own widest), and
+    each of its shapes moved as the fitted vowels nearest it by the tongue body's place were, weighed by the inverse
+    square of the distance -- each fitted vowel's own shape, anchored at the body's own tongue body for it, exactly as
+    fitted -- a vowel's shape by all of MOVED, another's by its lower tract's alone; each within its parameter's range. */
 pub fn lay(t: &mut VocalTract, laid: &Laid) -> Result<(), String> {
     let widest = widest_shares(t);
     set_exit_shares(t, [laid.exit_shares[0].min(widest[0]).max(0.0), laid.exit_shares[1].min(widest[1]).max(0.0)]);
@@ -446,8 +464,9 @@ pub fn lay(t: &mut VocalTract, laid: &Laid) -> Result<(), String> {
     Ok(())
 }
 
-/// The moves at a tongue body's place: the anchors' weighed by the inverse square of their distance, an anchor's own at
-/// it.
+/**
+    The moves at a tongue body's place: the anchors' weighed by the inverse square of their distance, an anchor's own at
+    it. */
 fn interpolated(anchors: &[([f64; 2], [f64; NUM_PARAMS])], at: [f64; 2]) -> [f64; NUM_PARAMS] {
     let mut sum = [0.0; NUM_PARAMS];
     let mut weights = 0.0;
@@ -486,8 +505,9 @@ mod tests {
         serde_json::from_str(&std::fs::read_to_string(format!("{}/voices/lower-tract.json", crate::home())).unwrap()).unwrap()
     }
 
-    /// JD2's [a]: its exit above its folds, the area under it some tenth of the hypopharynx's over it, as 2.4's
-    /// narrowing larynx makes it (docs/VOCAL_TRACT.md, "The larynx tube's flare").
+    /**
+        JD2's [a]: its exit above its folds, the area under it some tenth of the hypopharynx's over it, as 2.4's
+        narrowing larynx makes it (docs/VOCAL_TRACT.md, "The larynx tube's flare"). */
     #[test]
     fn a_shapes_lower_tract_is_measured() {
         let Some(mut t) = jd2() else { return };
@@ -515,8 +535,9 @@ mod tests {
         assert!(after.ela_cm2 > 1.5 * before.ela_cm2 && after.ratio() > before.ratio(), "{before:?} {after:?}");
     }
 
-    /// Laid, each fitted vowel's shape is moved exactly as it was fitted; a vowel between them by a blend of theirs; a
-    /// consonant's tongue body is left where it was.
+    /**
+        Laid, each fitted vowel's shape is moved exactly as it was fitted; a vowel between them by a blend of theirs; a
+        consonant's tongue body is left where it was. */
     #[test]
     fn a_fit_is_laid() {
         let Some(mut t) = jd2() else { return };
@@ -540,9 +561,10 @@ mod tests {
         assert!(c1[TCX] == c0[TCX] && c1[TCY] == c0[TCY] && c1[HY] < c0[HY], "{consonant}");
     }
 
-    /// The configuration is read: its measures for each vowel sung, its fit's settings, and every voice type's fit
-    /// (voices/voice-types.json), so that any singer can be asked its lower tract: laid, and its sung vowels' ratio of
-    /// ELA to HPA within `WITHIN_DEVIATIONS` of the singers' mean.
+    /**
+        The configuration is read: its measures for each vowel sung, its fit's settings, and every voice type's fit
+        (voices/voice-types.json), so that any singer can be asked its lower tract: laid, and its sung vowels' ratio of
+        ELA to HPA within `WITHIN_DEVIATIONS` of the singers' mean. */
     #[test]
     fn the_configuration_is_read() {
         const WITHIN_DEVIATIONS: f64 = 2.0;
@@ -564,10 +586,11 @@ mod tests {
         }
     }
 
-    /// Fitted, each vowel's moves stand within its bounds (the owner, 24 November 2026: "We shouldn't be allowing
-    /// tunings to take parameters out of reasonable bounds"): its tongue's root and body within what the body's own
-    /// vowels span, its larynx's lowering within the measured singers' least and most. Two steps on JD2's [i] and [e],
-    /// whose tongue's root the unbounded fit had taken past every spoken vowel's on the men's bodies.
+    /**
+        Fitted, each vowel's moves stand within its bounds (the owner, 24 November 2026: "We shouldn't be allowing
+        tunings to take parameters out of reasonable bounds"): its tongue's root and body within what the body's own
+        vowels span, its larynx's lowering within the measured singers' least and most. Two steps on JD2's [i] and [e],
+        whose tongue's root the unbounded fit had taken past every spoken vowel's on the men's bodies. */
     #[test]
     fn the_fit_holds_its_moves_within_bounds() {
         const NEAR: f64 = 1e-12;
@@ -594,11 +617,12 @@ mod tests {
         }
     }
 
-    /// Every voice type's kept fit holds each vowel's moves within the bounds it was fitted in, its larynx's lowering
-    /// within the measured singers' least and most (`move_bounds`).
+    /**
+        Every voice type's kept fit holds each vowel's moves within the bounds it was fitted in, its larynx's lowering
+        within the measured singers' least and most (`move_bounds`). */
+    // (The file keeps five places.)
     #[test]
     fn every_types_kept_moves_stand_within_their_bounds() {
-        // (The file keeps five places.)
         const PRINTED: f64 = 1e-5;
         let f = file();
         let measured: Measured = serde_json::from_value(f["measured"].clone()).unwrap();
@@ -625,8 +649,9 @@ mod tests {
         assert!(read > 0 && outside.is_empty(), "{read} read; {}", outside.join("; "));
     }
 
-    /// Two steps of the fit on JD2's [a] lower its cost, widening its exit toward the singers' ratio, its first
-    /// resonances held.
+    /**
+        Two steps of the fit on JD2's [a] lower its cost, widening its exit toward the singers' ratio, its first
+        resonances held. */
     #[test]
     fn the_fit_moves_toward_the_singers() {
         let Some(mut t) = jd2() else { return };

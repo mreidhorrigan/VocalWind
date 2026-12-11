@@ -1,59 +1,60 @@
-// A voice's range on VocalWind (the owner, 15 November 2026, of the singing dynamics design's fourth item, the voice's
-// level over its range checked against measured singers': "Yes, as designed"): notes on /a/, modal, each held at a
-// lung pressure, sung by the voice the dial and the musebot singer sing with (stream.rs LiveVoice::new_vocalwind:
-// VocalFork's acoustics at the steps its network asks, 2.4's order; its speaker's glottis and tract mended, as the dial
-// has them), each from rest, and each note's last half second measured: its level (RMS, dBFS), its pitch (`period`:
-// VocalTractLab's YIN low-passes at 1 kHz, made for speech, and takes a soprano's top for a subharmonic) and its spectral
-// balance (alpha: the level from 1 to 5 kHz less that from 50 Hz to 1 kHz, Hann-windowed, as Sundberg & Nordenberg 2006
-// measure a voice's, doi:10.1121/1.2208451). Its notes are a
-// file's lines, "<MIDI> <dPa>" (the range check, voice-range.mjs, writes them), or "<MIDI> <dPa> <relative amplitude>
-// <phase lag> <pulse shape>", the modal shape's three set so (the fold fit, fold-fit.mjs); a line out for each, in their
-// order: "<MIDI> <dPa> <dBFS> <Hz> <alpha dB> <times started again> <open quotient>" (the fifth: the stream's safety
-// net, `LiveVoice::unstable`, over the whole note; the last: the share of the measured part's steps in which the folds
-// were apart, Glottis2025::open_steps), sung `threads` at a time. Given a highest f0
-// (Hz), the glottis takes pitches up to it where its own range (Geometric glottis 2025's, 40 to 600 Hz) holds every
-// higher note at 600: what opening it would sing. Given engine=2.4, the notes are sung by 2.4's own acoustics at its
-// own rate (LiveVoice::new24), its glottis taking the pressures and pitches VocalWind's takes: the fold fit's first,
-// coarse pass, its last made on VocalWind. Given foldlaw=SPEAKER:WEIGHT,..., a note given no shape takes the fold law's
-// at its pitch and pressure (design C, src/fold_law.rs): what a sung phrase's held modal vowel takes from it.
-// For the source fit (source-fit.mjs, 17 November 2026): a line may go on, "... <pulse shape> <rest gap cm> <chink
-// cm2>", the folds' rest gap (both edges' displacement at the vocal processes) and the chink set so; contact=CM, how
-// softly the folds meet (Glottis2025::contact_cm); sung=K2:KPA0:KPA1:F0MEAN:VOICE, a singer's open quotient by effort
-// on its folds (Glottis2025::sung), in M2 its voice's as measured (men, women: fold_law::second_mechanism); vowel=NAME, the vowel sung where it is not /a/; the passive core's
-// own switches as a render gives them (tissue=, noise=, losses=, radiation=; and trace=FILE, its glottis each step for
-// diagnosis, v24::passive::Trace: one note, one thread, the file each note's anew); jitter=PERCENT_PER_HZ, the folds'
-// jitter a share of their pitch, as vtl-stream takes it (LiveVoice::set_jitter_share);
-// and sound=FOLDER, each note's measured half second written there raw (<its line's number from 0>.f32, 48 kHz), for
-// one measure to read the engine and a recorded singer alike (research/voice-listening/held-notes.mjs); onset=FOLDER,
-// each note's whole sound from its breath's start written there the same way, for when its voice arrives
-// (sung-levels.mjs: a singer's breath led by it). Each note's breath rises as a sung phrase's, and its folds stand at
-// its pitch from its first frame, as a singer's are set before the note.
-// For the second mechanism's own law (source-fit.mjs --register, 23 November 2026): register=SHARE, every note sung at
-// that register (Glottis2025's REGISTER: 0, chest, to 1, falsetto and head voice), a note given no shape taking the
-// sung folds' law's there (FoldLaw::at_register); flow=1, with sound=, each note's glottal flow over the same half
-// second written beside its sound (<its number>-flow.f32, at the rate VocalWind steps its network: its length over
-// the half second), for the flow's own harmonics; and each line out goes on with the four controls the note was sung
-// with where a line or a law gave them, "... <relative amplitude> <phase lag> <pulse shape> <chink cm2>".
-// For the marks' levels on the folds moved by the air (sung-levels.mjs --masses, research/VOCALWIND_DEEPER_MODELS.md
-// 1.7, 20 November 2026): a note's line is then its pitch and pressure alone.
-// Its voice is laid as vtl-stream lays the singer's (the owner, 6 December 2026, of this program's settings fallen
-// behind the singer's: "can you consolidate the tools/engine so that engine program automatically updates with the
-// correct settings?"; "Ok, so, do it"): every setting vtl-stream takes for a 2.4 speaker's body, its folds and its
-// larynx is taken here by the same code -- v24::setup::masses_asked, lay_body and larynx_asked, LiveVoice::take_larynx
-// -- and the passive core takes the settings whole, as vtl-stream gives them (v24::passive::PassiveModel::acoustics:
-// tissue=, noise=, breath=, losses=, radiation=, trace=, airways' and every other switch of its own). So a tool hands it
-// the singer's own settings (public/shared/vocal/sung-voice.js engineSettings), and what the singer gains, it gains.
-// Until 6 December 2026 this program read a list of its own, which had fallen behind: it took neither the law from
-// measured larynges nor each note's muscles, the airways as measured nor the lower tract, refused masses=exact, and read
-// jitter= as the glottis's static where the singer's settings give a share of the pitch. vtl-stream's own settings are
-// taken as it takes them: version=2.4 (2.3's is not this program's), mended= (1 where none is given, as before),
-// oversampling=, solver=, lookahead=, and adapt=0; VocalWind's acoustics where none other is asked (acoustics=vocalwind,
-// as before), and 2.4's own network with engine=2.4. Its own beside them: the notes' file and the positional threads and
-// highest f0, engine=2.4, vowel=, sound=, onset=, flow=, register= (with the masses only where a law lays them, which reads it, as
-// vtl-stream's `set g.Register=`) and sung= (the source fit's trial law, over the larynx's). A notes' file of no notes
-// lays the voice, builds it once and sings nothing: what the settings' check takes (test/audio/tools-sing-as-the-singer.test.mjs).
-//   cargo run --release --example voice_range -- <speaker.speaker> <notes file> [threads] [highest f0] [engine=2.4] [vowel=NAME] [sound=FOLDER] [onset=FOLDER] [flow=1]
-//     [register=SHARE] [sung=K2:KPA0:KPA1:F0MEAN:VOICE] [vtl-stream's settings for a 2.4 speaker: v24::setup, the passive core's switches]
+/*
+    A voice's range on VocalWind (the owner, 15 November 2026, of the singing dynamics design's fourth item, the voice's
+    level over its range checked against measured singers': "Yes, as designed"): notes on /a/, modal, each held at a
+    lung pressure, sung by the voice the dial and the musebot singer sing with (stream.rs LiveVoice::new_vocalwind:
+    VocalFork's acoustics at the steps its network asks, 2.4's order; its speaker's glottis and tract mended, as the dial
+    has them), each from rest, and each note's last half second measured: its level (RMS, dBFS), its pitch (`period`:
+    VocalTractLab's YIN low-passes at 1 kHz, made for speech, and takes a soprano's top for a subharmonic) and its spectral
+    balance (alpha: the level from 1 to 5 kHz less that from 50 Hz to 1 kHz, Hann-windowed, as Sundberg & Nordenberg 2006
+    measure a voice's, doi:10.1121/1.2208451). Its notes are a
+    file's lines, "<MIDI> <dPa>" (the range check, voice-range.mjs, writes them), or "<MIDI> <dPa> <relative amplitude>
+    <phase lag> <pulse shape>", the modal shape's three set so (the fold fit, fold-fit.mjs); a line out for each, in their
+    order: "<MIDI> <dPa> <dBFS> <Hz> <alpha dB> <times started again> <open quotient>" (the fifth: the stream's safety
+    net, `LiveVoice::unstable`, over the whole note; the last: the share of the measured part's steps in which the folds
+    were apart, Glottis2025::open_steps), sung `threads` at a time. Given a highest f0
+    (Hz), the glottis takes pitches up to it where its own range (Geometric glottis 2025's, 40 to 600 Hz) holds every
+    higher note at 600: what opening it would sing. Given engine=2.4, the notes are sung by 2.4's own acoustics at its
+    own rate (LiveVoice::new24), its glottis taking the pressures and pitches VocalWind's takes: the fold fit's first,
+    coarse pass, its last made on VocalWind. Given foldlaw=SPEAKER:WEIGHT,..., a note given no shape takes the fold law's
+    at its pitch and pressure (design C, src/fold_law.rs): what a sung phrase's held modal vowel takes from it.
+    For the source fit (source-fit.mjs, 17 November 2026): a line may go on, "... <pulse shape> <rest gap cm> <chink
+    cm2>", the folds' rest gap (both edges' displacement at the vocal processes) and the chink set so; contact=CM, how
+    softly the folds meet (Glottis2025::contact_cm); sung=K2:KPA0:KPA1:F0MEAN:VOICE, a singer's open quotient by effort
+    on its folds (Glottis2025::sung), in M2 its voice's as measured (men, women: fold_law::second_mechanism); vowel=NAME, the vowel sung where it is not /a/; the passive core's
+    own switches as a render gives them (tissue=, noise=, losses=, radiation=; and trace=FILE, its glottis each step for
+    diagnosis, v24::passive::Trace: one note, one thread, the file each note's anew); jitter=PERCENT_PER_HZ, the folds'
+    jitter a share of their pitch, as vtl-stream takes it (LiveVoice::set_jitter_share);
+    and sound=FOLDER, each note's measured half second written there raw (<its line's number from 0>.f32, 48 kHz), for
+    one measure to read the engine and a recorded singer alike (research/voice-listening/held-notes.mjs); onset=FOLDER,
+    each note's whole sound from its breath's start written there the same way, for when its voice arrives
+    (sung-levels.mjs: a singer's breath led by it). Each note's breath rises as a sung phrase's, and its folds stand at
+    its pitch from its first frame, as a singer's are set before the note.
+    For the second mechanism's own law (source-fit.mjs --register, 23 November 2026): register=SHARE, every note sung at
+    that register (Glottis2025's REGISTER: 0, chest, to 1, falsetto and head voice), a note given no shape taking the
+    sung folds' law's there (FoldLaw::at_register); flow=1, with sound=, each note's glottal flow over the same half
+    second written beside its sound (<its number>-flow.f32, at the rate VocalWind steps its network: its length over
+    the half second), for the flow's own harmonics; and each line out goes on with the four controls the note was sung
+    with where a line or a law gave them, "... <relative amplitude> <phase lag> <pulse shape> <chink cm2>".
+    For the marks' levels on the folds moved by the air (sung-levels.mjs --masses, research/VOCALWIND_DEEPER_MODELS.md
+    1.7, 20 November 2026): a note's line is then its pitch and pressure alone.
+    Its voice is laid as vtl-stream lays the singer's (the owner, 6 December 2026, of this program's settings fallen
+    behind the singer's: "can you consolidate the tools/engine so that engine program automatically updates with the
+    correct settings?"; "Ok, so, do it"): every setting vtl-stream takes for a 2.4 speaker's body, its folds and its
+    larynx is taken here by the same code -- v24::setup::masses_asked, lay_body and larynx_asked, LiveVoice::take_larynx
+    -- and the passive core takes the settings whole, as vtl-stream gives them (v24::passive::PassiveModel::acoustics:
+    tissue=, noise=, breath=, losses=, radiation=, trace=, airways' and every other switch of its own). So a tool hands it
+    the singer's own settings (public/shared/vocal/sung-voice.js engineSettings), and what the singer gains, it gains.
+    Until 6 December 2026 this program read a list of its own, which had fallen behind: it took neither the law from
+    measured larynges nor each note's muscles, the airways as measured nor the lower tract, refused masses=exact, and read
+    jitter= as the glottis's static where the singer's settings give a share of the pitch. vtl-stream's own settings are
+    taken as it takes them: version=2.4 (2.3's is not this program's), mended= (1 where none is given, as before),
+    oversampling=, solver=, lookahead=, and adapt=0; VocalWind's acoustics where none other is asked (acoustics=vocalwind,
+    as before), and 2.4's own network with engine=2.4. Its own beside them: the notes' file and the positional threads and
+    highest f0, engine=2.4, vowel=, sound=, onset=, flow=, register= (with the masses only where a law lays them, which reads it, as
+    vtl-stream's `set g.Register=`) and sung= (the source fit's trial law, over the larynx's). A notes' file of no notes
+    lays the voice, builds it once and sings nothing: what the settings' check takes (test/audio/tools-sing-as-the-singer.test.mjs).
+      cargo run --release --example voice_range -- <speaker.speaker> <notes file> [threads] [highest f0] [engine=2.4] [vowel=NAME] [sound=FOLDER] [onset=FOLDER] [flow=1]
+        [register=SHARE] [sung=K2:KPA0:KPA1:F0MEAN:VOICE] [vtl-stream's settings for a 2.4 speaker: v24::setup, the passive core's switches] */
 use musebots_vocaltract::rules::rules24;
 use musebots_vocaltract::stream::LiveVoice;
 use musebots_vocaltract::v24::glottis::{CHINK_AREA, FREQUENCY, LOWER_END_X, PHASE_LAG, PRESSURE, PULSE_SHAPE, REGISTER, RELATIVE_AMPLITUDE, UPPER_END_X};
@@ -68,8 +69,9 @@ const RATE: f64 = 48000.0;
 /// Each note's length, and its last part measured (s): the breath and the pitch long settled.
 const HELD_S: f64 = 1.2;
 const MEASURED_S: f64 = 0.5;
-/// The frames its pipeline reads ahead where no lookahead= is given, as built before (the singer's is
-/// voices/singing.json `stream.lookahead`, which its settings give).
+/**
+    The frames its pipeline reads ahead where no lookahead= is given, as built before (the singer's is
+    voices/singing.json `stream.lookahead`, which its settings give). */
 const OWN_LOOKAHEAD: usize = 4;
 /// What VocalWind's acoustics are asked by where a tool asks none, as before (v24::passive::PassiveModel::acoustics).
 const OWN_ACOUSTICS: &str = "acoustics=vocalwind";
@@ -95,12 +97,17 @@ fn band_power(x: &[f64], lo: f64, hi: f64) -> f64 {
     sum
 }
 
-/// A held note's pitch (Hz; 0 where nothing repeats): of the periods from 2 kHz to 50 Hz past the zero lag's own lobe,
-/// the shortest whose normalized autocorrelation is within a tenth of the best (as the render audit's `sounding` takes
-/// it: an octave below is as periodic), refined by a parabola through its neighbours; none where the best is under a
-/// half. The lobe ends where the autocorrelation first falls under nothing: within it a low, smooth note correlates
-/// with itself whether or not it repeats, and a ripple on it is no period (the bass's lowest notes at pp with the
-/// jet's breath read 1.7 to 2 kHz so, 22 November 2026: sung-levels run 202611222051).
+/**
+    A held note's pitch (Hz; 0 where nothing repeats): of the periods from 2 kHz to 50 Hz past the zero lag's own lobe,
+    the shortest whose normalized autocorrelation is within a tenth of the best (as the render audit's `sounding` takes
+    it: an octave below is as periodic), refined by a parabola through its neighbours; none where the best is under a
+    half. The lobe ends where the autocorrelation first falls under nothing: within it a low, smooth note correlates
+    with itself whether or not it repeats, and a ripple on it is no period (the bass's lowest notes at pp with the
+    jet's breath read 1.7 to 2 kHz so, 22 November 2026: sung-levels run 202611222051). */
+/*
+    (The period: the top of the first rise within a tenth of the best, however its flank ripples -- M01's 41 with the
+    jet's breath alone read 92.6 Hz for 87.3 at a ripple's top so; none where that top is a slope at the longest
+    period's end: nothing repeats within the range read.) */
 fn period(x: &[f64]) -> f64 {
     let (shortest, longest) = ((RATE / 2000.0) as usize, (RATE / 50.0) as usize);
     let r: Vec<f64> = (0..=longest + 1)
@@ -119,9 +126,6 @@ fn period(x: &[f64]) -> f64 {
     if best < 0.5 {
         return 0.0;
     }
-    // (The period: the top of the first rise within a tenth of the best, however its flank ripples -- M01's 41 with the
-    // jet's breath alone read 92.6 Hz for 87.3 at a ripple's top so; none where that top is a slope at the longest
-    // period's end: nothing repeats within the range read.)
     let Some(rise) = (from..=longest).find(|&lag| r[lag] >= 0.9 * best) else {
         return 0.0;
     };
@@ -134,8 +138,9 @@ fn period(x: &[f64]) -> f64 {
     RATE / (lag as f64 + shift)
 }
 
-/// A note: its pitch (MIDI), its lung pressure (dPa), the modal shape's relative amplitude, phase lag and pulse
-/// shape where they are set, and its folds' rest gap (cm) and chink (cm2) where they are.
+/**
+    A note: its pitch (MIDI), its lung pressure (dPa), the modal shape's relative amplitude, phase lag and pulse
+    shape where they are set, and its folds' rest gap (cm) and chink (cm2) where they are. */
 struct Note {
     midi: f64,
     dpa: f64,
@@ -143,11 +148,15 @@ struct Note {
     folds: Option<[f64; 2]>,
 }
 
-/// How every note is sung beyond its own line: the settings its voice is laid by (vtl-stream's: v24::setup), the
-/// passive core's switches where VocalWind's or VocalFork's acoustics are asked (none: 2.4's own network, engine=2.4),
-/// whether the folds are moved by the air, how its network is stepped and read ahead, the source fit's trial law where
-/// it is given (over the larynx's sung folds), the vowel, the register where it is, where each note's measured part is
-/// written, and whether its glottal flow is written beside it.
+/**
+    How every note is sung beyond its own line: the settings its voice is laid by (vtl-stream's: v24::setup), the
+    passive core's switches where VocalWind's or VocalFork's acoustics are asked (none: 2.4's own network, engine=2.4),
+    whether the folds are moved by the air, how its network is stepped and read ahead, the source fit's trial law where
+    it is given (over the larynx's sung folds), the vowel, the register where it is, where each note's measured part is
+    written, and whether its glottal flow is written beside it.
+
+    `onset`: Each note's whole sound, from its breath's start, written here (onset=FOLDER): when its voice is heard to
+    arrive, read by the singer's own ear (sung-levels.mjs, ness.mjs arrivalOf). */
 struct Sung {
     settings: Vec<String>,
     switches: Option<Vec<String>>,
@@ -159,16 +168,15 @@ struct Sung {
     vowel: String,
     register: Option<f64>,
     sound: Option<String>,
-    /// Each note's whole sound, from its breath's start, written here (onset=FOLDER): when its voice is heard to
-    /// arrive, read by the singer's own ear (sung-levels.mjs, ness.mjs arrivalOf).
     onset: Option<String>,
     flow: bool,
 }
 
-/// A note's voice, on the laid speaker, built as vtl-stream builds the singer's: VocalWind's acoustics as its switches
-/// ask (LiveVoice::new_vocalwind), or 2.4's own network, its pressure and pitch unbounded but as asked (the fold fit's
-/// coarse pass), and its larynx taken as vtl-stream takes it (v24::setup::larynx_asked, LiveVoice::take_larynx) -- the
-/// source fit's trial law over the sung folds that gives.
+/**
+    A note's voice, on the laid speaker, built as vtl-stream builds the singer's: VocalWind's acoustics as its switches
+    ask (LiveVoice::new_vocalwind), or 2.4's own network, its pressure and pitch unbounded but as asked (the fold fit's
+    coarse pass), and its larynx taken as vtl-stream takes it (v24::setup::larynx_asked, LiveVoice::take_larynx) -- the
+    source fit's trial law over the sung folds that gives. */
 fn voice_of(speaker: &Speaker, highest_hz: Option<f64>, how: &Sung) -> LiveVoice {
     let mut glottis = speaker.glottis.clone();
     if let Some(hz) = highest_hz {
@@ -192,6 +200,10 @@ fn voice_of(speaker: &Speaker, highest_hz: Option<f64>, how: &Sung) -> LiveVoice
     voice
 }
 
+/*
+    (Its breath rising as a sung phrase's does, its pressure's gesture's time constant 2.4's rules' own
+    (languages/rules-2.4.json `lungs.onset_tau_s`), its folds set at its pitch from its first frame (stream.rs
+    step_asked): its voice's arrival what a singer's first note's is, from its breath's start.) */
 fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, how: &Sung, index: usize) -> (f64, f64, f64, u32, f64) {
     let mut voice = voice_of(speaker, highest_hz, how);
     voice.controls.vowel = how.vowel.clone();
@@ -211,9 +223,6 @@ fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, how: &Sung, ind
     }
     voice.controls.pitch = note.midi;
     voice.controls.pressure_dpa = note.dpa;
-    // (Its breath rising as a sung phrase's does, its pressure's gesture's time constant 2.4's rules' own
-    // (languages/rules-2.4.json `lungs.onset_tau_s`), its folds set at its pitch from its first frame (stream.rs
-    // step_asked): its voice's arrival what a singer's first note's is, from its breath's start.)
     voice.controls.ramp_s = rules24().lungs.onset_tau_s;
     voice.controls.sounding = true;
     let mut held = voice.pull(((HELD_S - MEASURED_S) * RATE) as usize);
@@ -246,8 +255,9 @@ fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, how: &Sung, ind
     (level, f0, alpha, voice.unstable.0, open_quotient)
 }
 
-/// The value last given for `key` (with its `=`): a setting given again holds over the one before it, as vtl-stream
-/// takes its settings -- a tool's own after the singer's.
+/**
+    The value last given for `key` (with its `=`): a setting given again holds over the one before it, as vtl-stream
+    takes its settings -- a tool's own after the singer's. */
 fn last<'a>(settings: &'a [String], key: &str) -> Option<&'a str> {
     settings.iter().rev().find_map(|a| a.strip_prefix(key))
 }
@@ -258,14 +268,43 @@ fn refused(e: String) -> ! {
     std::process::exit(2)
 }
 
+/*
+    (Its settings, vtl-stream's as a tool gives them -- the singer's own, sung-voice.js engineSettings -- with
+    VocalWind's acoustics where none other is asked and 2.4's own network is not, as built before.)
+
+    (vtl-stream's own settings, taken as it takes them: 2.4's speakers alone, its steps held as its physics asks, its
+    network stepped and solved and its frames read ahead as asked, its speaker mended where nothing says otherwise.)
+
+    (Its body laid as vtl-stream lays it -- its piriform fossa, laryngeal ventricle, epilarynx, subglottal system and
+    airways, its anatomy, the folds moved by the air with their stepping, their law and each note's muscles, their
+    pitch held and told, and its lower tract: v24::setup::masses_asked and lay_body, each setting checked against the
+    others.)
+
+    (Its larynx as vtl-stream takes it, checked once before any note -- refused on the masses, which move as their
+    own physics has them -- and taken by each note's voice: voice_of.)
+
+    (the masses read none of a shape's three, nor its rest gap and chink as a line gives them)
+
+    (The register every note is sung at, where asked: the sung folds' law's share, and with the masses the law's that
+    lays them -- 2.4's law reads none of it -- as vtl-stream takes `set g.Register=` where a law is laid.)
+
+    (Each note given no shape the larynx's law's at its pitch and pressure: the sung folds' four controls at its
+    register and their sung gap (sungfolds=, voices/sung-folds.json), else the fold law's three (foldlaw=, design C).)
+
+    (the source fit's trial law, sung=K2:KPA0:KPA1:F0MEAN:VOICE: a singer's open quotient by effort, in M2 its
+    voice's as measured, over the larynx's sung folds; M2's soft end its own, m2zone= the sung folds')
+
+    (Each note's whole sound, and how to read it: its rate and its measured part, s from its breath's start.)
+
+    (No notes: its voice laid and built once, nothing sung -- the check that it takes the singer's settings.)
+
+    (and the four controls it was sung with, where a line or a law gave them) */
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
         eprintln!("voice_range <speaker.speaker> <notes file> [threads] [highest f0] [engine=2.4] [vowel=NAME] [sound=FOLDER] [onset=FOLDER] [flow=1] [register=SHARE] [sung=...] [vtl-stream's settings]");
         std::process::exit(2);
     }
-    // (Its settings, vtl-stream's as a tool gives them -- the singer's own, sung-voice.js engineSettings -- with
-    // VocalWind's acoustics where none other is asked and 2.4's own network is not, as built before.)
     let own = args[3..].iter().any(|a| a == "engine=2.4");
     let mut settings: Vec<String> = args[3..].iter().filter(|a| a.contains('=')).cloned().collect();
     match (own, last(&settings, "acoustics=")) {
@@ -273,8 +312,6 @@ fn main() {
         (false, None) => settings.insert(0, OWN_ACOUSTICS.to_string()),
         _ => {}
     }
-    // (vtl-stream's own settings, taken as it takes them: 2.4's speakers alone, its steps held as its physics asks, its
-    // network stepped and solved and its frames read ahead as asked, its speaker mended where nothing says otherwise.)
     if let Some(v) = last(&settings, "version=").filter(|v| *v != "2.4") {
         refused(format!("version={v}: this program sings 2.4's speakers (version=2.4)"));
     }
@@ -296,14 +333,8 @@ fn main() {
     let mut speaker = Speaker::read(&args[1]).unwrap_or_else(|e| panic!("{}: {e}", args[1]));
     speaker.tract.mended = mended;
     speaker.glottis.mended = mended;
-    // (Its body laid as vtl-stream lays it -- its piriform fossa, laryngeal ventricle, epilarynx, subglottal system and
-    // airways, its anatomy, the folds moved by the air with their stepping, their law and each note's muscles, their
-    // pitch held and told, and its lower tract: v24::setup::masses_asked and lay_body, each setting checked against the
-    // others.)
     let folds = setup::masses_asked(&settings).unwrap_or_else(|e| refused(e));
     setup::lay_body(&mut speaker, &settings, &folds, &args[1]).unwrap_or_else(|e| refused(e));
-    // (Its larynx as vtl-stream takes it, checked once before any note -- refused on the masses, which move as their
-    // own physics has them -- and taken by each note's voice: voice_of.)
     let larynx = setup::larynx_asked(&settings, folds.on).unwrap_or_else(|e| refused(e));
     let masses = folds.on;
     let notes: Vec<Note> = std::fs::read_to_string(&args[2])
@@ -320,12 +351,9 @@ fn main() {
             }
         })
         .collect();
-    // (the masses read none of a shape's three, nor its rest gap and chink as a line gives them)
     if masses && notes.iter().any(|n| n.shape.is_some() || n.folds.is_some()) {
         refused("with the masses a note's line is <MIDI> <dPa>: the shape is the laid glottis's".into());
     }
-    // (The register every note is sung at, where asked: the sung folds' law's share, and with the masses the law's that
-    // lays them -- 2.4's law reads none of it -- as vtl-stream takes `set g.Register=` where a law is laid.)
     let register: Option<f64> = last(&settings, "register=").map(|r| r.parse().ok().filter(|r: &f64| (0.0..=1.0).contains(r)).unwrap_or_else(|| refused(format!("register={r}: a share, 0 (chest) to 1 (falsetto and head voice)"))));
     if masses && register.is_some() && folds.law.is_none() {
         refused("register= with the masses is read by the law from measured larynges (tension=measured or cover): 2.4's law reads none of it".into());
@@ -333,8 +361,6 @@ fn main() {
     if masses && last(&settings, "sung=").is_some() {
         refused("sung= acts on a glottis laid by a formula, not on the masses (masses=1, centred or exact)".into());
     }
-    // (Each note given no shape the larynx's law's at its pitch and pressure: the sung folds' four controls at its
-    // register and their sung gap (sungfolds=, voices/sung-folds.json), else the fold law's three (foldlaw=, design C).)
     let notes: Vec<Note> = notes
         .into_iter()
         .map(|n| {
@@ -357,8 +383,6 @@ fn main() {
         oversampling,
         solver,
         lookahead,
-        // (the source fit's trial law, sung=K2:KPA0:KPA1:F0MEAN:VOICE: a singer's open quotient by effort, in M2 its
-        // voice's as measured, over the larynx's sung folds; M2's soft end its own, m2zone= the sung folds')
         folds: last(&settings, "sung=").map(|law| {
             let (numbers, voice) = law.rsplit_once(':').expect("sung=K2:KPA0:KPA1:F0MEAN:VOICE");
             let v: Vec<f64> = numbers.split(':').map(|x| x.parse().expect("sung=K2:KPA0:KPA1:F0MEAN:VOICE")).collect();
@@ -382,7 +406,6 @@ fn main() {
     if let Some(folder) = &how.sound {
         std::fs::create_dir_all(folder).expect("the sound's folder");
     }
-    // (Each note's whole sound, and how to read it: its rate and its measured part, s from its breath's start.)
     if let Some(folder) = &how.onset {
         std::fs::create_dir_all(folder).expect("the onsets' folder");
         let about = format!("{{\"rate\":{RATE},\"held\":[{},{HELD_S}]}}\n", HELD_S - MEASURED_S);
@@ -391,7 +414,6 @@ fn main() {
     let positional: Vec<&String> = args[3..].iter().filter(|a| !a.contains('=')).collect();
     let threads: usize = positional.first().map(|t| t.parse().expect("threads: a number")).unwrap_or(1).max(1);
     let highest_hz: Option<f64> = positional.get(1).map(|h| h.parse().expect("the highest f0: Hz"));
-    // (No notes: its voice laid and built once, nothing sung -- the check that it takes the singer's settings.)
     if notes.is_empty() {
         drop(voice_of(&speaker, highest_hz, &how));
         return;
@@ -412,7 +434,6 @@ fn main() {
     });
     for (note, made) in notes.iter().zip(out.into_inner().unwrap()) {
         let (level, f0, alpha, unstable, open_quotient) = made.unwrap();
-        // (and the four controls it was sung with, where a line or a law gave them)
         let controls = match (note.shape, note.folds) {
             (Some([amplitude, lag, pulse]), Some([_, chink])) => format!(" {amplitude:.6} {lag:.6} {pulse:.6} {chink:.6}"),
             _ => String::new(),

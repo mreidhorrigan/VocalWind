@@ -1,16 +1,18 @@
-// VocalTractLab 2.4's F0 estimator (F0EstimatorYin.cpp; its GUI's "Calculate F0"): the signal band-limited (a Chebyshev
-// high-pass at 60 Hz of four poles cascaded with a low-pass at 1 kHz of two), every 2 ms YIN's normalized difference
-// function over a 1/60 s window (de Cheveigne & Kawahara 2002, JASA 111(4), doi:10.1121/1.1458024), its dips the pitch
-// candidates (each refined by a parabola) beside an unvoiced one, and the cheapest path through them all (each
-// candidate's cost its dip, an octave's jump 2, a voicing change by the level's change), read every 10 ms. Each
-// expression in the C++'s order; its rate a parameter, where VocalTractLab's is fixed at 48 kHz (its every constant made
-// from it). A sample is read past either end of the signal by wrapping, as Signal::getValue reads it -- but an index of
-// exactly minus its length, which the C++ makes its length (one past its end), made 0.
+/*
+    VocalTractLab 2.4's F0 estimator (F0EstimatorYin.cpp; its GUI's "Calculate F0"): the signal band-limited (a Chebyshev
+    high-pass at 60 Hz of four poles cascaded with a low-pass at 1 kHz of two), every 2 ms YIN's normalized difference
+    function over a 1/60 s window (de Cheveigne & Kawahara 2002, JASA 111(4), doi:10.1121/1.1458024), its dips the pitch
+    candidates (each refined by a parabola) beside an unvoiced one, and the cheapest path through them all (each
+    candidate's cost its dip, an octave's jump 2, a voicing change by the level's change), read every 10 ms. Each
+    expression in the C++'s order; its rate a parameter, where VocalTractLab's is fixed at 48 kHz (its every constant made
+    from it). A sample is read past either end of the signal by wrapping, as Signal::getValue reads it -- but an index of
+    exactly minus its length, which the C++ makes its length (one past its end), made 0. */
 use crate::iir::IirFilter;
 
 // (2.4's settings, acoustics/tract.json "f0Estimator".)
 include!(concat!(env!("OUT_DIR"), "/tract-yin.rs"));
 
+// `initial`: (getBestLocalT0Estimate's, which the path does not read: kept as the C++ keeps it.)
 #[derive(Clone)]
 struct Frame {
     t0: Vec<f64>,
@@ -18,7 +20,6 @@ struct Frame {
     lowest_path_cost: Vec<f64>,
     best_prev: Vec<i64>,
     rms: f64,
-    // (getBestLocalT0Estimate's, which the path does not read: kept as the C++ keeps it.)
     #[allow(dead_code)]
     initial: i64,
     last: i64,
@@ -57,6 +58,7 @@ impl Yin {
     }
 
     /// F0 (Hz, 0 where unvoiced) every 10 ms of `signal` (in 16-bit units, as VocalTractLab reads a file).
+    // (The difference function, each lag's window centred on the frame, and its cumulative-mean normalization.)
     pub fn f0(&mut self, signal: &[f64]) -> Vec<f64> {
         let n = signal.len();
         let mut filtered = vec![0.0; n];
@@ -83,7 +85,6 @@ impl Yin {
             for k in 0..self.frame_length {
                 frame[k] = value(center - il as i64 + k as i64);
             }
-            // (The difference function, each lag's window centred on the frame, and its cumulative-mean normalization.)
             for tau in 0..il {
                 let mut sum = 0.0;
                 let start = (il - 1 - tau) / 2;
@@ -106,10 +107,10 @@ impl Yin {
         (0..count).map(|i| self.final_f0(i as f64 * self.time_step_s)).collect()
     }
 
+    // (Its first candidate unvoiced, its cost the best a voiced one can save.)
     fn frame_data(&self, signal: &[f64], df: &[f64], ndf: &[f64]) -> Frame {
         let min_tau = (self.rate / HIGHEST_F0_HZ) as usize;
         let mut t0 = vec![0.0];
-        // (Its first candidate unvoiced, its cost the best a voiced one can save.)
         let mut y = vec![1.0];
         let (mut max_pos, mut min_pos) = (0usize, 0usize);
         for i in 0..self.integration {

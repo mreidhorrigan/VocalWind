@@ -1,7 +1,8 @@
-// The live synthesis: reference/synth_parity.c's frames, repeated to `seconds`, synthesized sequentially (geometry and
-// tube on one thread) and with the geometry made on 1, 2 and 3 other threads; each the sequential sound to the bit, and
-// how many times faster than real time.
-//   cargo run --release --example live_bench -- JD3.speaker frames.txt [seconds]
+/*
+    The live synthesis: reference/synth_parity.c's frames, repeated to `seconds`, synthesized sequentially (geometry and
+    tube on one thread) and with the geometry made on 1, 2 and 3 other threads; each the sequential sound to the bit, and
+    how many times faster than real time.
+      cargo run --release --example live_bench -- JD3.speaker frames.txt [seconds] */
 use musebots_vocaltract::live;
 use musebots_vocaltract::speaker::Speaker;
 use musebots_vocaltract::synth::Synthesizer;

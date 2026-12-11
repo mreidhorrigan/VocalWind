@@ -1,16 +1,17 @@
-// VocalTractLab 2.4's tract in frequency (src/v24/tl_model.rs, held to 2.4's own bit for bit) beside the engine's own
-// network in frequency (src/v24/passive/frequency.rs), on the same tubes: the speaker's /a/ and /i/ (their velum shut)
-// and /u/ (its velum half open), the glottis shut as 2.4 shuts a tube for its transfer -- two sections of 0.3 cm at
-// 2.4's least area -- the lungs' end held. Each model's transfer from a flow put into the pharynx's first section to the
-// flows out at the lips and the nostrils together, on one grid of lines, read by 2.4's own reading of peaks
-// (tl_model::read_peaks): each resonance's frequency apart (cents, the read's own above the other's) and bandwidths (the
-// read's own), and the level apart in bands up to 2.4's cutoff. 2.4's model under
-// its own options, as lossy lines and with hard walls; the engine under 2.4's laws (losses=2.4 sinuswalls=2.4), its
-// default and Zwikker and Kosten's (losses=zk), each with d/dt as s and as the step takes it; and under 2.4's laws
-// with its sinuses' walls as measured (acoustics/tract.json `sinusWalls`), the default's. Measurement only
-// (research/VOCALTRACTLAB_PORT_LEDGER.md, row 1: "then against the engine's own network in frequency, the two said
-// apart where they differ").
-//   cargo run --release --example tl_model_apart -- <speaker.speaker>
+/*
+    VocalTractLab 2.4's tract in frequency (src/v24/tl_model.rs, held to 2.4's own bit for bit) beside the engine's own
+    network in frequency (src/v24/passive/frequency.rs), on the same tubes: the speaker's /a/ and /i/ (their velum shut)
+    and /u/ (its velum half open), the glottis shut as 2.4 shuts a tube for its transfer -- two sections of 0.3 cm at
+    2.4's least area -- the lungs' end held. Each model's transfer from a flow put into the pharynx's first section to the
+    flows out at the lips and the nostrils together, on one grid of lines, read by 2.4's own reading of peaks
+    (tl_model::read_peaks): each resonance's frequency apart (cents, the read's own above the other's) and bandwidths (the
+    read's own), and the level apart in bands up to 2.4's cutoff. 2.4's model under
+    its own options, as lossy lines and with hard walls; the engine under 2.4's laws (losses=2.4 sinuswalls=2.4), its
+    default and Zwikker and Kosten's (losses=zk), each with d/dt as s and as the step takes it; and under 2.4's laws
+    with its sinuses' walls as measured (acoustics/tract.json `sinusWalls`), the default's. Measurement only
+    (research/VOCALTRACTLAB_PORT_LEDGER.md, row 1: "then against the engine's own network in frequency, the two said
+    apart where they differ").
+      cargo run --release --example tl_model_apart -- <speaker.speaker> */
 use musebots_vocaltract::v24::passive::frequency::{Complex, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -19,10 +20,11 @@ use musebots_vocaltract::v24::tl_model::{read_peaks, Options, Peak, SpectrumType
 use musebots_vocaltract::v24::tract::VO;
 use musebots_vocaltract::v24::tube::{self, Tube};
 
-/// The shapes and their velum (-1: the shape's own), as the parity check has them; the glottis's two sections' length
-/// as 2.4 resets them (Tube::resetGlottisSections); the spectrum's lines (8192: 5.86 Hz apart, 2.4's cutoff at 10 kHz
-/// its 1706th); the most peaks read; how far apart two peaks may be and still be one resonance's (cents); the bands the
-/// levels are compared in (Hz); 2.4's sampling rate.
+/**
+    The shapes and their velum (-1: the shape's own), as the parity check has them; the glottis's two sections' length
+    as 2.4 resets them (Tube::resetGlottisSections); the spectrum's lines (8192: 5.86 Hz apart, 2.4's cutoff at 10 kHz
+    its 1706th); the most peaks read; how far apart two peaks may be and still be one resonance's (cents); the bands the
+    levels are compared in (Hz); 2.4's sampling rate. */
 const SHAPES: [(&str, f64); 3] = [("a", -1.0), ("i", -1.0), ("u", 0.5)];
 const GLOTTIS_SECTION_CM: f64 = 0.3;
 const LINES: usize = 8192;
@@ -33,8 +35,9 @@ const SAMPLING_RATE_HZ: f64 = 48000.0;
 const CENTS_PER_OCTAVE: f64 = 1200.0;
 const DB_PER_DECADE: f64 = 20.0;
 
-/// A transfer's magnitude on the grid's lines (line 0 read at line 1, as 2.4's getters read it), and the peaks read on
-/// it.
+/**
+    A transfer's magnitude on the grid's lines (line 0 read at line 1, as 2.4's getters read it), and the peaks read on
+    it. */
 struct Read {
     name: String,
     magnitude: Vec<f64>,
@@ -69,6 +72,22 @@ fn matched(reference: &[Peak], other: &[Peak]) -> (Vec<(Peak, Option<Peak>)>, Ve
     (pairs, left)
 }
 
+/*
+    (each of the engine's laws, each read beside 2.4's own; 2.4's with every wall rigid, beside 2.4's model with hard
+    walls; and 2.4's with its sinuses' necks shut to the least area, beside 2.4's model without its sinuses)
+
+    (SHAPE=u: that shape alone; ENGINES=0,3: those of the engine's variants alone -- to look closer, faster)
+
+    (SHUT=0,2: those sinuses' necks shut to the least area in both models, to tell which sinus they differ in)
+
+    (SINUS=n:AREA_CM2:LENGTH_CM:VOLUME_CM3: that sinus's neck and cavity so in both models)
+
+    (the lines reckoned: those above the cutoff hold 2.4's least value)
+
+    (which read to set beside which: every one beside 2.4's own; the engine on 2.4's laws, continuous, beside
+    2.4's lines too, and with rigid walls beside 2.4's hard walls)
+
+    (DUMP=FROM:TO:STEP (Hz): each read's level there, in dB, one line a read) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     assert!(args.len() == 1, "usage: tl_model_apart speaker");
@@ -83,8 +102,6 @@ fn main() {
         ("2.4's model without its sinuses", Options { paranasal_sinuses: false, ..Options::default() }),
     ];
     let (own, lines, hard, no_sinuses) = (0, 1, 2, 3);
-    // (each of the engine's laws, each read beside 2.4's own; 2.4's with every wall rigid, beside 2.4's model with hard
-    // walls; and 2.4's with its sinuses' necks shut to the least area, beside 2.4's model without its sinuses)
     let engine_variants: [(&str, &[&str], usize, bool); 6] = [
         ("losses=2.4 sinuswalls=2.4", &["losses=2.4", "sinuswalls=2.4"], own, false),
         ("the default", &[], own, false),
@@ -93,7 +110,6 @@ fn main() {
         ("losses=2.4 sinuswalls=2.4, its sinuses shut", &["losses=2.4", "sinuswalls=2.4"], no_sinuses, true),
         ("losses=2.4, its sinuses' walls as measured", &["losses=2.4"], own, false),
     ];
-    // (SHAPE=u: that shape alone; ENGINES=0,3: those of the engine's variants alone -- to look closer, faster)
     let only_shape = std::env::var("SHAPE").ok();
     let only_engines: Option<Vec<usize>> = std::env::var("ENGINES").ok().map(|v| v.split(',').map(|x| x.parse().expect("ENGINES=0,3")).collect());
     for (shape, velum) in SHAPES {
@@ -109,11 +125,9 @@ fn main() {
         let mut t = Tube::new();
         t.set_from_tract(&tract.tube());
         t.set_glottis_sections(&glottis_lengths, &glottis_areas);
-        // (SHUT=0,2: those sinuses' necks shut to the least area in both models, to tell which sinus they differ in)
         for n in std::env::var("SHUT").unwrap_or_default().split(',').filter(|x| !x.is_empty()) {
             t.section[tube::FIRST_SINUS_SECTION + n.parse::<usize>().expect("SHUT=sinus,sinus")].area_cm2 = tube::MIN_AREA_CM2;
         }
-        // (SINUS=n:AREA_CM2:LENGTH_CM:VOLUME_CM3: that sinus's neck and cavity so in both models)
         if let Ok(asked) = std::env::var("SINUS") {
             let x: Vec<f64> = asked.split(':').map(|v| v.parse().expect("SINUS=n:AREA_CM2:LENGTH_CM:VOLUME_CM3")).collect();
             let s = &mut t.section[tube::FIRST_SINUS_SECTION + x[0] as usize];
@@ -126,14 +140,11 @@ fn main() {
             model.tube = t.clone();
             model.options = *options;
             let s = model.spectrum(SpectrumType::FlowSourceTf, LINES, tube::FIRST_PHARYNX_SECTION as i32);
-            // (the lines reckoned: those above the cutoff hold 2.4's least value)
             lines_computed = s.iter().take(LINES / 2).position(|v| v.re == TL_ABOVE_CUTOFF && v.im == 0.0).unwrap_or(LINES / 2);
             let magnitude: Vec<f64> = s[..lines_computed].iter().map(|v| v.magnitude()).collect();
             let peaks = peaks_of(&magnitude, f0);
             reads.push(Read { name: name.to_string(), magnitude, peaks });
         }
-        // (which read to set beside which: every one beside 2.4's own; the engine on 2.4's laws, continuous, beside
-        // 2.4's lines too, and with rigid walls beside 2.4's hard walls)
         let mut against: Vec<(usize, usize)> = (1..reads.len()).map(|i| (i, own)).collect();
         for (v, (name, switches, beside, sinuses_shut)) in engine_variants.iter().enumerate() {
             if only_engines.as_ref().is_some_and(|e| !e.contains(&v)) {
@@ -177,7 +188,6 @@ fn main() {
                 }
             }
         }
-        // (DUMP=FROM:TO:STEP (Hz): each read's level there, in dB, one line a read)
         if let Ok(asked) = std::env::var("DUMP") {
             let x: Vec<f64> = asked.split(':').map(|v| v.parse().expect("DUMP=FROM:TO:STEP")).collect();
             let mut f = x[0];
@@ -199,8 +209,9 @@ fn main() {
     }
 }
 
-/// One read beside another: each of the other's peaks with this one's nearest (cents apart, this one's bandwidth), this
-/// one's own besides, and the level apart in each band (its mean, and its most).
+/**
+    One read beside another: each of the other's peaks with this one's nearest (cents apart, this one's bandwidth), this
+    one's own besides, and the level apart in each band (its mean, and its most). */
 fn set_beside(read: &Read, reference: &Read, f0: f64, lines_computed: usize) {
     let (pairs, left) = matched(&reference.peaks, &read.peaks);
     let apart: Vec<String> = pairs

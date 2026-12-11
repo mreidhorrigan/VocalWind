@@ -1,7 +1,8 @@
-// The time-domain model's noise, drawn as VocalTractLab draws it: std::mt19937 seeded with 10 at each reset, each sample
-// a fresh std::normal_distribution -- libc++'s, as the backend is built on the Mac: Marsaglia's polar method on two
-// uniform draws of (-1, 1), each from std::generate_canonical's two 32-bit words, its second value thrown away with the
-// distribution (TdsModel.cpp calcNoiseSample).
+/*
+    The time-domain model's noise, drawn as VocalTractLab draws it: std::mt19937 seeded with 10 at each reset, each sample
+    a fresh std::normal_distribution -- libc++'s, as the backend is built on the Mac: Marsaglia's polar method on two
+    uniform draws of (-1, 1), each from std::generate_canonical's two 32-bit words, its second value thrown away with the
+    distribution (TdsModel.cpp calcNoiseSample). */
 
 /// The Mersenne Twister, MT19937 (32-bit), as the C++ standard defines it.
 #[derive(Clone)]
@@ -26,8 +27,9 @@ impl Mt19937 {
         self.index = 624;
     }
 
-    /// The standard's recurrence, each word from itself, the next and the one `MIDDLE` on, in place: over the three
-    /// runs in which those wrap alike, no index taken modulo the state's length -- the same words.
+    /**
+        The standard's recurrence, each word from itself, the next and the one `MIDDLE` on, in place: over the three
+        runs in which those wrap alike, no index taken modulo the state's length -- the same words. */
     fn twist(&mut self) {
         const MIDDLE: usize = 397;
         let n = self.mt.len();
@@ -123,9 +125,9 @@ impl NormalDistribution {
 #[cfg(test)]
 mod tests {
     use super::Mt19937;
+    // (The C++ standard's check: the 10000th output of a default-seeded mt19937 is 4123659995.)
     #[test]
     fn the_standards_ten_thousandth() {
-        // (The C++ standard's check: the 10000th output of a default-seeded mt19937 is 4123659995.)
         let mut g = Mt19937::new(5489);
         let mut x = 0;
         for _ in 0..10000 {

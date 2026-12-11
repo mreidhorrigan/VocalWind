@@ -1,13 +1,14 @@
-// Children as speakers (src/children.rs; voices/speakers.json: an entry with a `child`), each answer one JSON line:
-//   vtl-child list                 the children there are: each its id, sex, years and what it is made from
-//   vtl-child fit <id> [VOWELS]    its vowels tuned on the engine (minutes): what voices/children/<id>.json keeps,
-//                                  written to standard output, its progress to standard error; with vowels named
-//                                  (a,i,...), those alone -- a trial, not to keep
-//   vtl-child write <id> <out>     its speaker file made from its kept vowels (seconds)
-//   vtl-child ensure               every child's file in the synthesis folder, made where it is missing or was made
-//                                  from other than what stands now; each one's state said (made, stands, or why not)
-//   vtl-child folds <years> <male|female> <speaker>   that speaker's folds at an age, as vtl-stream's anatomy=age lays them
-// The synthesis home is MUSEBOTS_SYNTHESIS_HOME's, else the user's (blend::synthesis_home).
+/*
+    Children as speakers (src/children.rs; voices/speakers.json: an entry with a `child`), each answer one JSON line:
+      vtl-child list                 the children there are: each its id, sex, years and what it is made from
+      vtl-child fit <id> [VOWELS]    its vowels tuned on the engine (minutes): what voices/children/<id>.json keeps,
+                                     written to standard output, its progress to standard error; with vowels named
+                                     (a,i,...), those alone -- a trial, not to keep
+      vtl-child write <id> <out>     its speaker file made from its kept vowels (seconds)
+      vtl-child ensure               every child's file in the synthesis folder, made where it is missing or was made
+                                     from other than what stands now; each one's state said (made, stands, or why not)
+      vtl-child folds <years> <male|female> <speaker>   that speaker's folds at an age, as vtl-stream's anatomy=age lays them
+    The synthesis home is MUSEBOTS_SYNTHESIS_HOME's, else the user's (blend::synthesis_home). */
 use musebots_vocaltract::blend::{self, Voices};
 use musebots_vocaltract::children;
 use musebots_vocaltract::v24::speaker::Speaker;

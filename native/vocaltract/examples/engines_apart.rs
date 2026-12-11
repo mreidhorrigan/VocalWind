@@ -1,11 +1,12 @@
-// A body's vowels on the two engines (the owner, 16 November 2026: "I have been seeing VocalFork and VocalWind language
-// used interchangeably ... unsure which we've been working with, and where assumptions might have been merged"): each
-// vowel shape's first resonances where VocalTractLab 2.4's own network puts them (carry::resonances_fine -- what every
-// shape of the languages' work was carried, tuned and brought to its place on: src/carry.rs, src/vowel_space.rs
-// Sounded::heard) beside where the passive core puts them as it steps, its losses the fitted law (PassiveModel::network,
-// Stepping::Stepped -- what a score is sung on: sing-score.mjs, acoustics=vocalwind), and how far apart, in cents. The
-// glottis shut and the noise silent in both. Measurement only.
-//   cargo run --release --example engines_apart -- <speaker.speaker> [vowel,vowel,...]
+/*
+    A body's vowels on the two engines (the owner, 16 November 2026: "I have been seeing VocalFork and VocalWind language
+    used interchangeably ... unsure which we've been working with, and where assumptions might have been merged"): each
+    vowel shape's first resonances where VocalTractLab 2.4's own network puts them (carry::resonances_fine -- what every
+    shape of the languages' work was carried, tuned and brought to its place on: src/carry.rs, src/vowel_space.rs
+    Sounded::heard) beside where the passive core puts them as it steps, its losses the fitted law (PassiveModel::network,
+    Stepping::Stepped -- what a score is sung on: sing-score.mjs, acoustics=vocalwind), and how far apart, in cents. The
+    glottis shut and the noise silent in both. Measurement only.
+      cargo run --release --example engines_apart -- <speaker.speaker> [vowel,vowel,...] */
 use musebots_vocaltract::carry::resonances_fine;
 use musebots_vocaltract::v24::passive::frequency::{Complex, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;

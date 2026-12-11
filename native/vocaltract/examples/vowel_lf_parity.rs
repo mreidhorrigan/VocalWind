@@ -1,10 +1,11 @@
-// The parity check's port side for the vowel on Liljencrants and Fant's pulse (src/v24/vowel_lf.rs): what
-// reference/vowel_lf_parity.cpp writes -- the speaker's /a/, /i/ and /u/, each tube given to the vowel with a pulse of
-// its own and played through the backend's tube (the crate's own port of it, src/tds.rs) as VocalTractLab3D's
-// synthesis thread plays a tube sequence -- made by the port in the same order, every value held to the C++'s bit for
-// bit: each sample's flow source and pressure source with their sections, the four pressures about the glottis, the
-// radiated flow and its three parts; each vowel's glottis as it closed it, and its duration.
-//   cargo run --release --example vowel_lf_parity -- JD3.speaker values.f64
+/*
+    The parity check's port side for the vowel on Liljencrants and Fant's pulse (src/v24/vowel_lf.rs): what
+    reference/vowel_lf_parity.cpp writes -- the speaker's /a/, /i/ and /u/, each tube given to the vowel with a pulse of
+    its own and played through the backend's tube (the crate's own port of it, src/tds.rs) as VocalTractLab3D's
+    synthesis thread plays a tube sequence -- made by the port in the same order, every value held to the C++'s bit for
+    bit: each sample's flow source and pressure source with their sections, the four pressures about the glottis, the
+    radiated flow and its three parts; each vowel's glottis as it closed it, and its duration.
+      cargo run --release --example vowel_lf_parity -- JD3.speaker values.f64 */
 use musebots_vocaltract::constants::SAMPLING_RATE;
 use musebots_vocaltract::speaker::Speaker;
 use musebots_vocaltract::synth::tube_from_tract;
@@ -14,8 +15,9 @@ use musebots_vocaltract::tube::{self, Tube};
 use musebots_vocaltract::v24::lf_pulse::LfPulse;
 use musebots_vocaltract::v24::vowel_lf::VowelLf;
 
-/// Each shape's pulse as the C++ harness gives it -- its pitch, amplitude, open quotient, speed quotient and tilt --
-/// and the duration asked, in seconds of the backend's rate.
+/**
+    Each shape's pulse as the C++ harness gives it -- its pitch, amplitude, open quotient, speed quotient and tilt --
+    and the duration asked, in seconds of the backend's rate. */
 const VOWELS: [(&str, [f64; 5], f64); 3] = [
     ("a", [120.0, 300.0, 0.5, 3.0, 0.02], 1.0),
     ("i", [220.0, 200.0, 0.6, 2.5, 0.04], 0.6),

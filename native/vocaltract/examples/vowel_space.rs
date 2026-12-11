@@ -1,22 +1,23 @@
-// The vowel space checked on the engine (src/vowel_space.rs; research/VOCALWIND_LANGUAGES.md, design 4), its anchors
-// placed by their sound (languages/vowel-space.json `anchors.placed`; the owner, 15 November 2026: "Proceed according to
-// your recommendation"). Resonances as carry::resonances finds them (the glottis closed, an impulse of flow, the
-// radiated flow's peaks); a speaker's vowels' places from their own first two.
-//   1. each of a speaker's vowels rebuilt from its others where its sound puts it (the interpolation alone; those at its
-//      symbol's place left out too), its first three resonances in cents from its own;
-//   2. on a speaker with shapes learned from the speech2vocaltract corpus, the space's [ɑ ʌ ɯ] (by their symbols)
-//      against them, and against the stand-ins they had;
-//   3. each of the speaker's vowels' symbols from the space, against its own: how far its own is from where the chart
-//      puts its symbol among its others;
-//   r-colouring: the speaker's rhotic shape (languages/vowel-space.json `anchors.rhotic`) where its sound puts it, and
-//      the space's r-coloured vowels beside their uncoloured;
-//   4. separation (the owner, 15 November 2026: "separation of sounds within a language (e.g., on the vowel chart) is
-//      important for intelligibility"): each language's vowels as the voice says them now (the language's table, the
-//      speaker's shape or its stand-in), from the space at their letters' places, and from the space where the
-//      language's measured speakers put them (languages/vowel-places.json) at clarity 0, 1 and the most measured, each
-//      one's nearest other in Bark (F1, F2); and as the voice says them on the speaker made to sing the language
-//      (src/blend.rs Sung, clarity 0), which is to be the measured at clarity 0 but at the space's corners.
-//   cargo run --release --example vowel_space -- [JD2,M01,W02]
+/*
+    The vowel space checked on the engine (src/vowel_space.rs; research/VOCALWIND_LANGUAGES.md, design 4), its anchors
+    placed by their sound (languages/vowel-space.json `anchors.placed`; the owner, 15 November 2026: "Proceed according to
+    your recommendation"). Resonances as carry::resonances finds them (the glottis closed, an impulse of flow, the
+    radiated flow's peaks); a speaker's vowels' places from their own first two.
+      1. each of a speaker's vowels rebuilt from its others where its sound puts it (the interpolation alone; those at its
+         symbol's place left out too), its first three resonances in cents from its own;
+      2. on a speaker with shapes learned from the speech2vocaltract corpus, the space's [ɑ ʌ ɯ] (by their symbols)
+         against them, and against the stand-ins they had;
+      3. each of the speaker's vowels' symbols from the space, against its own: how far its own is from where the chart
+         puts its symbol among its others;
+      r-colouring: the speaker's rhotic shape (languages/vowel-space.json `anchors.rhotic`) where its sound puts it, and
+         the space's r-coloured vowels beside their uncoloured;
+      4. separation (the owner, 15 November 2026: "separation of sounds within a language (e.g., on the vowel chart) is
+         important for intelligibility"): each language's vowels as the voice says them now (the language's table, the
+         speaker's shape or its stand-in), from the space at their letters' places, and from the space where the
+         language's measured speakers put them (languages/vowel-places.json) at clarity 0, 1 and the most measured, each
+         one's nearest other in Bark (F1, F2); and as the voice says them on the speaker made to sing the language
+         (src/blend.rs Sung, clarity 0), which is to be the measured at clarity 0 but at the space's corners.
+      cargo run --release --example vowel_space -- [JD2,M01,W02] */
 use musebots_vocaltract::blend::{self, Sung, Voices};
 use musebots_vocaltract::carry::resonances;
 use musebots_vocaltract::inventory;
@@ -26,8 +27,9 @@ use musebots_vocaltract::v24::tract::{VocalTract, NUM_PARAMS};
 use musebots_vocaltract::vowel_space::{bark, places, space, Anchor, Place, SpeakerSpace};
 
 const TOP_HZ: f64 = 5000.0;
-// (English's monophthongs as the soloist's dictionary gives them -- AA AE AH AO EH ER IH IY UH UW, AH and ER
-// unstressed [ə ɚ] -- and Latin's, as the Church sings it, its e and o open and closed.)
+/*
+    (English's monophthongs as the soloist's dictionary gives them -- AA AE AH AO EH ER IH IY UH UW, AH and ER
+    unstressed [ə ɚ] -- and Latin's, as the Church sings it, its e and o open and closed.) */
 const LANGUAGES: [(&str, &str); 2] = [("en", "i,ɪ,ɛ,æ,ɑ,ɔ,ʊ,u,ʌ,ə,ɝ"), ("la", "a,e,ɛ,i,o,ɔ,u")];
 
 fn formants(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> Vec<f64> {
@@ -60,8 +62,9 @@ fn spread(errors: &[Vec<f64>]) -> String {
     format!("rms {}  largest {}", (0..3).map(|k| format!("{:5.0}", rms(errors, k).0)).collect::<String>(), (0..3).map(|k| format!("{:5.0}", rms(errors, k).1)).collect::<String>())
 }
 
-/// The shape the voice says a language's vowel with now: its table's phone's, else its stand-in's, else the shared
-/// nearest's (ssml.rs Phone::on, segments.rs vowel_shape_on).
+/**
+    The shape the voice says a language's vowel with now: its table's phone's, else its stand-in's, else the shared
+    nearest's (ssml.rs Phone::on, segments.rs vowel_shape_on). */
 fn said_now(tract: &VocalTract, ipa: &str, language: &str) -> Option<(String, [f64; NUM_PARAMS])> {
     let (found, _) = phones::phones_in(ipa, language)?;
     let phone = *found.first()?;
@@ -70,13 +73,14 @@ fn said_now(tract: &VocalTract, ipa: &str, language: &str) -> Option<(String, [f
     candidates.into_iter().flatten().find_map(|n| tract.shape(&n).map(|v| (n, v)))
 }
 
+/*
+    The ways each vowel is said: as the voice says it now, from the space at its letter's place, and from the space
+    where the language's measured speakers put it at clarity 0, 1 and the most. */
 fn separation(tract: &mut VocalTract, sung: &mut VocalTract, sp: &SpeakerSpace, language: &str, vowels: &str) {
     let s = space();
     let most = places().most_clarity();
     let list: Vec<&str> = vowels.split(',').collect();
     let mut shapes = Vec::new();
-    // The ways each vowel is said: as the voice says it now, from the space at its letter's place, and from the space
-    // where the language's measured speakers put it at clarity 0, 1 and the most.
     let mut ways: Vec<(String, Vec<Option<Vec<f64>>>)> = vec![("now".into(), Vec::new()), ("symbol".into(), Vec::new())];
     let clarities = [0.0, 1.0, most];
     for c in clarities {
@@ -135,6 +139,9 @@ fn least_area(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> f64 {
     musebots_vocaltract::carry::least_closable_area(&tract.tube())
 }
 
+/*
+    (Each pushed point's least closable area as the space makes it there, at its vertex's rounding and fully
+    rounded, against the narrowest of the speaker's own vowels.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speakers: Vec<String> = args.first().map_or("JD2,M01,W02".into(), |s| s.clone()).split(',').map(String::from).collect();
@@ -206,8 +213,6 @@ fn main() {
         let t = std::time::Instant::now();
         let _ = s.of_speaker(&mut tract);
         println!("  sounded, extended, in {:.2} s; each vertex's push (row, column: factor): {}", t.elapsed().as_secs_f64(), extended.pushes().iter().map(|(p, _, k)| format!("{:.2},{:.2}: {k:.3}", p.row, p.column)).collect::<Vec<_>>().join("; "));
-        // (Each pushed point's least closable area as the space makes it there, at its vertex's rounding and fully
-        // rounded, against the narrowest of the speaker's own vowels.)
         let narrowest = s.anchors(|n| tract.shape(n)).iter().map(|a| least_area(&mut tract, &a.params)).fold(f64::INFINITY, f64::min);
         let opened: Vec<String> = extended.pushes().iter().map(|&(_, o, _)| {
             let [u, r] = [0.0, 1.0].map(|f| least_area(&mut tract, &extended.at(Place { rounding: f, ..o })));

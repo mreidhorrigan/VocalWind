@@ -1,20 +1,21 @@
-// The voice's fits (src/fitting.rs; research/VOCALWIND_FITS.md): every fit of the tract's acoustics on the engine's own
-// network in frequency, against what was measured of printed tracts and living ones.
-//   vtl-fit import SUPPLEMENT DRESDEN_SECTIONS   acoustics/printed-tracts.json from Birkholz, Blandin & Kurbis 2023's
-//                                                supplement (its Supplemental-material folder) and the Dresden Vocal
-//                                                Tract Dataset's sections as research/vocal-tract-passive-core/dresden.py
-//                                                laid them (its sections/*-flow.json)
-//   vtl-fit scoreboard [SWITCH ...]              each set's agreement with its measurements, under its own conditions'
-//                                                switches and these (losses=, radiation=, surfaces=, ...)
-//   vtl-fit spectra STEM.wav female|male [STEM.wav female|male ...]
-//                                                each sung stem's long-term spectrum in third octaves beside Monson,
-//                                                Lotto & Story 2012's singers', each band against its overall level: an
-//                                                audio target, the time domain's (research/VOCALWIND_FITS.md, Next 1)
-//   vtl-fit fit PARAMETER ON [--check SET,...] [SWITCH ...]
-//                                                the parameter's value in its feasible range (acoustics/tract.json
-//                                                `free`) that brings set ON's bandwidths nearest the measured (Fant's
-//                                                measure), the others checked with it; written to acoustics/fitted.json
-//                                                with its data and date, adopted by no default
+/*
+    The voice's fits (src/fitting.rs; research/VOCALWIND_FITS.md): every fit of the tract's acoustics on the engine's own
+    network in frequency, against what was measured of printed tracts and living ones.
+      vtl-fit import SUPPLEMENT DRESDEN_SECTIONS   acoustics/printed-tracts.json from Birkholz, Blandin & Kurbis 2023's
+                                                   supplement (its Supplemental-material folder) and the Dresden Vocal
+                                                   Tract Dataset's sections as research/vocal-tract-passive-core/dresden.py
+                                                   laid them (its sections/\*-flow.json)
+      vtl-fit scoreboard [SWITCH ...]              each set's agreement with its measurements, under its own conditions'
+                                                   switches and these (losses=, radiation=, surfaces=, ...)
+      vtl-fit spectra STEM.wav female|male [STEM.wav female|male ...]
+                                                   each sung stem's long-term spectrum in third octaves beside Monson,
+                                                   Lotto & Story 2012's singers', each band against its overall level: an
+                                                   audio target, the time domain's (research/VOCALWIND_FITS.md, Next 1)
+      vtl-fit fit PARAMETER ON [--check SET,...] [SWITCH ...]
+                                                   the parameter's value in its feasible range (acoustics/tract.json
+                                                   `free`) that brings set ON's bandwidths nearest the measured (Fant's
+                                                   measure), the others checked with it; written to acoustics/fitted.json
+                                                   with its data and date, adopted by no default */
 use musebots_vocaltract::fitting::{self, Case, Matched, Printed, Section, Set};
 use std::collections::BTreeMap;
 
@@ -34,9 +35,12 @@ fn main() {
 }
 
 /// The two printed sets, from their sources' files, into acoustics/printed-tracts.json.
+/*
+    (the tubes: Birkholz et al.'s order of their measured resonances, bandwidths_axisymmetric_tubes.m's resonatorNames)
+
+    (the Dresden tracts: each flow-sections file's sections, mm to cm, and the resonances measured of its print) */
 fn import(supplement: &str, dresden: &str) -> Result<(), String> {
     let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
-    // (the tubes: Birkholz et al.'s order of their measured resonances, bandwidths_axisymmetric_tubes.m's resonatorNames)
     const TUBES: [&str; 16] = ["tense-a", "tense-e", "tense-i", "tense-o", "tense-u", "tense-ae", "tense-oe", "tense-y", "lax-ae", "lax-i", "lax-o", "lax-u", "lax-y", "lax-oe", "schwa", "tiefschwa"];
     let table = read(&format!("{supplement}/Tube-shaped-resonators/tubes_frequencies_bandwidths.txt"))?;
     let mut measured: BTreeMap<usize, Vec<[f64; 2]>> = BTreeMap::new();
@@ -52,7 +56,6 @@ fn import(supplement: &str, dresden: &str) -> Result<(), String> {
         let m = measured.get(&(k + 1)).ok_or_else(|| format!("tube {} ({name}): no measured resonances", k + 1))?.clone();
         tubes.push(Case { name: name.to_string(), sections: rounded(sections), measured: m });
     }
-    // (the Dresden tracts: each flow-sections file's sections, mm to cm, and the resonances measured of its print)
     let mut names: Vec<String> = std::fs::read_dir(dresden).map_err(|e| format!("{dresden}: {e}"))?.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.ends_with("-flow.json")).collect();
     names.sort();
     let mut tracts = Vec::new();
@@ -162,8 +165,9 @@ fn scoreboard(extra: &[String]) -> Result<(), String> {
     living(extra)
 }
 
-// (The living tracts: the measured speakers' vowels with the walls each was measured to have -- a child, made from
-// them, is no measurement of a tract: src/children.rs.)
+/*
+    (The living tracts: the measured speakers' vowels with the walls each was measured to have -- a child, made from
+    them, is no measurement of a tract: src/children.rs.) */
 const VOWELS: [&str; 12] = ["a", "e", "i", "o", "u", "E", "O", "2", "9", "y", "I", "@"];
 fn speakers() -> Result<Vec<(String, String, String)>, String> {
     use musebots_vocaltract::blend::{synthesis_home, voices_file, Voices};
@@ -184,6 +188,10 @@ fn living(extra: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/*
+    (the poles found once, where the range begins, then followed)
+
+    (written with its data and date; adopted by no default) */
 fn fit(parameter: &str, on: &str, rest: &[String]) -> Result<(), String> {
     let printed = fitting::printed()?;
     let (lo, hi, source) = fitting::feasible(parameter)?;
@@ -201,7 +209,6 @@ fn fit(parameter: &str, on: &str, rest: &[String]) -> Result<(), String> {
     }
     let set = printed.sets.get(on).ok_or_else(|| format!("no set {on}: {}", printed.sets.keys().cloned().collect::<Vec<_>>().join(", ")))?;
     let with = |x: f64| -> Vec<String> { extra.iter().cloned().chain(std::iter::once(format!("{parameter}={x}"))).collect() };
-    // (the poles found once, where the range begins, then followed)
     let started = matched(set, &with(lo));
     let before = fitting::score(&started);
     let (best, least, evaluations) = fitting::golden(|x| fitting::error(&followed(set, &with(x), &started)), lo, hi, fitting::GOLDEN_TOLERANCE * (hi - lo));
@@ -223,7 +230,6 @@ fn fit(parameter: &str, on: &str, rest: &[String]) -> Result<(), String> {
         println!("{}", said(&format!("{name} at {best:.3}"), &b));
         checked.insert(name.clone(), serde_json::json!({"before": a, "after": b}));
     }
-    // (written with its data and date; adopted by no default)
     let path = fitting::acoustics("fitted.json");
     let mut fitted: serde_json::Value = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| {
         serde_json::json!({"about": "The voice's fits' results, each as vtl-fit wrote it: the parameter's value, its feasible range and that range's source, the set it was fitted on and those checked with it, the error before and after (Fant's measure), and when (src/fitting.rs; research/VOCALWIND_FITS.md). A value here is adopted by no default: a switch asks it, once the owner has heard it.", "fits": {}})
@@ -240,8 +246,9 @@ fn fit(parameter: &str, on: &str, rest: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// Each stem beside Monson et al.'s singers of its sex: every band from 1 kHz, ours over theirs; the 8 and 16 kHz octaves
-/// together (the bands from 5.6 kHz); and the bands' mean size of difference from 1 to 10 kHz.
+/**
+    Each stem beside Monson et al.'s singers of its sex: every band from 1 kHz, ours over theirs; the 8 and 16 kHz octaves
+    together (the bands from 5.6 kHz); and the bands' mean size of difference from 1 to 10 kHz. */
 fn spectra(pairs: &[String]) -> Result<(), String> {
     for pair in pairs.chunks(2) {
         let (file, sex) = (&pair[0], pair[1].as_str());

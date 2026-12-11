@@ -1,16 +1,17 @@
-// The engine's tract as VocalTractLab3D 1.0.2's solver takes a geometry (research/VOCALWIND_DEEPER_MODELS.md, 3.2): a
-// speaker file, one of its shapes, the anatomy asked as vtl-stream takes it (none, the speaker's own; age,MONTHS,SEX;
-// the thirteen measures; a singer's: src/v24/anatomy.rs), and each cross-section along the centre line written as the
-// solver's file of contours (src/v24/exports.rs vtl3d_contours, vtl3d_geometry_text), for its driver to read
-// (native/vocaltract/reference/vtl3d/vtl3d_transfer.cpp). The file holds the tract's one duct: not the nose (said
-// where the shape's velum is open), nor the piriform fossae, which the engine lays beside the tube.
-//   vtl-contours BODY.speaker SHAPE OUT.csv [anatomy=...] [mended=1|0] [between=K]
-// mended: 1, VocalTractLab's bugs mended, as the singer sings (the default); 0, its own. between: K more contours laid
-// evenly between each two of the centre line's points (0, the default: its points' own). Answers on its standard
-// output each section's areas, as JSON: {"sections": [[polygon, profiles, engine], ...] (cm^2: the polygon's own, the
-// profiles' it is made from, and the engine's cross-section there, which it raises to a floor around the incisors and
-// by the tongue's sides; null between the centre line's points), "points": [...] (each polygon's), "velum_cm2": the
-// nasal port's area}.
+/*
+    The engine's tract as VocalTractLab3D 1.0.2's solver takes a geometry (research/VOCALWIND_DEEPER_MODELS.md, 3.2): a
+    speaker file, one of its shapes, the anatomy asked as vtl-stream takes it (none, the speaker's own; age,MONTHS,SEX;
+    the thirteen measures; a singer's: src/v24/anatomy.rs), and each cross-section along the centre line written as the
+    solver's file of contours (src/v24/exports.rs vtl3d_contours, vtl3d_geometry_text), for its driver to read
+    (native/vocaltract/reference/vtl3d/vtl3d_transfer.cpp). The file holds the tract's one duct: not the nose (said
+    where the shape's velum is open), nor the piriform fossae, which the engine lays beside the tube.
+      vtl-contours BODY.speaker SHAPE OUT.csv [anatomy=...] [mended=1|0] [between=K]
+    mended: 1, VocalTractLab's bugs mended, as the singer sings (the default); 0, its own. between: K more contours laid
+    evenly between each two of the centre line's points (0, the default: its points' own). Answers on its standard
+    output each section's areas, as JSON: {"sections": [[polygon, profiles, engine], ...] (cm^2: the polygon's own, the
+    profiles' it is made from, and the engine's cross-section there, which it raises to a floor around the incisors and
+    by the tongue's sides; null between the centre line's points), "points": [...] (each polygon's), "velum_cm2": the
+    nasal port's area}. */
 use musebots_vocaltract::v24::anatomy;
 use musebots_vocaltract::v24::exports::{signed_area, vtl3d_geometry_text};
 use musebots_vocaltract::v24::speaker::Speaker;

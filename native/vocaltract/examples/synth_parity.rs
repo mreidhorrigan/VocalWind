@@ -1,7 +1,8 @@
-// The parity check's port side for the whole synthesis: reference/synth_parity.c's frames played as vtlSynthBlock plays
-// them (a reset, the first frame only set, then 110 samples a frame, each frame's vocal tract made by the port's
-// geometry), the audio compared with VocalTractLab's sample for sample; and the time each part took.
-//   cargo run --release --example synth_parity -- JD3.speaker frames.txt audio.f64 [port.f64]
+/*
+    The parity check's port side for the whole synthesis: reference/synth_parity.c's frames played as vtlSynthBlock plays
+    them (a reset, the first frame only set, then 110 samples a frame, each frame's vocal tract made by the port's
+    geometry), the audio compared with VocalTractLab's sample for sample; and the time each part took.
+      cargo run --release --example synth_parity -- JD3.speaker frames.txt audio.f64 [port.f64] */
 use musebots_vocaltract::speaker::Speaker;
 use musebots_vocaltract::synth::Synthesizer;
 use musebots_vocaltract::tds::TdsModel;

@@ -1,19 +1,20 @@
-// The phones VocalWind's segment rules make, each defined once (languages/phones.json): its name in the segment files,
-// the IPA sounds it is, its kind, and what the rules make of it. The rules (src/segments.rs, 2.3's; src/v24/segments.rs,
-// 2.4's) ask it for a phone's class, shapes and numbers instead of holding lists of their own, and the shared IPA table
-// (src/phones.rs) is its sounds: a phone learned from one language is any language's that has its sound (the owner, 15
-// November 2026). A phone may be defined `like` another, taking every field it does not give from it. Read once, checked
-// as it is read; a file of the same name in $MUSEBOTS_VOCALWIND_LANGUAGES is read in place of the one built in.
+/*
+    The phones VocalWind's segment rules make, each defined once (languages/phones.json): its name in the segment files,
+    the IPA sounds it is, its kind, and what the rules make of it. The rules (src/segments.rs, 2.3's; src/v24/segments.rs,
+    2.4's) ask it for a phone's class, shapes and numbers instead of holding lists of their own, and the shared IPA table
+    (src/phones.rs) is its sounds: a phone learned from one language is any language's that has its sound (the owner, 15
+    November 2026). A phone may be defined `like` another, taking every field it does not give from it. Read once, checked
+    as it is read; a file of the same name in $MUSEBOTS_VOCALWIND_LANGUAGES is read in place of the one built in. */
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
+/// `Glide`: An approximant made as a vowel is: a vowel gesture to its own shape.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Kind {
     Vowel,
     Diphthong,
-    /// An approximant made as a vowel is: a vowel gesture to its own shape.
     Glide,
     Consonant,
 }
@@ -40,57 +41,69 @@ pub enum Articulator {
     Glottis,
 }
 
+/**
+    `ipa`: The IPA sounds it is (marks languages/ipa.json drops left out).
+
+    `shape`: A vowel's shape (the speaker's, by name).
+
+    `shapes`: A diphthong's two shapes.
+
+    `voiced`: A consonant's voicing (vowels and diphthongs are voiced).
+
+    `alveolar`: Made postalveolar in a cluster with a phone that makes it so.
+
+    `closure`: A plosive's or nasal's closing shape, and its postalveolar one.
+
+    `oral`: A fricative's or lateral's oral shape, and its postalveolar one.
+
+    `glottal`: Its glottal shape.
+
+    `parts`: An affricate's plosive and fricative, and the plosive's share of its length.
+
+    `released_into`: Phones a plosive is released into at its segment's end.
+
+    `lateral_release`: A plosive's glottal gesture shortened before a lateral.
+
+    `source`: Where it was learned (a key of the inventory's `sources`). */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Phone {
-    /// The IPA sounds it is (marks languages/ipa.json drops left out).
     pub ipa: Vec<String>,
     pub kind: Kind,
-    /// A vowel's shape (the speaker's, by name).
     #[serde(default)]
     pub shape: Option<String>,
-    /// A diphthong's two shapes.
     #[serde(default)]
     pub shapes: Option<[String; 2]>,
     #[serde(default)]
     pub manner: Option<Manner>,
     #[serde(default)]
     pub articulator: Option<Articulator>,
-    /// A consonant's voicing (vowels and diphthongs are voiced).
     #[serde(default)]
     pub voiced: Option<bool>,
-    /// Made postalveolar in a cluster with a phone that makes it so.
     #[serde(default)]
     pub alveolar: bool,
     #[serde(default)]
     pub makes_postalveolar: bool,
-    /// A plosive's or nasal's closing shape, and its postalveolar one.
     #[serde(default)]
     pub closure: Option<String>,
     #[serde(default)]
     pub closure_postalveolar: Option<String>,
-    /// A fricative's or lateral's oral shape, and its postalveolar one.
     #[serde(default)]
     pub oral: Option<String>,
     #[serde(default)]
     pub oral_postalveolar: Option<String>,
-    /// Its glottal shape.
     #[serde(default)]
     pub glottal: Option<String>,
-    /// An affricate's plosive and fricative, and the plosive's share of its length.
     #[serde(default)]
     pub parts: Option<[String; 2]>,
     #[serde(default)]
     pub plosive_share: Option<f64>,
-    /// Phones a plosive is released into at its segment's end.
     #[serde(default)]
     pub released_into: Vec<String>,
-    /// A plosive's glottal gesture shortened before a lateral.
     #[serde(default)]
     pub lateral_release: bool,
     #[serde(default)]
     pub rules: PhoneRules,
-    /// Where it was learned (a key of the inventory's `sources`).
     pub source: String,
 }
 
@@ -115,15 +128,17 @@ pub struct Phone23 {
     pub lungs_fall_before_end_s: Option<f64>,
 }
 
+/**
+    `glottal`: The glottal shape where 2.4's is not the phone's.
+
+    `vot_regression`: vot = a x^2 + b x, x the segment's length up to `vot_limit_s`. */
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Phone24 {
-    /// The glottal shape where 2.4's is not the phone's.
     #[serde(default)]
     pub glottal: Option<String>,
     #[serde(default)]
     pub vot_s: Option<f64>,
-    /// vot = a x^2 + b x, x the segment's length up to `vot_limit_s`.
     #[serde(default)]
     pub vot_regression: Option<[f64; 2]>,
     #[serde(default)]
@@ -140,6 +155,7 @@ pub struct Phone24 {
     pub velic_extension_s: Option<f64>,
 }
 
+/// `by_ipa`: Each IPA sound and the phone it is.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Inventory {
@@ -147,7 +163,6 @@ pub struct Inventory {
     about: String,
     pub sources: BTreeMap<String, String>,
     pub phones: BTreeMap<String, Phone>,
-    /// Each IPA sound and the phone it is.
     #[serde(skip)]
     by_ipa: BTreeMap<String, String>,
 }
@@ -162,8 +177,9 @@ impl Phone {
     }
 }
 
-/// A configuration file of languages/: the one in $MUSEBOTS_VOCALWIND_LANGUAGES where there is one, else the one built
-/// in.
+/**
+    A configuration file of languages/: the one in $MUSEBOTS_VOCALWIND_LANGUAGES where there is one, else the one built
+    in. */
 pub(crate) fn language_file(name: &str, built_in: &'static str) -> String {
     match std::env::var_os("MUSEBOTS_VOCALWIND_LANGUAGES") {
         Some(dir) => {
@@ -178,8 +194,9 @@ pub(crate) fn language_file(name: &str, built_in: &'static str) -> String {
 }
 
 impl Inventory {
-    /// The inventory from its JSON, each phone defined `like` another given that one's fields (but its IPA, its own),
-    /// then checked.
+    /**
+        The inventory from its JSON, each phone defined `like` another given that one's fields (but its IPA, its own),
+        then checked. */
     pub fn parse(text: &str) -> Result<Inventory, String> {
         let mut doc: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("phones: {e}"))?;
         let phones = doc.get_mut("phones").and_then(|p| p.as_object_mut()).ok_or("phones: no `phones`")?;

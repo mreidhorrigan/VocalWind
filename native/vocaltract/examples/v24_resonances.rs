@@ -1,13 +1,14 @@
-// Where VocalTractLab 2.4's time-domain simulation is to be trusted (the owner, 11 November 2026, of the 12 kHz
-// low-pass: "we will need to remove that 12k lowpass as well as correct whatever flaw of the design it was masking"): a
-// held vowel's tube (its 50 sections from the port's 2.4 tract), its glottis closed, driven by one impulse of flow at the
-// glottis, the flow radiated at the lips (and nostrils) recorded and its transfer function's resonances found -- with
-// the simulation's time step at 48, 96 and 192 kHz -- beside the resonances of an exact transmission line through the
-// same 50 cylinders (each distributed, lossless, the same radiation load at the lips). What the rate changes is the time
-// discretization's error (the trapezoid's frequency warping); what remains at 192 kHz is the lumped sections' own.
-// Measurement only: nothing of the model changed (its time step set; its noise, the skin's flow, the piriform fossae and
-// the walls' give off, as the exact line has none of them).
-//   cargo run --release --example v24_resonances -- JD2.speaker a
+/*
+    Where VocalTractLab 2.4's time-domain simulation is to be trusted (the owner, 11 November 2026, of the 12 kHz
+    low-pass: "we will need to remove that 12k lowpass as well as correct whatever flaw of the design it was masking"): a
+    held vowel's tube (its 50 sections from the port's 2.4 tract), its glottis closed, driven by one impulse of flow at the
+    glottis, the flow radiated at the lips (and nostrils) recorded and its transfer function's resonances found -- with
+    the simulation's time step at 48, 96 and 192 kHz -- beside the resonances of an exact transmission line through the
+    same 50 cylinders (each distributed, lossless, the same radiation load at the lips). What the rate changes is the time
+    discretization's error (the trapezoid's frequency warping); what remains at 192 kHz is the lumped sections' own.
+    Measurement only: nothing of the model changed (its time step set; its noise, the skin's flow, the piriform fossae and
+    the walls' give off, as the exact line has none of them).
+      cargo run --release --example v24_resonances -- JD2.speaker a */
 use musebots_vocaltract::v24::constants::{AMBIENT_DENSITY_CGS as RHO, PI, SOUND_VELOCITY_CGS as C};
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tds::TdsModel;
@@ -39,6 +40,23 @@ fn peaks(m: &[f64]) -> Vec<f64> {
     (1..m.len() - 1).filter(|&i| m[i] > m[i - 1] && m[i] >= m[i + 1] && (i + 1) as f64 * STEP_HZ > 50.0).map(|i| (i + 1) as f64 * STEP_HZ).collect()
 }
 
+/*
+    The exact line: chain matrices of lossless cylinders, the lips loaded by VocalTractLab's radiation (R and L in
+    parallel); the transfer function U_lips / U_glottis.
+
+    (complex numbers as pairs)
+
+    (Its fossae closed and its walls rigid: the exact line has neither.)
+
+    (A small impulse, 1 cm^3/s for a sample: the flow-dependent recovery of pressure stays negligible, and the
+    response linear.)
+
+    Each exact resonance where the trapezoid's warping puts it (the bilinear map, f -> (rate/pi) atan(pi f / rate)),
+    the simulation's nearest to that, and what remains in cents: the warping's error is the first figure, the rest
+    the lumped sections' and the losses'.
+
+    The response's power in four bands of the 48 kHz signal's, in dB of its whole (the radiated pressure, the flow's
+    derivative, as the synthesizer radiates it). */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speaker = Speaker::read(&args[0]).expect("speaker");
@@ -52,8 +70,6 @@ fn main() {
     let lengths: Vec<f64> = (0..50).map(|i| tube.section[FIRST_PHARYNX_SECTION + i].length_cm).collect();
     let areas: Vec<f64> = (0..50).map(|i| tube.section[FIRST_PHARYNX_SECTION + i].area_cm2).collect();
     println!("{}: {:.2} cm of pharynx and mouth in 50 sections of {:.3} to {:.3} cm", args[1], lengths.iter().sum::<f64>(), lengths.iter().cloned().fold(f64::MAX, f64::min), lengths.iter().cloned().fold(0.0, f64::max));
-    // The exact line: chain matrices of lossless cylinders, the lips loaded by VocalTractLab's radiation (R and L in
-    // parallel); the transfer function U_lips / U_glottis.
     let n = (TOP_HZ / STEP_HZ) as usize;
     let a_lips = areas[49];
     let r_rad = 128.0 * RHO * C / (9.0 * PI * PI * a_lips);
@@ -61,7 +77,6 @@ fn main() {
     let exact: Vec<f64> = (1..=n)
         .map(|k| {
             let w = 2.0 * PI * k as f64 * STEP_HZ;
-            // (complex numbers as pairs)
             let mul = |a: (f64, f64), b: (f64, f64)| (a.0 * b.0 - a.1 * b.1, a.0 * b.1 + a.1 * b.0);
             let add = |a: (f64, f64), b: (f64, f64)| (a.0 + b.0, a.1 + b.1);
             let div = |a: (f64, f64), b: (f64, f64)| {
@@ -87,7 +102,6 @@ fn main() {
         let mut tds = TdsModel::new();
         tds.options.generate_noise_sources = false;
         tds.options.radiation_from_skin = false;
-        // (Its fossae closed and its walls rigid: the exact line has neither.)
         tds.options.piriform_fossa = false;
         tds.options.soft_walls = false;
         tds.time_step = 1.0 / rate;
@@ -96,8 +110,6 @@ fn main() {
         let samples = (0.25 * rate) as usize;
         let mut response = Vec::with_capacity(samples);
         for s in 0..samples {
-            // (A small impulse, 1 cm^3/s for a sample: the flow-dependent recovery of pressure stays negligible, and the
-            // response linear.)
             tds.set_flow_source(if s == 0 { 1.0 } else { 0.0 }, FIRST_PHARYNX_SECTION as i32);
             let r = tds.proceed_time_step();
             response.push(r.mouth + r.nostrils);
@@ -108,9 +120,6 @@ fn main() {
             println!("TDS {:>3.0} kHz: no resonances (its response {})", rate / 1000.0, if finite { "flat" } else { "not finite" });
             continue;
         }
-        // Each exact resonance where the trapezoid's warping puts it (the bilinear map, f -> (rate/pi) atan(pi f / rate)),
-        // the simulation's nearest to that, and what remains in cents: the warping's error is the first figure, the rest
-        // the lumped sections' and the losses'.
         let errors: Vec<String> = exact_peaks
             .iter()
             .map(|&f| {
@@ -120,8 +129,6 @@ fn main() {
             })
             .collect();
         println!("TDS {:>3.0} kHz: {}", rate / 1000.0, errors.join(" "));
-        // The response's power in four bands of the 48 kHz signal's, in dB of its whole (the radiated pressure, the flow's
-        // derivative, as the synthesizer radiates it).
         let m = magnitude(&response, rate);
         let band = |lo: f64, hi: f64| -> f64 { m.iter().enumerate().filter(|(i, _)| { let f = (*i + 1) as f64 * STEP_HZ; f >= lo && f < hi }).map(|(i, x)| { let f = (i + 1) as f64 * STEP_HZ; (x * f).powi(2) }).sum::<f64>() };
         let whole = band(0.0, 24000.0);

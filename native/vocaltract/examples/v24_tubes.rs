@@ -1,12 +1,13 @@
-// Every shape's whole tube, as 2.4 lays it for its acoustics (Tube::set_from_tract), written as JSON for study outside
-// the engine (research/VOCAL_TRACT_PASSIVE_CORE.md): each section's area, length and volume in the tube's order, with
-// the places the nose, the piriform fossa and the sinuses join it. And what 2.4's tract knows of its walls and its
-// acoustics drop: each pharynx and mouth section's circumference (`circumference`, in the tube's order, 0 elsewhere:
-// the least within the section, as its area is), the cross-sections along the centre line they are cut from (`cross`:
-// each its place, area and circumference), and each section's wall against its equal-area circle's as the tube now
-// carries it for the passive core (`shape`: VocalTract::section_shapes, 1 elsewhere), for the walls' losses on a
-// section's own circumference (research/VOCALWIND_BOUNDARY_LAYER.md).
-//   cargo run --release --example v24_tubes -- <speaker.speaker> > tubes.json
+/*
+    Every shape's whole tube, as 2.4 lays it for its acoustics (Tube::set_from_tract), written as JSON for study outside
+    the engine (research/VOCAL_TRACT_PASSIVE_CORE.md): each section's area, length and volume in the tube's order, with
+    the places the nose, the piriform fossa and the sinuses join it. And what 2.4's tract knows of its walls and its
+    acoustics drop: each pharynx and mouth section's circumference (`circumference`, in the tube's order, 0 elsewhere:
+    the least within the section, as its area is), the cross-sections along the centre line they are cut from (`cross`:
+    each its place, area and circumference), and each section's wall against its equal-area circle's as the tube now
+    carries it for the passive core (`shape`: VocalTract::section_shapes, 1 elsewhere), for the walls' losses on a
+    section's own circumference (research/VOCALWIND_BOUNDARY_LAYER.md).
+      cargo run --release --example v24_tubes -- <speaker.speaker> > tubes.json */
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tube::*;
 

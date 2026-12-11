@@ -1,14 +1,16 @@
-// VocalTractLab 2.4's constants (Constants.h, Constants.cpp) where they differ from 2.3's (crate::constants): its rate,
-// 48 kHz; its losses' law -- a section's resistance from a DC and an AC term of its area (REF_AREA_CM2, DC_R0, DC_EXPONENT,
-// AC_R0, AC_EXPONENT at AC_FREQUENCY_HZ) and the pressure recovered past a widening; its walls' mass, damping and
-// stiffness per unit area; and its two radiation characteristics' filters (a piston in a sphere, a head and torso), as
-// its header lists their taps.
+/*
+    VocalTractLab 2.4's constants (Constants.h, Constants.cpp) where they differ from 2.3's (crate::constants): its rate,
+    48 kHz; its losses' law -- a section's resistance from a DC and an AC term of its area (REF_AREA_CM2, DC_R0, DC_EXPONENT,
+    AC_R0, AC_EXPONENT at AC_FREQUENCY_HZ) and the pressure recovered past a widening; its walls' mass, damping and
+    stiffness per unit area; and its two radiation characteristics' filters (a piston in a sphere, a head and torso), as
+    its header lists their taps. */
 pub use crate::constants::{ADIABATIC_CONSTANT, AIR_VISCOSITY_CGS, AMBIENT_DENSITY_CGS, HEAT_CONDUCTION_CGS, PI, SOUND_VELOCITY_CGS, SPECIFIC_HEAT_CGS, STATIC_PRESSURE_CGS, SYNTHETIC_SPEECH_BANDWIDTH_HZ};
 
 pub const AUDIO_SAMPLING_RATE_HZ: i32 = 48000;
-// (The walls' and the losses', from acoustics/tract.json: WALL_MASS_PER_UNIT_AREA_CGS, WALL_DAMPING_PER_UNIT_AREA_CGS,
-// WALL_STIFFNESS_PER_UNIT_AREA_CGS; REF_AREA_CM2, DC_R0, DC_EXPONENT, AC_R0, AC_EXPONENT, AC_FREQUENCY_HZ,
-// GLOTTIS_RECOVERY_COEFF, TRACT_RECOVERY_COEFF.)
+/*
+    (The walls' and the losses', from acoustics/tract.json: WALL_MASS_PER_UNIT_AREA_CGS, WALL_DAMPING_PER_UNIT_AREA_CGS,
+    WALL_STIFFNESS_PER_UNIT_AREA_CGS; REF_AREA_CM2, DC_R0, DC_EXPONENT, AC_R0, AC_EXPONENT, AC_FREQUENCY_HZ,
+    GLOTTIS_RECOVERY_COEFF, TRACT_RECOVERY_COEFF.) */
 include!(concat!(env!("OUT_DIR"), "/tract-v24-constants.rs"));
 
 pub const PISTON_SPHERE_RADIATION_FILTER: [f64; 64] = [

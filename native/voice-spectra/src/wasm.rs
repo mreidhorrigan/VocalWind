@@ -1,7 +1,8 @@
-// The tract in frequency in a page (wasm32-unknown-unknown; public/voice-fx/voice-spectra-wasm.js calls it): the page
-// writes into memory it asks for (alloc) one text -- the speaker's name, then each key=value argument, each on a line,
-// then an empty line and the speaker file's text -- and asks (answer) for the JSON, whose bytes it reads at the pointer
-// answered, their count from answer_length; an error comes back as {"error": ...}. Nothing is read from a file.
+/*
+    The tract in frequency in a page (wasm32-unknown-unknown; public/voice-fx/voice-spectra-wasm.js calls it): the page
+    writes into memory it asks for (alloc) one text -- the speaker's name, then each key=value argument, each on a line,
+    then an empty line and the speaker file's text -- and asks (answer) for the JSON, whose bytes it reads at the pointer
+    answered, their count from answer_length; an error comes back as {"error": ...}. Nothing is read from a file. */
 use std::cell::RefCell;
 
 thread_local! {

@@ -1,9 +1,10 @@
-// Held vowels through the geometry pool and the pipeline, against the sequential synthesis, to the bit (src/live.rs: a
-// frame whose parameters repeat the last frame's is given its tube again, not made). The articulators approach /a/ from
-// the neutral tract through the live voice's three lags (12 ms each), hold it, then /i/ and hold it; the glottis modal
-// at 120 Hz with its flutter and jitter, the lungs at 8000 dPa: 3 s, at 1 and 4 steps a sample. Says how many frames
-// repeat the frame before, and whether each render is the sequential one's.
-//   cargo run --release --example v24_held_check -- JD2.speaker
+/*
+    Held vowels through the geometry pool and the pipeline, against the sequential synthesis, to the bit (src/live.rs: a
+    frame whose parameters repeat the last frame's is given its tube again, not made). The articulators approach /a/ from
+    the neutral tract through the live voice's three lags (12 ms each), hold it, then /i/ and hold it; the glottis modal
+    at 120 Hz with its flutter and jitter, the lungs at 8000 dPa: 3 s, at 1 and 4 steps a sample. Says how many frames
+    repeat the frame before, and whether each render is the sequential one's.
+      cargo run --release --example v24_held_check -- JD2.speaker */
 use musebots_vocaltract::live;
 use musebots_vocaltract::v24::pipeline;
 use musebots_vocaltract::v24::speaker::Speaker;

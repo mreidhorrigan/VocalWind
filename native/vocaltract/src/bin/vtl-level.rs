@@ -1,16 +1,17 @@
-// A singer's body's level at each vowel, pitch and lung pressure it is asked, sung on the engine as vtl-stream sings
-// a phrase (D2 of .claude/handoffs/trunk-voice-mechanical-tasks.md, approved by the owner on 16 November 2026: "a note's
-// lung pressure from its loudness" -- computed on the engine itself, as it sings). Each tone asked is one phrase: its
-// vowel held at its pitch, no flutter and no time constant on its pitch, its lung pressure stepped through the
-// pressures asked, `tone` seconds each, a step two points at one time; each pressure's level the mean square of the
-// last `measured` seconds of its step, in dB of full scale. Its body and its singer as vtl-stream takes them: the
-// speaker file, anatomy=, the glottis's statics (s.NAME=VALUE), the engine's switches (acoustics=vocalwind, ...), the
-// phones' language (lang=).
-//   vtl-level BODY.speaker ASKED.json version=2.4 oversampling=1 solver=envelope acoustics=vocalwind workers=1 \
-//             lookahead=4 mended=1 [anatomy=...] [s.rest_length=...] [lang=la]
-// ASKED.json: {"tone": S, "measured": S, "tones": [{"vowel": IPA, "pitch": MIDI, "pressures": [DPA, ...]}, ...]}
-// Answers on its standard output: {"levels": [[dB, ...], ...] (each tone's, by its pressures), "late": [s, ...],
-// "near": [...], "refused": [...], "sung_s": S, "elapsed_s": S}.
+/*
+    A singer's body's level at each vowel, pitch and lung pressure it is asked, sung on the engine as vtl-stream sings
+    a phrase (D2 of .claude/handoffs/trunk-voice-mechanical-tasks.md, approved by the owner on 16 November 2026: "a note's
+    lung pressure from its loudness" -- computed on the engine itself, as it sings). Each tone asked is one phrase: its
+    vowel held at its pitch, no flutter and no time constant on its pitch, its lung pressure stepped through the
+    pressures asked, `tone` seconds each, a step two points at one time; each pressure's level the mean square of the
+    last `measured` seconds of its step, in dB of full scale. Its body and its singer as vtl-stream takes them: the
+    speaker file, anatomy=, the glottis's statics (s.NAME=VALUE), the engine's switches (acoustics=vocalwind, ...), the
+    phones' language (lang=).
+      vtl-level BODY.speaker ASKED.json version=2.4 oversampling=1 solver=envelope acoustics=vocalwind workers=1 \
+                lookahead=4 mended=1 [anatomy=...] [s.rest_length=...] [lang=la]
+    ASKED.json: {"tone": S, "measured": S, "tones": [{"vowel": IPA, "pitch": MIDI, "pressures": [DPA, ...]}, ...]}
+    Answers on its standard output: {"levels": [[dB, ...], ...] (each tone's, by its pressures), "late": [s, ...],
+    "near": [...], "refused": [...], "sung_s": S, "elapsed_s": S}. */
 use musebots_vocaltract::stream::LiveVoice;
 use musebots_vocaltract::v24;
 use musebots_vocaltract::v24::speaker::Speaker as Speaker24;
@@ -40,6 +41,12 @@ fn key(n: &Node) -> &str {
     n.attr("abbr").filter(|a| !a.is_empty()).or(n.attr("name")).unwrap_or("")
 }
 
+/*
+    (Its body: as vtl-stream makes it -- the speaker, VocalTractLab's bugs mended or not, the anatomy laid.)
+
+    (The glottis's statics by their keys in the speaker file's selected glottis, as vtl-stream takes them.)
+
+    (Begun half a second on, each phrase's rules' pause before it within the lead.) */
 fn main() {
     let t0 = Instant::now();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -62,7 +69,6 @@ fn main() {
     let (tone, measured) = (asked.tone, asked.measured);
     assert!(tone > 0.0 && measured > 0.0 && measured <= tone, "vtl-level: 0 < measured <= tone");
     let lang = args.iter().find_map(|a| a.strip_prefix("lang=")).unwrap_or("").to_string();
-    // (Its body: as vtl-stream makes it -- the speaker, VocalTractLab's bugs mended or not, the anatomy laid.)
     let mended = num("mended") != 0.0;
     let mut speaker = Speaker24::read(&args[0]).unwrap_or_else(|e| panic!("{e}"));
     speaker.tract.mended = mended;
@@ -71,7 +77,6 @@ fn main() {
     if let Some(x) = v24::anatomy::asked(anatomy).unwrap_or_else(|e| panic!("vtl-level: {e}")) {
         x.lay_on(&mut speaker);
     }
-    // (The glottis's statics by their keys in the speaker file's selected glottis, as vtl-stream takes them.)
     let models = speaker.root.child("glottis_models").expect("glottis models");
     let selected = models.children.iter().find(|m| m.attr("selected").map(|s| s.trim() == "1").unwrap_or(false)).or_else(|| models.children.first()).expect("a glottis");
     let static_names: Vec<String> = selected.child("static_params").map(|p| p.children_named("param").map(|n| key(n).to_string()).collect()).unwrap_or_default();
@@ -114,7 +119,6 @@ fn main() {
         let phones: Vec<(String, f64, u8)> = names.iter().map(|n| (n.to_string(), length / names.len() as f64, 1)).collect();
         let line: Vec<(f64, f64)> = pressures.iter().enumerate().flat_map(|(k, &p)| [(k as f64 * tone, p), ((k + 1) as f64 * tone, p)]).collect();
         let hz = 440.0 * 2f64.powf((pitch - 69.0) / 12.0);
-        // (Begun half a second on, each phrase's rules' pause before it within the lead.)
         let at = clock + 0.5;
         let (_, _, was) = voice.sing(at, &phones, &[(0.0, hz)], &line, 0.0, Some(0.0)).unwrap_or_else(|e| panic!("vtl-level: {e}"));
         late.push(was);

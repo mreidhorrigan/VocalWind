@@ -1,13 +1,15 @@
-// The parity check's port side for VocalTractLab 2.4's voice-quality estimator (src/v24/voice_quality.rs): the sound
-// reference/v24_voice_quality_parity.cpp makes, of whole numbers alone, read by the port, and every slice's six peaks
-// and every peak slope held to the C++'s bit for bit.
-//   cargo run --release --example v24_voice_quality_parity -- values.f64
+/*
+    The parity check's port side for VocalTractLab 2.4's voice-quality estimator (src/v24/voice_quality.rs): the sound
+    reference/v24_voice_quality_parity.cpp makes, of whole numbers alone, read by the port, and every slice's six peaks
+    and every peak slope held to the C++'s bit for bit.
+      cargo run --release --example v24_voice_quality_parity -- values.f64 */
 use musebots_vocaltract::v24::voice_quality::{VoiceQualityEstimator, BANDS};
 
-/// The harness's own, as reference/v24_voice_quality_parity.cpp has them: its sound's samples and its period's, its
-/// three parts, its counting generator's multiplier, increment and seed and how its noise is taken from it, and each
-/// part's wave -- the triangle's slope and middle; the sawtooth's slope, middle and its noise's share; the pulse's
-/// height and its noise's share.
+/**
+    The harness's own, as reference/v24_voice_quality_parity.cpp has them: its sound's samples and its period's, its
+    three parts, its counting generator's multiplier, increment and seed and how its noise is taken from it, and each
+    part's wave -- the triangle's slope and middle; the sawtooth's slope, middle and its noise's share; the pulse's
+    height and its noise's share. */
 const SAMPLES: usize = 48000;
 const PERIOD: i32 = 400;
 const PARTS: usize = 3;

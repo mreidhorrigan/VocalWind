@@ -1,10 +1,11 @@
-// The branched tube's acoustics in the time domain (TdsModel.cpp; Birkholz 2005, "3D-Artikulatorische Sprachsynthese"):
-// each tube section a lumped element of an electrical network -- its air's inertance, compliance and viscous losses, its
-// soft walls, the Bernoulli and turbulence losses where the flow narrows, noise sources where it is turbulent (at the
-// glottis, the tongue, the teeth, the lips), and the radiation at the mouth and nostrils -- discretized implicitly
-// (theta 0.505) and solved each sample for the 97 branch currents by a Cholesky factorization in an envelope. Every
-// expression in the C++'s order; what it kept only to inspect (its constriction buffer, a 65536-entry record written each
-// sample) is left out, never having reached its sound.
+/*
+    The branched tube's acoustics in the time domain (TdsModel.cpp; Birkholz 2005, "3D-Artikulatorische Sprachsynthese"):
+    each tube section a lumped element of an electrical network -- its air's inertance, compliance and viscous losses, its
+    soft walls, the Bernoulli and turbulence losses where the flow narrows, noise sources where it is turbulent (at the
+    glottis, the tongue, the teeth, the lips), and the radiation at the mouth and nostrils -- discretized implicitly
+    (theta 0.505) and solved each sample for the 97 branch currents by a Cholesky factorization in an envelope. Every
+    expression in the C++'s order; what it kept only to inspect (its constriction buffer, a 65536-entry record written each
+    sample) is left out, never having reached its sound. */
 use crate::constants::*;
 use crate::iir::{second_order_lowpass, IirFilter};
 use crate::rng::{Mt19937, NormalDistribution};
@@ -146,6 +147,7 @@ struct TubeSection {
     e: f64,
 }
 
+// `env_rows`: The envelope of the lower triangle (Cholesky) and the rows' non-zeros (Gauss-Seidel).
 pub struct TdsModel {
     pub options: Options,
     flow_source_amp: f64,
@@ -155,7 +157,6 @@ pub struct TdsModel {
     lips_dipole: NoiseSource,
     ts: [TubeSection; NUM_SECTIONS],
     bc: [BranchCurrent; N],
-    // The envelope of the lower triangle (Cholesky) and the rows' non-zeros (Gauss-Seidel).
     env_rows: Vec<Vec<usize>>,
     env_cols: Vec<Vec<usize>>,
     sor_rows: Vec<Vec<usize>>,
@@ -223,6 +224,10 @@ impl TdsModel {
         m
     }
 
+    /*
+        (Two currents each out of the mouth and the nostrils, into free space: the radiation's resistance and inductance.)
+
+        The matrix's pattern: each row's non-zeros, and its envelope below the diagonal. */
     fn init_model(&mut self) {
         self.sor_iterations = 0;
         self.time_step = 1.0 / SAMPLING_RATE as f64;
@@ -238,7 +243,6 @@ impl TdsModel {
         for i in 0..tube::NUM_SINUS_SECTIONS {
             self.bc[tube::FIRST_SINUS_SECTION + i].source_section = (tube::FIRST_NOSE_SECTION + tube::SINUS_COUPLING_SECTION[i]) as i32;
         }
-        // (Two currents each out of the mouth and the nostrils, into free space: the radiation's resistance and inductance.)
         for (k, from) in [(0, tube::LAST_MOUTH_SECTION), (1, tube::LAST_MOUTH_SECTION), (2, tube::LAST_NOSE_SECTION), (3, tube::LAST_NOSE_SECTION)] {
             self.bc[NUM_SECTIONS + k].source_section = from as i32;
             self.bc[NUM_SECTIONS + k].target_section = -1;
@@ -261,7 +265,6 @@ impl TdsModel {
                 self.ts[b.target_section as usize].current_in = i as i32;
             }
         }
-        // The matrix's pattern: each row's non-zeros, and its envelope below the diagonal.
         let mut pattern = vec![false; N * N];
         for i in 0..N {
             let b = self.bc[i];
@@ -311,6 +314,7 @@ impl TdsModel {
     }
 
     /// Every flow, pressure and source at rest, the noise's generator seeded again (with 10, as the C++).
+    // (Matched-z filters of Dang et al. 2016's velum, for 44100 Hz and CGS units; their precision is needed.)
     pub fn reset_motion(&mut self) {
         self.rng.seed(10);
         for ts in self.ts.iter_mut() {
@@ -344,7 +348,6 @@ impl TdsModel {
         self.flow = [0.0; N];
         self.transglottal_pressure_filter.create_chebyshev(TRANSGLOTTAL_CUTOFF_HZ / SAMPLING_RATE as f64, false, TRANSGLOTTAL_POLES);
         self.transglottal_pressure_filter.reset_buffers(0.0);
-        // (Matched-z filters of Dang et al. 2016's velum, for 44100 Hz and CGS units; their precision is needed.)
         const A1: [f64; 5] = [5.027640021717718e-007, -7.995535578908732e-007, 2.967895557191014e-007, 0.0, 0.0];
         const B1: [f64; 5] = [0.0, 3.986308869708467, -5.959669638387298, 3.960408461107104, -0.987047716233603];
         const A2: [f64; 5] = [6.589309727087047e-004, -0.001972281980771, 0.001968000742164, -6.546497341015677e-004, 0.0];
@@ -361,12 +364,15 @@ impl TdsModel {
         self.position
     }
 
+    /*
+        (An oral closure or opening is slowed where the areas are small, or the front cavity rings: /udu/.)
+
+        (A narrow section's wall is stiffer, up to a hundredfold when closed.) */
     pub fn set_tube(&mut self, tube: &Tube, filtering: bool) {
         for i in 0..NUM_SECTIONS {
             let source = &tube.section[i];
             let target = &mut self.ts[i];
             if filtering && (tube::FIRST_PHARYNX_SECTION..=tube::LAST_MOUTH_SECTION).contains(&i) {
-                // (An oral closure or opening is slowed where the areas are small, or the front cavity rings: /udu/.)
                 let old_area = target.area;
                 let mut new_area = source.area_cm2;
                 if new_area < old_area {
@@ -399,7 +405,6 @@ impl TdsModel {
             target.mw = source.wall_mass_cgs;
             target.bw = source.wall_resistance_cgs;
             target.kw = source.wall_stiffness_cgs;
-            // (A narrow section's wall is stiffer, up to a hundredfold when closed.)
             if target.area < WALL_STIFF_AREA_CM2 {
                 let mut a = target.area / WALL_STIFF_AREA_CM2;
                 if a < WALL_LEAST_SHARE {
@@ -487,6 +492,12 @@ impl TdsModel {
         (mouth + nostril + skin, mouth, nostril, skin)
     }
 
+    /*
+        (Below 6 mm of radius the section is an ellipse of that half-axis: a slit's viscous resistance.)
+
+        (Wide after narrow: the kinetic pressure lost; narrow after wide: Bernoulli.)
+
+        The glottis's nonlinear resistances: its entrance (1 is perfect Bernoulli flow) and between its sections. */
     fn prepare_time_step(&mut self) {
         let dt = self.time_step;
         for i in 0..NUM_SECTIONS {
@@ -505,7 +516,6 @@ impl TdsModel {
             } else {
                 let mut a = (ts.area / PI).sqrt();
                 let mut b = a;
-                // (Below 6 mm of radius the section is an ellipse of that half-axis: a slit's viscous resistance.)
                 const MIN_RADIUS_CM: f64 = 0.6;
                 if a < MIN_RADIUS_CM {
                     a = MIN_RADIUS_CM;
@@ -533,7 +543,6 @@ impl TdsModel {
                         + ts.wall_current_rate2 * lw * (THETA1 / THETA));
             }
         }
-        // (Wide after narrow: the kinetic pressure lost; narrow after wide: Bernoulli.)
         if self.options.turbulence_losses {
             for i in 0..NUM_SECTIONS {
                 if ((tube::FIRST_PHARYNX_SECTION + 1..=tube::LAST_MOUTH_SECTION).contains(&i)) || ((tube::FIRST_NOSE_SECTION + 1..=tube::LAST_NOSE_SECTION).contains(&i)) {
@@ -554,7 +563,6 @@ impl TdsModel {
             let ts = &mut self.ts[tube::FIRST_FOSSA_SECTION];
             ts.r[0] = 8.0 * AIR_VISCOSITY_CGS * ts.length * PI / (MIN_AREA_CM2 * MIN_AREA_CM2);
         }
-        // The glottis's nonlinear resistances: its entrance (1 is perfect Bernoulli flow) and between its sections.
         let k_ent = 1.0;
         let source_area = self.ts[tube::LAST_TRACHEA_SECTION].area;
         let target_area = self.ts[tube::LOWER_GLOTTIS_SECTION].area;
@@ -602,13 +610,34 @@ impl TdsModel {
         }
     }
 
+    /*
+        The source just above the glottis is always there.
+
+        (/s, S/)
+
+        (/x, ch/)
+
+        A second constriction of the tongue?
+
+        The narrowest place at the lower lip.
+
+        Each constriction's two dipole sources, either side of its obstacle.
+
+        (/f/ flat, Badin 1989; /p, b/'s burst low.)
+
+        (/s, sh, c, d, t/: between fricatives and plosives by the tongue tip's sides.)
+
+        (no source for laterals)
+
+        (a wall source: /x, k/)
+
+        (Stevens) */
     fn calc_noise_sources(&mut self) {
         for ts in self.ts.iter_mut() {
             ts.monopole.target_amp_1khz = 0.0;
             ts.dipole.target_amp_1khz = 0.0;
         }
         self.lips_dipole.target_amp_1khz = 0.0;
-        // The source just above the glottis is always there.
         self.num_constrictions = 1;
         self.constriction[0] = Constriction {
             first_section: tube::LOWER_GLOTTIS_SECTION as i32,
@@ -636,16 +665,15 @@ impl TdsModel {
             let last = &self.ts[c.last_section as usize];
             let jet_pos = last.pos + last.length;
             if self.teeth_position - jet_pos < MAX_TEETH_DISTANCE {
-                c.obstacle_pos = self.teeth_position; // (/s, S/)
+                c.obstacle_pos = self.teeth_position;
                 min_tongue_area_for_teeth_source = self.ts[c.narrowest_section as usize].area;
             } else {
-                let next = &self.ts[c.last_section as usize + 1]; // (/x, ch/)
+                let next = &self.ts[c.last_section as usize + 1];
                 c.obstacle_pos = next.pos + 0.5 * next.length;
             }
             self.constriction[self.num_constrictions] = c;
             self.num_constrictions += 1;
         }
-        // A second constriction of the tongue?
         if self.num_constrictions > 0 && self.constriction[self.num_constrictions - 1].articulator == Articulator::Tongue {
             let prev = self.constriction[self.num_constrictions - 1];
             min_tongue_area = 1000000.0;
@@ -676,7 +704,6 @@ impl TdsModel {
                 }
             }
         }
-        // The narrowest place at the lower lip.
         let mut min_lip_area = 1000000.0;
         let mut min_lip_section: i32 = -1;
         for i in fm..=lm {
@@ -698,7 +725,6 @@ impl TdsModel {
             self.constriction[self.num_constrictions] = c;
             self.num_constrictions += 1;
         }
-        // Each constriction's two dipole sources, either side of its obstacle.
         for k in 0..self.num_constrictions {
             let mut c = self.constriction[k];
             let ns = c.narrowest_section as usize;
@@ -721,7 +747,6 @@ impl TdsModel {
             c.cutoff_freq = DEFAULT_NOISE_CUTOFF_HZ;
             c.gain = 0.0;
             if c.articulator == Articulator::LowerLip {
-                // (/f/ flat, Badin 1989; /p, b/'s burst low.)
                 let ([gain_f, gain_p], [cutoff_f, cutoff_p]) = (LOWER_LIP_GAINS, LOWER_LIP_CUTOFFS_HZ);
                 let mut area_at_teeth = 1000000.0;
                 for i in fm..=lm {
@@ -739,7 +764,6 @@ impl TdsModel {
                 c.gain = ASPIRATION_GAIN * 10f64.powf(self.aspiration_strength_db / 20.0);
                 c.cutoff_freq = ASPIRATION_CUTOFF_HZ;
             } else if (c.obstacle_pos - self.teeth_position).abs() < TEETH_TOLERANCE_CM {
-                // (/s, sh, c, d, t/: between fricatives and plosives by the tongue tip's sides.)
                 let [gain_fric, cutoff_fric, gain_plos, cutoff_plos] = TEETH_NOISE;
                 let mut d = self.tongue_tip_side_elevation;
                 if d < 0.0 {
@@ -751,10 +775,10 @@ impl TdsModel {
                 c.gain = d * gain_fric + (1.0 - d) * gain_plos;
                 c.cutoff_freq = d * cutoff_fric + (1.0 - d) * cutoff_plos;
                 if self.tongue_tip_side_elevation < 0.0 {
-                    c.gain = 0.0; // (no source for laterals)
+                    c.gain = 0.0;
                 }
             } else {
-                [c.gain, c.cutoff_freq] = WALL_NOISE; // (a wall source: /x, k/)
+                [c.gain, c.cutoff_freq] = WALL_NOISE;
             }
             if c.area >= TAPER_START_AREA {
                 let d = (c.area - TAPER_START_AREA) / (MAX_CONSTRICTION_AREA - TAPER_START_AREA);
@@ -764,7 +788,7 @@ impl TdsModel {
                 let d = c.area / TAPER_LEAST_AREA_CM2;
                 c.gain *= d;
             }
-            c.full_amp = c.gain * c.velocity.abs() * c.velocity * c.velocity * c.area.sqrt(); // (Stevens)
+            c.full_amp = c.gain * c.velocity.abs() * c.velocity * c.velocity * c.area.sqrt();
             if c.cutoff_freq > NOISE_CUTOFF_BOUNDS_HZ[1] {
                 c.cutoff_freq = NOISE_CUTOFF_BOUNDS_HZ[1];
             }
@@ -808,13 +832,13 @@ impl TdsModel {
         noise_sample(&mut self.lips_dipole, MIN_DIPOLE_AMP, dt, position, &mut self.rng);
     }
 
+    // Into free space: the radiation's resistance and inductance in parallel.
     fn calc_matrix(&mut self) {
         let dt = self.time_step;
         self.solution = [0.0; N];
         for i in 0..N {
             let b = self.bc[i];
             if b.target_section == -1 {
-                // Into free space: the radiation's resistance and inductance in parallel.
                 let src = &self.ts[b.source_section as usize];
                 let resistance_current = src.current_out[0] as usize;
                 let inductivity_current = src.current_out[1] as usize;
@@ -1020,9 +1044,13 @@ fn junction_inductance(a1: f64, a2: f64) -> f64 {
     8.0 * AMBIENT_DENSITY_CGS * h / (3.0 * PI * PI * b)
 }
 
-/// A noise source's next sample: its amplitude rising toward its target over 3 ms (on its square root), falling at
-/// once; off below its threshold; else a Gaussian draw (sd 1/sqrt 12, within +-1) through a critically damped second-
-/// order low-pass at its cutoff, its gain keeping the radiated noise's level whatever the cutoff.
+/**
+    A noise source's next sample: its amplitude rising toward its target over 3 ms (on its square root), falling at
+    once; off below its threshold; else a Gaussian draw (sd 1/sqrt 12, within +-1) through a critically damped second-
+    order low-pass at its cutoff, its gain keeping the radiated noise's level whatever the cutoff. */
+/*
+    (One distribution for the draw and its rejections, as the C++ makes it: a value outside +-1 is followed by the
+    pair's other value before a new pair is drawn.) */
 fn noise_sample(s: &mut NoiseSource, threshold: f64, dt: f64, position: i32, rng: &mut Mt19937) {
     if s.target_amp_1khz > s.current_amp_1khz {
         let time_constant_samples = NOISE_RISE_S * SAMPLING_RATE as f64;
@@ -1054,8 +1082,6 @@ fn noise_sample(s: &mut NoiseSource, threshold: f64, dt: f64, position: i32, rng
     }
     let factor = NOISE_REFERENCE_HZ / s.cutoff_freq;
     filter_gain *= factor * factor.sqrt();
-    // (One distribution for the draw and its rejections, as the C++ makes it: a value outside +-1 is followed by the
-    // pair's other value before a new pair is drawn.)
     let mut normal = NormalDistribution::new(1.0 / 12f64.sqrt());
     let mut input;
     loop {

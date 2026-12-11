@@ -1,9 +1,10 @@
-// From the surfaces to the tube (VocalTract.cpp calcCenterLine, calcCrossSections, getCrossProfiles,
-// crossSectionsToTubeSections, getTube): a center line from glottis to lips (the "mu-line" around the tongue body,
-// smoothed); at each of its 129 points the surfaces cut by the plane normal to it, the cuts sampled across the tract
-// (96 samples over 5.5 cm) into an upper and a lower profile, the tongue merged in, the open part kept; the profile's
-// area and perimeter; and those read into the 40 tube sections, their lengths growing along the mouth. Each expression
-// in the C++'s order.
+/*
+    From the surfaces to the tube (VocalTract.cpp calcCenterLine, calcCrossSections, getCrossProfiles,
+    crossSectionsToTubeSections, getTube): a center line from glottis to lips (the "mu-line" around the tongue body,
+    smoothed); at each of its 129 points the surfaces cut by the plane normal to it, the cuts sampled across the tract
+    (96 samples over 5.5 cm) into an upper and a lower profile, the tongue merged in, the open part kept; the profile's
+    area and perimeter; and those read into the 40 tube sections, their lengths growing along the mouth. Each expression
+    in the C++'s order. */
 use crate::geometry::{p2, P2};
 use crate::surface::is_line;
 use crate::v24::tract::*;
@@ -28,16 +29,18 @@ const PROFILE_SURFACES: [usize; 10] = [UPPER_COVER, UPPER_TEETH, UPPER_LIP, UVUL
 type Profile = [f64; NUM_PROFILE_SAMPLES];
 type Owners = [i32; NUM_PROFILE_SAMPLES];
 
-// A cut's line sampled across the tract into a profile (insertUpperProfileLine and its two siblings): its samples'
-// heights at each whole sample after its start, from where its extended segment begins to where it ends.
+/*
+    A cut's line sampled across the tract into a profile (insertUpperProfileLine and its two siblings): its samples'
+    heights at each whole sample after its start, from where its extended segment begins to where it ends. */
 #[inline]
 fn sample_line(p0: P2, p1: P2, mut each: impl FnMut(usize, f64)) {
     sample_line_marked(p0, p1, |i, y, _| each(i, y));
 }
 
-/// `sample_line`, each sample with whether it lies on the cut itself: the cut's line is run on a hundredth of a
-/// centimetre at either end before it is sampled (2.4's LENGTH_INC, which bridges the gaps between cuts), and a
-/// sample in that run-on is no crossing of the surface.
+/**
+    `sample_line`, each sample with whether it lies on the cut itself: the cut's line is run on a hundredth of a
+    centimetre at either end before it is sampled (2.4's LENGTH_INC, which bridges the gaps between cuts), and a
+    sample in that run-on is no crossing of the surface. */
 #[inline]
 fn sample_line_marked(mut p0: P2, mut p1: P2, mut each: impl FnMut(usize, f64, bool)) {
     if p0.x == p1.x {
@@ -71,22 +74,25 @@ fn sample_line_marked(mut p0: P2, mut p1: P2, mut each: impl FnMut(usize, f64, b
     }
 }
 
-/// A cut of the tongue met at a profile's sample (`VocalTract::wall_profiles`): the sample; whether the tongue's
-/// surface faces up the cutting line there; whether the sample lies on the cut itself, not in its line's run-on
-/// (`sample_line_marked`); and the height (cm).
+/**
+    A cut of the tongue met at a profile's sample (`VocalTract::wall_profiles`): the sample; whether the tongue's
+    surface faces up the cutting line there; whether the sample lies on the cut itself, not in its line's run-on
+    (`sample_line_marked`); and the height (cm).
+
+    `edge_on`: Whether the cutting plane meets the cut's triangle along an edge (`Surface::triangle_met_along_an_edge`). */
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Crossing {
     sample: u8,
     up: bool,
     own: bool,
-    /// Whether the cutting plane meets the cut's triangle along an edge (`Surface::triangle_met_along_an_edge`).
     edge_on: bool,
     height: f64,
 }
 
-/// How near over a crossing facing up one facing down may lie and be the same fold of the tongue's surface, met at
-/// its edge (cm): a hundred times the cutting's tolerance (`surface::CUT_TOLERANCE_CM`), within which a vertex is
-/// on the cutting plane and both sides of a fold through it are cut at its height.
+/**
+    How near over a crossing facing up one facing down may lie and be the same fold of the tongue's surface, met at
+    its edge (cm): a hundred times the cutting's tolerance (`surface::CUT_TOLERANCE_CM`), within which a vertex is
+    on the cutting plane and both sides of a fold through it are cut at its height. */
 const FOLD_TIE_CM: f64 = 1e-4;
 
 fn insert_upper(p0: P2, p1: P2, surface: usize, upper: &mut Profile, owner: &mut Owners) {
@@ -124,6 +130,21 @@ fn insert_lower_cover(p0: P2, p1: P2, surface: usize, upper: &mut Profile, upper
 }
 
 impl VocalTract {
+    /*
+        (The anterior end at the lip rib point more posterior of the two: Lindblom 2007's spread lips.)
+
+        (Each fails as the C++'s functions fail: at t 1e6, the point (0, 0).)
+
+        (2.4: the lower contour, the tongue and the epiglottis each crossed farthest along the line.)
+
+        The nu-line: the mu-line's centres smoothed over a 2-cm window.
+
+        Its ends on the glottis and the lips.
+
+        The normals turned, coarse to fine, so that no two neighbours cross.
+
+        (2.4: a line turned has its reach found again at once, before the finer lines are checked against
+        it; 2.3 found them all after.) */
     pub(crate) fn calc_center_line(&mut self) {
         const SKIPPED_LIP_POINTS: usize = 1;
         const N: usize = NUM_CENTERLINE_POINTS;
@@ -134,7 +155,6 @@ impl VocalTract {
         if r.y > min_y {
             min_y = r.y;
         }
-        // (The anterior end at the lip rib point more posterior of the two: Lindblom 2007's spread lips.)
         let mut max_x = self.upper_outline.control_point((self.upper_outline.num_points() - 1 - SKIPPED_LIP_POINTS) as i32).x;
         let r = self.lower_outline.control_point((self.lower_outline.num_points() - 1 - SKIPPED_LIP_POINTS) as i32);
         if r.x < max_x {
@@ -156,9 +176,7 @@ impl VocalTract {
             } else {
                 (p2(tc.x + pos - mu[0] - mu[1], tc.y + ry), p2(0.0, 1.0))
             };
-            // (Each fails as the C++'s functions fail: at t 1e6, the point (0, 0).)
             let none = (1000000.0, p2(0.0, 0.0));
-            // (2.4: the lower contour, the tongue and the epiglottis each crossed farthest along the line.)
             let r0 = self.upper_outline.special_intersection_v24(p, v);
             let r1 = self.lower_outline.intersection_with_greatest_t(p, v);
             let r2 = self.tongue_outline.intersection_with_greatest_t(p, v);
@@ -184,7 +202,6 @@ impl VocalTract {
             }
             nu_line[i + 1] = 0.5 * (s[top] + s[bottom]);
         }
-        // The nu-line: the mu-line's centres smoothed over a 2-cm window.
         let mut nu_line_length = 0.0;
         let mut nu = [0.0; N + 2];
         for i in 1..N {
@@ -227,7 +244,6 @@ impl VocalTract {
             }
             self.center_line[i].point = c / RANGE_LENGTH;
         }
-        // Its ends on the glottis and the lips.
         let q0 = self.upper_outline.control_point(0);
         let q1 = self.lower_outline.control_point(0);
         let x = self.center_line[0].point.x;
@@ -264,15 +280,12 @@ impl VocalTract {
             self.center_line[i].reserved = 0.0;
             self.set_cut_limits(i, true);
         }
-        // The normals turned, coarse to fine, so that no two neighbours cross.
         for i in 0..NUM_CENTERLINE_POINTS_EXPONENT {
             let num_to_check = 1 << i;
             let distance = 1 << (NUM_CENTERLINE_POINTS_EXPONENT - i);
             let mut index = distance / 2;
             for _ in 0..num_to_check {
                 self.verify_center_line_normal(index - distance / 2, index, index + distance / 2);
-                // (2.4: a line turned has its reach found again at once, before the finer lines are checked against
-                // it; 2.3 found them all after.)
                 if self.center_line[index].reserved != 0.0 {
                     self.center_line[index].reserved = 0.0;
                     self.set_cut_limits(index, false);
@@ -317,9 +330,9 @@ impl VocalTract {
         };
     }
 
+    // (2.4 reads the middle line again before the right neighbour, as the left's check left it; 2.3 kept it.)
     fn verify_center_line_normal(&mut self, l: usize, m: usize, r: usize) {
         for side in [l, r] {
-            // (2.4 reads the middle line again before the right neighbour, as the left's check left it; 2.3 kept it.)
             let p = self.center_line[m].point;
             let v = self.center_line[m].normal;
             let s_ = self.center_line[side];
@@ -346,6 +359,21 @@ impl VocalTract {
         }
     }
 
+    /*
+        The velopharyngeal port: its area and where it is along the center line.
+        (2.4: VO is the port's area itself.)
+
+        The incisors' position along the center line (kept from the last frame where none is found, as the C++).
+
+        Right of the tongue tip's front, a cut tongue is the mouth floor.
+
+        Around the upper incisors never under 15 mm^2 (the gaps between the teeth: /f, v/, "th").
+
+        The tongue sides' bracing keeps a minimum area at the tongue back and at its tip.
+
+        (the whole never under the passage: where the incisors' gaps or the tongue's sides keep the passage open
+        beyond what the profiles show, the walls are where the passage has them)
+        (and of what the whole holds beside the passage, never more under the tongue's top than there is) */
     pub(crate) fn calc_cross_sections(&mut self) {
         let mut upper = [0.0; NUM_PROFILE_SAMPLES];
         let mut lower = [0.0; NUM_PROFILE_SAMPLES];
@@ -356,14 +384,11 @@ impl VocalTract {
             let (area, circ) = cross_section_of(&upper, &lower);
             self.cross_section[i] = CrossSection { area, whole, under, circ, pos: self.center_line[i].pos, articulator: art };
         }
-        // The velopharyngeal port: its area and where it is along the center line.
-        // (2.4: VO is the port's area itself.)
         self.nasal_port_area_cm2 = self.param[VO].x;
         if self.nasal_port_area_cm2 < 0.0 {
             self.nasal_port_area_cm2 = 0.0;
         }
         self.nasal_port_pos_cm = self.port_pos_cm();
-        // The incisors' position along the center line (kept from the last frame where none is found, as the C++).
         const EPSILON: f64 = 0.000001;
         let teeth_x = self.surface[UPPER_TEETH].get(NUM_TEETH_RIBS - 1, 2).x;
         self.incisor_found = false;
@@ -378,7 +403,6 @@ impl VocalTract {
                 self.incisor_found = true;
             }
         }
-        // Right of the tongue tip's front, a cut tongue is the mouth floor.
         let (ttx, tty, tcx) = (self.param[TTX].limited_x, self.param[TTY].limited_x, self.param[TCX].limited_x);
         for i in 0..NUM_CENTERLINE_POINTS {
             let (p, w) = (self.center_line[i].point, self.center_line[i].normal);
@@ -387,7 +411,6 @@ impl VocalTract {
                 self.cross_section[i].articulator = Articulator::Other;
             }
         }
-        // Around the upper incisors never under 15 mm^2 (the gaps between the teeth: /f, v/, "th").
         const LEFT_INCISOR_MARGIN_CM: f64 = 0.5;
         const RIGHT_INCISOR_MARGIN_CM: f64 = 0.3;
         const MIN_INCISOR_AREA_CM2: f64 = 0.15;
@@ -397,7 +420,6 @@ impl VocalTract {
                 cs.circ = 2.0 * (MIN_INCISOR_AREA_CM2 * PI).sqrt();
             }
         }
-        // The tongue sides' bracing keeps a minimum area at the tongue back and at its tip.
         let mut min_area = [0.0; 2];
         min_area[0] = Self::tongue_side_param_to_min_area_cm2(self.param[TS2].x);
         if self.param[TS2].x < 0.0 {
@@ -434,17 +456,15 @@ impl VocalTract {
                 }
             }
         }
-        // (the whole never under the passage: where the incisors' gaps or the tongue's sides keep the passage open
-        // beyond what the profiles show, the walls are where the passage has them)
-        // (and of what the whole holds beside the passage, never more under the tongue's top than there is)
         for cs in self.cross_section.iter_mut() {
             cs.whole = cs.whole.max_c(cs.area);
             cs.under = cs.under.min_c(cs.whole - cs.area);
         }
     }
 
-    /// Where the velopharyngeal port is along the centre line as it now lies (cm): the pharynx's sections end
-    /// there and the mouth's begin (`cross_sections_to_tube_sections`).
+    /**
+        Where the velopharyngeal port is along the centre line as it now lies (cm): the pharynx's sections end
+        there and the mouth's begin (`cross_sections_to_tube_sections`). */
     pub(crate) fn port_pos_cm(&self) -> f64 {
         let port_rib = NUM_LARYNX_RIBS + NUM_PHARYNX_RIBS;
         let s = &self.surface[UPPER_COVER];
@@ -452,21 +472,65 @@ impl VocalTract {
         self.center_line_pos(port).0
     }
 
-    /// The cut through the tract along the line p + t v: its upper and lower profiles across the tract (96 samples over
-    /// 5.5 cm, INVALID where closed), and the articulator under the midline (getCrossProfiles); with them the whole
-    /// area between the walls there, which the passage's is where nothing is cut out of it (`cut_passage`), and of
-    /// it the air under the tongue's own top.
+    /**
+        The cut through the tract along the line p + t v: its upper and lower profiles across the tract (96 samples over
+        5.5 cm, INVALID where closed), and the articulator under the midline (getCrossProfiles); with them the whole
+        area between the walls there, which the passage's is where nothing is cut out of it (`cut_passage`), and of
+        it the air under the tongue's own top. */
     pub(crate) fn cross_profiles(&mut self, p: P2, v: P2, upper: &mut Profile, lower: &mut Profile, consider_tongue: bool) -> (Articulator, (f64, f64)) {
         let (articulator, leftmost, rightmost) = self.wall_profiles(p, v, upper, lower, consider_tongue);
         let whole_lower = self.whole_lower;
         (articulator, cut_passage_over(upper, lower, &whole_lower, leftmost, rightmost, consider_tongue))
     }
 
-    /// The walls' profiles along the line p + t v, before any passage is cut out of them (getCrossProfiles' first
-    /// part): the covers', teeth's and lips' surfaces above and below, and the tongue laid over the lower where it is
-    /// considered; the articulator under the midline; and the first and last samples the profiles reach. Left in
-    /// `whole_lower`: the lower profile, less the air under the tongue's own top (`tongue_stacks`), which the whole
-    /// between the walls is taken over (`cut_passage_over`).
+    /**
+        The walls' profiles along the line p + t v, before any passage is cut out of them (getCrossProfiles' first
+        part): the covers', teeth's and lips' surfaces above and below, and the tongue laid over the lower where it is
+        considered; the articulator under the midline; and the first and last samples the profiles reach. Left in
+        `whole_lower`: the lower profile, less the air under the tongue's own top (`tongue_stacks`), which the whole
+        between the walls is taken over (`cut_passage_over`). */
+    /*
+        (Mended: a cut in a point is no line of a profile -- `is_line`.)
+
+        (2.4 tests P0 against the lower bound, as 2.3 did not.)
+
+        How the teeth and lips were cut.
+
+        (The fill and the radiation surface, upper or lower by their normal, but not where the cut line
+        points into the lower pharynx.)
+
+        Lateral of the teeth, no higher than their lower edge (and the lower likewise), median to lateral.
+
+        (2.4: the side that begins first copied into the other, sample for sample.)
+
+        Lips both cut and closed at the midline: the whole profile closed.
+
+        (2.4: the tongue's cuts that face up the cutting line make its profile, the highest at each
+        sample; those that face down it -- an underside's -- are kept beside them for the whole.)
+
+        (2.4: a cut of the tongue more than 1.5 cm under its highest dropped, as stray.)
+
+        The air under the tongue's own top, for the whole (`tongue_stacks`, `Tip`). At a sample whose cuts show
+        an underside: the top's height over the body's and the tissue between -- the body the tongue's own cut
+        under the underside, or where the plane cuts none there (the tip's wall narrower than the tip) the
+        body's level behind the wall -- the floor itself up a line that leans back, which goes down through
+        the air in front of the wall --, and never under the floor. At a sample with no underside under its top:
+        nil -- but under a top of the tip's whose line passes the wall's plane under the wall's top: an
+        underside is wanting there only because the surface's edge is ragged, and the air is taken as the
+        samples beside it have it, down to the body's level at the most.
+
+        (no floor laid here; or an underside under the wall's own cut or the body's, up a line
+        that leans forward: the surface's ragged edge, and no air)
+
+        Beside the tongue's own cut VocalTractLab holds the cut's outermost height out to the walls, as tissue.
+        Where that height is the tip's, the whole takes the body's level instead: the tip overhangs, and what
+        is held out beside it is given up as air the instant a plane has the wall for the tongue's edge.
+
+        The lower wall the whole is taken from: the profile's own lower, less the air under the tongue's top,
+        never under the floor the tongue lies over -- and the profile's own, to the bit, wherever no part of the
+        tongue overhangs.
+
+        The articulator under the midline: the two most median samples' owners. */
     pub(crate) fn wall_profiles(&mut self, p: P2, v: P2, upper: &mut Profile, lower: &mut Profile, consider_tongue: bool) -> (Articulator, usize, usize) {
         const MIN_SQUARED_NORMAL_LENGTH: f64 = 0.0000001;
         const INVALID: f64 = INVALID_PROFILE_SAMPLE;
@@ -491,11 +555,9 @@ impl VocalTract {
                 s.triangle_list(&mut list, if mended { usize::MAX } else { MAX_LIST_ENTRIES });
                 for &t in list.iter() {
                     if let Some((p0, p1, n)) = s.triangle_intersection(t) {
-                        // (Mended: a cut in a point is no line of a profile -- `is_line`.)
                         if mended && !is_line(p0, p1) {
                             continue;
                         }
-                        // (2.4 tests P0 against the lower bound, as 2.3 did not.)
                         if cuts.len() < MAX_CUTS && p0.y < MAX_PROFILE_VALUE && p1.y < MAX_PROFILE_VALUE && p0.y > MIN_PROFILE_VALUE && p1.y > MIN_PROFILE_VALUE {
                             cuts.push(Cut { p0, p1, n, surface: g });
                         }
@@ -503,7 +565,6 @@ impl VocalTract {
                 }
             }
         }
-        // How the teeth and lips were cut.
         let mut upper_teeth_max_y = -EXTREME_PROFILE_VALUE;
         let mut lower_teeth_min_y = EXTREME_PROFILE_VALUE;
         let mut upper_lip_min_y = EXTREME_PROFILE_VALUE;
@@ -539,8 +600,6 @@ impl VocalTract {
                     }
                 }
                 _ => {
-                    // (The fill and the radiation surface, upper or lower by their normal, but not where the cut line
-                    // points into the lower pharynx.)
                     let right_orientation = !(v.x < 0.0 && v.y < 0.0);
                     if n.x * n.x + n.y * n.y > MIN_SQUARED_NORMAL_LENGTH && right_orientation {
                         if n.y <= 0.0 {
@@ -561,7 +620,6 @@ impl VocalTract {
                 lower[i] = INVALID;
             }
         }
-        // Lateral of the teeth, no higher than their lower edge (and the lower likewise), median to lateral.
         let mut upper_limit = 1000000.0;
         let mut lower_limit = -1000000.0;
         for i in (0..N2).rev() {
@@ -645,7 +703,6 @@ impl VocalTract {
         if lower[lower_left] != INVALID && lower_left < leftmost {
             leftmost = lower_left;
         }
-        // (2.4: the side that begins first copied into the other, sample for sample.)
         if upper_left < lower_left {
             for i in upper_left..lower_left {
                 lower[i] = upper[i];
@@ -655,7 +712,6 @@ impl VocalTract {
                 upper[i] = lower[i];
             }
         }
-        // Lips both cut and closed at the midline: the whole profile closed.
         if both_lips_cut && !both_teeth_cut && upper[N2 - 1] == lower[N2 - 1] {
             for i in 0..N2 {
                 if upper[i] != INVALID && lower[i] != INVALID {
@@ -685,8 +741,6 @@ impl VocalTract {
             for &t in list.iter() {
                 if let Some((p0, p1, n)) = s.triangle_intersection(t) {
                     if !mended || is_line(p0, p1) {
-                        // (2.4: the tongue's cuts that face up the cutting line make its profile, the highest at each
-                        // sample; those that face down it -- an underside's -- are kept beside them for the whole.)
                         let up = n.y >= 0.0;
                         if up {
                             insert_lower(p0, p1, TONGUE, &mut tongue, &mut tongue_owner);
@@ -705,7 +759,6 @@ impl VocalTract {
                     *x = INVALID;
                 }
             }
-            // (2.4: a cut of the tongue more than 1.5 cm under its highest dropped, as stray.)
             const MAX_RANGE_CM: f64 = 1.5;
             let mut highest = -1000000.0;
             for &x in tongue.iter() {
@@ -718,14 +771,6 @@ impl VocalTract {
                     *x = INVALID;
                 }
             }
-            // The air under the tongue's own top, for the whole (`tongue_stacks`, `Tip`). At a sample whose cuts show
-            // an underside: the top's height over the body's and the tissue between -- the body the tongue's own cut
-            // under the underside, or where the plane cuts none there (the tip's wall narrower than the tip) the
-            // body's level behind the wall -- the floor itself up a line that leans back, which goes down through
-            // the air in front of the wall --, and never under the floor. At a sample with no underside under its top:
-            // nil -- but under a top of the tip's whose line passes the wall's plane under the wall's top: an
-            // underside is wanting there only because the surface's edge is ragged, and the air is taken as the
-            // samples beside it have it, down to the body's level at the most.
             let stacks = tongue_stacks(&mut crossings);
             self.scratch_crossings = crossings;
             let tip = Tip::of(&self.surface[TONGUE], p, v);
@@ -744,8 +789,6 @@ impl VocalTract {
                         let level = if tip.holds(top) { tip.body_level } else { MIN_PROFILE_VALUE };
                         if lower[i] > level { lower[i] } else { level }
                     } else {
-                        // (no floor laid here; or an underside under the wall's own cut or the body's, up a line
-                        // that leans forward: the surface's ragged edge, and no air)
                         top - stacks.tissue[i]
                     };
                     under[i] = (top - (base + stacks.tissue[i])).max_c(0.0);
@@ -760,9 +803,6 @@ impl VocalTract {
                 }
             }
             fill_gaps(&mut tongue);
-            // Beside the tongue's own cut VocalTractLab holds the cut's outermost height out to the walls, as tissue.
-            // Where that height is the tip's, the whole takes the body's level instead: the tip overhangs, and what
-            // is held out beside it is given up as air the instant a plane has the wall for the tongue's edge.
             if let (Some(first), Some(last)) = (own.iter().position(|&o| o), own.iter().rposition(|&o| o)) {
                 for (edge, beside) in [(first, 0..first), (last, last + 1..N)] {
                     let of_the_tip = tip.holds(tongue[edge]);
@@ -778,9 +818,6 @@ impl VocalTract {
                     lower_owner[i] = tongue_owner[i];
                 }
             }
-            // The lower wall the whole is taken from: the profile's own lower, less the air under the tongue's top,
-            // never under the floor the tongue lies over -- and the profile's own, to the bit, wherever no part of the
-            // tongue overhangs.
             self.whole_lower = *lower;
             for i in leftmost..=rightmost {
                 if lower[i] != INVALID && under[i] != INVALID && under[i] > 0.0 {
@@ -791,7 +828,6 @@ impl VocalTract {
             self.whole_lower = *lower;
         }
         self.scratch_list = list;
-        // The articulator under the midline: the two most median samples' owners.
         const CHECK_RANGE_CM: f64 = 0.5;
         let num_check = (CHECK_RANGE_CM / PROFILE_SAMPLE_LENGTH) as usize;
         let (mut has_tongue, mut has_lower_lip, mut has_lower_teeth) = (false, false, false);
@@ -817,10 +853,19 @@ impl VocalTract {
         (articulator, leftmost, rightmost)
     }
 
+    /*
+        (2.4: the pharynx's sections and the mouth's each of one length; 2.3 graded the mouth's by a cubic.)
+
+        (Its articulator the narrowest cross-section's within it.)
+
+        (the whole between the walls, the least over the section as the passage's is: the same sums on the
+        cross-sections' wholes, so that it is the passage's to the bit where nothing in the section is cut)
+
+        (and the whole without the air under the tongue's own top, the least likewise: what the first holds
+        beyond it is that air's, `TubeSection::under` -- nothing, to the bit, where no plane has any) */
     pub(crate) fn cross_sections_to_tube_sections(&mut self) {
         const EPSILON: f64 = 0.000001;
         const N: usize = NUM_CENTERLINE_POINTS;
-        // (2.4: the pharynx's sections and the mouth's each of one length; 2.3 graded the mouth's by a cubic.)
         let length = self.nasal_port_pos_cm / NUM_PHARYNX_SECTIONS as f64;
         for i in 0..NUM_PHARYNX_SECTIONS {
             self.tube_section[i].pos = i as f64 * length;
@@ -850,7 +895,6 @@ impl VocalTract {
             while cs[ri + 1].pos < right_x && ri < N - 2 {
                 ri += 1;
             }
-            // (Its articulator the narrowest cross-section's within it.)
             let articulator = if li == ri {
                 cs[li].articulator
             } else {
@@ -863,11 +907,7 @@ impl VocalTract {
                 cs[m].articulator
             };
             let (mut area, mut circ) = (EXTREME, EXTREME);
-            // (the whole between the walls, the least over the section as the passage's is: the same sums on the
-            // cross-sections' wholes, so that it is the passage's to the bit where nothing in the section is cut)
             let mut whole = EXTREME;
-            // (and the whole without the air under the tongue's own top, the least likewise: what the first holds
-            // beyond it is that air's, `TubeSection::under` -- nothing, to the bit, where no plane has any)
             let mut walls = EXTREME;
             let without = |c: &CrossSection| c.whole - c.under;
             for k in li..=ri {
@@ -958,13 +998,14 @@ impl VocalTract {
         t
     }
 
-    /// Each tube section's wall against its equal-area circle's: the mean over the section's length of its
-    /// cross-sections' circumference over 2 sqrt(pi area), each taken linearly between the centre line's points -- how
-    /// many times a circle's wall the section has, for the boundary layer's losses, which are the wall's (research/
-    /// VOCALWIND_BOUNDARY_LAYER.md, "The losses on each section's own circumference"; Rucz et al. 2025,
-    /// doi:10.1051/aacus/2024084). Not 2.4's: its sections keep the least circumference within them, and its
-    /// acoustics take each as a circle. An area under the tube's least is taken as the least, as the tube takes it (a
-    /// closing passage a slit, its wall many times a circle's); never under 1, a circle having the least wall.
+    /**
+        Each tube section's wall against its equal-area circle's: the mean over the section's length of its
+        cross-sections' circumference over 2 sqrt(pi area), each taken linearly between the centre line's points -- how
+        many times a circle's wall the section has, for the boundary layer's losses, which are the wall's (research/
+        VOCALWIND_BOUNDARY_LAYER.md, "The losses on each section's own circumference"; Rucz et al. 2025,
+        doi:10.1051/aacus/2024084). Not 2.4's: its sections keep the least circumference within them, and its
+        acoustics take each as a circle. An area under the tube's least is taken as the least, as the tube takes it (a
+        closing passage a slit, its wall many times a circle's); never under 1, a circle having the least wall. */
     pub fn section_shapes(&self) -> [f64; NUM_TUBE_SECTIONS] {
         let cs = &self.cross_section;
         let against_circle = |k: usize| (cs[k].circ / (2.0 * (PI * cs[k].area.max(crate::v24::tube::MIN_AREA_CM2)).sqrt())).max(1.0);
@@ -1050,33 +1091,38 @@ impl VocalTract {
     }
 }
 
-/// The passage cut out of the walls' profiles (getCrossProfiles' second part), the profiles left as the passage's,
-/// and the whole area between the walls returned (cm^2). Two rules cut: with the tongue considered, the profiles'
-/// ends are dropped from the outside inward as far as they are under a millimetre open (`PROFILE_GAP_CM`), and the
-/// lower is held at the upper where the tongue would pass it; then the passage is kept from the midline outward to
-/// the first opening wider than a millimetre, and beyond it only as long as it stays a tenth of a millimetre open.
-/// Either drops all that lies beyond the place it cuts, at once: a pure function of the walls' profiles, so that
-/// what it does as they move is known (`walls_that_barely_move_barely_move_the_whole`). The whole is what the walls
-/// enclose beside a passage, and with none there is nothing beside it: where the rules shut the passage altogether
-/// -- no place of it a millimetre open -- the whole is nil with it. What the profiles still hold there is the
-/// closing gap's last air, which leaves along the tract as the gap shuts (a wall's motion, and taken as one), not a
-/// pocket a contact has cut off. (The tests' own: the engine cuts with the air under the tongue's tip kept,
-/// `cut_passage_over`.)
+/**
+    The passage cut out of the walls' profiles (getCrossProfiles' second part), the profiles left as the passage's,
+    and the whole area between the walls returned (cm^2). Two rules cut: with the tongue considered, the profiles'
+    ends are dropped from the outside inward as far as they are under a millimetre open (`PROFILE_GAP_CM`), and the
+    lower is held at the upper where the tongue would pass it; then the passage is kept from the midline outward to
+    the first opening wider than a millimetre, and beyond it only as long as it stays a tenth of a millimetre open.
+    Either drops all that lies beyond the place it cuts, at once: a pure function of the walls' profiles, so that
+    what it does as they move is known (`walls_that_barely_move_barely_move_the_whole`). The whole is what the walls
+    enclose beside a passage, and with none there is nothing beside it: where the rules shut the passage altogether
+    -- no place of it a millimetre open -- the whole is nil with it. What the profiles still hold there is the
+    closing gap's last air, which leaves along the tract as the gap shuts (a wall's motion, and taken as one), not a
+    pocket a contact has cut off. (The tests' own: the engine cuts with the air under the tongue's tip kept,
+    `cut_passage_over`.) */
 #[cfg(test)]
 pub(crate) fn cut_passage(upper: &mut Profile, lower: &mut Profile, leftmost: usize, rightmost: usize, tongue: bool) -> f64 {
     let whole_lower = *lower;
     cut_passage_over(upper, lower, &whole_lower, leftmost, rightmost, tongue).0
 }
 
-/// `cut_passage`, the whole taken over `whole_lower`: the lower profile, and under it where air lies under the
-/// tongue's own top (`VocalTract::wall_profiles`, `tongue_stacks`). That air is between the walls whatever the
-/// passage does: it stays the whole's where the passage shuts altogether over it, as under a tip held to the palate.
-/// The whole, and of it that air (cm^2).
+/**
+    `cut_passage`, the whole taken over `whole_lower`: the lower profile, and under it where air lies under the
+    tongue's own top (`VocalTract::wall_profiles`, `tongue_stacks`). That air is between the walls whatever the
+    passage does: it stays the whole's where the passage shuts altogether over it, as under a tip held to the palate.
+    The whole, and of it that air (cm^2). */
+/*
+    (what lies between the walls, before anything is cut out of it)
+
+    From the middle outward to the first opening wider than 1 mm, then only as long as it stays open. */
 pub(crate) fn cut_passage_over(upper: &mut Profile, lower: &mut Profile, whole_lower: &Profile, mut leftmost: usize, mut rightmost: usize, tongue: bool) -> (f64, f64) {
     const INVALID: f64 = INVALID_PROFILE_SAMPLE;
     const N: usize = NUM_PROFILE_SAMPLES;
     const N2: usize = NUM_PROFILE_SAMPLES / 2;
-    // (what lies between the walls, before anything is cut out of it)
     let between = |lower: &Profile| {
         if tongue {
             let (mut upper, mut lower) = (*upper, *lower);
@@ -1097,7 +1143,6 @@ pub(crate) fn cut_passage_over(upper: &mut Profile, lower: &mut Profile, whole_l
         }
         enclose(upper, lower, leftmost, rightmost);
     }
-    // From the middle outward to the first opening wider than 1 mm, then only as long as it stays open.
     const OPEN_THRESHOLD: f64 = 0.1;
     const CUTOFF_THRESHOLD: f64 = 0.01;
     let mut i = N2 as i32 - 1;
@@ -1132,8 +1177,9 @@ pub(crate) fn cut_passage_over(upper: &mut Profile, lower: &mut Profile, whole_l
     }
 }
 
-/// A profile's missing samples filled (getCrossProfiles): between two samples that are there, the line between them;
-/// beyond the outermost, that one held.
+/**
+    A profile's missing samples filled (getCrossProfiles): between two samples that are there, the line between them;
+    beyond the outermost, that one held. */
 fn fill_gaps(profile: &mut Profile) {
     const INVALID: f64 = INVALID_PROFILE_SAMPLE;
     const N: usize = NUM_PROFILE_SAMPLES;
@@ -1163,33 +1209,40 @@ fn fill_gaps(profile: &mut Profile) {
     }
 }
 
-/// The rib that is the top of the tongue tip's wall, counted from the tongue's last (`calc_tongue`: the three most
-/// anterior ribs -- the wall's top, its foot, and the mouth's floor).
+/**
+    The rib that is the top of the tongue tip's wall, counted from the tongue's last (`calc_tongue`: the three most
+    anterior ribs -- the wall's top, its foot, and the mouth's floor). */
 const RIBS_FROM_THE_WALLS_TOP: usize = 3;
 
-/// The tongue's tip against a cutting line, for the whole between the walls (`VocalTract::wall_profiles`).
-/// VocalTractLab ends the tongue in a tip that overhangs: from the foot of its end an underside runs back and down
-/// to the top of a wall, and the wall stands on the mouth's floor (`calc_tongue`). The tongue's body is what lies
-/// behind the wall's plane; the tip is what lies in front of it, with air under it. A cutting line that leans
-/// forward as it rises leaves the body at the wall's plane -- into the air under the tip where it passes under the
-/// wall's top, into the tip's own tissue where it passes over it -- so that under any point of the line on the tip
-/// the body ends at the height the line passes that plane. Beside the tongue's own cut VocalTractLab holds the cut's
-/// outermost height out to the walls as tissue; where that height is the tip's, a plane a hair further on has the
-/// wall's for it, and all the air between is given up or taken at once. The whole takes the body's level beside the
-/// tip throughout, which is the wall's own where the wall is cut.
+/**
+    The tongue's tip against a cutting line, for the whole between the walls (`VocalTract::wall_profiles`).
+    VocalTractLab ends the tongue in a tip that overhangs: from the foot of its end an underside runs back and down
+    to the top of a wall, and the wall stands on the mouth's floor (`calc_tongue`). The tongue's body is what lies
+    behind the wall's plane; the tip is what lies in front of it, with air under it. A cutting line that leans
+    forward as it rises leaves the body at the wall's plane -- into the air under the tip where it passes under the
+    wall's top, into the tip's own tissue where it passes over it -- so that under any point of the line on the tip
+    the body ends at the height the line passes that plane. Beside the tongue's own cut VocalTractLab holds the cut's
+    outermost height out to the walls as tissue; where that height is the tip's, a plane a hair further on has the
+    wall's for it, and all the air between is given up or taken at once. The whole takes the body's level beside the
+    tip throughout, which is the wall's own where the wall is cut.
+
+    `point`: A point of the cutting line and the line's direction, in the midsagittal plane (cm).
+
+    `wall`: Where the wall's plane stands along the tract (cm).
+
+    `body_level`: The height along the cutting line at which the body ends under the tip (cm): where the line passes the
+    wall's plane, if it leans forward as it rises; under every profile otherwise -- the line then goes down
+    through the tip to the mouth's floor and meets no body.
+
+    `passes`: How high in the tract the line passes the wall's plane (cm), where it does (`body_level`).
+
+    `wall_top`: The wall's top across the tongue: each of its points' place across the tract and its height (cm). */
 struct Tip {
-    /// A point of the cutting line and the line's direction, in the midsagittal plane (cm).
     point: P2,
     along: P2,
-    /// Where the wall's plane stands along the tract (cm).
     wall: f64,
-    /// The height along the cutting line at which the body ends under the tip (cm): where the line passes the
-    /// wall's plane, if it leans forward as it rises; under every profile otherwise -- the line then goes down
-    /// through the tip to the mouth's floor and meets no body.
     body_level: f64,
-    /// How high in the tract the line passes the wall's plane (cm), where it does (`body_level`).
     passes: Option<f64>,
-    /// The wall's top across the tongue: each of its points' place across the tract and its height (cm).
     wall_top: [(f64, f64); NUM_TONGUE_POINTS],
 }
 
@@ -1213,20 +1266,23 @@ impl Tip {
         }
     }
 
-    /// Whether the cutting line leans forward as it rises, and so passes the wall's plane from the body into what
-    /// lies in front of it.
+    /**
+        Whether the cutting line leans forward as it rises, and so passes the wall's plane from the body into what
+        lies in front of it. */
     fn leans_forward(&self) -> bool {
         self.passes.is_some()
     }
 
-    /// Whether the cutting line's point at a height along it lies on the tip: in front of the wall's plane by more
-    /// than a fold's tie (`FOLD_TIE_CM`), so that the wall's own cut is the body's.
+    /**
+        Whether the cutting line's point at a height along it lies on the tip: in front of the wall's plane by more
+        than a fold's tie (`FOLD_TIE_CM`), so that the wall's own cut is the body's. */
     fn holds(&self, height: f64) -> bool {
         self.point.x + height * self.along.x > self.wall + FOLD_TIE_CM
     }
 
-    /// Whether, at a sample, the cutting line passes the wall's plane over the wall's top: through the tip's own
-    /// tissue into the body, with no air under it. Beyond the wall's top's ends its outermost height is held.
+    /**
+        Whether, at a sample, the cutting line passes the wall's plane over the wall's top: through the tip's own
+        tissue into the body, with no air under it. Beyond the wall's top's ends its outermost height is held. */
     fn tissue_under(&self, sample: usize) -> bool {
         let Some(passes) = self.passes else {
             return false;
@@ -1250,31 +1306,43 @@ impl Tip {
 /// A profile's two halves, either side of the midline.
 const HALVES: f64 = 2.0;
 
-/// The tongue along each sample's cutting line (`tongue_stacks`).
+/**
+    The tongue along each sample's cutting line (`tongue_stacks`).
+
+    `body`: The tongue's body: the highest crossing facing up under which none faces down (cm; invalid where there is none).
+
+    `tissue`: The tissue over the body, in length of line (cm): from each crossing facing down -- an underside -- to the
+    highest facing up over it.
+
+    `folded`: Whether the sample's crossings show an underside under its top: a part of the tongue that overhangs. */
 struct Stacks {
-    /// The tongue's body: the highest crossing facing up under which none faces down (cm; invalid where there is none).
     body: Profile,
-    /// The tissue over the body, in length of line (cm): from each crossing facing down -- an underside -- to the
-    /// highest facing up over it.
     tissue: Profile,
-    /// Whether the sample's crossings show an underside under its top: a part of the tongue that overhangs.
     folded: [bool; NUM_PROFILE_SAMPLES],
 }
 
-/// The tongue along each sample's cutting line, from its cuts' crossings there (`VocalTract::wall_profiles`; sorted
-/// here). VocalTractLab takes the highest crossing facing up for the tongue's top and all under it for tongue. Where
-/// a part overhangs -- the tip, over the air under it -- a crossing facing down, the part's underside, lies under
-/// the top, and under that the tongue's body or the mouth's floor: so the air under the tip is told from the tip.
-/// VocalTractLab's profile gives that air up at once where a cutting plane first meets the tip's end; the whole
-/// between the walls keeps it (`cut_passage_over`). A crossing facing down with none facing up over it closes
-/// nothing and is left out, as the highest-facing-up rule leaves it -- but where it lies on the last one facing up
-/// (`FOLD_TIE_CM`), or both are in their lines' run-on: there the two are one fold of the surface met at its edge,
-/// tissue of no thickness whichever comes first, and neither is the body's top. A crossing facing down in its cut's
-/// run-on alone is the cut's line carried past the surface's edge, and shows no underside. Nor is a top the plane meets along
-/// its triangle's edge (`Crossing::edge_on`): the tip's end seen edge on, which the triangles on either side of
-/// the edge report or not as their rounding has it -- tissue of no thickness over whatever lies under it. What the
-/// cuts do not show -- the surface is an open sheet, each rib of its own width, and its edges are ragged -- the
-/// tip's own shape gives (`Tip`).
+/**
+    The tongue along each sample's cutting line, from its cuts' crossings there (`VocalTract::wall_profiles`; sorted
+    here). VocalTractLab takes the highest crossing facing up for the tongue's top and all under it for tongue. Where
+    a part overhangs -- the tip, over the air under it -- a crossing facing down, the part's underside, lies under
+    the top, and under that the tongue's body or the mouth's floor: so the air under the tip is told from the tip.
+    VocalTractLab's profile gives that air up at once where a cutting plane first meets the tip's end; the whole
+    between the walls keeps it (`cut_passage_over`). A crossing facing down with none facing up over it closes
+    nothing and is left out, as the highest-facing-up rule leaves it -- but where it lies on the last one facing up
+    (`FOLD_TIE_CM`), or both are in their lines' run-on: there the two are one fold of the surface met at its edge,
+    tissue of no thickness whichever comes first, and neither is the body's top. A crossing facing down in its cut's
+    run-on alone is the cut's line carried past the surface's edge, and shows no underside. Nor is a top the plane meets along
+    its triangle's edge (`Crossing::edge_on`): the tip's end seen edge on, which the triangles on either side of
+    the edge report or not as their rounding has it -- tissue of no thickness over whatever lies under it. What the
+    cuts do not show -- the surface is an open sheet, each rib of its own width, and its edges are ragged -- the
+    tip's own shape gives (`Tip`). */
+/*
+    (the crossings facing down over the last facing up taken off; and that one with them where the lowest of
+    them is the same fold as it)
+
+    (tissue of no thickness over what is left of the stack; over nothing, a top with no underside under it)
+
+    (a crossing facing down in its cut's run-on is the cut's line carried past the surface's edge: no underside) */
 fn tongue_stacks(crossings: &mut [Crossing]) -> Stacks {
     let mut stacks = Stacks {
         body: [INVALID_PROFILE_SAMPLE; NUM_PROFILE_SAMPLES],
@@ -1289,8 +1357,6 @@ fn tongue_stacks(crossings: &mut [Crossing]) -> Stacks {
         while end < crossings.len() && crossings[end].sample as usize == i {
             end += 1;
         }
-        // (the crossings facing down over the last facing up taken off; and that one with them where the lowest of
-        // them is the same fold as it)
         let mut n = end - k;
         let mut thin = false;
         loop {
@@ -1315,10 +1381,8 @@ fn tongue_stacks(crossings: &mut [Crossing]) -> Stacks {
                 break;
             }
         }
-        // (tissue of no thickness over what is left of the stack; over nothing, a top with no underside under it)
         stacks.folded[i] = thin && n > 0;
         let stack = &crossings[k..k + n];
-        // (a crossing facing down in its cut's run-on is the cut's line carried past the surface's edge: no underside)
         let passed = |c: &Crossing| c.up || !c.own;
         let mut j = 0;
         while j < stack.len() && passed(&stack[j]) {
@@ -1349,8 +1413,9 @@ fn tongue_stacks(crossings: &mut [Crossing]) -> Stacks {
     stacks
 }
 
-/// The profiles kept from one sample to another and marked invalid beyond, the lower held at the upper where it
-/// would pass it (the tongue against the palate: no opening, never less than none).
+/**
+    The profiles kept from one sample to another and marked invalid beyond, the lower held at the upper where it
+    would pass it (the tongue against the palate: no opening, never less than none). */
 fn enclose(upper: &mut Profile, lower: &mut Profile, leftmost: usize, rightmost: usize) {
     for i in 0..NUM_PROFILE_SAMPLES {
         if i >= leftmost && i <= rightmost {
@@ -1364,8 +1429,9 @@ fn enclose(upper: &mut Profile, lower: &mut Profile, leftmost: usize, rightmost:
     }
 }
 
-/// A profile's outermost samples closed (getCrossProfiles' end): the first and the last at which both walls are laid,
-/// sought from either end as far as the middle, and each wall brought there to the middle between the two.
+/**
+    A profile's outermost samples closed (getCrossProfiles' end): the first and the last at which both walls are laid,
+    sought from either end as far as the middle, and each wall brought there to the middle between the two. */
 fn close_ends(upper: &mut Profile, lower: &mut Profile) {
     const INVALID: f64 = INVALID_PROFILE_SAMPLE;
     const N: usize = NUM_PROFILE_SAMPLES;
@@ -1387,13 +1453,14 @@ fn close_ends(upper: &mut Profile, lower: &mut Profile) {
     }
 }
 
-/// A cross-section's whole area between its walls (cm^2), from its profiles before any passage is cut out of them
-/// (`cut_passage`): all that the walls enclose, a contact across it or none. What a contact cuts off is still air
-/// between the same walls -- the tongue's side has moved a hundredth of a millimetre, not across a third of a square
-/// centimetre -- so the walls displace air by this area and sound travels in the passage's
-/// (research/VOCALWIND_DEEPER_MODELS.md, 7, *what a contact cuts off is the passage laid out anew, not a wall's
-/// motion*). Summed as the passage's is, its outermost samples closed as the passage's are and the grid's two ends
-/// left out as the rule leaves them, so that where nothing is cut it is the passage's area to the bit.
+/**
+    A cross-section's whole area between its walls (cm^2), from its profiles before any passage is cut out of them
+    (`cut_passage`): all that the walls enclose, a contact across it or none. What a contact cuts off is still air
+    between the same walls -- the tongue's side has moved a hundredth of a millimetre, not across a third of a square
+    centimetre -- so the walls displace air by this area and sound travels in the passage's
+    (research/VOCALWIND_DEEPER_MODELS.md, 7, *what a contact cuts off is the passage laid out anew, not a wall's
+    motion*). Summed as the passage's is, its outermost samples closed as the passage's are and the grid's two ends
+    left out as the rule leaves them, so that where nothing is cut it is the passage's area to the bit. */
 fn whole_area(upper: &Profile, lower: &Profile) -> f64 {
     const INVALID: f64 = INVALID_PROFILE_SAMPLE;
     const N: usize = NUM_PROFILE_SAMPLES;
@@ -1454,13 +1521,15 @@ mod tests {
     use crate::v24::speaker::Speaker;
     use crate::v24::tract::{VocalTract, NUM_CENTERLINE_POINTS};
 
-    /// Postures a rounding apart lay one tract, mended: over JD2's stored postures and eight steps between each two
-    /// that follow one another, a posture and the same one with each parameter a few roundings up or down have every
-    /// cross-section's area the same to a billionth of a cm2. Unmended they do not: VocalTractLab samples a cut in a
-    /// point (`surface::is_line`) along the direction its rounding leaves, and where that reaches a sample of the
-    /// profile the cross-section is one area or another -- found 4 December 2026 in a held [s], one cross-section
-    /// behind the incisors 1.73 or 1.38 cm2 from frame to frame (research/VOCALWIND_DEEPER_MODELS.md, 1.10, *A cut in
-    /// a point*).
+    /**
+        Postures a rounding apart lay one tract, mended: over JD2's stored postures and eight steps between each two
+        that follow one another, a posture and the same one with each parameter a few roundings up or down have every
+        cross-section's area the same to a billionth of a cm2. Unmended they do not: VocalTractLab samples a cut in a
+        point (`surface::is_line`) along the direction its rounding leaves, and where that reaches a sample of the
+        profile the cross-section is one area or another -- found 4 December 2026 in a held [s], one cross-section
+        behind the incisors 1.73 or 1.38 cm2 from frame to frame (research/VOCALWIND_DEEPER_MODELS.md, 1.10, *A cut in
+        a point*). */
+    // (how many postures have a cross-section further from itself than that, a rounding apart, and the furthest)
     #[test]
     fn postures_a_rounding_apart_lay_one_tract() {
         let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
@@ -1477,7 +1546,6 @@ mod tests {
             tract.calculate(params);
             (0..NUM_CENTERLINE_POINTS).map(|k| tract.cross_section[k].area).collect()
         };
-        // (how many postures have a cross-section further from itself than that, a rounding apart, and the furthest)
         let apart = |mended: bool| -> (usize, f64) {
             let mut tract = speaker.tract.clone();
             tract.mended = mended;
@@ -1509,20 +1577,34 @@ mod tests {
         assert_eq!(mended, 0, "mended, {mended} postures differ from themselves a rounding apart, by up to {mended_furthest:e} cm2 (unmended {own}, {own_furthest:e})");
     }
 
-    /// The planes' own motion is told from the walls' (research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and
-    /// the tissue stands*). A posture laid after itself has no plane moved: its sections on the planes before are
-    /// its own, to the bit, and its tube tells none. And JD2's stored postures are taken each to the next in 128
-    /// steps, finer than any frame, so that walls move a section's whole by little in one and a leap keeps its
-    /// size: each step's tissue is laid on the planes of the step before (`VocalTract::calculate_after`) and on
-    /// its own, which is `calculate`'s to the bit, and the walls' part of each section's change is taken as the
-    /// stepper takes it (`tube::planes_part`). On the frame's own planes a section's whole leaps by a tenth of a
-    /// cm2 or more in a step 2,036 times, by up to 2.32 cm2: in the mouth above all, its planes moving over the
-    /// tongue's tip and the teeth. The same tissue on the planes before leaps oftener, 5,387 times -- 3,456 of
-    /// them the first section's, whose plane the centre line carries with the larynx's end, and 1,173 in the
-    /// pharynx's sixth, seventh and eighth --, which is why that account alone is not the walls' (asserted: the
-    /// case is one where it must fail). The walls' part, the middle of the two and nothing, leaps
-    /// 616 times, by up to 1.03 cm2, and never where the whole does not: under a third of the leaps are left, an
-    /// edge and a plane crossing on both rulers at once.
+    /**
+        The planes' own motion is told from the walls' (research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and
+        the tissue stands*). A posture laid after itself has no plane moved: its sections on the planes before are
+        its own, to the bit, and its tube tells none. And JD2's stored postures are taken each to the next in 128
+        steps, finer than any frame, so that walls move a section's whole by little in one and a leap keeps its
+        size: each step's tissue is laid on the planes of the step before (`VocalTract::calculate_after`) and on
+        its own, which is `calculate`'s to the bit, and the walls' part of each section's change is taken as the
+        stepper takes it (`tube::planes_part`). On the frame's own planes a section's whole leaps by a tenth of a
+        cm2 or more in a step 2,036 times, by up to 2.32 cm2: in the mouth above all, its planes moving over the
+        tongue's tip and the teeth. The same tissue on the planes before leaps oftener, 5,387 times -- 3,456 of
+        them the first section's, whose plane the centre line carries with the larynx's end, and 1,173 in the
+        pharynx's sixth, seventh and eighth --, which is why that account alone is not the walls' (asserted: the
+        case is one where it must fail). The walls' part, the middle of the two and nothing, leaps
+        616 times, by up to 1.03 cm2, and never where the whole does not: under a third of the leaps are left, an
+        edge and a plane crossing on both rulers at once.
+
+        The steps a posture is taken to the next in; a leap of a section's whole in one (cm2); and a rounding's
+        room in an area's difference (cm2).
+
+        How many times the whole's leaps the walls' part's are to go into.
+
+        Every which step a tract that does not stand on the frame before lays it too. */
+    /*
+        (the whole's change on the frame's own planes, the same tissue's on the planes before, and the walls'
+        part: each one's leaps, its furthest, and the volume it swept in all, cm3; the leaps by section)
+
+        (a tract that does not stand on the frame before -- a worker of several's -- lays that frame's
+        planes from its parameters and tells the same, where both layings found their incisors) */
     #[test]
     fn the_planes_motion_is_told_from_the_walls() {
         use crate::v24::tract::NUM_TUBE_SECTIONS;
@@ -1533,14 +1615,10 @@ mod tests {
             return;
         }
         let speaker = Speaker::read(&file).unwrap();
-        /// The steps a posture is taken to the next in; a leap of a section's whole in one (cm2); and a rounding's
-        /// room in an area's difference (cm2).
         const STEPS: usize = 128;
         const LEAP_CM2: f64 = 0.1;
         const ROUNDING_CM2: f64 = 1e-12;
-        /// How many times the whole's leaps the walls' part's are to go into.
         const MOST_LEFT: f64 = 3.0;
-        /// Every which step a tract that does not stand on the frame before lays it too.
         const COLD: usize = 16;
         let mut colds = 0;
         let sections = FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS;
@@ -1558,8 +1636,6 @@ mod tests {
             assert!((0..NUM_TUBE_SECTIONS).all(|s| h.area_cm2[s] == t.area_cm2[s] && h.cut_off_cm2[s] == t.cut_off_cm2[s] && h.length_cm[s] == t.length_cm[s]), "{name} after itself: its sections on the planes before are not its own");
             assert!(tube_of(&t).section.iter().all(|s| s.anew_cm2 == 0.0), "{name} after itself: a plane told moved");
         }
-        // (the whole's change on the frame's own planes, the same tissue's on the planes before, and the walls'
-        // part: each one's leaps, its furthest, and the volume it swept in all, cm3; the leaps by section)
         let (mut leaps, mut furthest, mut swept) = ([0usize; 3], [0.0f64; 3], [0.0f64; 3]);
         let mut by_section = vec![[0usize; 3]; NUM_PHARYNX_MOUTH_SECTIONS];
         let mut steps = 0;
@@ -1572,8 +1648,6 @@ mod tests {
                 alone.calculate(&at(k));
                 tract.calculate_after(&at(k - 1), &at(k));
                 let (t, own) = (tract.tube(), alone.tube());
-                // (a tract that does not stand on the frame before -- a worker of several's -- lays that frame's
-                // planes from its parameters and tells the same, where both layings found their incisors)
                 if k % COLD == 0 {
                     let mut cold = speaker.tract.clone();
                     cold.calculate_after(&at(k - 1), &at(k));
@@ -1610,17 +1684,29 @@ mod tests {
         eprintln!("{} postures, {steps} steps: {} leaps of a section's whole by {LEAP_CM2} cm2 or more in a step (the furthest {:.2} cm2), {} of the same tissue's on the planes before (the furthest {:.2}), {} of the walls' part (the furthest {:.2}); swept in all {:.1} cm3 by the whole, {:.1} on the planes before, {:.1} by the walls' part", shapes.len(), leaps[0], furthest[0], leaps[1], furthest[1], leaps[2], furthest[2], swept[0], swept[1], swept[2]);
     }
 
-    /// What the tongue's tip displaces goes in front of it, on JD2's own postures (research/
-    /// VOCALWIND_DEEPER_MODELS.md, 7, under that name). Each stored posture is taken to the next in eight steps,
-    /// each step's tube read by one reader all the way, its planes' own motion summed along the steps as a
-    /// stepper sums it (`tube::planes_part`). No section's air under the tongue's top is more than its air beside
-    /// its passage, and beside a shut passage it is all of that air. No section is sent anything while it stands
-    /// shut; and what the core's law has fall on the tongue's air (`passive::vented_area`, by how much of the air
-    /// beside each passage is the tongue's) is what is sent, but for what passes the mouth's last section.
-    /// Counted: the tubes with such air, the most of it in one, the sections it lies in and those sent what its
-    /// walls displace, how much that came to in all and how much of it passed the mouth's last section, and the
-    /// most air beside the passages that is not the tongue's (what a contact cuts off). Each stored closure says
-    /// how much air lies under its tongue and how far it is from the lips.
+    /**
+        What the tongue's tip displaces goes in front of it, on JD2's own postures (research/
+        VOCALWIND_DEEPER_MODELS.md, 7, under that name). Each stored posture is taken to the next in eight steps,
+        each step's tube read by one reader all the way, its planes' own motion summed along the steps as a
+        stepper sums it (`tube::planes_part`). No section's air under the tongue's top is more than its air beside
+        its passage, and beside a shut passage it is all of that air. No section is sent anything while it stands
+        shut; and what the core's law has fall on the tongue's air (`passive::vented_area`, by how much of the air
+        beside each passage is the tongue's) is what is sent, but for what passes the mouth's last section.
+        Counted: the tubes with such air, the most of it in one, the sections it lies in and those sent what its
+        walls displace, how much that came to in all and how much of it passed the mouth's last section, and the
+        most air beside the passages that is not the tongue's (what a contact cuts off). Each stored closure says
+        how much air lies under its tongue and how far it is from the lips.
+
+        The steps a posture is taken to the next in; a rounding's room in an area (cm2); and the most of what
+        falls on the tongue's air that may pass the mouth's last section. */
+    /*
+        (the reader, one all the way, and what it has sent; the frame before as the tract gave it, the planes'
+        sums, and the tube read before)
+
+        (the tubes read and those with air under the tongue; the most of it in one, and the most beside the
+        passages that is not the tongue's; the sections it lies in and those sent its walls' motion, first and
+        last; what fell on it of its walls' motion, what was sent and what passed the mouth's end, each reading's
+        whichever its sign; the sections shut over such air) */
     #[test]
     fn what_the_tongues_tip_displaces_goes_in_front_of_it_between_the_postures() {
         use crate::v24::passive::vented_area;
@@ -1632,25 +1718,17 @@ mod tests {
             return;
         }
         let speaker = Speaker::read(&file).unwrap();
-        /// The steps a posture is taken to the next in; a rounding's room in an area (cm2); and the most of what
-        /// falls on the tongue's air that may pass the mouth's last section.
         const STEPS: usize = 8;
         const ROUNDING_CM2: f64 = 1e-12;
         const PASSED: f64 = 1e-6;
         let mut tract = speaker.tract.clone();
         let shapes = tract.shapes.clone();
         let sections = FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS;
-        // (the reader, one all the way, and what it has sent; the frame before as the tract gave it, the planes'
-        // sums, and the tube read before)
         let mut core = TdsModel::new();
         let mut k = TubeCoefficients::default();
         let mut sent_before = k.sent;
         let (mut frame_before, mut read_before): (Option<Tube>, Option<Tube>) = (None, None);
         let mut planes = vec![0.0; NUM_PHARYNX_MOUTH_SECTIONS];
-        // (the tubes read and those with air under the tongue; the most of it in one, and the most beside the
-        // passages that is not the tongue's; the sections it lies in and those sent its walls' motion, first and
-        // last; what fell on it of its walls' motion, what was sent and what passed the mouth's end, each reading's
-        // whichever its sign; the sections shut over such air)
         let (mut tubes, mut with_air, mut most, mut most_other) = (0usize, 0usize, 0.0f64, 0.0f64);
         let (mut lies, mut sent_to, mut shut_over) = ((usize::MAX, 0usize), (usize::MAX, 0usize), 0usize);
         let (mut displaced, mut sent, mut passed) = (0.0f64, 0.0f64, 0.0f64);
@@ -1720,15 +1798,21 @@ mod tests {
         assert!(passed <= PASSED * displaced, "{passed} cm3 passed the mouth's last section of {displaced} that fell on the tongue's air");
     }
 
-    /// Walls that barely move barely move the whole, however the passage leaps (research/VOCALWIND_DEEPER_MODELS.md,
-    /// 7, *What a contact cuts off*). The walls' profiles at every cutting plane of some of JD2's postures -- vowels,
-    /// a lateral, fricatives, a closure -- have their lower raised five thousandths of a millimetre at a time, whole
-    /// or by its sides alone, and the passage is cut out of each (`cut_passage`). The passage leaps: the two rules that
-    /// cut it drop all that lies beyond a contact, or beyond a profile's end under a millimetre open, at once. The
-    /// whole between the walls never moves by more than the profile's width times the walls' step, which is all a
-    /// wall that far moved can sweep: so it is by the whole that walls displace air. Nothing cut off is less than
-    /// nothing. One step is left out of that bound, a passage's shutting altogether: the whole goes with it, and
-    /// what goes is a gap nowhere a millimetre open -- under the profile's width times that millimetre.
+    /**
+        Walls that barely move barely move the whole, however the passage leaps (research/VOCALWIND_DEEPER_MODELS.md,
+        7, *What a contact cuts off*). The walls' profiles at every cutting plane of some of JD2's postures -- vowels,
+        a lateral, fricatives, a closure -- have their lower raised five thousandths of a millimetre at a time, whole
+        or by its sides alone, and the passage is cut out of each (`cut_passage`). The passage leaps: the two rules that
+        cut it drop all that lies beyond a contact, or beyond a profile's end under a millimetre open, at once. The
+        whole between the walls never moves by more than the profile's width times the walls' step, which is all a
+        wall that far moved can sweep: so it is by the whole that walls displace air. Nothing cut off is less than
+        nothing. One step is left out of that bound, a passage's shutting altogether: the whole goes with it, and
+        what goes is a gap nowhere a millimetre open -- under the profile's width times that millimetre.
+
+        The walls' step (cm: five thousandths of a millimetre, a twentieth of the least opening the rules keep);
+        how far they are raised in all (cm); a passage's leap (cm2: over ten times what the widest wall sweeps in
+        a step, 0.0035 cm2); and a rounding's room in an area's sum (cm2). */
+    // (the lower raised whole, then by its sides alone, the midline standing)
     #[test]
     fn walls_that_barely_move_barely_move_the_whole() {
         use super::Profile;
@@ -1739,9 +1823,6 @@ mod tests {
             return;
         }
         let speaker = Speaker::read(&file).unwrap();
-        /// The walls' step (cm: five thousandths of a millimetre, a twentieth of the least opening the rules keep);
-        /// how far they are raised in all (cm); a passage's leap (cm2: over ten times what the widest wall sweeps in
-        /// a step, 0.0035 cm2); and a rounding's room in an area's sum (cm2).
         const STEP_CM: f64 = 0.0005;
         const RISE_CM: f64 = 0.4;
         const LEAP_CM2: f64 = 0.05;
@@ -1759,7 +1840,6 @@ mod tests {
                 let (mut upper, mut lower): (Profile, Profile) = ([0.0; NUM_PROFILE_SAMPLES], [0.0; NUM_PROFILE_SAMPLES]);
                 let (_, leftmost, rightmost) = tract.wall_profiles(p, n, &mut upper, &mut lower, true);
                 profiles += 1;
-                // (the lower raised whole, then by its sides alone, the midline standing)
                 for sides in [false, true] {
                     let mut was: Option<(f64, f64)> = None;
                     for step in 0..=(RISE_CM / STEP_CM) as usize {
@@ -1799,22 +1879,39 @@ mod tests {
         assert!(leaps > 0, "a rule was to cut a passage somewhere as the walls closed, and none leapt by {LEAP_CM2} cm2");
     }
 
-    /// What a contact cuts off is still between the walls, on the tract as VocalTractLab lays it
-    /// (research/VOCALWIND_DEEPER_MODELS.md, 7, *What a contact cuts off*). Under each of JD2's stored postures the
-    /// tongue's sides alone are taken through their range: the centre line's cutting planes all but stand (they move
-    /// by under a tenth of a millimetre over the whole range, the tongue's outline shifting a little with its sides).
-    /// Where a section's passage changes by more than walls move it in a step, the step is halved toward the change
-    /// twelve times: a leap keeps its size, and a wall's motion dwindles with the step. Each leap is then one of
-    /// three things. Where the walls' own profiles stand across it and a cutting plane's passage shuts altogether or
-    /// opens from shut, the whole goes or comes with it, by no more than a gap under a millimetre open. Where they
-    /// stand and none does, a rule has cut the passage -- a contact, or a profile's end under a millimetre open --
-    /// and the whole between the walls stands with them. Where the walls'
-    /// profiles themselves leap, the tongue's own cut has leapt, no contact's cut: a cutting plane has met the tip's
-    /// end, whose top VocalTractLab takes for the tongue's over all the air under it (the whole keeps that air:
-    /// `the_air_under_the_tongues_tip_is_still_between_the_walls`); or the tongue's outermost cut, which is held out
-    /// to the walls, has passed from one part of the tongue to another; or a rib's width has stepped by a sample.
-    /// Counted here, the last two listed as a gap (research/RESEARCH_BACKLOG.md, *VocalTractLab lays the tongue's
-    /// edges by leaps*).
+    /**
+        What a contact cuts off is still between the walls, on the tract as VocalTractLab lays it
+        (research/VOCALWIND_DEEPER_MODELS.md, 7, *What a contact cuts off*). Under each of JD2's stored postures the
+        tongue's sides alone are taken through their range: the centre line's cutting planes all but stand (they move
+        by under a tenth of a millimetre over the whole range, the tongue's outline shifting a little with its sides).
+        Where a section's passage changes by more than walls move it in a step, the step is halved toward the change
+        twelve times: a leap keeps its size, and a wall's motion dwindles with the step. Each leap is then one of
+        three things. Where the walls' own profiles stand across it and a cutting plane's passage shuts altogether or
+        opens from shut, the whole goes or comes with it, by no more than a gap under a millimetre open. Where they
+        stand and none does, a rule has cut the passage -- a contact, or a profile's end under a millimetre open --
+        and the whole between the walls stands with them. Where the walls'
+        profiles themselves leap, the tongue's own cut has leapt, no contact's cut: a cutting plane has met the tip's
+        end, whose top VocalTractLab takes for the tongue's over all the air under it (the whole keeps that air:
+        `the_air_under_the_tongues_tip_is_still_between_the_walls`); or the tongue's outermost cut, which is held out
+        to the walls, has passed from one part of the tongue to another; or a rib's width has stepped by a sample.
+        Counted here, the last two listed as a gap (research/RESEARCH_BACKLOG.md, *VocalTractLab lays the tongue's
+        edges by leaps*).
+
+        The steps of the tongue's sides across their range; how often a step with a leap in it is halved; a
+        passage's leap (cm2: hundreds of times what the tongue's sides move it in the last of the halvings); how
+        far a wall's profile may differ across a leap and be said to stand (cm: the tongue's sides' own motion in
+        the last of the halvings, a thousand times over); and the furthest the tongue's sides may move a cutting
+        plane across their whole range (cm, and of a turn's direction; measured, 0.02 mm at most). */
+    /*
+        (each section's passage and its whole, and the cutting planes, with the tongue's sides at a share of their range)
+
+        (the walls' profiles at the cutting planes a section's area is taken from, with the tongue's sides at a share)
+
+        (how far the walls' profiles differ between two lays of the same planes: a sample there in one and not in the other is a leap)
+
+        (which of a section's cutting planes have a passage at all)
+
+        (the section whose passage changed most in this step) */
     #[test]
     fn what_a_contact_cuts_off_is_still_between_the_walls() {
         use super::Profile;
@@ -1825,11 +1922,6 @@ mod tests {
             return;
         }
         let speaker = Speaker::read(&file).unwrap();
-        /// The steps of the tongue's sides across their range; how often a step with a leap in it is halved; a
-        /// passage's leap (cm2: hundreds of times what the tongue's sides move it in the last of the halvings); how
-        /// far a wall's profile may differ across a leap and be said to stand (cm: the tongue's sides' own motion in
-        /// the last of the halvings, a thousand times over); and the furthest the tongue's sides may move a cutting
-        /// plane across their whole range (cm, and of a turn's direction; measured, 0.02 mm at most).
         const STEPS: usize = 48;
         const HALVINGS: usize = 12;
         const LEAP_CM2: f64 = 0.05;
@@ -1844,7 +1936,6 @@ mod tests {
             }
             tract.calculate(&params);
         };
-        // (each section's passage and its whole, and the cutting planes, with the tongue's sides at a share of their range)
         let lay = |tract: &mut VocalTract, params: &[f64; NUM_PARAMS], share: f64| -> (Vec<f64>, Vec<f64>, Vec<[f64; 4]>) {
             set(tract, params, share);
             let tube = tract.tube();
@@ -1858,7 +1949,6 @@ mod tests {
             let planes = tract.center_line.iter().map(|c| [c.point.x, c.point.y, c.normal.x, c.normal.y]).collect();
             (tube.area_cm2.to_vec(), whole, planes)
         };
-        // (the walls' profiles at the cutting planes a section's area is taken from, with the tongue's sides at a share)
         let walls = |tract: &mut VocalTract, params: &[f64; NUM_PARAMS], share: f64, section: usize| -> Vec<(Profile, Profile, usize, usize)> {
             set(tract, params, share);
             let ts = tract.tube_section[section];
@@ -1871,7 +1961,6 @@ mod tests {
                 (upper, lower, leftmost, rightmost)
             }).collect()
         };
-        // (how far the walls' profiles differ between two lays of the same planes: a sample there in one and not in the other is a leap)
         let apart = |a: &[(Profile, Profile, usize, usize)], b: &[(Profile, Profile, usize, usize)]| -> f64 {
             if a.len() != b.len() {
                 return f64::INFINITY;
@@ -1892,7 +1981,6 @@ mod tests {
             }
             most
         };
-        // (which of a section's cutting planes have a passage at all)
         let open = |walls: &[(Profile, Profile, usize, usize)]| -> Vec<bool> {
             walls.iter().map(|w| {
                 let (mut upper, mut lower) = (w.0, w.1);
@@ -1913,7 +2001,6 @@ mod tests {
                         planes_moved = planes_moved.max((a[j] - b[j]).abs());
                     }
                 }
-                // (the section whose passage changed most in this step)
                 let (mut i, mut most) = (0, 0.0f64);
                 for k in 0..now.0.len() {
                     if (now.0[k] - was.0[k]).abs() > most {
@@ -1963,23 +2050,34 @@ mod tests {
         assert!(cuts > 0, "a rule was to cut a passage somewhere as the tongue's sides rose with the walls standing, and none leapt by {LEAP_CM2} cm2");
     }
 
-    /// The air under the tongue's tip is still between the walls (research/VOCALWIND_DEEPER_MODELS.md, 7, *What lies
-    /// under the tongue's tip*). VocalTractLab ends the tongue in a blunt tip over an undercut: a face a few
-    /// millimetres high, an underside running back and down from its foot, a wall from there to the mouth's floor.
-    /// A cutting plane that meets the tip's end has the tip's top for the tongue's, and gives up all the air under
-    /// the tip at once: over 2 cm2 of a section's passage, the tongue's surface standing still. The whole keeps that
-    /// air (`tongue_stacks`, `cut_passage_over`). Under each of JD2's stored postures, the geometry mended as every
-    /// voice that sounds has it, the tongue's sides alone are taken through their range as in
-    /// `what_a_contact_cuts_off_is_still_between_the_walls`, and each leap of a section's passage is narrowed to a
-    /// 200,000th of the range. Where no point of the tongue's surface moves a hundredth of a millimetre across a
-    /// leap, no wall has moved, and the whole moves by under a twentieth of a square centimetre across it, a leap
-    /// of the tip's size or any (measured, 0.016 cm2 at the most, and 0.014 across the leaps of over a square
-    /// centimetre; before the whole kept the air under the tip, 2.31). Beside the tongue's own cut the whole takes
-    /// the level at which the cutting line passes the plane of the wall under the tip -- behind it is the tongue's
-    /// body, before it air under the tip (`Tip`): held out to the walls at the tip's height, as VocalTractLab holds
-    /// the outermost cut, it passed from the tip's end to the wall under it at once (0.45 cm2). What still leaps is a
-    /// rib's width stepping a profile's sample, the surface moving with it (research/RESEARCH_BACKLOG.md,
-    /// *VocalTractLab lays the tongue's edges by leaps*).
+    /**
+        The air under the tongue's tip is still between the walls (research/VOCALWIND_DEEPER_MODELS.md, 7, *What lies
+        under the tongue's tip*). VocalTractLab ends the tongue in a blunt tip over an undercut: a face a few
+        millimetres high, an underside running back and down from its foot, a wall from there to the mouth's floor.
+        A cutting plane that meets the tip's end has the tip's top for the tongue's, and gives up all the air under
+        the tip at once: over 2 cm2 of a section's passage, the tongue's surface standing still. The whole keeps that
+        air (`tongue_stacks`, `cut_passage_over`). Under each of JD2's stored postures, the geometry mended as every
+        voice that sounds has it, the tongue's sides alone are taken through their range as in
+        `what_a_contact_cuts_off_is_still_between_the_walls`, and each leap of a section's passage is narrowed to a
+        200,000th of the range. Where no point of the tongue's surface moves a hundredth of a millimetre across a
+        leap, no wall has moved, and the whole moves by under a twentieth of a square centimetre across it, a leap
+        of the tip's size or any (measured, 0.016 cm2 at the most, and 0.014 across the leaps of over a square
+        centimetre; before the whole kept the air under the tip, 2.31). Beside the tongue's own cut the whole takes
+        the level at which the cutting line passes the plane of the wall under the tip -- behind it is the tongue's
+        body, before it air under the tip (`Tip`): held out to the walls at the tip's height, as VocalTractLab holds
+        the outermost cut, it passed from the tip's end to the wall under it at once (0.45 cm2). What still leaps is a
+        rib's width stepping a profile's sample, the surface moving with it (research/RESEARCH_BACKLOG.md,
+        *VocalTractLab lays the tongue's edges by leaps*).
+
+        The steps of the tongue's sides across their range and how often a step with a leap in it is halved, as
+        in the test above; a passage's leap, and one of the tip's size (cm2); how far a point of the tongue's
+        surface may move across a leap and the surface be said to stand (cm: thirty times what the sides' own
+        motion in the last of the halvings moves one); the most the whole may move across a leap of the tip's
+        size with the surface standing, and across any (cm2). */
+    /*
+        (each section's passage and its whole, and the tongue's surface, with the tongue's sides at a share of their range)
+
+        (the section whose passage changed most in this step) */
     #[test]
     fn the_air_under_the_tongues_tip_is_still_between_the_walls() {
         use crate::v24::tract::{NUM_PARAMS, TONGUE, TS1, TS2, TS3};
@@ -1989,11 +2087,6 @@ mod tests {
             return;
         }
         let speaker = Speaker::read(&file).unwrap();
-        /// The steps of the tongue's sides across their range and how often a step with a leap in it is halved, as
-        /// in the test above; a passage's leap, and one of the tip's size (cm2); how far a point of the tongue's
-        /// surface may move across a leap and the surface be said to stand (cm: thirty times what the sides' own
-        /// motion in the last of the halvings moves one); the most the whole may move across a leap of the tip's
-        /// size with the surface standing, and across any (cm2).
         const STEPS: usize = 48;
         const HALVINGS: usize = 12;
         const LEAP_CM2: f64 = 0.05;
@@ -2004,7 +2097,6 @@ mod tests {
         let mut tract = speaker.tract.clone();
         tract.mended = true;
         let shapes = tract.shapes.clone();
-        // (each section's passage and its whole, and the tongue's surface, with the tongue's sides at a share of their range)
         let lay = |tract: &mut VocalTract, params: &[f64; NUM_PARAMS], share: f64| -> (Vec<f64>, Vec<f64>, Vec<crate::geometry::P3>) {
             let mut params = params.to_vec();
             for side in [TS1, TS2, TS3] {
@@ -2022,7 +2114,6 @@ mod tests {
             let mut was = lay(&mut tract, params, 0.0);
             for step in 1..=STEPS {
                 let now = lay(&mut tract, params, step as f64 / STEPS as f64);
-                // (the section whose passage changed most in this step)
                 let (mut i, mut most) = (0, 0.0f64);
                 for k in 0..now.0.len() {
                     if (now.0[k] - was.0[k]).abs() > most {

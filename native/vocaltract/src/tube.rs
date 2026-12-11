@@ -1,6 +1,7 @@
-// The vocal tract as a tube of short sections (Tube.cpp): the trachea, the glottis, the pharynx and mouth (the only part
-// that moves in speech, with the glottis), the nose with its sinuses, and the piriform fossae; each section its length,
-// area, wall and the articulator that bounds it. One array in the C++'s order of `section[]`.
+/*
+    The vocal tract as a tube of short sections (Tube.cpp): the trachea, the glottis, the pharynx and mouth (the only part
+    that moves in speech, with the glottis), the nose with its sinuses, and the piriform fossae; each section its length,
+    area, wall and the articulator that bounds it. One array in the C++'s order of `section[]`. */
 
 pub const NUM_TRACHEA_SECTIONS: usize = 23;
 pub const NUM_GLOTTIS_SECTIONS: usize = 2;
@@ -30,10 +31,11 @@ pub const LAST_SINUS_SECTION: usize = FIRST_SINUS_SECTION + NUM_SINUS_SECTIONS -
 pub const FOSSA_COUPLING_SECTION: usize = 3;
 pub const SINUS_COUPLING_SECTION: [usize; NUM_SINUS_SECTIONS] = [8, 9, 11, 12];
 
-// (A higher wall resistance than the literature's, as Birkholz chose it: lower, F1 rises too far.)
-// (2.3's walls and the static ducts' sizes, from acoustics/tract.json: STANDARD_WALL_MASS_CGS,
-// STANDARD_WALL_RESISTANCE_CGS, STANDARD_WALL_STIFFNESS_CGS; DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM,
-// DEFAULT_NASAL_CAVITY_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_VOLUME_CM3.)
+/*
+    (A higher wall resistance than the literature's, as Birkholz chose it: lower, F1 rises too far.)
+    (2.3's walls and the static ducts' sizes, from acoustics/tract.json: STANDARD_WALL_MASS_CGS,
+    STANDARD_WALL_RESISTANCE_CGS, STANDARD_WALL_STIFFNESS_CGS; DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM,
+    DEFAULT_NASAL_CAVITY_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_VOLUME_CM3.) */
 include!(concat!(env!("OUT_DIR"), "/tract-tube.rs"));
 pub const MIN_AREA_CM2: f64 = 0.01e-2;
 pub const DEFAULT_ASPIRATION_STRENGTH_DB: f64 = -40.0;
@@ -147,13 +149,13 @@ impl Tube {
         }
     }
 
+    // (Dang & Honda 1994, subject 1, each section's centre.)
     pub fn init_nasal_cavity(&mut self, length_cm: f64) {
         const EPSILON: f64 = 0.000000001;
         if (length_cm - self.nasal_cavity_length_cm).abs() < EPSILON {
             return;
         }
         self.nasal_cavity_length_cm = length_cm;
-        // (Dang & Honda 1994, subject 1, each section's centre.)
         const NOSE_LENGTH_CM: [f64; NUM_NOSE_SECTIONS] = [0.6; NUM_NOSE_SECTIONS];
         const NOSE_AREA_CM2: [f64; NUM_NOSE_SECTIONS] = [1.63, 2.07, 2.72, 3.59, 4.24, 3.26, 3.04, 3.04, 2.72, 2.5, 2.39, 2.39, 1.85, 0.76, 1.41, 1.74, 1.30, 1.74, 0.76];
         const SINUS_VOLUME_CM3: [f64; NUM_SINUS_SECTIONS] = [11.3, 6.8, 33.0, 6.2];

@@ -1,10 +1,11 @@
-// The parity check's port side for VocalTractLab 2.4's synthesizer, its frequency side (src/v24/synth_frequency.rs):
-// what reference/v24_synth_frequency_parity.cpp writes -- on the speaker's /a/, /i/ and /u/ (its velum half open), each
-// tube given to fresh acoustics under 2.4's options, the impedances below and above the closed glottis and the
-// transfer, each impulse response and its spectrum -- made by the port in the same order, every value held to the
-// C++'s bit for bit; then a gestural score's transfers every millisecond, written by the port, its text held to the
-// C++'s byte for byte.
-//   cargo run --release --example v24_synth_frequency_parity -- JD2.speaker score.ges values.f64 transfers.txt ours.txt
+/*
+    The parity check's port side for VocalTractLab 2.4's synthesizer, its frequency side (src/v24/synth_frequency.rs):
+    what reference/v24_synth_frequency_parity.cpp writes -- on the speaker's /a/, /i/ and /u/ (its velum half open), each
+    tube given to fresh acoustics under 2.4's options, the impedances below and above the closed glottis and the
+    transfer, each impulse response and its spectrum -- made by the port in the same order, every value held to the
+    C++'s bit for bit; then a gestural score's transfers every millisecond, written by the port, its text held to the
+    C++'s byte for byte.
+      cargo run --release --example v24_synth_frequency_parity -- JD2.speaker score.ges values.f64 transfers.txt ours.txt */
 use musebots_vocaltract::v24::gestural::GesturalScore;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::synth_frequency::{self, Response};
@@ -46,6 +47,9 @@ impl Check {
     }
 }
 
+/*
+    (2.4's own acoustics: its noise's speed not held under sound's, its whole pressure recovered at a junction
+    with a side branch, no Bernoulli term on the passive tube) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     assert!(args.len() == 5, "usage: v24_synth_frequency_parity speaker score.ges values.f64 transfers.txt ours.txt");
@@ -63,8 +67,6 @@ fn main() {
         let mut tube = Tube::new();
         tube.set_from_tract(&vt.tube());
         let mut tds = TdsModel::new();
-        // (2.4's own acoustics: its noise's speed not held under sound's, its whole pressure recovered at a junction
-        // with a side branch, no Bernoulli term on the passive tube)
         tds.options.bound_noise_velocity = false;
         tds.options.recover_at_branches = false;
         tds.options.passive_bernoulli = false;

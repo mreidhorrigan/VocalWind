@@ -1,23 +1,24 @@
-// The check of research/VOCALWIND_DEEPER_MODELS.md 1.3: the pressures VocalFork's acoustics give the folds' masses within
-// the glottis (PassiveModel::glottis_pressures, rebuilt from its one edge) against those VocalTractLab 2.4's network holds
-// in its two glottal sections, on a speaker's triangular glottis (src/v24/speaker.rs Triangular) holding a vowel. Both
-// as the same folds and as folds each network moves:
-//  - the same opening: 2.4's network sings the vowel on the masses; each step's glottal sections (their lengths and
-//    areas) are kept and laid, step by step, in VocalFork's acoustics, which so carry the same opening; the pressures at
-//    the lower and upper sections compared step by step over the last half of the note as shares of the lungs'
-//    pressure, where the folds stand apart (the mean and the largest difference, and the 99th percentile) and where
-//    they are closed;
-//  - the folds moved by each: the masses on each network, free; their cycle's period, each mass's swing, the share of
-//    steps the folds stand apart and the glottis's largest flow, compared.
-// Each with VocalFork on 2.4's own laws for its losses and its sinuses' walls and its folds displacing no air
-// (folds=0 losses=2.4 sinuswalls=2.4, as test/audio/vocaltract compares their vowels) and as it is; the turbulence
-// noise off in both networks, 2.4's network as 2.4 has it (its parity's options) but for its glottis's air, held as
-// one body as VocalFork's is (TdsModel's hold_glottis_momentum): 2.4's flow held as an area changes is not to be had
-// of VocalFork (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism"), and with it, as the folds close, the two
-// networks' flows part by an eighth and the pressures at the masses by a sixth of the lungs'. Nothing moves in the
-// tract, so the walls' air is none in either.
-//   cargo run --release --example v24_glottis_pressures -- JD2.speaker [vowel a] [f0 Hz, the modal shape's]
-//     [lungs dPa, 8000] [steps a sample, VocalFork's need]
+/*
+    The check of research/VOCALWIND_DEEPER_MODELS.md 1.3: the pressures VocalFork's acoustics give the folds' masses within
+    the glottis (PassiveModel::glottis_pressures, rebuilt from its one edge) against those VocalTractLab 2.4's network holds
+    in its two glottal sections, on a speaker's triangular glottis (src/v24/speaker.rs Triangular) holding a vowel. Both
+    as the same folds and as folds each network moves:
+     - the same opening: 2.4's network sings the vowel on the masses; each step's glottal sections (their lengths and
+       areas) are kept and laid, step by step, in VocalFork's acoustics, which so carry the same opening; the pressures at
+       the lower and upper sections compared step by step over the last half of the note as shares of the lungs'
+       pressure, where the folds stand apart (the mean and the largest difference, and the 99th percentile) and where
+       they are closed;
+     - the folds moved by each: the masses on each network, free; their cycle's period, each mass's swing, the share of
+       steps the folds stand apart and the glottis's largest flow, compared.
+    Each with VocalFork on 2.4's own laws for its losses and its sinuses' walls and its folds displacing no air
+    (folds=0 losses=2.4 sinuswalls=2.4, as test/audio/vocaltract compares their vowels) and as it is; the turbulence
+    noise off in both networks, 2.4's network as 2.4 has it (its parity's options) but for its glottis's air, held as
+    one body as VocalFork's is (TdsModel's hold_glottis_momentum): 2.4's flow held as an area changes is not to be had
+    of VocalFork (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism"), and with it, as the folds close, the two
+    networks' flows part by an eighth and the pressures at the masses by a sixth of the lungs'. Nothing moves in the
+    tract, so the walls' air is none in either.
+      cargo run --release --example v24_glottis_pressures -- JD2.speaker [vowel a] [f0 Hz, the modal shape's]
+        [lungs dPa, 8000] [steps a sample, VocalFork's need] */
 use musebots_vocaltract::v24::glottis::{Glottis2025, FREQUENCY, PRESSURE};
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -61,8 +62,9 @@ fn masses_glottis(speaker: &Speaker) -> Glottis2025 {
     glottis
 }
 
-/// A run: the note sung on the masses, free (`laid` None), or on VocalFork with the glottis's sections laid from
-/// another run's steps.
+/**
+    A run: the note sung on the masses, free (`laid` None), or on VocalFork with the glottis's sections laid from
+    another run's steps. */
 fn run(speaker: &Speaker, vowel: &str, network: Network, controls: &[f64], dpa: f64, n: usize, laid: Option<&[Step]>) -> Vec<Step> {
     let mut tract = speaker.tract.clone();
     let shape = tract.shape(vowel).expect("a tract shape").to_vec();
@@ -154,8 +156,9 @@ fn quantile(mut v: Vec<f64>, q: f64) -> f64 {
     v[((v.len() - 1) as f64 * q).round() as usize]
 }
 
-/// A free run's measures over its last half: its period (s, from the lower mass's upward crossings of its mean), each
-/// mass's swing (cm, largest less least), the share of steps apart, the largest flow (cm3/s).
+/**
+    A free run's measures over its last half: its period (s, from the lower mass's upward crossings of its mean), each
+    mass's swing (cm, largest less least), the share of steps apart, the largest flow (cm3/s). */
 fn measures(steps: &[Step], rate: f64) -> (f64, [f64; 2], f64, f64) {
     let half = &steps[steps.len() / 2..];
     let mean = half.iter().map(|s| s.displacement[0]).sum::<f64>() / half.len() as f64;
@@ -167,6 +170,9 @@ fn measures(steps: &[Step], rate: f64) -> (f64, [f64; 2], f64, f64) {
     (period, swing, apart, flow)
 }
 
+/*
+    (one cycle, from an upward crossing of the lower mass near the end; then the open steps of the last half where
+    the two differ most, each with the steps about it) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speaker = Speaker::read(&args[0]).expect("speaker");
@@ -214,8 +220,6 @@ fn main() {
         let flows: Vec<f64> = (half..tds.len()).map(|i| (laid[i].flow - tds[i].flow).abs()).collect();
         let peak = tds[half..].iter().map(|s| s.flow.abs()).fold(0.0, f64::max);
         println!("VocalFork {label}, the same opening: its flow from 2.4's, of 2.4's largest: mean {:.2}%, largest {:.2}%", flows.iter().sum::<f64>() / flows.len() as f64 / peak * PERCENT, quantile(flows, 1.0) / peak * PERCENT);
-        // (one cycle, from an upward crossing of the lower mass near the end; then the open steps of the last half where
-        // the two differ most, each with the steps about it)
         if std::env::var("CYCLE").is_ok() {
             let cycle = (rate * period).round() as usize;
             let from = tds.len() - 2 * cycle;

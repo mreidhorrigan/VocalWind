@@ -1,11 +1,12 @@
-// VocalWind's network in frequency (src/v24/passive/frequency.rs) on a speaker's still vowels: each tube's resonances,
-// the poles of its lips' transfer, found in the network's continuous response (d/dt as s) and in the stepped one at
-// the model's own rate -- the step's own error in each, in cents and in bandwidth -- and what a response costs against
-// stepping the model through a transfer, as vocalfork_transfer does (counted by the processor: src/counters.rs). The
-// glottis shut as vocalfork_transfer shuts it; the noise silent; the losses' law `losses` (fitted, the default; 2.4, zk,
-// viscous, thermal). The resonances from the transfer's peaks on a 10-Hz grid to 12 kHz, each pole then found by the
-// secant method (Network::resonance).
-//   cargo run --release --example vocalfork_frequency -- <speaker.speaker> [vowel,vowel,...] [losses]
+/*
+    VocalWind's network in frequency (src/v24/passive/frequency.rs) on a speaker's still vowels: each tube's resonances,
+    the poles of its lips' transfer, found in the network's continuous response (d/dt as s) and in the stepped one at
+    the model's own rate -- the step's own error in each, in cents and in bandwidth -- and what a response costs against
+    stepping the model through a transfer, as vocalfork_transfer does (counted by the processor: src/counters.rs). The
+    glottis shut as vocalfork_transfer shuts it; the noise silent; the losses' law `losses` (fitted, the default; 2.4, zk,
+    viscous, thermal). The resonances from the transfer's peaks on a 10-Hz grid to 12 kHz, each pole then found by the
+    secant method (Network::resonance).
+      cargo run --release --example vocalfork_frequency -- <speaker.speaker> [vowel,vowel,...] [losses] */
 use musebots_vocaltract::counters::Counts;
 use musebots_vocaltract::v24::passive::frequency::{Complex, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;
@@ -19,6 +20,12 @@ fn counted(began: &Option<Counts>) -> Option<u64> {
     began.as_ref().and_then(|b| Counts::now().map(|now| now.since(b).instructions()))
 }
 
+/*
+    the lips' transfer on the grid, continuous, its peaks the resonances' first guesses
+
+    the same transfer stepped, as vocalfork_transfer steps it: a quarter of a second
+
+    (a stepped response's cost) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let sp = Speaker::read(&args[0]).expect("speaker");
@@ -52,7 +59,6 @@ fn main() {
         let network = model.network(&k);
         let (laying, laying_s) = (counted(&began), clock.elapsed().as_secs_f64());
         let (unknowns, band) = network.size();
-        // the lips' transfer on the grid, continuous, its peaks the resonances' first guesses
         let grid: Vec<f64> = (0..).map(|i| 50.0 + 10.0 * i as f64).take_while(|&f| f <= 12000.0).collect();
         let (began, clock) = (Counts::now(), Instant::now());
         let size: Vec<f64> = grid.iter().map(|&f| network.response(Complex::tone(f), Stepping::Continuous).mouth.abs()).collect();
@@ -82,9 +88,7 @@ fn main() {
                 _ => println!("   (a peak at {} Hz: its pole not settled)", grid[i]),
             }
         }
-        // the same transfer stepped, as vocalfork_transfer steps it: a quarter of a second
         let n = (0.25 * rate) as usize;
-        // (a stepped response's cost)
         let (began, clock) = (Counts::now(), Instant::now());
         for &f in grid.iter().take(200) {
             network.response(Complex::tone(f), Stepping::Stepped);

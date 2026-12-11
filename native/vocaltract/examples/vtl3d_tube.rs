@@ -1,10 +1,11 @@
-// A straight tube in the engine's own network in frequency (src/v24/passive/frequency.rs), to set beside the same tube
-// in VocalTractLab3D's solver (research/VOCALWIND_DEEPER_MODELS.md, 3.1, check (c); native/vocaltract/reference/vtl3d/):
-// the pharynx and the mouth one tube of LENGTH_CM and AREA_CM2, its sections circles, the velum, the piriform fossae
-// and the glottis shut to the least area, the lungs' end held; each resonance of the lips' flow for a flow put into
-// the pharynx's first node, found as the network's pole (Network::resonance), with d/dt as s and as the step takes it.
-// The body's anatomy (the trachea, the nose) only carries the tube: shut off, it takes no part.
-//   cargo run --release --example vtl3d_tube -- <speaker.speaker> LENGTH_CM AREA_CM2 GUESS_HZ[,GUESS_HZ...] [SWITCH...]
+/*
+    A straight tube in the engine's own network in frequency (src/v24/passive/frequency.rs), to set beside the same tube
+    in VocalTractLab3D's solver (research/VOCALWIND_DEEPER_MODELS.md, 3.1, check (c); native/vocaltract/reference/vtl3d/):
+    the pharynx and the mouth one tube of LENGTH_CM and AREA_CM2, its sections circles, the velum, the piriform fossae
+    and the glottis shut to the least area, the lungs' end held; each resonance of the lips' flow for a flow put into
+    the pharynx's first node, found as the network's pole (Network::resonance), with d/dt as s and as the step takes it.
+    The body's anatomy (the trachea, the nose) only carries the tube: shut off, it takes no part.
+      cargo run --release --example vtl3d_tube -- <speaker.speaker> LENGTH_CM AREA_CM2 GUESS_HZ[,GUESS_HZ...] [SWITCH...] */
 use musebots_vocaltract::v24::passive::frequency::{Complex, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -12,14 +13,20 @@ use musebots_vocaltract::v24::tds::{TdsModel, TubeCoefficients};
 use musebots_vocaltract::v24::tl_model::TL_LEAST_AREA_CM2;
 use musebots_vocaltract::v24::tube::{self, Articulator, Tube};
 
-/// The shape whose static parts (trachea, nose, sinuses, fossae) carry the tube; the glottis's two sections' length as
-/// 2.4 resets them (Tube::resetGlottisSections); the bandwidth a pole is first looked for at (Hz); 2.4's sampling rate,
-/// which the engine's steps divide.
+/**
+    The shape whose static parts (trachea, nose, sinuses, fossae) carry the tube; the glottis's two sections' length as
+    2.4 resets them (Tube::resetGlottisSections); the bandwidth a pole is first looked for at (Hz); 2.4's sampling rate,
+    which the engine's steps divide. */
 const BODY_SHAPE: &str = "a";
 const GLOTTIS_SECTION_CM: f64 = 0.3;
 const GUESS_WIDTH_HZ: f64 = 50.0;
 const SAMPLING_RATE_HZ: f64 = 48000.0;
 
+/*
+    (the body's own tube for its static parts, then the pharynx and the mouth made one straight tube, its sections
+    circles; the velum, the fossae and the glottis shut)
+
+    (the engine's network for that still tube, as tl_model_apart lays it) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     assert!(args.len() >= 4, "usage: vtl3d_tube speaker LENGTH_CM AREA_CM2 GUESS_HZ[,GUESS_HZ...] [SWITCH...]");
@@ -29,8 +36,6 @@ fn main() {
     let guesses: Vec<f64> = args[3].split(',').map(|g| g.parse().expect("GUESS_HZ")).collect();
     let switches: Vec<String> = args[4..].to_vec();
 
-    // (the body's own tube for its static parts, then the pharynx and the mouth made one straight tube, its sections
-    // circles; the velum, the fossae and the glottis shut)
     let mut tract = sp.tract.clone();
     let params = tract.shape(BODY_SHAPE).unwrap_or_else(|| panic!("no shape {BODY_SHAPE} in {}", args[0]));
     tract.calculate(&params);
@@ -51,7 +56,6 @@ fn main() {
     let glottis_areas = [TL_LEAST_AREA_CM2; 2];
     t.set_glottis_sections(&glottis_lengths, &glottis_areas);
 
-    // (the engine's network for that still tube, as tl_model_apart lays it)
     let mut options = TdsModel::new().options;
     options.generate_noise_sources = false;
     PassiveModel::layout_switches(&mut options, &switches);

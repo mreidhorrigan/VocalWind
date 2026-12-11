@@ -1,21 +1,22 @@
-// Where VocalTractLab 2.4's aliasing comes from (the owner, 11 November 2026: "I'm skeptical of oversampling up to
-// 96kHz. Make sure we understand the reason for the noise, and we'll choose the most efficient way to mitigate it. I can
-// certainly hear the aliasing problem even at lower frequencies"). A held vowel at an F0 that does not divide 48 kHz,
-// its noise sources, jitter and flutter off: what it radiates is then periodic but for what sampling folds -- a
-// harmonic of the source above 24 kHz comes back between the harmonics below it -- so all that lies off the harmonics
-// is aliasing. Measured three ways, each the engine's own loop (Synthesizer::addSample's, its radiation the flow's
-// difference, as an LTI filter shapes but cannot alias):
-//   engine      -- as 2.4 makes it: the glottis's area computed at each sample;
-//   area-clean  -- the same, the glottis's two areas given band-limited instead: each its own Fourier series over one
-//                  period (4096 points of its phase), summed to 22 kHz, so the source brings no alias of its own;
-//   noise       -- the engine with its noise sources on, for what they put in the high band;
-//   96k, 192k   -- the engine with its acoustics and glottis stepped at 96 or 192 kHz (its rate-bound filters, at 25
-//                  and 50 Hz, then lower, which a held vowel does not feel), what lies below 24 kHz of it: if the
-//                  off-harmonic power is sampling's, it falls as the rate rises; what lies above 24 kHz said apart.
-// And the glottal area itself: how much of its power lies above 24 kHz (what folds), and its sampled sequence's alias.
-// Each band's power off the harmonics, in dB under the band's harmonics (and under the whole), over the last 65,536
-// samples of 2 s (Blackman-Harris window). Measurement only: nothing of the model changes.
-//   cargo run --release --example v24_aliasing -- JD2.speaker a modal
+/*
+    Where VocalTractLab 2.4's aliasing comes from (the owner, 11 November 2026: "I'm skeptical of oversampling up to
+    96kHz. Make sure we understand the reason for the noise, and we'll choose the most efficient way to mitigate it. I can
+    certainly hear the aliasing problem even at lower frequencies"). A held vowel at an F0 that does not divide 48 kHz,
+    its noise sources, jitter and flutter off: what it radiates is then periodic but for what sampling folds -- a
+    harmonic of the source above 24 kHz comes back between the harmonics below it -- so all that lies off the harmonics
+    is aliasing. Measured three ways, each the engine's own loop (Synthesizer::addSample's, its radiation the flow's
+    difference, as an LTI filter shapes but cannot alias):
+      engine      -- as 2.4 makes it: the glottis's area computed at each sample;
+      area-clean  -- the same, the glottis's two areas given band-limited instead: each its own Fourier series over one
+                     period (4096 points of its phase), summed to 22 kHz, so the source brings no alias of its own;
+      noise       -- the engine with its noise sources on, for what they put in the high band;
+      96k, 192k   -- the engine with its acoustics and glottis stepped at 96 or 192 kHz (its rate-bound filters, at 25
+                     and 50 Hz, then lower, which a held vowel does not feel), what lies below 24 kHz of it: if the
+                     off-harmonic power is sampling's, it falls as the rate rises; what lies above 24 kHz said apart.
+    And the glottal area itself: how much of its power lies above 24 kHz (what folds), and its sampled sequence's alias.
+    Each band's power off the harmonics, in dB under the band's harmonics (and under the whole), over the last 65,536
+    samples of 2 s (Blackman-Harris window). Measurement only: nothing of the model changes.
+      cargo run --release --example v24_aliasing -- JD2.speaker a modal */
 use musebots_vocaltract::v24::constants::{AUDIO_SAMPLING_RATE_HZ, PI};
 use musebots_vocaltract::v24::glottis::{FLUTTER, FREQUENCY, JITTER, PRESSURE};
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -125,8 +126,14 @@ enum Area {
     Clean,
 }
 
-/// The vowel held 2 s at f0: what it radiates (the total flow's difference), the glottis's lower area and the flow out
-/// of the glottis, per sample.
+/**
+    The vowel held 2 s at f0: what it radiates (the total flow's difference), the glottis's lower area and the flow out
+    of the glottis, per sample. */
+/*
+    (VTL_PASSIVE=0: Bernoulli's terms as 2.4 has them, none from the smoothed flow; VTL_BERNOULLI_CUTOFF: that flow's
+    low-pass, Hz.)
+
+    The clean areas' Fourier series, taken once settled (0.5 s): each area as a function of the phase over a period. */
 fn run(speaker: &Speaker, vowel: &str, shape: &str, f0: f64, area: Area, noise: bool, rate: f64) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let samples = (2.0 * rate) as usize;
     let mut tract = speaker.tract.clone();
@@ -146,8 +153,6 @@ fn run(speaker: &Speaker, vowel: &str, shape: &str, f0: f64, area: Area, noise: 
     glottis.reset_motion();
     let mut tds = TdsModel::new();
     tds.options.generate_noise_sources = noise;
-    // (VTL_PASSIVE=0: Bernoulli's terms as 2.4 has them, none from the smoothed flow; VTL_BERNOULLI_CUTOFF: that flow's
-    // low-pass, Hz.)
     if std::env::var("VTL_PASSIVE").map_or(false, |v| v == "0") {
         tds.options.passive_bernoulli = false;
     }
@@ -158,7 +163,6 @@ fn run(speaker: &Speaker, vowel: &str, shape: &str, f0: f64, area: Area, noise: 
     tds.reset_motion();
     let (mut out, mut areas, mut glottal) = (Vec::with_capacity(samples), Vec::with_capacity(samples), Vec::with_capacity(samples));
     let mut prev_flow = 0.0;
-    // The clean areas' Fourier series, taken once settled (0.5 s): each area as a function of the phase over a period.
     let mut series: Option<[Vec<(f64, f64)>; 2]> = None;
     for n in 0..samples {
         glottis.calc_geometry();
@@ -214,9 +218,10 @@ fn run(speaker: &Speaker, vowel: &str, shape: &str, f0: f64, area: Area, noise: 
     (out, areas, glottal)
 }
 
-/// How far the glottis's own laws widen its area's spectrum: over one period of its phase (4096 points), the power
-/// above 24 kHz -- what a 48 kHz step folds -- of the area, of its DC resistance (as the area to -2.6) and of its
-/// Bernoulli coefficient (as the area to -2), each in dB of its own power apart from its mean.
+/**
+    How far the glottis's own laws widen its area's spectrum: over one period of its phase (4096 points), the power
+    above 24 kHz -- what a 48 kHz step folds -- of the area, of its DC resistance (as the area to -2.6) and of its
+    Bernoulli coefficient (as the area to -2), each in dB of its own power apart from its mean. */
 fn widening(speaker: &Speaker, shape: &str, f0: f64) {
     let mut glottis = speaker.glottis.clone();
     let s = glottis.shape(shape).expect("the glottis's shape").to_vec();
@@ -254,6 +259,9 @@ fn widening(speaker: &Speaker, shape: &str, f0: f64) {
 }
 
 /// The vowel held 2 s through the synthesizer itself at n steps a sample (set_oversampling), 2.4's 12 kHz low-pass off.
+/*
+    (VTL_PASSIVE=0: Bernoulli's terms as 2.4 has them, none from the smoothed flow; VTL_BERNOULLI_CUTOFF: that flow's
+    low-pass, Hz.) */
 fn synth_run(speaker: &Speaker, vowel: &str, shape: &str, f0: f64, n: usize, noise: bool) -> Vec<f64> {
     let mut tract = speaker.tract.clone();
     let tp = tract.shape(vowel).expect("the vowel's shape");
@@ -265,8 +273,6 @@ fn synth_run(speaker: &Speaker, vowel: &str, shape: &str, f0: f64, n: usize, noi
     glottis.statics[JITTER].x = 0.0;
     let mut tds = TdsModel::new();
     tds.options.generate_noise_sources = noise;
-    // (VTL_PASSIVE=0: Bernoulli's terms as 2.4 has them, none from the smoothed flow; VTL_BERNOULLI_CUTOFF: that flow's
-    // low-pass, Hz.)
     if std::env::var("VTL_PASSIVE").map_or(false, |v| v == "0") {
         tds.options.passive_bernoulli = false;
     }

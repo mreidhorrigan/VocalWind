@@ -1,5 +1,6 @@
-// A speaker file (Speaker.cpp): its vocal tract's anatomy and shapes, and its glottis models, one selected. The geometric
-// glottis is read here; the vocal tract by tract.rs.
+/*
+    A speaker file (Speaker.cpp): its vocal tract's anatomy and shapes, and its glottis models, one selected. The geometric
+    glottis is read here; the vocal tract by tract.rs. */
 use crate::glottis::{GeometricGlottis, Parameter};
 use crate::xml::{self, Node};
 
@@ -8,8 +9,9 @@ pub struct Speaker {
     pub root: Node,
 }
 
-/// The glottis models' parameters and shapes, as Glottis::readFromXml reads them: each named parameter's range and
-/// neutral value (its value the neutral one), each shape's values over the neutral ones.
+/**
+    The glottis models' parameters and shapes, as Glottis::readFromXml reads them: each named parameter's range and
+    neutral value (its value the neutral one), each shape's values over the neutral ones. */
 fn read_glottis(node: &Node, g: &mut GeometricGlottis) -> Result<(), String> {
     fn params(list: Option<&Node>, into: &mut [Parameter], what: &str) -> Result<(), String> {
         if let Some(list) = list {

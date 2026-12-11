@@ -1,7 +1,8 @@
-// The parity check's port side for VocalTractLab 2.4's Liljencrants-Fant pulse (src/v24/lf_pulse.rs): the pulses
-// reference/v24_lf_pulse_parity.cpp writes -- the flow and its derivative over a grid of open quotients, speed quotients
-// and tilts -- made by the port, every sample held to the C++'s bit for bit.
-//   cargo run --release --example v24_lf_pulse_parity -- pulses.f64
+/*
+    The parity check's port side for VocalTractLab 2.4's Liljencrants-Fant pulse (src/v24/lf_pulse.rs): the pulses
+    reference/v24_lf_pulse_parity.cpp writes -- the flow and its derivative over a grid of open quotients, speed quotients
+    and tilts -- made by the port, every sample held to the C++'s bit for bit.
+      cargo run --release --example v24_lf_pulse_parity -- pulses.f64 */
 use musebots_vocaltract::v24::lf_pulse::LfPulse;
 
 /// The harness's own, as reference/v24_lf_pulse_parity.cpp has them: a period's samples and its grid.

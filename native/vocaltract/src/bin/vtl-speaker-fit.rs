@@ -1,24 +1,26 @@
-// The speech2vocaltract corpus's speaker found from its frames (src/speaker_fit.rs; research/VOCALWIND_LANGUAGES.md):
-// every shape its sentences' scores read, fitted by least squares through this port's VocalTractLab 2.3 rules and
-// curves, the phones the authors added made as languages/speech2vocaltract.json says. Writes the shapes found as JSON
-// (speech2vocaltract::FoundSpeaker) and reports how far each phone's and each parameter's frames still are from the
-// corpus's.
-//   vtl-speaker-fit <speaker> <spec.json> <corpus folder> out=<found.json> [languages=english,korean,portuguese]
-//     [sentences=N a language, spread through it; all for every one] [threads=2] [outer=3] [inner=8] [start=<found.json>]
-//     [fit=0: report only] [phones=speaker: only sentences of the speaker's own phones; phones=lacking: only those with a
-//     phone whose shape the speaker lacks] [hold=speaker: fit only the shapes the speaker lacks; hold=speaker,start: nor
-//     those the start file gives, which are written with the shapes found]
-// A shape some sentences begin on is read from their first frames (where they agree, VocalTractLab's curves beginning at
-// the first target) and held; the rest are fitted.
+/*
+    The speech2vocaltract corpus's speaker found from its frames (src/speaker_fit.rs; research/VOCALWIND_LANGUAGES.md):
+    every shape its sentences' scores read, fitted by least squares through this port's VocalTractLab 2.3 rules and
+    curves, the phones the authors added made as languages/speech2vocaltract.json says. Writes the shapes found as JSON
+    (speech2vocaltract::FoundSpeaker) and reports how far each phone's and each parameter's frames still are from the
+    corpus's.
+      vtl-speaker-fit <speaker> <spec.json> <corpus folder> out=<found.json> [languages=english,korean,portuguese]
+        [sentences=N a language, spread through it; all for every one] [threads=2] [outer=3] [inner=8] [start=<found.json>]
+        [fit=0: report only] [phones=speaker: only sentences of the speaker's own phones; phones=lacking: only those with a
+        phone whose shape the speaker lacks] [hold=speaker: fit only the shapes the speaker lacks; hold=speaker,start: nor
+        those the start file gives, which are written with the shapes found]
+    A shape some sentences begin on is read from their first frames (where they agree, VocalTractLab's curves beginning at
+    the first target) and held; the rest are fitted. */
 use musebots_vocaltract::speaker_fit::{first_frames, shapes_read, Fit, Item};
 use musebots_vocaltract::speech2vocaltract::{Corpus, FoundShape, FoundSpeaker, PARAM_NAMES};
 use musebots_vocaltract::tract::{VocalTract, TS1, TS2, TS3};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// The speaker's vowel nearest a shape in the kept parameters (its other shapes are a consonant's in a context or "-raw",
-/// before their rules): a shape the speaker lacks takes its sides, which no frame holds (research/VOCALWIND_LANGUAGES.md,
-/// design 1).
+/**
+    The speaker's vowel nearest a shape in the kept parameters (its other shapes are a consonant's in a context or "-raw",
+    before their rules): a shape the speaker lacks takes its sides, which no frame holds (research/VOCALWIND_LANGUAGES.md,
+    design 1). */
 fn nearest_vowel<'a>(speaker: &'a VocalTract, v: &[f64; 19], kept: &[usize]) -> &'a (String, [f64; 19]) {
     let d = |s: &[f64; 19]| kept.iter().map(|&k| (s[k] - v[k]).powi(2)).sum::<f64>();
     speaker.shapes.iter().filter(|(n, _)| !n.contains('(') && !n.ends_with("-raw")).min_by(|a, b| d(&a.1).total_cmp(&d(&b.1))).expect("the speaker's vowels")
@@ -36,6 +38,26 @@ fn sides_from_nearest(vt: &mut VocalTract, speaker: &VocalTract, kept: &[usize])
     }
 }
 
+/*
+    A shape the speaker lacks begins as its schwa.
+
+    (phones=lacking: only sentences with a phone whose shape the speaker lacks -- with hold=speaker, the others
+    read no shape fitted, and add the same to every step's cost.)
+
+    Every shape a score reads is an unknown.
+
+    A shape some sentences begin on is read from their first frames, where they all agree, and held.
+
+    (hold=speaker: the speaker's own shapes held as the speaker has them, or as a start file gives them; hold=start, or
+    both, the start file's shapes held, and written with the shapes found.)
+
+    (Reporting only, the scores made once serve every count; a fit's scores are made again from the shapes found.)
+
+    Where the residuals are: by phone (each frame the phone sounding at its time), by parameter, by sentence.
+
+    The sentences whose frames are not as many as the corpus's: those made, those given.
+
+    The sides the fit held it at: the speaker's own, or its vowel's nearest the shape (no frame holds them). */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 3 {
@@ -57,7 +79,6 @@ fn main() {
         println!("starting from {start}");
         (start, f.shapes.iter().map(|s| s.name.clone()).collect::<Vec<_>>())
     });
-    // A shape the speaker lacks begins as its schwa.
     let schwa = vt.shape("@").expect("schwa");
     for (_, shape) in &extra.vowels {
         if vt.shape(shape).is_none() {
@@ -81,8 +102,6 @@ fn main() {
             if setting("phones").as_deref() == Some("speaker") && phones.iter().any(|p| !musebots_vocaltract::segments::is_phoneme(p) || spec.symbol(p).is_some()) {
                 continue;
             }
-            // (phones=lacking: only sentences with a phone whose shape the speaker lacks -- with hold=speaker, the others
-            // read no shape fitted, and add the same to every step's cost.)
             if setting("phones").as_deref() == Some("lacking") && !phones.iter().any(|p| extra.vowel_shape(p).is_some_and(|v| speaker.shape(v).is_none())) {
                 continue;
             }
@@ -92,10 +111,8 @@ fn main() {
     }
     println!("{} sentences ({}); {} not read as phones ({})", items.len(), languages.join(", "), unread.len(), unread.join(", "));
     let threads = number("threads", 2);
-    // Every shape a score reads is an unknown.
     let probe = Fit { kept: kept.clone(), every: spec.frames.kept_every, unknowns: Vec::new(), threads, step: 1e-5 };
     let first = probe.make(&items, &vt, &extra);
-    // A shape some sentences begin on is read from their first frames, where they all agree, and held.
     let mut read_first: Vec<(String, usize)> = Vec::new();
     for f in first_frames(&items, &first) {
         if f.spread > 0.0 {
@@ -113,8 +130,6 @@ fn main() {
     let mut names: Vec<String> = first.iter().flat_map(|m| shapes_read(&m.score)).collect();
     names.sort();
     names.dedup();
-    // (hold=speaker: the speaker's own shapes held as the speaker has them, or as a start file gives them; hold=start, or
-    // both, the start file's shapes held, and written with the shapes found.)
     let holds: Vec<String> = setting("hold").map(|h| h.split(',').map(str::to_string).collect()).unwrap_or_default();
     let hold_speaker = holds.iter().any(|h| h == "speaker");
     let held_start: Vec<String> = match &started {
@@ -125,7 +140,6 @@ fn main() {
     println!("{} shapes to fit: {}", names.len(), names.join(" "));
     let fit = Fit { unknowns: names, ..probe };
     let t0 = std::time::Instant::now();
-    // (Reporting only, the scores made once serve every count; a fit's scores are made again from the shapes found.)
     let (totals, moved, made) = if number("fit", 1) == 0 {
         sides_from_nearest(&mut vt, &speaker, &kept);
         let made = fit.make(&items, &vt, &extra);
@@ -137,7 +151,6 @@ fn main() {
     drop(first);
     println!("rms {:.3e} over {} residuals; {} sentences' frames not as many as the corpus's ({:.0} s)", (totals.cost / totals.residuals.max(1) as f64).sqrt(), totals.residuals, totals.counts_differ, t0.elapsed().as_secs_f64());
 
-    // Where the residuals are: by phone (each frame the phone sounding at its time), by parameter, by sentence.
     let kn = kept.len();
     let frame_s = spec.frame_s();
     let mut by_phone: BTreeMap<String, (f64, usize)> = BTreeMap::new();
@@ -184,7 +197,6 @@ fn main() {
         let (l, index, phones) = &labels[i];
         println!("  worst: {l} {index} rms {r:.2e} /{}/", phones.join(" "));
     }
-    // The sentences whose frames are not as many as the corpus's: those made, those given.
     for ((item, m), (l, index, phones)) in items.iter().zip(&made).zip(&labels) {
         if m.reads.at.len() != item.frames.len() {
             println!("  frames {}/{}: {l} {index} /{}/", m.reads.at.len(), item.frames.len(), phones.join(" "));
@@ -203,7 +215,6 @@ fn main() {
         .map(|(name, u, read_from)| {
             let v = vt.shape(name).unwrap();
             let own = speaker.shape(name);
-            // The sides the fit held it at: the speaker's own, or its vowel's nearest the shape (no frame holds them).
             FoundShape {
                 name: name.clone(),
                 params: kept.iter().map(|&k| v[k]).collect(),

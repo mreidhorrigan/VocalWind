@@ -1,22 +1,24 @@
-// The folds' tension law from measured larynges said for a size (src/v24/masses.rs MeasuredLaw; Titze & Story 2002's
-// rules: research/VOCALWIND_DEEPER_MODELS.md, 1.6, "The tension law"): at strains across its reach, the cords' length,
-// the two masses' thickness, the cover's mass, each mass's spring, the spring between them and the cover's lowest own
-// frequency; and beside each, 2.4's law at that pitch -- its cords' length, its masses and its lower spring. TA lays
-// the thyroarytenoid's activity (acoustics/tract.json foldsLaw.taActivity else). COVER lays the cover as measured on
-// human covers (`measured`), or that with its fibres strung between the cartilages (`strung`), and then says the three
-// masses' own modes at each strain and the one the cover moves in, the pitch's where strung; or lumps the folds from
-// their section's own modes (`section`, as the law is laid where it is stepped as one body with the air), and then
-// says at each strain the two lumped modes, the pitch they sound at together, and the plate's two points' numbers;
-// or says the section's own modes themselves (`modes`: research/VOCALWIND_DEEPER_MODELS.md 1.6, *The folds as their
-// section's own modes*): at each strain, how stiffly each family holds its coordinate of the face against a standing
-// push, and each family's lowest modes -- its frequency, its mass on the coordinate and its damping ratio.
-//   cargo run --release --example v24_fold_law -- [SIZE 1.0] [ROWS 13] [TA|-] [COVER]
+/*
+    The folds' tension law from measured larynges said for a size (src/v24/masses.rs MeasuredLaw; Titze & Story 2002's
+    rules: research/VOCALWIND_DEEPER_MODELS.md, 1.6, "The tension law"): at strains across its reach, the cords' length,
+    the two masses' thickness, the cover's mass, each mass's spring, the spring between them and the cover's lowest own
+    frequency; and beside each, 2.4's law at that pitch -- its cords' length, its masses and its lower spring. TA lays
+    the thyroarytenoid's activity (acoustics/tract.json foldsLaw.taActivity else). COVER lays the cover as measured on
+    human covers (`measured`), or that with its fibres strung between the cartilages (`strung`), and then says the three
+    masses' own modes at each strain and the one the cover moves in, the pitch's where strung; or lumps the folds from
+    their section's own modes (`section`, as the law is laid where it is stepped as one body with the air), and then
+    says at each strain the two lumped modes, the pitch they sound at together, and the plate's two points' numbers;
+    or says the section's own modes themselves (`modes`: research/VOCALWIND_DEEPER_MODELS.md 1.6, *The folds as their
+    section's own modes*): at each strain, how stiffly each family holds its coordinate of the face against a standing
+    push, and each family's lowest modes -- its frequency, its mass on the coordinate and its damping ratio.
+      cargo run --release --example v24_fold_law -- [SIZE 1.0] [ROWS 13] [TA|-] [COVER] */
 use musebots_vocaltract::v24::masses::{cover_mode, modes, Masses, MeasuredLaw, MASS_1, MASS_2, SPRING_K_1};
 use musebots_vocaltract::v24::section::{Modal, Own};
 
 /// How many of a family's lowest modes the example says.
 const MODES_SAID: usize = 6;
 
+// (2.4's law at the same pitch, its statics by the size as a chorister's lengths go)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let size: f64 = args.first().and_then(|x| x.parse().ok()).unwrap_or(1.0);
@@ -85,7 +87,6 @@ fn main() {
         let strain = least + (most - least) * i as f64 / (rows - 1) as f64;
         let c = law.cover(strain);
         let hz = c.lowest_hz();
-        // (2.4's law at the same pitch, its statics by the size as a chorister's lengths go)
         let q = own.tension(hz * size);
         let (length, _) = own.length_and_thickness(q);
         println!(

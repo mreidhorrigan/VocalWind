@@ -1,14 +1,16 @@
-// The parity check's port side for VocalTractLab's classical two-mass model (src/v24/two_mass.rs): the port stepped
-// alone through the rule reference/two_mass_parity.cpp steps the C++ through -- its controls swept, the pressures about
-// its folds from its own two sections -- and each step's fifteen values (the eleven derived, the tube data's two
-// lengths and two areas) held to the C++'s bit for bit.
-//   cargo run --release --example two_mass_parity -- states.f64
+/*
+    The parity check's port side for VocalTractLab's classical two-mass model (src/v24/two_mass.rs): the port stepped
+    alone through the rule reference/two_mass_parity.cpp steps the C++ through -- its controls swept, the pressures about
+    its folds from its own two sections -- and each step's fifteen values (the eleven derived, the tube data's two
+    lengths and two areas) held to the C++'s bit for bit.
+      cargo run --release --example two_mass_parity -- states.f64 */
 use musebots_vocaltract::v24::constants::PI;
 use musebots_vocaltract::v24::two_mass::{TwoMass, ARY_AREA, CRITICAL_WIDTH, DAMPING_FACTOR, FREQUENCY, PRESSURE, REST_DISP_1, REST_DISP_2};
 
-/// The harness's own, as reference/two_mass_parity.cpp has them: its steps, its rate (Hz), the air's density it takes
-/// (g/cm3), the least area it lets a section be for its flow (cm2), the critical width of its second pass (cm), the
-/// values a step writes, and its sweeps' ends.
+/**
+    The harness's own, as reference/two_mass_parity.cpp has them: its steps, its rate (Hz), the air's density it takes
+    (g/cm3), the least area it lets a section be for its flow (cm2), the critical width of its second pass (cm), the
+    values a step writes, and its sweeps' ends. */
 const STEPS: usize = 24000;
 const RATE_HZ: f64 = 48000.0;
 const RHO: f64 = 0.00114;
@@ -23,6 +25,7 @@ const DAMPING: (f64, f64) = (0.5, 1.5);
 const ABOVE_SHARE: f64 = 0.2;
 const ABOVE_HZ: f64 = 730.0;
 
+// (how far the masses swung, so that a parity of folds that never moved is not taken for one)
 fn main() {
     let path = std::env::args().nth(1).expect("usage: two_mass_parity states.f64");
     let reference: Vec<f64> = std::fs::read(&path).expect("the C++'s states").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
@@ -68,7 +71,6 @@ fn main() {
         }
     }
     let total = reference.len();
-    // (how far the masses swung, so that a parity of folds that never moved is not taken for one)
     let swing = reference.chunks_exact(RECORD).map(|r| r[0].abs()).fold(0.0f64, f64::max);
     println!("two_mass_parity: {same} of {total} values identical; the lower mass swung to {swing:.4} cm");
     if let Some((pass, n, k, ours, theirs)) = first {

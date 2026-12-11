@@ -1,8 +1,9 @@
-// The solve alone (src/v24/solve.rs), counted by the processor (src/counters.rs) on systems recorded from a passage: its
-// systems every `every` steps at 1, 2 and 4 steps a sample, each solver run over each of them in turn, its instructions
-// and cycles a solve; and 2.4's order's currents held against 2.4's order as the port made it before (a copy of that
-// code here: the matrix negated whole, factorized over its envelope, then substituted), bit for bit.
-//   cargo run --release --example v24_solve_bench -- JD2.speaker example01.seg [every]
+/*
+    The solve alone (src/v24/solve.rs), counted by the processor (src/counters.rs) on systems recorded from a passage: its
+    systems every `every` steps at 1, 2 and 4 steps a sample, each solver run over each of them in turn, its instructions
+    and cycles a solve; and 2.4's order's currents held against 2.4's order as the port made it before (a copy of that
+    code here: the matrix negated whole, factorized over its envelope, then substituted), bit for bit.
+      cargo run --release --example v24_solve_bench -- JD2.speaker example01.seg [every] */
 use musebots_vocaltract::segments::parse_segments;
 use musebots_vocaltract::v24::gestural::GesturalScore;
 use musebots_vocaltract::v24::solve::{EnvelopeCholesky, System, TreeCholesky};
@@ -112,8 +113,16 @@ impl Before {
     }
 }
 
+/*
+    (Counted where a live voice runs: on the performance cores.)
+
+    (A sample at a time, so that the system can be taken after any step.)
+
+    Each solver run on each system in turn (the dense copy loaded outside the count, as the engine wrote it in place),
+    `reps` times over.
+
+    (The copy loaded once a system, outside the count: a solve's own work alone.) */
 fn main() {
-    // (Counted where a live voice runs: on the performance cores.)
     musebots_vocaltract::counters::prefer_performance_cores();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speaker = Speaker::read(&args[0]).expect("speaker");
@@ -130,7 +139,6 @@ fn main() {
         let mut tract = speaker.tract.clone();
         let mut buffer = vec![0.0; 1];
         let mut steps = 0;
-        // (A sample at a time, so that the system can be taken after any step.)
         for (f, (tp, gp)) in frames.iter().enumerate() {
             tract.calculate(tp);
             let geometry = tract.tube();
@@ -168,8 +176,6 @@ fn main() {
         tree.height,
         tree.order[n - 1]
     );
-    // Each solver run on each system in turn (the dense copy loaded outside the count, as the engine wrote it in place),
-    // `reps` times over.
     let reps = 20;
     let count = |f: &mut dyn FnMut(&System)| -> Counts {
         let c0 = Counts::now().expect("counts (macOS)");
@@ -183,7 +189,6 @@ fn main() {
     let solves = (systems.len() * reps) as f64;
     let now = count(&mut |s| envelope.solve(s, &mut b));
     let treed = count(&mut |s| tree.solve(s, &mut b));
-    // (The copy loaded once a system, outside the count: a solve's own work alone.)
     let c0 = Counts::now().unwrap();
     let mut loading = Counts::default();
     for s in &systems {

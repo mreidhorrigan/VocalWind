@@ -1,9 +1,10 @@
-// VocalTractLab 2.4's virtual EMA points (VocalTract.cpp: setDefaultEmaPoints, getEmaPointCoord,
-// getEmaSurfaceVertexRange) and a gestural score's traces of them (Synthesizer.cpp: gesturalScoreToEmaTrajectories):
-// the points electromagnetic articulography glues to a speaker's tongue, lips and jaw, read off the tract's surfaces,
-// so that the tract's movements can be held to measured speakers'. 2.4 keeps its points in the tract, set when it is
-// made and read from no file; the port keeps them beside it. Ported value for value
-// (research/VOCALTRACTLAB_PORT_LEDGER.md, row 5; test/audio/vocaltract.test.mjs, the articulatory traces).
+/*
+    VocalTractLab 2.4's virtual EMA points (VocalTract.cpp: setDefaultEmaPoints, getEmaPointCoord,
+    getEmaSurfaceVertexRange) and a gestural score's traces of them (Synthesizer.cpp: gesturalScoreToEmaTrajectories):
+    the points electromagnetic articulography glues to a speaker's tongue, lips and jaw, read off the tract's surfaces,
+    so that the tract's movements can be held to measured speakers'. 2.4 keeps its points in the tract, set when it is
+    made and read from no file; the port keeps them beside it. Ported value for value
+    (research/VOCALTRACTLAB_PORT_LEDGER.md, row 5; test/audio/vocaltract.test.mjs, the articulatory traces). */
 use super::gestural::{params_at, GesturalScore};
 use super::glottis::Glottis2025;
 use super::synth_frequency::format_g;
@@ -32,15 +33,17 @@ pub struct EmaPoint {
     pub vertex_index: i32,
 }
 
-/// The rate a score's traces are read at (Hz) and the significant digits each value is written with (its stream's
-/// precision).
+/**
+    The rate a score's traces are read at (Hz) and the significant digits each value is written with (its stream's
+    precision). */
 pub const EMA_SAMPLING_RATE_HZ: f64 = 200.0;
 const EMA_DIGITS: usize = 8;
 /// The tongue's three points by their ribs: its back, its middle and its tip.
 const TONGUE_POINTS: [(&str, i32); 3] = [("TB", 10), ("TM", 20), ("TT", 30)];
 
-/// setDefaultEmaPoints: the tongue's three, the upper and the lower lip's front edges and the jaw (the lower cover's
-/// last rib).
+/**
+    setDefaultEmaPoints: the tongue's three, the upper and the lower lip's front edges and the jaw (the lower cover's
+    last rib). */
 pub fn default_ema_points() -> Vec<EmaPoint> {
     let point = |name: &str, surface, vertex_index| EmaPoint { name: name.to_string(), surface, vertex_index };
     let mut points: Vec<EmaPoint> = TONGUE_POINTS.iter().map(|&(name, rib)| point(name, EmaSurface::Tongue, rib)).collect();
@@ -56,10 +59,11 @@ fn held(i: i32, count: usize) -> usize {
 }
 
 impl VocalTract {
-    /// getEmaPointCoord: the point as the tract stands -- a tongue's or a cover's on its rib, at the middle point across
-    /// it; a lip's on its middle rib, at its point -- its index held to the surface. 2.4 reads the covers and the lips
-    /// on their two-sided surfaces, each the one-sided one and its mirror across the midsagittal plane (calcSurfaces);
-    /// their middle is the one-sided surface's edge, written twice, the mirror's write, its z negated, the last.
+    /**
+        getEmaPointCoord: the point as the tract stands -- a tongue's or a cover's on its rib, at the middle point across
+        it; a lip's on its middle rib, at its point -- its index held to the surface. 2.4 reads the covers and the lips
+        on their two-sided surfaces, each the one-sided one and its mirror across the midsagittal plane (calcSurfaces);
+        their middle is the one-sided surface's edge, written twice, the mirror's write, its z negated, the last. */
     pub fn ema_point_coord(&self, p: &EmaPoint) -> P3 {
         let edge_mirrored = |surface: usize, rib: usize, rib_point: usize| {
             let mut q = self.surface[surface].get(rib, rib_point);
@@ -84,8 +88,9 @@ impl VocalTract {
         }
     }
 
-    /// getEmaSurfaceVertexRange: the least and the greatest index a point on that surface takes (its ribs, or a lip's
-    /// rib points).
+    /**
+        getEmaSurfaceVertexRange: the least and the greatest index a point on that surface takes (its ribs, or a lip's
+        rib points). */
     pub fn ema_surface_vertex_range(&self, surface: EmaSurface) -> (i32, i32) {
         let s = &self.surface[match surface {
             EmaSurface::Tongue => TONGUE,
@@ -99,9 +104,10 @@ impl VocalTract {
     }
 }
 
-/// gesturalScoreToEmaTrajectories: the points' traces through the score, EMA_SAMPLING_RATE_HZ, each frame's time and
-/// each point's x and y (cm) on a line, after 2.4's header -- its curves read there, the tract laid -- written as 2.4
-/// writes them. The tract left as found (its parameters laid again). 2.4's word of having finished is not written.
+/**
+    gesturalScoreToEmaTrajectories: the points' traces through the score, EMA_SAMPLING_RATE_HZ, each frame's time and
+    each point's x and y (cm) on a line, after 2.4's header -- its curves read there, the tract laid -- written as 2.4
+    writes them. The tract left as found (its parameters laid again). 2.4's word of having finished is not written. */
 pub fn gestural_score_to_ema_trajectories(score: &GesturalScore, vt: &mut VocalTract, glottis: &Glottis2025, points: &[EmaPoint], out: &mut impl Write) -> io::Result<()> {
     let mut line = String::from("time[s] ");
     for p in points {

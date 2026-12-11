@@ -1,11 +1,13 @@
-// The parity check's port side for the vocal tract's geometry. `params`: every shape of the speaker and blends between
-// random pairs of them (a fixed generator), one line of 19 parameters each, for reference/tract_parity.c. `compare`:
-// the same parameters through the port (VocalTract::calculate, then its tube), each number against VocalTractLab's.
-//   cargo run --release --example tract_parity -- JD3.speaker params params.txt
-//   cargo run --release --example tract_parity -- JD3.speaker compare params.txt tubes.txt
+/*
+    The parity check's port side for the vocal tract's geometry. `params`: every shape of the speaker and blends between
+    random pairs of them (a fixed generator), one line of 19 parameters each, for reference/tract_parity.c. `compare`:
+    the same parameters through the port (VocalTract::calculate, then its tube), each number against VocalTractLab's.
+      cargo run --release --example tract_parity -- JD3.speaker params params.txt
+      cargo run --release --example tract_parity -- JD3.speaker compare params.txt tubes.txt */
 use musebots_vocaltract::speaker::Speaker;
 use musebots_vocaltract::tract::{VocalTract, NUM_PARAMS, NUM_TUBE_SECTIONS as NT};
 
+// (As the tube takes them: no area under 0.01 mm^2, Tube::setPharynxMouthGeometry.)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speaker = Speaker::read(&args[0]).expect("speaker");
@@ -41,7 +43,6 @@ fn main() {
                 vt.calculate(&p);
                 let tube = vt.tube();
                 let mut got: Vec<f64> = tube.length_cm.to_vec();
-                // (As the tube takes them: no area under 0.01 mm^2, Tube::setPharynxMouthGeometry.)
                 got.extend(tube.area_cm2.iter().map(|&a| a.max(musebots_vocaltract::tube::MIN_AREA_CM2)));
                 got.extend(tube.articulator.iter().map(|a| *a as u8 as f64));
                 got.extend([tube.incisor_pos_cm, tube.tongue_tip_side_elevation, tube.velum_opening_cm2]);

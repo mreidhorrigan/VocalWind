@@ -1,15 +1,16 @@
-// VocalTractLab's classical two-mass model (TwoMassModel.cpp, in its backend at the commit
-// scripts/build-vocaltractlab.mjs pins; K. Ishizaka & J. L. Flanagan 1972, "Synthesis of voiced sounds from a two-mass
-// model of the vocal cords", Bell System Technical Journal 51(6), 1233-1268, doi:10.1002/j.1538-7305.1972.tb02651.x):
-// each fold a lower and an upper mass on springs with a cubic part, joined by a spring, their edges parallel, so that
-// the glottis is a slit that opens and closes along its whole length at once. The triangular glottis (masses.rs) is
-// this model with the folds meeting at the front; here it stands as that one's witness -- the same folds, what the
-// triangle adds left out -- and as the second glottis the air moves (research/VOCALWIND_DEEPER_MODELS.md, 5; the
-// owner, 20 November 2026: "including the addition of the remaining VTL features"). Where it differs from the
-// triangular one beyond the triangle: its springs' cubic parts; the spring between the masses going as the tension
-// squared; a mass whose slit is closed pushed by the pressure of the side still open to it, and damped the more all
-// at once; a damping factor among its controls; a chink whose width is the upper rest displacement's. Each expression
-// in the C++'s order. Its numbers: acoustics/tract.json `twoMass`.
+/*
+    VocalTractLab's classical two-mass model (TwoMassModel.cpp, in its backend at the commit
+    scripts/build-vocaltractlab.mjs pins; K. Ishizaka & J. L. Flanagan 1972, "Synthesis of voiced sounds from a two-mass
+    model of the vocal cords", Bell System Technical Journal 51(6), 1233-1268, doi:10.1002/j.1538-7305.1972.tb02651.x):
+    each fold a lower and an upper mass on springs with a cubic part, joined by a spring, their edges parallel, so that
+    the glottis is a slit that opens and closes along its whole length at once. The triangular glottis (masses.rs) is
+    this model with the folds meeting at the front; here it stands as that one's witness -- the same folds, what the
+    triangle adds left out -- and as the second glottis the air moves (research/VOCALWIND_DEEPER_MODELS.md, 5; the
+    owner, 20 November 2026: "including the addition of the remaining VTL features"). Where it differs from the
+    triangular one beyond the triangle: its springs' cubic parts; the spring between the masses going as the tension
+    squared; a mass whose slit is closed pushed by the pressure of the side still open to it, and damped the more all
+    at once; a damping factor among its controls; a chink whose width is the upper rest displacement's. Each expression
+    in the C++'s order. Its numbers: acoustics/tract.json `twoMass`. */
 use super::constants::PI;
 use super::masses::{CycleReader, Cycles, FLUTTER_HZ, PERCENT};
 
@@ -68,8 +69,9 @@ pub const OWN_STATICS: [f64; NUM_STATIC_PARAMS] = [
     TWO_MASS_F0_DIV_Q_HZ,
     TWO_MASS_CHINK_LENGTH_CM,
 ];
-/// Where its controls rest: the pitch, the lung pressure, the lower and upper rest displacements, the extra arytenoid
-/// area and the damping factor.
+/**
+    Where its controls rest: the pitch, the lung pressure, the lower and upper rest displacements, the extra arytenoid
+    area and the damping factor. */
 pub const NEUTRAL_CONTROLS: [f64; NUM_CONTROL_PARAMS] = [
     TWO_MASS_NEUTRAL_F0_HZ,
     TWO_MASS_NEUTRAL_PRESSURE_DPA,
@@ -83,9 +85,10 @@ pub const NEUTRAL_CONTROLS: [f64; NUM_CONTROL_PARAMS] = [
 const SIDES: f64 = 2.0;
 const HALF: f64 = 0.5;
 
-/// What calcGeometry derives: each mass's displacement from its rest and from the midline (cm), the cords' length and
-/// the two masses' thickness (cm), the two sections' areas with the chink's (cm2), the chink's width (cm) and the
-/// tension.
+/**
+    What calcGeometry derives: each mass's displacement from its rest and from the midline (cm), the cords' length and
+    the two masses' thickness (cm), the two sections' areas with the chink's (cm2), the chink's width (cm) and the
+    tension. */
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Derived {
     pub relative: [f64; 2],
@@ -97,17 +100,20 @@ pub struct Derived {
     pub tension: f64,
 }
 
+/**
+    `before`: Each mass's displacement from its rest (cm; lower, upper): the last step's, and this one's.
+
+    `steps`: The steps taken: its time is their count times the step, as the C++ has it (`pos`).
+
+    `reader`: Its own cycles, read as they go, as the triangular glottis's are (masses.rs CycleReader): reading changes
+    nothing. */
 #[derive(Clone, Debug)]
 pub struct TwoMass {
     pub statics: [f64; NUM_STATIC_PARAMS],
     pub control: [f64; NUM_CONTROL_PARAMS],
-    /// Each mass's displacement from its rest (cm; lower, upper): the last step's, and this one's.
     before: [f64; 2],
     now: [f64; 2],
-    /// The steps taken: its time is their count times the step, as the C++ has it (`pos`).
     steps: u64,
-    /// Its own cycles, read as they go, as the triangular glottis's are (masses.rs CycleReader): reading changes
-    /// nothing.
     pub reader: CycleReader,
 }
 
@@ -156,6 +162,17 @@ impl TwoMass {
     }
 
     /// One step (incTime): `pressure_dpa` under the glottis, at its lower edge, at its upper edge and above it.
+    /*
+        (The width at which the folds are taken to touch, and each edge's half of it.)
+
+        (the damping factor squared, as Sondhi and Schroeter's)
+
+        (The pressures on the masses: each slit's own while both are open; a closed lower slit under the subglottal
+        pressure; an upper mass whose slit is closed under the lower slit's; both closed, each under its own side's.)
+
+        (The springs' cubic parts, on the displacements now; a contact spring only where its mass is past touching.)
+
+        (The C++'s products as it writes them, left to right: kc*T*T is (kc T) T, T*T*(...) is (T T)(...).) */
     pub fn step(&mut self, dt: f64, pressure_dpa: &[f64; 4]) {
         let s = &self.statics;
         let mut f0 = self.control[FREQUENCY];
@@ -163,7 +180,6 @@ impl TwoMass {
         f0 += TWO_MASS_FLUTTER_PERCENT * (f0 / PERCENT) * ((2.0 * PI * FLUTTER_HZ[0] * t).sin() + (2.0 * PI * FLUTTER_HZ[1] * t).sin() + (2.0 * PI * FLUTTER_HZ[2] * t).sin());
         let q = self.tension(f0);
         let [subglottal, lower_edge, upper_edge, supraglottal] = *pressure_dpa;
-        // (The width at which the folds are taken to touch, and each edge's half of it.)
         let critical_width = s[CRITICAL_WIDTH];
         let critical_x = HALF * critical_width;
         let rel = self.now;
@@ -185,13 +201,10 @@ impl TwoMass {
                 damping_ratio[i] += TWO_MASS_CLOSED_DAMPING;
             }
         }
-        // (the damping factor squared, as Sondhi and Schroeter's)
         let r = [
             2.0 * damping_ratio[0] * (mass[0] * spring[0]).sqrt() * damping_factor * damping_factor,
             2.0 * damping_ratio[1] * (mass[1] * spring[1]).sqrt() * damping_factor * damping_factor,
         ];
-        // (The pressures on the masses: each slit's own while both are open; a closed lower slit under the subglottal
-        // pressure; an upper mass whose slit is closed under the lower slit's; both closed, each under its own side's.)
         let open = [abs[0] > critical_width, abs[1] > critical_width];
         let force = match open {
             [true, true] => [lower_edge * cord_length * thickness[0], upper_edge * cord_length * thickness[1]],
@@ -199,7 +212,6 @@ impl TwoMass {
             [true, false] => [lower_edge * cord_length * thickness[0], lower_edge * cord_length * thickness[1]],
             [false, false] => [subglottal * cord_length * thickness[0], supraglottal * cord_length * thickness[1]],
         };
-        // (The springs' cubic parts, on the displacements now; a contact spring only where its mass is past touching.)
         let mut nonlinear = [0.0; 2];
         for i in 0..2 {
             if rel[i] > min_rel[i] {
@@ -209,7 +221,6 @@ impl TwoMass {
             let delta = rel[i] - min_rel[i];
             nonlinear[i] = spring[i] * spring_eta[i] * rel[i] * rel[i] * rel[i] + contact_spring[i] * contact_eta[i] * delta * delta * delta;
         }
-        // (The C++'s products as it writes them, left to right: kc*T*T is (kc T) T, T*T*(...) is (T T)(...).)
         let a = mass[0] + r[0] * dt + dt * dt * (spring[0] + contact_spring[0]) + kc * dt * dt;
         let b = -kc * dt * dt;
         let c = -kc * dt * dt;
@@ -227,6 +238,7 @@ impl TwoMass {
     }
 
     /// The glottis as the masses stand (calcGeometry): its tension the pitch asked's, without the flutter.
+    // (The chink between the arytenoids: as wide as the upper edges rest apart, with the extra area asked.)
     pub fn geometry(&self) -> Derived {
         let s = &self.statics;
         let rest = [self.control[REST_DISP_1], self.control[REST_DISP_2]];
@@ -237,7 +249,6 @@ impl TwoMass {
                 *x = 0.0;
             }
         }
-        // (The chink between the arytenoids: as wide as the upper edges rest apart, with the extra area asked.)
         let mut passive_chink_width = SIDES * self.control[REST_DISP_2];
         if passive_chink_width < 0.0 {
             passive_chink_width = 0.0;
@@ -267,8 +278,9 @@ impl TwoMass {
 mod tests {
     use super::*;
 
-    /// At its natural pitch its tension is one and its folds their rest length; at rest its glottis is the two slits
-    /// its rest displacements give, with the chink's; a mass swung in past the midline closes its slit to the chink.
+    /**
+        At its natural pitch its tension is one and its folds their rest length; at rest its glottis is the two slits
+        its rest displacements give, with the chink's; a mass swung in past the midline closes its slit to the chink. */
     #[test]
     fn the_slits_follow_the_masses() {
         let mut m = TwoMass::default();

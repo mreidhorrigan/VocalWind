@@ -1,10 +1,11 @@
-// VocalTractLab 2.4's synthesizer, its frequency side (Synthesizer.cpp: calcSubglottalImpedance,
-// calcSupraglottalImpedance, calcTransferFunction, gesturalScoreToTransferFunctions), as synth.rs is its time side: the
-// impedance the closed glottis sees below it and above it and the tract's transfer from it to the flows radiated, each
-// read in time on the acoustics (TdsModel) -- the acoustics at rest, the glottis's two sections at the least area, a
-// flow put in for one sample, 32,768 samples read and transformed -- and a gestural score's transfers, one a
-// millisecond, reckoned in frequency (TlModel) and written as 2.4 writes them. Ported value for value
-// (research/VOCALTRACTLAB_PORT_LEDGER.md, row 2; test/audio/vocaltract.test.mjs, the synthesizer's frequency side).
+/*
+    VocalTractLab 2.4's synthesizer, its frequency side (Synthesizer.cpp: calcSubglottalImpedance,
+    calcSupraglottalImpedance, calcTransferFunction, gesturalScoreToTransferFunctions), as synth.rs is its time side: the
+    impedance the closed glottis sees below it and above it and the tract's transfer from it to the flows radiated, each
+    read in time on the acoustics (TdsModel) -- the acoustics at rest, the glottis's two sections at the least area, a
+    flow put in for one sample, 32,768 samples read and transformed -- and a gestural score's transfers, one a
+    millisecond, reckoned in frequency (TlModel) and written as 2.4 writes them. Ported value for value
+    (research/VOCALTRACTLAB_PORT_LEDGER.md, row 2; test/audio/vocaltract.test.mjs, the synthesizer's frequency side). */
 use super::gestural::{params_at, GesturalScore};
 use super::glottis::Glottis2025;
 use super::tds::{Radiated, TdsModel};
@@ -21,9 +22,10 @@ pub struct Response {
     pub spectrum: Vec<ComplexValue>,
 }
 
-/// Each of the three: the acoustics at rest, their own tube taken back with its glottis closed, `pulse_cm3_s` put in at
-/// `section` for the first sample, `read` after each step (from the acoustics, or the flows the step radiated), the
-/// samples transformed (normalized) and the spectrum scaled.
+/**
+    Each of the three: the acoustics at rest, their own tube taken back with its glottis closed, `pulse_cm3_s` put in at
+    `section` for the first sample, `read` after each step (from the acoustics, or the flows the step radiated), the
+    samples transformed (normalized) and the spectrum scaled. */
 fn respond(tds: &mut TdsModel, section: usize, pulse_cm3_s: f64, read: impl Fn(&TdsModel, Radiated) -> f64, scale: f64) -> Response {
     tds.reset_motion();
     let mut tube = Tube::new();
@@ -57,17 +59,19 @@ pub fn supraglottal_impedance(tds: &mut TdsModel) -> Response {
     respond(tds, FIRST_PHARYNX_SECTION, SYNTH_FLOW_PULSE_CM3_S, |t, _| t.section_pressure(FIRST_PHARYNX_SECTION), SYNTH_IMPEDANCE_SCALE)
 }
 
-/// calcTransferFunction: a flow put downward into the pharynx's first section, the flows radiated read -- the mouth's,
-/// the nostrils' and the skin's together.
+/**
+    calcTransferFunction: a flow put downward into the pharynx's first section, the flows radiated read -- the mouth's,
+    the nostrils' and the skin's together. */
 pub fn transfer_function(tds: &mut TdsModel) -> Response {
     respond(tds, FIRST_PHARYNX_SECTION, SYNTH_FLOW_PULSE_CM3_S, |_, radiated| radiated.total, SYNTH_TRANSFER_SCALE)
 }
 
-/// gesturalScoreToTransferFunctions: the score's transfer from a flow into the pharynx's first section to the flows
-/// radiated, the glottis closed, every millisecond of it -- its curves read there, the tract laid, its tube given to
-/// `model` -- each 8,192 lines over 48 kHz written as 2.4 writes it, its magnitudes on one line and its phases (rad)
-/// on the next, five significant digits each, after 2.4's own header. The tract and `model`'s tube left as found, as
-/// 2.4 leaves them (its parameters laid again). 2.4's dots of progress are not written.
+/**
+    gesturalScoreToTransferFunctions: the score's transfer from a flow into the pharynx's first section to the flows
+    radiated, the glottis closed, every millisecond of it -- its curves read there, the tract laid, its tube given to
+    `model` -- each 8,192 lines over 48 kHz written as 2.4 writes it, its magnitudes on one line and its phases (rad)
+    on the next, five significant digits each, after 2.4's own header. The tract and `model`'s tube left as found, as
+    2.4 leaves them (its parameters laid again). 2.4's dots of progress are not written. */
 pub fn gestural_score_to_transfer_functions(score: &GesturalScore, vt: &mut VocalTract, glottis: &Glottis2025, model: &mut TlModel, out: &mut impl Write) -> io::Result<()> {
     let frames = (score.duration_s() * SYNTH_TRANSFERS_RATE_HZ as f64) as i64;
     let old: Vec<f64> = vt.param.iter().map(|p| p.x).collect();
@@ -99,9 +103,10 @@ pub fn gestural_score_to_transfer_functions(score: &GesturalScore, vt: &mut Voca
     Ok(())
 }
 
-/// A number as C's printf writes it under %.{digits}g, as a C++ stream writes a double at setprecision(digits): that
-/// many significant digits, in fixed notation where the exponent, once rounded, is from -4 to below their count, else
-/// in scientific with at least two of the exponent's; the zeros that end a fraction dropped, and its point with them.
+/**
+    A number as C's printf writes it under %.{digits}g, as a C++ stream writes a double at setprecision(digits): that
+    many significant digits, in fixed notation where the exponent, once rounded, is from -4 to below their count, else
+    in scientific with at least two of the exponent's; the zeros that end a fraction dropped, and its point with them. */
 pub fn format_g(x: f64, digits: usize) -> String {
     const LEAST_FIXED_EXPONENT: i32 = -4;
     if x.is_nan() {

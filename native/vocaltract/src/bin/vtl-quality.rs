@@ -1,16 +1,17 @@
-// Where a voice stands from breathy through modal to tense, read from its sound by VocalTractLab 2.4's own estimator
-// (src/v24/voice_quality.rs, held to the C++ value for value): J. Kane & C. Gobl's peak slope, in dB an octave, every
-// 10 ms of each stretch asked, and their median and quartiles. A second witness beside the cycle-by-cycle reading
-// (research/voice-listening/cycles.mjs) for the line from closed to breathy (research/VOCALTRACTLAB_PORT_LEDGER.md, row
-// 6; research/VOCALWIND_DEEPER_MODELS.md, 1.8); research/voice-listening/peak-slope.mjs asks it.
-// Its sound on its standard input: 32-bit floats, little-endian, at the engine's rate, the estimator's (a sound at
-// another rate is resampled before it is given: `rate=` must say the engine's). Each stretch is read alone, with what
-// the estimator reads either side of it -- its frames' slices and its longest wavelet's half -- its samples laid at
-// 16 bits as the estimator takes them, its greatest at PEAK_OF_FULL_SCALE of full scale, so that its weakest band read
-// stands clear of their rounding whatever the sound's level.
-//   vtl-quality rate=48000 FROM:TO[,FROM:TO...] < sound.f32        (seconds from the sound's beginning)
-// Answers on its standard output: {"rate": R, "slopes": [{"from": S, "to": S, "estimates": N, "median": DB,
-// "quartiles": [DB, DB]} | {"from": S, "to": S, "estimates": 0}, ...]}.
+/*
+    Where a voice stands from breathy through modal to tense, read from its sound by VocalTractLab 2.4's own estimator
+    (src/v24/voice_quality.rs, held to the C++ value for value): J. Kane & C. Gobl's peak slope, in dB an octave, every
+    10 ms of each stretch asked, and their median and quartiles. A second witness beside the cycle-by-cycle reading
+    (research/voice-listening/cycles.mjs) for the line from closed to breathy (research/VOCALTRACTLAB_PORT_LEDGER.md, row
+    6; research/VOCALWIND_DEEPER_MODELS.md, 1.8); research/voice-listening/peak-slope.mjs asks it.
+    Its sound on its standard input: 32-bit floats, little-endian, at the engine's rate, the estimator's (a sound at
+    another rate is resampled before it is given: `rate=` must say the engine's). Each stretch is read alone, with what
+    the estimator reads either side of it -- its frames' slices and its longest wavelet's half -- its samples laid at
+    16 bits as the estimator takes them, its greatest at PEAK_OF_FULL_SCALE of full scale, so that its weakest band read
+    stands clear of their rounding whatever the sound's level.
+      vtl-quality rate=48000 FROM:TO[,FROM:TO...] < sound.f32        (seconds from the sound's beginning)
+    Answers on its standard output: {"rate": R, "slopes": [{"from": S, "to": S, "estimates": N, "median": DB,
+    "quartiles": [DB, DB]} | {"from": S, "to": S, "estimates": 0}, ...]}. */
 use musebots_vocaltract::v24::constants::AUDIO_SAMPLING_RATE_HZ;
 use musebots_vocaltract::v24::voice_quality::{VoiceQualityEstimator, BANDS, VOICE_QUALITY_SLICES_EITHER_SIDE, VOICE_QUALITY_SLICE_S};
 use std::io::Read;
@@ -26,6 +27,11 @@ const UPPER_QUARTILE: f64 = 0.75;
 /// The places a slope is said to (hundredths of a decibel).
 const SAID_TO: f64 = 100.0;
 
+/*
+    (what the estimator reads either side of a stretch: its frames' slices, and its longest wavelet's half, which
+    must lie within the sound for a slice at the stretch's edge to be read whole -- and a slice more, for rounding)
+
+    (the stretch's own estimates: those whose slice lies within it, every slice of their frames read) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let usage = "vtl-quality rate=48000 FROM:TO[,FROM:TO...] < sound.f32";
@@ -54,8 +60,6 @@ fn main() {
     std::io::stdin().read_to_end(&mut bytes).expect("the sound, on the standard input");
     let sound: Vec<f32> = bytes.chunks_exact(SAMPLE_BYTES).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
     let per_second = AUDIO_SAMPLING_RATE_HZ as f64;
-    // (what the estimator reads either side of a stretch: its frames' slices, and its longest wavelet's half, which
-    // must lie within the sound for a slice at the stretch's edge to be read whole -- and a slice more, for rounding)
     let longest = VoiceQualityEstimator::default().wavelets[BANDS - 1].len();
     let either_side = ((VOICE_QUALITY_SLICES_EITHER_SIDE + 1) as f64 * VOICE_QUALITY_SLICE_S * per_second) as usize + longest / 2;
     let said = |x: f64| (x * SAID_TO).round() / SAID_TO;
@@ -74,7 +78,6 @@ fn main() {
             let gain = PEAK_OF_FULL_SCALE * i16::MAX as f64 / greatest;
             let samples: Vec<i16> = part.iter().map(|&x| (x as f64 * gain).round() as i16).collect();
             let all = VoiceQualityEstimator::estimate(&samples, first - start, last - first);
-            // (the stretch's own estimates: those whose slice lies within it, every slice of their frames read)
             let own_first = (((first - start) as f64 / per_second) / VOICE_QUALITY_SLICE_S).ceil() as usize;
             let own_last = (((last - start) as f64 / per_second) / VOICE_QUALITY_SLICE_S) as usize;
             let mut own: Vec<f64> = all.iter().enumerate().filter(|(i, _)| *i >= own_first && *i < own_last).map(|(_, &s)| s).collect();

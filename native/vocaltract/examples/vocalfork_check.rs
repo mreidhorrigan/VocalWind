@@ -1,21 +1,22 @@
-// VocalFork 3.0's acoustics (src/v24/passive.rs) against VocalTractLab 2.4's network, the same glottis, tube, noise and
-// radiation filter about each (research/VOCAL_TRACT_PASSIVE_CORE.md). VocalFork steps at the rate its network asks
-// over every shape of the speaker (PassiveModel::steps_needed); 2.4 at 192 kHz, its passive Bernoulli form.
-//   identity: a vowel sung, its energy accounted every step -- the identity's worst residual against the energy.
-//   compare: vowels sung by each, the last 16384 samples' level and third-octave bands (100 Hz to 16 kHz), the
-//            difference band by band.
-//   high: vowels sung by each, the last 16384 samples' third-octave bands from 5.0 to 20.2 kHz re their whole, the
-//            vowels' mean, against measured singing (Monson, Lotto & Story 2012; FORK_SEX=female for a woman's voice):
-//            docs/VOCALTRACTLAB_FIXES.md 16. With no FORK_SWITCHES, VocalFork is VocalWind as a render lays it, its
-//            defaults (stream.rs new_vocalwind).
-//   bounded: the cases that ran 2.4's network away -- the glottis held wide open, and a voiceless fricative, at
-//            16,000 dPa -- and a glottis snapping shut.
-//   nudged: a vowel sung twice, the lungs' pressure a part in 1e13 higher the second time, by VocalFork and by 2.4's
-//            network: how far so small a change moves the sound -- what any change of an arithmetic's rounding can
-//            move it by (FORK_OPEN="x_bottom,x_top,chink,still": the glottis held so, its folds still where 1).
-// FORK_SWITCHES="walls=1 reattachment=0 ...": VocalFork's physics' switches (PassiveModel::take_switches; trachea=,
-// how its network is laid: layout_switches), to see each one's part in a difference.
-//   cargo run --release --example vocalfork_check -- <speaker.speaker> identity|compare|high|bounded|nudged [vowel,vowel,...]
+/*
+    VocalFork 3.0's acoustics (src/v24/passive.rs) against VocalTractLab 2.4's network, the same glottis, tube, noise and
+    radiation filter about each (research/VOCAL_TRACT_PASSIVE_CORE.md). VocalFork steps at the rate its network asks
+    over every shape of the speaker (PassiveModel::steps_needed); 2.4 at 192 kHz, its passive Bernoulli form.
+      identity: a vowel sung, its energy accounted every step -- the identity's worst residual against the energy.
+      compare: vowels sung by each, the last 16384 samples' level and third-octave bands (100 Hz to 16 kHz), the
+               difference band by band.
+      high: vowels sung by each, the last 16384 samples' third-octave bands from 5.0 to 20.2 kHz re their whole, the
+               vowels' mean, against measured singing (Monson, Lotto & Story 2012; FORK_SEX=female for a woman's voice):
+               docs/VOCALTRACTLAB_FIXES.md 16. With no FORK_SWITCHES, VocalFork is VocalWind as a render lays it, its
+               defaults (stream.rs new_vocalwind).
+      bounded: the cases that ran 2.4's network away -- the glottis held wide open, and a voiceless fricative, at
+               16,000 dPa -- and a glottis snapping shut.
+      nudged: a vowel sung twice, the lungs' pressure a part in 1e13 higher the second time, by VocalFork and by 2.4's
+               network: how far so small a change moves the sound -- what any change of an arithmetic's rounding can
+               move it by (FORK_OPEN="x_bottom,x_top,chink,still": the glottis held so, its folds still where 1).
+    FORK_SWITCHES="walls=1 reattachment=0 ...": VocalFork's physics' switches (PassiveModel::take_switches; trachea=,
+    how its network is laid: layout_switches), to see each one's part in a difference.
+      cargo run --release --example vocalfork_check -- <speaker.speaker> identity|compare|high|bounded|nudged [vowel,vowel,...] */
 use musebots_vocaltract::v24::passive::{EnergyAccount, PassiveModel};
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::synth::{Synthesizer, NUM_CHUNK_SAMPLES};
@@ -34,14 +35,16 @@ fn laid(template: &Tube, mut options: Options) -> PassiveModel {
     PassiveModel::new(template, options)
 }
 
+/**
+    `open`: x_bottom, x_top and chink held (cm, cm, cm^2), the folds still where `still`.
+
+    `snap`: the glottis's areas shut at this time (s), within a few steps */
 struct Voice {
     vowel: String,
     glottis: String,
     lungs: f64,
     seconds: f64,
-    /// x_bottom, x_top and chink held (cm, cm, cm^2), the folds still where `still`.
     open: Option<(f64, f64, f64, bool)>,
-    /// the glottis's areas shut at this time (s), within a few steps
     snap: Option<f64>,
 }
 
@@ -62,10 +65,10 @@ fn coefficients(tube: &Tube) -> TubeCoefficients {
 }
 
 /// The steps a sample VocalFork asks over every shape of the speaker (the most of them).
+// (the speaker's folds' two sections' lengths, as its glottis lays them)
 fn fork_steps(sp: &Speaker) -> usize {
     let template = tube_of(&sp.tract, &sp.tract.param.iter().map(|p| p.neutral).collect::<Vec<_>>());
     let mut model = laid(&template, TdsModel::new().options);
-    // (the speaker's folds' two sections' lengths, as its glottis lays them)
     let mut glottis = sp.glottis.clone();
     glottis.calc_geometry();
     let (lengths, _) = glottis.tube_data();
@@ -82,36 +85,46 @@ fn fork_steps(sp: &Speaker) -> usize {
     most
 }
 
-/// The voice rendered at 48 kHz: by 2.4's network at 4 steps, or by VocalFork at `fork` steps (its account kept where
-/// `account`). Its samples, the account, and whether every sample was finite and under full scale.
+/**
+    The voice rendered at 48 kHz: by 2.4's network at 4 steps, or by VocalFork at `fork` steps (its account kept where
+    `account`). Its samples, the account, and whether every sample was finite and under full scale. */
+/*
+    (FORK_JITTER: the glottis's jitter, percent, in both, in place of the speaker's)
+
+    (FORK_NOISE=0: no noise sources, in either)
+
+    (FORK_WALLS=0: no soft walls, in either)
+
+    (both glottises' jitter band-limited, as VocalFork's, so that a comparison is the acoustics'; FORK_WHITE_JITTER=1:
+    2.4's white phase kicks in both)
+
+    (FORK_SWITCHES: VocalFork's physics' switches, as a renderer takes them -- walls, folds, reattachment, borda,
+    velocity, tract, noise, each =0|1: PassiveModel::take_switches; its defaults otherwise)
+
+    (FORK_TRACE=1: VocalFork's account chunk by chunk from 0.29 s)
+
+    (FORK_TIME=1: how long the render took against the sound it made) */
 fn render(sp: &Speaker, v: &Voice, fork: Option<usize>, account: bool) -> (Vec<f64>, Option<EnergyAccount>, bool) {
     let mut tract = sp.tract.clone();
     tract.mended = true;
     let mut glottis = sp.glottis.clone();
     glottis.mended = true;
-    // (FORK_JITTER: the glottis's jitter, percent, in both, in place of the speaker's)
     if let Some(j) = std::env::var("FORK_JITTER").ok().and_then(|x| x.parse::<f64>().ok()) {
         glottis.statics[musebots_vocaltract::v24::glottis::JITTER].x = j;
     }
     let mut tds = TdsModel::new();
-    // (FORK_NOISE=0: no noise sources, in either)
     if std::env::var("FORK_NOISE").map_or(false, |x| x == "0") {
         tds.options.generate_noise_sources = false;
     }
-    // (FORK_WALLS=0: no soft walls, in either)
     if std::env::var("FORK_WALLS").map_or(false, |x| x == "0") {
         tds.options.soft_walls = false;
     }
-    // (both glottises' jitter band-limited, as VocalFork's, so that a comparison is the acoustics'; FORK_WHITE_JITTER=1:
-    // 2.4's white phase kicks in both)
     let white = std::env::var("FORK_WHITE_JITTER").is_ok();
     glottis.jitter_band_limited = !white;
     let mut synth = Synthesizer::new(glottis.clone(), tds);
     let params: Vec<f64> = tract.shape(&v.vowel).expect("a shape of the speaker's").to_vec();
     if let Some(n) = fork {
         let mut model = laid(&tube_of(&tract, &params), synth.tds.options);
-        // (FORK_SWITCHES: VocalFork's physics' switches, as a renderer takes them -- walls, folds, reattachment, borda,
-        // velocity, tract, noise, each =0|1: PassiveModel::take_switches; its defaults otherwise)
         model.take_switches(&fork_switches());
         if account {
             model.account = Some(Box::default());
@@ -148,7 +161,6 @@ fn render(sp: &Speaker, v: &Voice, fork: Option<usize>, account: bool) -> (Vec<f
         }
         let made = if c == 0 { 0 } else { NUM_CHUNK_SAMPLES };
         synth.add_tract(&mut tract, &params, &g, &mut out[..made]);
-        // (FORK_TRACE=1: VocalFork's account chunk by chunk from 0.29 s)
         if std::env::var("FORK_TRACE").map_or(false, |x| t >= x.parse::<f64>().unwrap_or(0.29)) {
             if let Some(a) = synth.passive.as_ref().and_then(|p| p.account.as_ref()) {
                 let (_, area) = synth.glottis.tube_data();
@@ -161,7 +173,6 @@ fn render(sp: &Speaker, v: &Voice, fork: Option<usize>, account: bool) -> (Vec<f
         }
         heard.extend_from_slice(&out[..made]);
     }
-    // (FORK_TIME=1: how long the render took against the sound it made)
     if std::env::var("FORK_TIME").is_ok() {
         eprintln!("  {}: {:.2} s of sound in {:.2} s", if fork.is_some() { "VocalFork" } else { "2.4 at 192 kHz" }, heard.len() as f64 / 48000.0, began.elapsed().as_secs_f64());
     }
@@ -197,15 +208,16 @@ fn bands(x: &[f64]) -> (f64, Vec<f64>) {
     (20.0 * rms.max(1e-30).log10(), b)
 }
 
-/// The last 16384 samples' third-octave bands at 5.0, 6.3, 8.0, 10.1, 12.7, 16.0 and 20.2 kHz (centres 1000 * 2^(k/3),
-/// edges a sixth of an octave either side), Hann-windowed, each dB re the whole spectrum's power: the reading of
-/// docs/VOCALTRACTLAB_FIXES.md 16's figures of 13 November, which it gives again within 0.05 dB from their renders.
+/**
+    The last 16384 samples' third-octave bands at 5.0, 6.3, 8.0, 10.1, 12.7, 16.0 and 20.2 kHz (centres 1000 * 2^(k/3),
+    edges a sixth of an octave either side), Hann-windowed, each dB re the whole spectrum's power: the reading of
+    docs/VOCALTRACTLAB_FIXES.md 16's figures of 13 November, which it gives again within 0.05 dB from their renders. */
+// (the one-sided spectrum's whole power, by Parseval)
 fn high_band(x: &[f64]) -> [f64; 7] {
     const N: usize = 16384;
     let x = &x[x.len() - N..];
     let (cos, sin): (Vec<f64>, Vec<f64>) = (0..N).map(|j| { let ph = 2.0 * std::f64::consts::PI * j as f64 / N as f64; (ph.cos(), ph.sin()) }).unzip();
     let wx: Vec<f64> = x.iter().enumerate().map(|(j, v)| v * (0.5 - 0.5 * cos[j])).collect();
-    // (the one-sided spectrum's whole power, by Parseval)
     let whole = N as f64 * wx.iter().map(|v| v * v).sum::<f64>() / 2.0;
     let mut out = [0.0; 7];
     for (b, o) in out.iter_mut().enumerate() {
@@ -237,12 +249,18 @@ fn write_for_study(vowel: &str, x24: &[f64], xf: &[f64]) {
     }
 }
 
+/*
+    (FORK_STEPS: the steps a sample asked, at least the physics' own)
+
+    (Monson, Lotto & Story 2012, JASA 132(3) 1754-1764, doi:10.1121/1.4742724, Table II, normal singing: the
+    same bands re the overall level, dB, men's or women's)
+
+    (FORK_NO_ACCOUNT=1: rendered without the energy's account, to see it changes nothing) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let sp = Speaker::read(&args[0]).expect("speaker");
     let mode = args.get(1).map(String::as_str).unwrap_or("compare");
     let vowels: Vec<String> = args.get(2).map_or(vec!["a".into(), "i".into(), "u".into()], |s| s.split(',').map(String::from).collect());
-    // (FORK_STEPS: the steps a sample asked, at least the physics' own)
     let n = fork_steps(&sp).max(std::env::var("FORK_STEPS").ok().and_then(|x| x.parse().ok()).unwrap_or(0));
     println!("{}: VocalFork at {} steps a sample ({} kHz), over its {} shapes", args[0].rsplit('/').next().unwrap(), n, 48 * n, sp.tract.shapes.len());
     let sung = |vowel: &str| Voice { vowel: vowel.into(), glottis: "modal".into(), lungs: 8000.0, seconds: 0.5, open: None, snap: None };
@@ -300,8 +318,6 @@ fn main() {
             }
         }
         "high" => {
-            // (Monson, Lotto & Story 2012, JASA 132(3) 1754-1764, doi:10.1121/1.4742724, Table II, normal singing: the
-            // same bands re the overall level, dB, men's or women's)
             let female = std::env::var("FORK_SEX").map_or(false, |x| x == "female");
             let measured = if female { [-32.7, -30.6, -28.4, -27.7, -31.4, -36.1, -42.4] } else { [-29.7, -27.2, -27.2, -31.6, -36.7, -40.7, -46.1] };
             let show = |b: &[f64]| b.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" ");
@@ -340,7 +356,6 @@ fn main() {
                     continue;
                 }
                 let (_, _, f24) = render(&sp, v, None, false);
-                // (FORK_NO_ACCOUNT=1: rendered without the energy's account, to see it changes nothing)
                 let keep = std::env::var("FORK_NO_ACCOUNT").is_err();
                 let (x, a, ff) = render(&sp, v, Some(n), keep);
                 let a = a.unwrap_or_default();

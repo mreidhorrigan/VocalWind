@@ -1,8 +1,9 @@
-// The vocal tract as a tube of short sections (Tube.cpp): the trachea, the glottis, the pharynx and mouth (the only part
-// that moves in speech, with the glottis), the nose with its sinuses, and the piriform fossae; each section its length,
-// area and the articulator that bounds it. One array in the C++'s order of `sections[]`. VocalTractLab 2.4's (Tube.cpp):
-// its pharynx 18 sections and its mouth 32 (2.3's 16 and 24), its piriform fossae coupled at the fifth; no walls, no
-// aspiration and no teeth of its own (2.3's had them): its geometry alone.
+/*
+    The vocal tract as a tube of short sections (Tube.cpp): the trachea, the glottis, the pharynx and mouth (the only part
+    that moves in speech, with the glottis), the nose with its sinuses, and the piriform fossae; each section its length,
+    area and the articulator that bounds it. One array in the C++'s order of `sections[]`. VocalTractLab 2.4's (Tube.cpp):
+    its pharynx 18 sections and its mouth 32 (2.3's 16 and 24), its piriform fossae coupled at the fifth; no walls, no
+    aspiration and no teeth of its own (2.3's had them): its geometry alone. */
 
 use std::f64::consts::PI;
 
@@ -33,21 +34,24 @@ pub const LAST_FOSSA_SECTION: usize = FIRST_FOSSA_SECTION + NUM_FOSSA_SECTIONS -
 pub const LAST_SINUS_SECTION: usize = FIRST_SINUS_SECTION + NUM_SINUS_SECTIONS - 1;
 pub const FOSSA_COUPLING_SECTION: usize = 4;
 pub const SINUS_COUPLING_SECTION: [usize; NUM_SINUS_SECTIONS] = [8, 9, 11, 12];
-/// The nose's first sections, which the velum opens and shuts (`Tube::set_aux_params`): the velic port's, the only
-/// ones of the nose whose walls move.
+/**
+    The nose's first sections, which the velum opens and shuts (`Tube::set_aux_params`): the velic port's, the only
+    ones of the nose whose walls move. */
 pub const VELIC_PORT_SECTIONS: usize = 4;
 
 pub const MIN_AREA_CM2: f64 = 0.01e-2;
-// (The static ducts' sizes, from acoustics/tract.json: DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM,
-// DEFAULT_NASAL_CAVITY_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_VOLUME_CM3; and the airways as
-// measured, `airways`: WEIBEL_LENGTH_MM, HABIB_WALL_CM, AIRWAY_SOFT_MODULUS_CGS and the rest.)
+/*
+    (The static ducts' sizes, from acoustics/tract.json: DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM,
+    DEFAULT_NASAL_CAVITY_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_VOLUME_CM3; and the airways as
+    measured, `airways`: WEIBEL_LENGTH_MM, HABIB_WALL_CM, AIRWAY_SOFT_MODULUS_CGS and the rest.) */
 include!(concat!(env!("OUT_DIR"), "/tract-v24-tube.rs"));
 const MM_PER_CM: f64 = 10.0;
 const _: () = assert!(AIRWAY_GENERATIONS_LAID <= NUM_TRACHEA_SECTIONS, "a section to each generation laid at the least");
 
-/// The airways below the glottis a tube is laid with (the speaker's anatomy's, Anatomy::airways): VocalTractLab 2.4's
-/// one duct, as long as the speaker's subglottal cavity -- the default -- or the airways as measured, E. R. Weibel's
-/// symmetric tree, men's or women's (airway_tree; acoustics/tract.json `airways`).
+/**
+    The airways below the glottis a tube is laid with (the speaker's anatomy's, Anatomy::airways): VocalTractLab 2.4's
+    one duct, as long as the speaker's subglottal cavity -- the default -- or the airways as measured, E. R. Weibel's
+    symmetric tree, men's or women's (airway_tree; acoustics/tract.json `airways`). */
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Airways {
     #[default]
@@ -74,12 +78,13 @@ fn habib_order(d_cm: f64) -> usize {
     (0..HABIB_DIAMETER_CM.len()).rev().find(|&i| (HABIB_DIAMETER_CM[i] - d_cm).abs() - nearest <= HABIB_TIE_CM).expect("an order nearest")
 }
 
-/// The trachea's sections laid as the airways measured (acoustics/tract.json `airways`), the deepest first as 2.4's
-/// are: Weibel's first AIRWAY_GENERATIONS_LAID generations, each generation's 2^g branches one duct -- their summed
-/// area, a wall their summed circumference (its shape the square root of their count) -- dealt the sections the longest
-/// first (a tie, the shallower generation); each its wall Habib et al.'s at the order whose diameter is nearest its own.
-/// A woman's, its lengths and diameters by the ratios measured of women's airways to men's (the last for every deeper
-/// generation), its walls' thickness with its diameters, their cartilage's share kept.
+/**
+    The trachea's sections laid as the airways measured (acoustics/tract.json `airways`), the deepest first as 2.4's
+    are: Weibel's first AIRWAY_GENERATIONS_LAID generations, each generation's 2^g branches one duct -- their summed
+    area, a wall their summed circumference (its shape the square root of their count) -- dealt the sections the longest
+    first (a tie, the shallower generation); each its wall Habib et al.'s at the order whose diameter is nearest its own.
+    A woman's, its lengths and diameters by the ratios measured of women's airways to men's (the last for every deeper
+    generation), its walls' thickness with its diameters, their cartilage's share kept. */
 pub fn airway_tree(airways: Airways) -> [Section; NUM_TRACHEA_SECTIONS] {
     assert!(airways != Airways::Duct, "the airways as measured: men's or women's");
     let ratio = |ratios: &[f64], g: usize| if airways == Airways::Women { ratios[g.min(ratios.len() - 1)] } else { 1.0 };
@@ -139,8 +144,34 @@ impl Articulator {
     }
 }
 
-/// A section: where it begins, its length, area and volume, and what bounds it. (2.4's tube is its geometry alone: its
-/// walls are the acoustics' to make, from their properties per unit area.)
+/**
+    A section: where it begins, its length, area and volume, and what bounds it. (2.4's tube is its geometry alone: its
+    walls are the acoustics' to make, from their properties per unit area.)
+
+    `shape`: Its wall against its equal-area circle's (1: a circle; the pharynx's and mouth's from the tract's
+    cross-sections, VocalTract::section_shapes; the measured airways' the square root of a generation's branches,
+    airway_tree). Not 2.4's: VocalWind's boundary layer's (src/v24/passive.rs).
+
+    `airway_wall_cm`: Where the section is a generation of the airways as measured (airway_tree): its branches' wall's thickness (cm)
+    and the share of that wall that is cartilage, the rest soft tissue. 0 elsewhere, whose walls are the tract's.
+
+    `cut_off_cm2`: The air beside a contact (cm^2; v24::tract::TubeSection::cut_off): what lies between the section's walls beyond
+    its open passage, `area_cm2`. Nothing but in the pharynx and the mouth, where a contact cuts a section. Not
+    2.4's: VocalWind's walls displace air by the whole and its sound travels in the passage (src/v24/passive.rs).
+
+    `anew_cm2`: Of the whole between its walls (`area_cm2` and `cut_off_cm2` together), what is its cutting planes' own
+    motion and no wall's (cm^2). In a frame's tube, what the whole holds beyond the same tissue's on the planes
+    of the frame before it (`Tube::set_from_tract`; v24::tract::TractTube::held): the standing planes' account
+    of the frame, from which the planes' part of the whole's change is taken (`planes_part`). In a stepped
+    tube, that part summed along the frames on their own spline (v24::synth::Stepper), so that between two
+    steps its change is the planes' share of the whole's. Nothing but in the pharynx and the mouth, and nothing
+    where a posture is laid alone. Not 2.4's: VocalWind's walls displace air by the rest of the whole's change
+    alone, and the air in this is counted again where it lies (src/v24/passive.rs, `again`).
+
+    `under_cm2`: Of the air beside its passage, what lies under the tongue's own top (cm^2; v24::tract::TubeSection::under):
+    the air under a tip that overhangs, which opens toward the lips under the tip's face. Not 2.4's: of what
+    its walls displace, VocalWind's passive core sends the passage in front of the tip what would leave its
+    account (v24::tds::TubeCoefficients::sent). */
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Section {
     pub pos_cm: f64,
@@ -148,31 +179,11 @@ pub struct Section {
     pub length_cm: f64,
     pub volume_cm3: f64,
     pub articulator: Articulator,
-    /// Its wall against its equal-area circle's (1: a circle; the pharynx's and mouth's from the tract's
-    /// cross-sections, VocalTract::section_shapes; the measured airways' the square root of a generation's branches,
-    /// airway_tree). Not 2.4's: VocalWind's boundary layer's (src/v24/passive.rs).
     pub shape: f64,
-    /// Where the section is a generation of the airways as measured (airway_tree): its branches' wall's thickness (cm)
-    /// and the share of that wall that is cartilage, the rest soft tissue. 0 elsewhere, whose walls are the tract's.
     pub airway_wall_cm: f64,
     pub airway_cartilage: f64,
-    /// The air beside a contact (cm^2; v24::tract::TubeSection::cut_off): what lies between the section's walls beyond
-    /// its open passage, `area_cm2`. Nothing but in the pharynx and the mouth, where a contact cuts a section. Not
-    /// 2.4's: VocalWind's walls displace air by the whole and its sound travels in the passage (src/v24/passive.rs).
     pub cut_off_cm2: f64,
-    /// Of the whole between its walls (`area_cm2` and `cut_off_cm2` together), what is its cutting planes' own
-    /// motion and no wall's (cm^2). In a frame's tube, what the whole holds beyond the same tissue's on the planes
-    /// of the frame before it (`Tube::set_from_tract`; v24::tract::TractTube::held): the standing planes' account
-    /// of the frame, from which the planes' part of the whole's change is taken (`planes_part`). In a stepped
-    /// tube, that part summed along the frames on their own spline (v24::synth::Stepper), so that between two
-    /// steps its change is the planes' share of the whole's. Nothing but in the pharynx and the mouth, and nothing
-    /// where a posture is laid alone. Not 2.4's: VocalWind's walls displace air by the rest of the whole's change
-    /// alone, and the air in this is counted again where it lies (src/v24/passive.rs, `again`).
     pub anew_cm2: f64,
-    /// Of the air beside its passage, what lies under the tongue's own top (cm^2; v24::tract::TubeSection::under):
-    /// the air under a tip that overhangs, which opens toward the lips under the tip's face. Not 2.4's: of what
-    /// its walls displace, VocalWind's passive core sends the passage in front of the tip what would leave its
-    /// account (v24::tds::TubeCoefficients::sent).
     pub under_cm2: f64,
 }
 
@@ -204,8 +215,9 @@ impl Tube {
         t
     }
 
-    /// The trachea, the nose with its sinuses, and the piriform fossae: their shapes, scaled to the speaker's lengths;
-    /// the trachea's sections the airways as measured where `airways` asks (airway_tree: its length theirs).
+    /**
+        The trachea, the nose with its sinuses, and the piriform fossae: their shapes, scaled to the speaker's lengths;
+        the trachea's sections the airways as measured where `airways` asks (airway_tree: its length theirs). */
     pub fn init_static_sections(&mut self, airways: Airways, trachea_length_cm: f64, nose_length_cm: f64, fossa_length_cm: f64, fossa_volume_cm3: f64) {
         self.trachea_length_cm = trachea_length_cm;
         self.nose_length_cm = nose_length_cm;
@@ -267,16 +279,18 @@ impl Tube {
         self.calc_positions();
     }
 
-    /// A frame's geometry laid into the tube as 2.4's VocalTract::getTube lays it: the speaker's static cavities, the
-    /// pharynx and mouth's sections, the velic port, the incisors and the tongue tip's sides.
+    /**
+        A frame's geometry laid into the tube as 2.4's VocalTract::getTube lays it: the speaker's static cavities, the
+        pharynx and mouth's sections, the velic port, the incisors and the tongue tip's sides. */
+    /*
+        (what each section's whole holds beyond the same tissue's, laid the same way on the planes of the frame
+        before: the standing planes' account of the frame -- `Section::anew_cm2`, `planes_part`) */
     pub fn set_from_tract(&mut self, t: &crate::v24::tract::TractTube) {
         self.init_static_sections(t.airways, t.subglottal_length_cm, t.nasal_length_cm, t.fossa_length_cm, t.fossa_volume_cm3);
         self.lay_pharynx_mouth(t, &t.length_cm, &t.area_cm2, &t.cut_off_cm2);
         for i in 0..NUM_PHARYNX_MOUTH_SECTIONS {
             self.section[FIRST_PHARYNX_SECTION + i].under_cm2 = t.under_cm2[i];
         }
-        // (what each section's whole holds beyond the same tissue's, laid the same way on the planes of the frame
-        // before: the standing planes' account of the frame -- `Section::anew_cm2`, `planes_part`)
         for s in &mut self.section[FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS] {
             s.anew_cm2 = 0.0;
         }
@@ -291,21 +305,24 @@ impl Tube {
         self.set_aux_params(t.velum_opening_cm2, t.incisor_pos_cm, t.tongue_tip_side_elevation);
     }
 
-    /// The pharynx's and the mouth's sections of a frame's geometry `t`, from these lengths, passages and airs beside
-    /// them -- the frame's own, or the same tissue's on the planes before it (`set_from_tract`).
+    /**
+        The pharynx's and the mouth's sections of a frame's geometry `t`, from these lengths, passages and airs beside
+        them -- the frame's own, or the same tissue's on the planes before it (`set_from_tract`). */
+    /*
+        (The epilarynx widened, where an experiment asks it: its sections below the fossae's opening, before the
+        ventricle's volume is laid on the first of them.)
+
+        (The laryngeal ventricle, where the anatomy is given one: its volume as area on the first section above the
+        folds, as a one-dimensional tract holds it and measured area functions show it. None: 2.4's larynx, to the
+        bit.) */
     fn lay_pharynx_mouth(&mut self, t: &crate::v24::tract::TractTube, lengths_cm: &[f64], areas_cm2: &[f64], cut_offs_cm2: &[f64]) {
         self.set_pharynx_mouth_sections(lengths_cm, areas_cm2, &t.articulator);
-        // (The epilarynx widened, where an experiment asks it: its sections below the fossae's opening, before the
-        // ventricle's volume is laid on the first of them.)
         if let Some(widened) = t.epilarynx_widened {
             for s in &mut self.section[FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + FOSSA_COUPLING_SECTION] {
                 s.area_cm2 *= widened;
                 s.volume_cm3 = s.area_cm2 * s.length_cm;
             }
         }
-        // (The laryngeal ventricle, where the anatomy is given one: its volume as area on the first section above the
-        // folds, as a one-dimensional tract holds it and measured area functions show it. None: 2.4's larynx, to the
-        // bit.)
         if t.ventricle_cm3 > 0.0 {
             let s = &mut self.section[FIRST_PHARYNX_SECTION];
             s.area_cm2 += t.ventricle_cm3 / s.length_cm;
@@ -329,6 +346,7 @@ impl Tube {
         self.set_pharynx_mouth_sections(&lengths, &areas, &articulators);
     }
 
+    // (areas given alone are passages with nothing beside them)
     pub fn set_pharynx_mouth_sections(&mut self, lengths_cm: &[f64], areas_cm2: &[f64], articulators: &[Articulator]) {
         for i in 0..NUM_PHARYNX_MOUTH_SECTIONS {
             let ts = &mut self.section[FIRST_PHARYNX_SECTION + i];
@@ -339,7 +357,6 @@ impl Tube {
                 ts.area_cm2 = MIN_AREA_CM2;
             }
             ts.volume_cm3 = ts.area_cm2 * ts.length_cm;
-            // (areas given alone are passages with nothing beside them)
             ts.cut_off_cm2 = 0.0;
             ts.under_cm2 = 0.0;
             ts.articulator = articulators[i];
@@ -370,8 +387,9 @@ impl Tube {
         self.set_aux_params(0.0, TEETH_POSITION_CM, 0.0);
     }
 
-    /// The velic port's area -- the first four nose sections (VELIC_PORT_SECTIONS) opening from it toward the fifth's,
-    /// by the square of their place -- the incisors' position and the tongue tip's sides.
+    /**
+        The velic port's area -- the first four nose sections (VELIC_PORT_SECTIONS) opening from it toward the fifth's,
+        by the square of their place -- the incisors' position and the tongue tip's sides. */
     pub fn set_aux_params(&mut self, nasal_port_area_cm2: f64, incisor_pos_cm: f64, tongue_tip_side_elevation: f64) {
         const N: usize = VELIC_PORT_SECTIONS;
         let target = self.section[FIRST_NOSE_SECTION + N].area_cm2;
@@ -392,9 +410,10 @@ impl Tube {
         (self.section[FIRST_NOSE_SECTION].area_cm2, self.incisor_pos_cm, self.tongue_tip_side_elevation)
     }
 
-    /// Between two tubes, section by section; each section's articulator the nearer tube's. `still`: each measure equal
-    /// in both taken as it is (Options::still_sections), where 2.4's weighing moves it by a unit in the last place at
-    /// some ratios.
+    /**
+        Between two tubes, section by section; each section's articulator the nearer tube's. `still`: each measure equal
+        in both taken as it is (Options::still_sections), where 2.4's weighing moves it by a unit in the last place at
+        some ratios. */
     pub fn interpolate(&mut self, left: &Tube, right: &Tube, ratio: f64, still: bool) {
         let ratio1 = 1.0 - ratio;
         let between = |x: f64, y: f64| if still && x == y { x } else { ratio1 * x + ratio * y };
@@ -416,13 +435,20 @@ impl Tube {
         self.tongue_tip_side_elevation = between(left.tongue_tip_side_elevation, right.tongue_tip_side_elevation);
     }
 
-    /// Between four tubes a frame apart, section by section, on the uniform cubic B-spline through them: at `ratio`
-    /// of the way from where the second stands most to where the third does. Twice differentiable in time, the walls'
-    /// speed and its rate with it, as the gestures behind the frames are and a straight line between two frames is
-    /// not; within the four's least and most whatever they are, so that an area at its least stays there, reached
-    /// and left with no speed (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism": the air a wall displaces goes
-    /// as the wall's speed). A measure the same in the frames that weigh is theirs to the bit (`splined`). Each
-    /// section's articulator the nearer frame's of the middle two.
+    /**
+        Between four tubes a frame apart, section by section, on the uniform cubic B-spline through them: at `ratio`
+        of the way from where the second stands most to where the third does. Twice differentiable in time, the walls'
+        speed and its rate with it, as the gestures behind the frames are and a straight line between two frames is
+        not; within the four's least and most whatever they are, so that an area at its least stays there, reached
+        and left with no speed (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism": the air a wall displaces goes
+        as the wall's speed). A measure the same in the frames that weigh is theirs to the bit (`splined`). Each
+        section's articulator the nearer frame's of the middle two. */
+    /*
+        (the passage and what lies beside it on the same spline: their sum, the whole between the walls, as
+        smooth as the walls' own motion while a contact's cut passes from one to the other)
+
+        (and of what lies beside it, the air under the tongue's top: never more than it, the weights none
+        under nothing) */
     pub fn spline(&mut self, frames: [&Tube; 4], ratio: f64) {
         let weights = spline_weights(ratio);
         let between = |x: [f64; 4]| splined(&weights, x);
@@ -436,11 +462,7 @@ impl Tube {
             ts.shape = of(|s| s.shape);
             ts.airway_wall_cm = of(|s| s.airway_wall_cm);
             ts.airway_cartilage = of(|s| s.airway_cartilage);
-            // (the passage and what lies beside it on the same spline: their sum, the whole between the walls, as
-            // smooth as the walls' own motion while a contact's cut passes from one to the other)
             ts.cut_off_cm2 = of(|s| s.cut_off_cm2);
-            // (and of what lies beside it, the air under the tongue's top: never more than it, the weights none
-            // under nothing)
             ts.under_cm2 = of(|s| s.under_cm2);
             ts.articulator = frames[if ratio < 0.5 { 1 } else { 2 }].section[i].articulator;
         }
@@ -448,8 +470,9 @@ impl Tube {
         self.tongue_tip_side_elevation = between(frames.map(|t| t.tongue_tip_side_elevation));
     }
 
-    /// Tube::operator==: the incisors' place and the tongue tip's sides the same, and section by section the area, the
-    /// length, the place, the volume and the articulator (2.4 compares nothing else).
+    /**
+        Tube::operator==: the incisors' place and the tongue tip's sides the same, and section by section the area, the
+        length, the place, the volume and the articulator (2.4 compares nothing else). */
     pub fn same_as(&self, t: &Tube) -> bool {
         if self.incisor_pos_cm != t.incisor_pos_cm || self.tongue_tip_side_elevation != t.tongue_tip_side_elevation {
             return false;
@@ -457,8 +480,9 @@ impl Tube {
         self.section.iter().zip(t.section.iter()).all(|(a, b)| a.area_cm2 == b.area_cm2 && a.length_cm == b.length_cm && a.pos_cm == b.pos_cm && a.volume_cm3 == b.volume_cm3 && a.articulator == b.articulator)
     }
 
-    /// Each section's position: the trachea and glottis backward from the glottis's top, the pharynx and mouth forward
-    /// from it, the nose from the velum, the fossae from their coupling section, the sinuses after their coupling ones.
+    /**
+        Each section's position: the trachea and glottis backward from the glottis's top, the pharynx and mouth forward
+        from it, the nose from the velum, the fossae from their coupling section, the sinuses after their coupling ones. */
     pub fn calc_positions(&mut self) {
         let mut pos = 0.0;
         let s = &mut self.section;
@@ -499,8 +523,9 @@ impl Tube {
     }
 }
 
-/// The middle of two accounts of one change and nothing: the lesser of the two where they agree in direction,
-/// nothing where they do not.
+/**
+    The middle of two accounts of one change and nothing: the lesser of the two where they agree in direction,
+    nothing where they do not. */
 #[inline]
 pub fn middle(a: f64, b: f64) -> f64 {
     if a * b <= 0.0 {
@@ -512,17 +537,18 @@ pub fn middle(a: f64, b: f64) -> f64 {
     }
 }
 
-/// Of a section's whole's change from the frame before to a frame, what its cutting planes' own motion made
-/// (cm^2; research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*). Two rulers tell what
-/// the section's walls did between the two: the frame's own planes, on which its whole changed by so much; and
-/// the planes of the frame before, on which the frame's tissue was laid again (`Section::anew_cm2`, what the
-/// first holds beyond the second). A wall's motion shows on both. Each has leaps of its own: the frame's planes,
-/// laid anew through the middle of the airway, move over edges that stand -- the tongue's tip, the teeth --, and
-/// edges that travel with the tissue pass planes that stand -- the larynx's end above all, which the centre line
-/// follows. So the walls' part is the middle of the three, the two rulers' accounts and nothing (`middle`), and
-/// the planes' the rest. It is never more of a wall's motion than the whole's change, which is what the walls
-/// were given whole until 6 December 2026; where the standing planes' account is the walls' own and the frame's
-/// planes drift the walls' way, it is that account; and nothing where no plane is told, to the bit.
+/**
+    Of a section's whole's change from the frame before to a frame, what its cutting planes' own motion made
+    (cm^2; research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*). Two rulers tell what
+    the section's walls did between the two: the frame's own planes, on which its whole changed by so much; and
+    the planes of the frame before, on which the frame's tissue was laid again (`Section::anew_cm2`, what the
+    first holds beyond the second). A wall's motion shows on both. Each has leaps of its own: the frame's planes,
+    laid anew through the middle of the airway, move over edges that stand -- the tongue's tip, the teeth --, and
+    edges that travel with the tissue pass planes that stand -- the larynx's end above all, which the centre line
+    follows. So the walls' part is the middle of the three, the two rulers' accounts and nothing (`middle`), and
+    the planes' the rest. It is never more of a wall's motion than the whole's change, which is what the walls
+    were given whole until 6 December 2026; where the standing planes' account is the walls' own and the frame's
+    planes drift the walls' way, it is that account; and nothing where no plane is told, to the bit. */
 #[inline]
 pub fn planes_part(before: &Section, frame: &Section) -> f64 {
     let whole = (frame.area_cm2 + frame.cut_off_cm2) - (before.area_cm2 + before.cut_off_cm2);
@@ -530,15 +556,17 @@ pub fn planes_part(before: &Section, frame: &Section) -> f64 {
 }
 
 
-/// The uniform cubic B-spline's weights of the first, the third and the fourth of four points a frame apart, at
-/// `ratio` of the way along the frame between the second and the third (the second's the rest of 1).
+/**
+    The uniform cubic B-spline's weights of the first, the third and the fourth of four points a frame apart, at
+    `ratio` of the way along the frame between the second and the third (the second's the rest of 1). */
 pub fn spline_weights(ratio: f64) -> [f64; 3] {
     let (u, v) = (ratio, 1.0 - ratio);
     [v * v * v / 6.0, (3.0 * v * v * v - 6.0 * v * v + 4.0) / 6.0, u * u * u / 6.0]
 }
 
-/// Four points joined by those weights: the second, and each other's difference from it by its weight -- so that
-/// points that agree give themselves to the bit, whatever the weights' rounding.
+/**
+    Four points joined by those weights: the second, and each other's difference from it by its weight -- so that
+    points that agree give themselves to the bit, whatever the weights' rounding. */
 #[inline(always)]
 pub fn splined(weights: &[f64; 3], x: [f64; 4]) -> f64 {
     x[1] + weights[0] * (x[0] - x[1]) + weights[1] * (x[2] - x[1]) + weights[2] * (x[3] - x[1])
@@ -548,22 +576,25 @@ pub fn splined(weights: &[f64; 3], x: [f64; 4]) -> f64 {
 mod tests {
     use super::*;
 
-    /// The walls' part of a whole's change is the middle of two rulers' accounts and nothing, and the planes' the
-    /// rest (`planes_part`; research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*).
+    /**
+        The walls' part of a whole's change is the middle of two rulers' accounts and nothing, and the planes' the
+        rest (`planes_part`; research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*). */
+    /*
+        -> a section whose whole is `whole` cm2, a quarter of it beside its passage, holding `beyond` more than
+        the same tissue's on the planes before
+
+        (a whole grown from 2 to 3 cm2: no plane told, all of it the walls'; the tissue standing on the planes
+        before, all the planes'; the walls making a quarter of it there, the rest the planes'; three times as
+        much shown there, the whole's change the walls' and no more; and the other way shown there, none the
+        walls') */
     #[test]
     fn the_walls_part_is_the_middle_of_two_rulers_and_nothing() {
         assert_eq!((middle(0.3, 0.2), middle(-0.3, -0.5), middle(0.3, -0.2), middle(0.0, 0.2)), (0.2, -0.3, 0.0, 0.0));
-        // -> a section whose whole is `whole` cm2, a quarter of it beside its passage, holding `beyond` more than
-        // the same tissue's on the planes before
         let section = |whole: f64, beyond: f64| {
             let mut s = Tube::new().section[FIRST_PHARYNX_SECTION].clone();
             (s.area_cm2, s.cut_off_cm2, s.anew_cm2) = (0.75 * whole, 0.25 * whole, beyond);
             s
         };
-        // (a whole grown from 2 to 3 cm2: no plane told, all of it the walls'; the tissue standing on the planes
-        // before, all the planes'; the walls making a quarter of it there, the rest the planes'; three times as
-        // much shown there, the whole's change the walls' and no more; and the other way shown there, none the
-        // walls')
         let before = section(2.0, 0.0);
         for (beyond, planes) in [(0.0, 0.0), (1.0, 1.0), (0.75, 0.75), (-2.0, 0.0), (1.5, 1.0)] {
             assert_eq!(planes_part(&before, &section(3.0, beyond)), planes, "a whole from 2 to 3 cm2 holding {beyond} beyond the planes before");
@@ -571,9 +602,14 @@ mod tests {
         assert_eq!(planes_part(&before, &section(2.0, 0.5)), 0.0);
     }
 
-    /// Four frames joined smoothly (Tube::spline): an area the same in all four stands as it is, to the bit; one
-    /// at its least in three of them is reached with no speed and no bend, and never passed; and across a frame its
-    /// value, its speed and its bend go on unbroken.
+    /**
+        Four frames joined smoothly (Tube::spline): an area the same in all four stands as it is, to the bit; one
+        at its least in three of them is reached with no speed and no bend, and never passed; and across a frame its
+        value, its speed and its bend go on unbroken. */
+    /*
+        (the value, the speed and the bend at a frame's end and at the next's start)
+
+        (its least reached with no speed: where the three after stand at it) */
     #[test]
     fn frames_are_joined_with_no_corner() {
         let section = FIRST_MOUTH_SECTION + 5;
@@ -596,24 +632,23 @@ mod tests {
                 assert_eq!(still.to_bits(), frames[0].section[section + 1].area_cm2.to_bits(), "a section that stands");
             }
             if k + 4 < frames.len() {
-                // (the value, the speed and the bend at a frame's end and at the next's start)
                 let (end, start) = ([at(k, 1.0 - 2.0 * H).0, at(k, 1.0 - H).0, at(k, 1.0).0], [at(k + 1, 0.0).0, at(k + 1, H).0, at(k + 1, 2.0 * H).0]);
                 assert!((end[2] - start[0]).abs() < 1e-12, "frame {k}: {} then {}", end[2], start[0]);
                 assert!(((end[2] - end[1]) / H - (start[1] - start[0]) / H).abs() < 1e-2, "frame {k}'s speed");
                 assert!(((end[2] - 2.0 * end[1] + end[0]) / (H * H) - (start[2] - 2.0 * start[1] + start[0]) / (H * H)).abs() < 0.2, "frame {k}'s bend");
             }
         }
-        // (its least reached with no speed: where the three after stand at it)
         let (reached, before) = (at(2, 1.0).0, at(2, 1.0 - H).0);
         assert_eq!(reached, MIN_AREA_CM2);
         assert!((before - reached) / H < 1e-3, "reached at {} a frame", (before - reached) / H);
     }
 
-    /// The airways as measured, laid: each generation's sections (its branches' count the square of their shape), dealt
-    /// the longest first -- the trachea's ten, the main bronchi's four, the lobar bronchi's two, one each deeper --; each
-    /// generation's summed area and its whole length; and its walls Habib et al.'s at the orders whose diameters are
-    /// nearest Weibel's (counted from 0: what research/vocal-tract-passive-core/airways.py's habib_order finds), a woman's
-    /// thickness with her diameters.
+    /**
+        The airways as measured, laid: each generation's sections (its branches' count the square of their shape), dealt
+        the longest first -- the trachea's ten, the main bronchi's four, the lobar bronchi's two, one each deeper --; each
+        generation's summed area and its whole length; and its walls Habib et al.'s at the orders whose diameters are
+        nearest Weibel's (counted from 0: what research/vocal-tract-passive-core/airways.py's habib_order finds), a woman's
+        thickness with her diameters. */
     #[test]
     fn the_airways_laid_as_measured() {
         const ORDERS: [usize; AIRWAY_GENERATIONS_LAID] = [34, 33, 31, 27, 26, 25, 21, 18, 16, 14];
@@ -643,8 +678,9 @@ mod tests {
         }
     }
 
-    /// The women's ratios are what acoustics/tract.json's measured rows give, to the four places written: each
-    /// generation's lengths' ratios' mean, and its diameters' -- an area's ratio's square root.
+    /**
+        The women's ratios are what acoustics/tract.json's measured rows give, to the four places written: each
+        generation's lengths' ratios' mean, and its diameters' -- an area's ratio's square root. */
     #[test]
     fn the_womens_ratios_from_their_measures() {
         let table: serde_json::Value = serde_json::from_str(include_str!("../../acoustics/tract.json")).expect("acoustics/tract.json");
@@ -669,8 +705,9 @@ mod tests {
         }
     }
 
-    /// A tube laid with the airways as measured takes their sections, end to end (their places the tube's own), and
-    /// their length; with 2.4's duct, its trachea a circle without a measured wall.
+    /**
+        A tube laid with the airways as measured takes their sections, end to end (their places the tube's own), and
+        their length; with 2.4's duct, its trachea a circle without a measured wall. */
     #[test]
     fn a_tube_laid_with_the_airways() {
         for airways in [Airways::Duct, Airways::Men, Airways::Women] {
@@ -691,11 +728,12 @@ mod tests {
         }
     }
 
-    /// The epilarynx widened, an experiment (Anatomy::epilarynx_widened): the sections below the piriform fossae's
-    /// opening laid that many times their area, their volume with it, and every other section as laid without it.
+    /**
+        The epilarynx widened, an experiment (Anatomy::epilarynx_widened): the sections below the piriform fossae's
+        opening laid that many times their area, their volume with it, and every other section as laid without it. */
+    // (a tract's tube, its sections each a little longer and wider than the last; its incisors near the lips)
     #[test]
     fn the_epilarynx_widened() {
-        // (a tract's tube, its sections each a little longer and wider than the last; its incisors near the lips)
         const WIDENED: f64 = 4.0;
         const FIRST_LENGTH_CM: f64 = 0.3;
         const LENGTH_STEP_CM: f64 = 0.01;

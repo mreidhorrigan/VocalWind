@@ -1,12 +1,13 @@
-// A vowel made from a speaker's space brought to sound at its place (src/vowel_space.rs SpeakerSpace::heard; the owner,
-// 16 November 2026, of design 1: "Yes, proceed"), checked on the engine:
-//   1. each of a speaker's own vowels rebuilt from its others where its sound puts it, as read and as brought there:
-//      its first three resonances in cents from its own (F1 and F2 brought; F3 left to the shape), the times sounded;
-//   2. each language's measured vowels (languages/vowel-places.json, clarity 0) made from the speaker's space, as read
-//      and as brought: F1 and F2 in cents from where the speaker's map puts the place, steps and time;
-//   3. a vowel one speaker lacks, made where another's own sound puts it (src/blend.rs vowels_made): JD2's /M/ [ɯ] on
-//      M01's space, read and brought.
-//   cargo run --release --example vowel_heard -- [JD2,M01,W02] [languages: 2 and 3 alone]
+/*
+    A vowel made from a speaker's space brought to sound at its place (src/vowel_space.rs SpeakerSpace::heard; the owner,
+    16 November 2026, of design 1: "Yes, proceed"), checked on the engine:
+      1. each of a speaker's own vowels rebuilt from its others where its sound puts it, as read and as brought there:
+         its first three resonances in cents from its own (F1 and F2 brought; F3 left to the shape), the times sounded;
+      2. each language's measured vowels (languages/vowel-places.json, clarity 0) made from the speaker's space, as read
+         and as brought: F1 and F2 in cents from where the speaker's map puts the place, steps and time;
+      3. a vowel one speaker lacks, made where another's own sound puts it (src/blend.rs vowels_made): JD2's /M/ [ɯ] on
+         M01's space, read and brought.
+      cargo run --release --example vowel_heard -- [JD2,M01,W02] [languages: 2 and 3 alone] */
 use musebots_vocaltract::blend::{self, Voices};
 use musebots_vocaltract::carry::resonances_fine;
 use musebots_vocaltract::v24::speaker::Speaker;
@@ -39,6 +40,9 @@ fn largest(xs: &[f64]) -> f64 {
     xs.iter().map(|x| x.abs()).fold(0.0, f64::max)
 }
 
+/*
+    (`scan LANGUAGE IPA`: the space's sound on a grid about the vowel's place, each point's F1 and F2 in cents from
+    the place's, the nearest found, to see whether what the bringing stopped at is the space's nearest.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speakers: Vec<String> = args.first().map_or("JD2,M01,W02".into(), |s| s.clone()).split(',').map(String::from).collect();
@@ -46,8 +50,6 @@ fn main() {
     let home = blend::synthesis_home();
     let s = space();
     let tract_of = |id: &str| Speaker::parse(&voices.blend_text(&home, &format!("{id}=1")).unwrap_or_else(|e| panic!("{e}"))).unwrap_or_else(|e| panic!("{id}: {e}")).tract;
-    // (`scan LANGUAGE IPA`: the space's sound on a grid about the vowel's place, each point's F1 and F2 in cents from
-    // the place's, the nearest found, to see whether what the bringing stopped at is the space's nearest.)
     if let [_, "scan", language, ipa] = args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         let mut tract = tract_of(&speakers[0]);
         let sounded = s.of_speaker(&mut tract).unwrap_or_else(|e| panic!("{e}"));

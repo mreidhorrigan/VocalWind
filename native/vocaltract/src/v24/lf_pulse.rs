@@ -1,21 +1,25 @@
-// VocalTractLab 2.4's glottal pulse by Liljencrants and Fant's model (LfPulse.cpp; G. Fant, J. Liljencrants & Q. Lin
-// 1985, "A four-parameter model of glottal flow", STL-QPSR 26(4), 1-13): one period of the glottal flow, or of its
-// derivative, from its amplitude, its open quotient, its speed quotient and its tilt. It is the vocabulary singers'
-// measured flow is published in, so that the engine's own glottal flow can be read in the papers' terms, and the plain
-// source a path's test needs (research/VOCALWIND_DEEPER_MODELS.md, 5; the owner, 20 November 2026: "including the
-// addition of the remaining VTL features"). Each expression in the C++'s order, its two values of pi and its guards
-// with it. Its numbers: acoustics/tract.json `lfPulse`.
+/*
+    VocalTractLab 2.4's glottal pulse by Liljencrants and Fant's model (LfPulse.cpp; G. Fant, J. Liljencrants & Q. Lin
+    1985, "A four-parameter model of glottal flow", STL-QPSR 26(4), 1-13): one period of the glottal flow, or of its
+    derivative, from its amplitude, its open quotient, its speed quotient and its tilt. It is the vocabulary singers'
+    measured flow is published in, so that the engine's own glottal flow can be read in the papers' terms, and the plain
+    source a path's test needs (research/VOCALWIND_DEEPER_MODELS.md, 5; the owner, 20 November 2026: "including the
+    addition of the remaining VTL features"). Each expression in the C++'s order, its two values of pi and its guards
+    with it. Its numbers: acoustics/tract.json `lfPulse`. */
 use super::constants::PI;
 
 include!(concat!(env!("OUT_DIR"), "/tract-v24-lf-pulse.rs"));
 
+/**
+    `f0`: Hz: kept as the C++ keeps it; a period is made whatever it is.
+
+    `amp`: The pulse's peak flow (cm3/s).
+
+    `oq`: The open quotient, 0 to 1; the speed quotient, 1 to 2 and over; the tilt, 0 to 0.2. */
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LfPulse {
-    /// Hz: kept as the C++ keeps it; a period is made whatever it is.
     pub f0: f64,
-    /// The pulse's peak flow (cm3/s).
     pub amp: f64,
-    /// The open quotient, 0 to 1; the speed quotient, 1 to 2 and over; the tilt, 0 to 0.2.
     pub oq: f64,
     pub sq: f64,
     pub tl: f64,
@@ -29,8 +33,8 @@ impl Default for LfPulse {
 
 impl LfPulse {
     /// One period in `n` samples (getPulse): the glottal flow (cm3/s), or its derivative over the period's own time.
+    // (the period is one: the scaling comes later, as the C++ says)
     pub fn pulse(&self, n: usize, derivative: bool) -> Vec<f64> {
-        // (the period is one: the scaling comes later, as the C++ says)
         let t0 = 1.0;
         let te = self.oq;
         let tp = (te * self.sq) / (1.0 + self.sq);
@@ -70,9 +74,10 @@ impl LfPulse {
     }
 }
 
-/// The exponent of the pulse's return (getEpsilon), by Newton's iteration from one over the return's time constant.
-/// The C++ never counts its steps, and so ends only where its function is near nothing; the port gives up at
-/// LF_MOST_EPSILON_STEPS, which no pulse the C++ returns takes.
+/**
+    The exponent of the pulse's return (getEpsilon), by Newton's iteration from one over the return's time constant.
+    The C++ never counts its steps, and so ends only where its function is near nothing; the port gives up at
+    LF_MOST_EPSILON_STEPS, which no pulse the C++ returns takes. */
 fn epsilon(ta: f64, te: f64) -> f64 {
     let mut ta = ta;
     let mut c = 1.0 - te;
@@ -97,8 +102,9 @@ fn epsilon(ta: f64, te: f64) -> f64 {
     panic!("the Liljencrants-Fant pulse's return: its exponent not found for a return phase of {ta} and an open quotient of {te}");
 }
 
-/// The exponent of the pulse's rise (getAlpha): the least whole number at which its function turns negative, then the
-/// rule of false position between it and nothing.
+/**
+    The exponent of the pulse's rise (getAlpha): the least whole number at which its function turns negative, then the
+    rule of false position between it and nothing. */
 fn alpha(tp: f64, te: f64, ta: f64, epsilon: f64) -> f64 {
     let w = PI / tp;
     let w2 = w * w;
@@ -148,8 +154,9 @@ fn amplitude(amp: f64, tp: f64, alpha: f64) -> f64 {
 mod tests {
     use super::*;
 
-    /// The flow begins at nothing, peaks at its amplitude where the speed quotient puts the peak, and is back near
-    /// nothing at the period's end; its derivative's steepest fall is at the open quotient.
+    /**
+        The flow begins at nothing, peaks at its amplitude where the speed quotient puts the peak, and is back near
+        nothing at the period's end; its derivative's steepest fall is at the open quotient. */
     #[test]
     fn a_pulse_has_its_shape() {
         let p = LfPulse::default();

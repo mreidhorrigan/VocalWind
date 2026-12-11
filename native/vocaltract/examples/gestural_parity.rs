@@ -1,10 +1,11 @@
-// The parity check's port side for the gestural score: a .ges file (or the score reference/gestural_parity.c made from a
-// .seg) read, made into frames by the port's gestural score and synthesized as vtlGesturalScoreToAudio does (a reset,
-// the first frame only set, then 110 samples a frame), the audio compared with VocalTractLab's sample for sample.
-//   cargo run --release --example gestural_parity -- JD3.speaker score.ges audio.f64
-//   cargo run --release --example gestural_parity -- JD3.speaker phones.seg audio.f64 made.ges
-// Given a .seg, the port makes its own score (src/segments.rs) and compares it, as text, with the one VocalTractLab made
-// and saved; then synthesizes its own, saved as VocalTractLab saves it (six decimals), as VocalTractLab synthesizes it.
+/*
+    The parity check's port side for the gestural score: a .ges file (or the score reference/gestural_parity.c made from a
+    .seg) read, made into frames by the port's gestural score and synthesized as vtlGesturalScoreToAudio does (a reset,
+    the first frame only set, then 110 samples a frame), the audio compared with VocalTractLab's sample for sample.
+      cargo run --release --example gestural_parity -- JD3.speaker score.ges audio.f64
+      cargo run --release --example gestural_parity -- JD3.speaker phones.seg audio.f64 made.ges
+    Given a .seg, the port makes its own score (src/segments.rs) and compares it, as text, with the one VocalTractLab made
+    and saved; then synthesizes its own, saved as VocalTractLab saves it (six decimals), as VocalTractLab synthesizes it. */
 use musebots_vocaltract::gestural::{self, GesturalScore};
 use musebots_vocaltract::segments;
 use std::time::Instant;
@@ -13,6 +14,9 @@ use musebots_vocaltract::synth::Synthesizer;
 use musebots_vocaltract::tds::TdsModel;
 use musebots_vocaltract::tract::VocalTract;
 
+/*
+    (VocalTractLab's new score carries its test score's F0 -- 80, 83, 78 semitones re 1 Hz -- which its segment
+    rules keep; the port's starts with none. Given here only to compare.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let speaker = Speaker::read(&args[0]).expect("speaker");
@@ -20,8 +24,6 @@ fn main() {
     let text = if args[1].ends_with(".seg") {
         let segs = segments::parse_segments(&std::fs::read_to_string(&args[1]).expect("segments"));
         let mut score = GesturalScore::new();
-        // (VocalTractLab's new score carries its test score's F0 -- 80, 83, 78 semitones re 1 Hz -- which its segment
-        // rules keep; the port's starts with none. Given here only to compare.)
         for (d, st) in [(0.01, 80.0), (0.3, 83.0), (0.3, 78.0)] {
             score.seq[gestural::F0].gestures.push(gestural::Gesture { duration_s: d, d_val: st, slope: 0.0, s_val: String::new(), tau_s: 0.030, neutral: false });
         }

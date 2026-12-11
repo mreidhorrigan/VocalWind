@@ -1,16 +1,19 @@
-// The tract's constants from acoustics/tract.json, each group's into the modules it names (tract_constants); and where
-// eSpeak NG's library is, for the `espeak` feature: ESPEAK_NG_PREFIX, else pkg-config's, else Homebrew's.
+/*
+    The tract's constants from acoustics/tract.json, each group's into the modules it names (tract_constants); and where
+    eSpeak NG's library is, for the `espeak` feature: ESPEAK_NG_PREFIX, else pkg-config's, else Homebrew's. */
 use std::process::Command;
 
-// acoustics/tract.json's constants as Rust's: every object with a `rust` name and a `value`, its value written exactly as
-// the file writes it (serde_json's arbitrary precision keeps the text), into OUT_DIR/tract-<module>.rs for each module its
-// group names (`modules`), which that module include!s.
+/*
+    acoustics/tract.json's constants as Rust's: every object with a `rust` name and a `value`, its value written exactly as
+    the file writes it (serde_json's arbitrary precision keeps the text), into OUT_DIR/tract-<module>.rs for each module its
+    group names (`modules`), which that module include!s.
+
+    A `value` is an f64, or a usize or an i32 where its `type` says so; `values`, an array of f64. */
 fn tract_constants() {
     println!("cargo:rerun-if-changed=acoustics/tract.json");
     let text = std::fs::read_to_string("acoustics/tract.json").expect("acoustics/tract.json");
     let tract: serde_json::Value = serde_json::from_str(&text).expect("acoustics/tract.json: JSON");
     let mut files: std::collections::BTreeMap<String, String> = Default::default();
-    // A `value` is an f64, or a usize or an i32 where its `type` says so; `values`, an array of f64.
     fn literal(path: &str, value: &serde_json::Value) -> String {
         let mut literal = value.as_number().unwrap_or_else(|| panic!("acoustics/tract.json {path}: its value a number")).to_string();
         if !literal.contains(['.', 'e', 'E']) {

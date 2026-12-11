@@ -1,14 +1,15 @@
-// A shape carried from a VocalTractLab 2.3 speaker to a 2.4 speaker by its area function (research/VOCALWIND_LANGUAGES.md,
-// design 2; the owner, 14 November 2026: "Yes, proceed, and you have permission to do the speaker-recovery."). The
-// source's sections from the glottis to the lips, each place taken as its fraction of the tract's length; the target's
-// 19 parameters (its velum's opening held at the source's) chosen by least squares (Levenberg-Marquardt) so its own
-// sections, at the same fractions, have the same areas -- each of `INTERVALS` equal stretches' mean area compared by its
-// logarithm, so that a constriction weighs as much as an open cavity -- within the parameters' ranges. Computed on each
-// engine's own geometry: the source's 2.3 tract (tract.rs) and the target's 2.4 tract (v24/tract.rs). What the carried
-// shape sounds like is checked by the 2.4 engine's own acoustics (`resonances`). Where a carried shape's resonances miss
-// its measured area function's on the same tube, they can be tuned on the engine itself (`tune`; the owner, 15 November
-// 2026, of the design in research/VOCALWIND_LANGUAGES.md, "Rhotic vowels": "Yes, proceed"), by the settings in
-// languages/carry.json.
+/*
+    A shape carried from a VocalTractLab 2.3 speaker to a 2.4 speaker by its area function (research/VOCALWIND_LANGUAGES.md,
+    design 2; the owner, 14 November 2026: "Yes, proceed, and you have permission to do the speaker-recovery."). The
+    source's sections from the glottis to the lips, each place taken as its fraction of the tract's length; the target's
+    19 parameters (its velum's opening held at the source's) chosen by least squares (Levenberg-Marquardt) so its own
+    sections, at the same fractions, have the same areas -- each of `INTERVALS` equal stretches' mean area compared by its
+    logarithm, so that a constriction weighs as much as an open cavity -- within the parameters' ranges. Computed on each
+    engine's own geometry: the source's 2.3 tract (tract.rs) and the target's 2.4 tract (v24/tract.rs). What the carried
+    shape sounds like is checked by the 2.4 engine's own acoustics (`resonances`). Where a carried shape's resonances miss
+    its measured area function's on the same tube, they can be tuned on the engine itself (`tune`; the owner, 15 November
+    2026, of the design in research/VOCALWIND_LANGUAGES.md, "Rhotic vowels": "Yes, proceed"), by the settings in
+    languages/carry.json. */
 use crate::inventory::language_file;
 use crate::speaker_fit::cholesky_solve;
 use crate::tract::VocalTract as Tract23;
@@ -18,9 +19,10 @@ use crate::v24::tube::{Articulator, Tube, FIRST_PHARYNX_SECTION, MIN_AREA_CM2};
 use serde::Deserialize;
 use std::sync::OnceLock;
 
-/// How many equal stretches of the tract's length the area functions are compared over: at 400, a 2.4 speaker's own
-/// vowel laid on its own tube by its profile keeps its first four resonances within 40 cents (JD2; at 100, the fourth
-/// moved up to 113), the larynx's short sections being the finest of its features.
+/**
+    How many equal stretches of the tract's length the area functions are compared over: at 400, a 2.4 speaker's own
+    vowel laid on its own tube by its profile keeps its first four resonances within 40 cents (JD2; at 100, the fourth
+    moved up to 113), the larynx's short sections being the finest of its features. */
 pub const INTERVALS: usize = 400;
 
 /// An area function: the tract's length and each equal stretch's mean area (its volume over its length), by its log.
@@ -30,13 +32,14 @@ pub struct Profile {
     pub log_area: Vec<f64>,
 }
 
-/// Each stretch's mean area (its volume over its length) of sections laid end to end from the glottis, the stretches'
-/// edges given as places along them (from 0 to their whole length).
+/**
+    Each stretch's mean area (its volume over its length) of sections laid end to end from the glottis, the stretches'
+    edges given as places along them (from 0 to their whole length). */
+// (Each section's volume shared among the stretches it overlaps.)
 pub fn mean_areas(lengths_cm: &[f64], areas_cm2: &[f64], edges: &[f64]) -> Vec<f64> {
     let mut volume = vec![0.0; edges.len() - 1];
     let mut at = 0.0;
     for (&l, &a) in lengths_cm.iter().zip(areas_cm2) {
-        // (Each section's volume shared among the stretches it overlaps.)
         let (begin, end) = (at, at + l);
         for (k, v) in volume.iter_mut().enumerate() {
             let overlap = end.min(edges[k + 1]) - begin.max(edges[k]);
@@ -82,8 +85,12 @@ fn cost(a: &Profile, b: &Profile) -> f64 {
     a.log_area.iter().zip(&b.log_area).map(|(x, y)| (x - y).powi(2)).sum()
 }
 
-/// The target's parameters whose profile is the source's, from `start`, the velum's opening held at `velum` (within its
-/// range).
+/**
+    The target's parameters whose profile is the source's, from `start`, the velum's opening held at `velum` (within its
+    range). */
+/*
+    The Jacobian of the log areas by each free parameter, by a forward difference of a ten-thousandth of its range
+    (backward where the range ends). */
 pub fn carry(target: &mut Tract24, source: &Profile, start: &[f64; NUM_PARAMS], velum: f64, max_steps: usize) -> Carried {
     let n = source.log_area.len();
     let range: Vec<(f64, f64)> = target.param.iter().map(|p| (p.min, p.max)).collect();
@@ -103,8 +110,6 @@ pub fn carry(target: &mut Tract24, source: &Profile, start: &[f64; NUM_PARAMS], 
     let mut steps = 0;
     while steps < max_steps {
         steps += 1;
-        // The Jacobian of the log areas by each free parameter, by a forward difference of a ten-thousandth of its range
-        // (backward where the range ends).
         let mut jac = vec![vec![0.0; n]; m];
         for (c_, &k) in free.iter().enumerate() {
             let h = settings().difference_share * (range[k].1 - range[k].0);
@@ -160,11 +165,13 @@ pub fn carry(target: &mut Tract24, source: &Profile, start: &[f64; NUM_PARAMS], 
     Carried { params: p, rms_log_area: (c / n as f64).sqrt(), steps }
 }
 
-/// The source's profile laid on the target's tube: each of its sections, at its place along the tube as a fraction of its
-/// length, given the source's mean area there -- the shape as the target would have it were the carrying exact, for the
-/// acoustics to compare against. (On the tube's own sections, not equal ones: the 2.4 engine couples the piriform
-/// fossae to the fifth section wherever it falls, so a tube laid out otherwise sounds otherwise -- 100 to 200 cents at
-/// the third and fourth resonances of JD2's vowels, on equal sections.)
+/**
+    The source's profile laid on the target's tube: each of its sections, at its place along the tube as a fraction of its
+    length, given the source's mean area there -- the shape as the target would have it were the carrying exact, for the
+    acoustics to compare against. (On the tube's own sections, not equal ones: the 2.4 engine couples the piriform
+    fossae to the fifth section wherever it falls, so a tube laid out otherwise sounds otherwise -- 100 to 200 cents at
+    the third and fourth resonances of JD2's vowels, on equal sections.) */
+// (a measured area function is its passage: nothing of the target's own contacts lies beside it)
 pub fn laid(on: &TractTube, source: &Profile) -> TractTube {
     let length_cm: f64 = on.length_cm.iter().sum();
     let m = source.log_area.len();
@@ -178,7 +185,6 @@ pub fn laid(on: &TractTube, source: &Profile) -> TractTube {
     for (i, a) in mean_areas(&lengths, &areas, &edges).into_iter().enumerate() {
         t.area_cm2[i] = a;
     }
-    // (a measured area function is its passage: nothing of the target's own contacts lies beside it)
     t.cut_off_cm2 = [0.0; crate::v24::tract::NUM_TUBE_SECTIONS];
     t
 }
@@ -188,8 +194,9 @@ fn step_hz() -> f64 {
     settings().step_hz
 }
 
-/// The glottis's two sections on the tube, lower and upper: their lengths (cm, the folds' depth along the flow) and
-/// their areas (cm^2).
+/**
+    The glottis's two sections on the tube, lower and upper: their lengths (cm, the folds' depth along the flow) and
+    their areas (cm^2). */
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GlottisSections {
     pub lengths_cm: [f64; 2],
@@ -199,9 +206,10 @@ pub struct GlottisSections {
 /// The glottis shut, as the network's resonances are read by default: each section 0.3 cm long, at the least area.
 pub const SHUT_GLOTTIS: GlottisSections = GlottisSections { lengths_cm: [0.3, 0.3], areas_cm2: [MIN_AREA_CM2, MIN_AREA_CM2] };
 
-/// The flow radiated at the lips and nostrils of a 2.4 tube (its glottis as `glottis` lays it) in the 2.4 engine at
-/// its own rate, its noise sources off, after one impulse of flow at the glottis: a quarter of a second of it, and the
-/// rate.
+/**
+    The flow radiated at the lips and nostrils of a 2.4 tube (its glottis as `glottis` lays it) in the 2.4 engine at
+    its own rate, its noise sources off, after one impulse of flow at the glottis: a quarter of a second of it, and the
+    rate. */
 fn impulse_response(geometry: &TractTube, glottis: &GlottisSections, options: impl Fn(&mut Options)) -> (Vec<f64>, f64) {
     let mut tube = Tube::new();
     tube.set_from_tract(geometry);
@@ -242,9 +250,10 @@ fn grid_peaks(response: &[f64], rate: f64, top_hz: f64) -> Vec<f64> {
     (1..m.len() - 1).filter(|&i| m[i] > m[i - 1] && m[i] >= m[i + 1] && (i + 1) as f64 * step_hz() > settings().least_hz).map(|i| (i + 1) as f64 * step_hz()).collect()
 }
 
-/// The resonances below `top_hz` of a 2.4 tube (its glottis closed) in the 2.4 engine at its own rate, its noise sources
-/// off: the flow radiated at the lips and nostrils after one impulse of flow at the glottis, the local maxima of its
-/// magnitude on a 5 Hz grid (as examples/v24_resonances.rs).
+/**
+    The resonances below `top_hz` of a 2.4 tube (its glottis closed) in the 2.4 engine at its own rate, its noise sources
+    off: the flow radiated at the lips and nostrils after one impulse of flow at the glottis, the local maxima of its
+    magnitude on a 5 Hz grid (as examples/v24_resonances.rs). */
 pub fn resonances(geometry: &TractTube, top_hz: f64) -> Vec<f64> {
     resonances_with(geometry, top_hz, |_| {})
 }
@@ -255,17 +264,19 @@ pub fn resonances_with(geometry: &TractTube, top_hz: f64, options: impl Fn(&mut 
     grid_peaks(&response, rate, top_hz)
 }
 
-/// The resonances as `resonances` finds them, each refined between its grid's neighbours to a hundredth of a hertz (the
-/// same magnitude's greatest, by golden section): moving smoothly with the tube, for a search to take their derivatives.
+/**
+    The resonances as `resonances` finds them, each refined between its grid's neighbours to a hundredth of a hertz (the
+    same magnitude's greatest, by golden section): moving smoothly with the tube, for a search to take their derivatives. */
 pub fn resonances_fine(geometry: &TractTube, top_hz: f64) -> Vec<f64> {
     resonances_fine_through(geometry, top_hz, &SHUT_GLOTTIS)
 }
 
-/// The same with the glottis held open as `glottis` lays it, the subglottal system below coupled through it: a static
-/// glottis, its sections' inertance alone, with none of a phonating glottis's flow resistance, so that it overstates how
-/// far the subglottal system pulls the tract's resonances against singers' read through the lips while they sing, whose
-/// glottis's effective cross section is averaged across a cycle (N. Henrich Bernardoni, J. Smith & J. Wolfe 2014,
-/// doi:10.1121/1.4836255, III.E; research/VOCALWIND_DEEPER_MODELS.md 1.12, *The register's own tract taken out*).
+/**
+    The same with the glottis held open as `glottis` lays it, the subglottal system below coupled through it: a static
+    glottis, its sections' inertance alone, with none of a phonating glottis's flow resistance, so that it overstates how
+    far the subglottal system pulls the tract's resonances against singers' read through the lips while they sing, whose
+    glottis's effective cross section is averaged across a cycle (N. Henrich Bernardoni, J. Smith & J. Wolfe 2014,
+    doi:10.1121/1.4836255, III.E; research/VOCALWIND_DEEPER_MODELS.md 1.12, *The register's own tract taken out*). */
 pub fn resonances_fine_through(geometry: &TractTube, top_hz: f64, glottis: &GlottisSections) -> Vec<f64> {
     let (response, rate) = impulse_response(geometry, glottis, |_| {});
     let golden = (5f64.sqrt() - 1.0) / 2.0;
@@ -334,16 +345,17 @@ pub fn least_closable_area(t: &TractTube) -> f64 {
 /// A rounding from which a vowel is taken as rounded (its place on the chart: 0 spread, 1 rounded).
 pub const ROUNDED_FROM: f64 = 0.5;
 
-/// The bounds a vowel's tuning holds each of its parameters within (the owner, 24 November 2026: "We shouldn't be
-/// allowing tunings to take parameters out of reasonable bounds" -- a child's vowels had reached their resonances
-/// through lips a millimetre apart, each parameter free over its whole mechanical range): the span that parameter has
-/// over the body's own measured vowels (`shapes`: its speakers' vowel shapes as this tract carries them, each with its
-/// rounding where its place on the chart gives one), with where the tuning starts (`start`: a shape begun outside
-/// that span stays where it is, and goes no further out), within the tract's own range (`range`). The lips' two
-/// parameters take the span of the vowels of the tuned vowel's own rounding (`rounding`; every vowel's where it is
-/// not given): a spread vowel's lips never close as a rounded one's do. A measured body's instances give the span
-/// (.claude/CLAUDE.md, "Physical models": "each part within the span its type's measured instances give"); a goal the
-/// tuning cannot reach inside it is a miss, said, and the model's to answer.
+/**
+    The bounds a vowel's tuning holds each of its parameters within (the owner, 24 November 2026: "We shouldn't be
+    allowing tunings to take parameters out of reasonable bounds" -- a child's vowels had reached their resonances
+    through lips a millimetre apart, each parameter free over its whole mechanical range): the span that parameter has
+    over the body's own measured vowels (`shapes`: its speakers' vowel shapes as this tract carries them, each with its
+    rounding where its place on the chart gives one), with where the tuning starts (`start`: a shape begun outside
+    that span stays where it is, and goes no further out), within the tract's own range (`range`). The lips' two
+    parameters take the span of the vowels of the tuned vowel's own rounding (`rounding`; every vowel's where it is
+    not given): a spread vowel's lips never close as a rounded one's do. A measured body's instances give the span
+    (.claude/CLAUDE.md, "Physical models": "each part within the span its type's measured instances give"); a goal the
+    tuning cannot reach inside it is a miss, said, and the model's to answer. */
 pub fn reasonable_bounds(range: &[(f64, f64)], shapes: &[([f64; NUM_PARAMS], Option<f64>)], rounding: Option<f64>, start: &[f64; NUM_PARAMS]) -> Vec<(f64, f64)> {
     let rounded = |r: f64| r >= ROUNDED_FROM;
     (0..NUM_PARAMS)
@@ -356,15 +368,17 @@ pub fn reasonable_bounds(range: &[(f64, f64)], shapes: &[([f64; NUM_PARAMS], Opt
         .collect()
 }
 
-/// A tract's whole ranges as a tuning's bounds: each parameter free as far as the tract lets it go. For a shape that
-/// follows a measurement of its own (an area function carried), never for a vowel's, whose bounds are its body's
-/// measured vowels' (`reasonable_bounds`).
+/**
+    A tract's whole ranges as a tuning's bounds: each parameter free as far as the tract lets it go. For a shape that
+    follows a measurement of its own (an area function carried), never for a vowel's, whose bounds are its body's
+    measured vowels' (`reasonable_bounds`). */
 pub fn whole_ranges(target: &Tract24) -> Vec<(f64, f64)> {
     target.param.iter().map(|p| (p.min, p.max)).collect()
 }
 
-/// A shape tuned: its parameters, its first resonances and each one's miss in cents, its least closable area, its
-/// parameters' rms move from where it began (as shares of their ranges), and the steps taken.
+/**
+    A shape tuned: its parameters, its first resonances and each one's miss in cents, its least closable area, its
+    parameters' rms move from where it began (as shares of their ranges), and the steps taken. */
 #[derive(Clone, Debug)]
 pub struct Tuned {
     pub params: [f64; NUM_PARAMS],
@@ -375,22 +389,30 @@ pub struct Tuned {
     pub steps: usize,
 }
 
-/// A shape's first resonances brought to `goal_hz` on the 2.4 engine itself: its free parameters (all but those `held`:
-/// a carried shape's velum's opening, a vowel's lips and velum) moved by least squares (Levenberg-Marquardt) on each
-/// resonance's miss in cents (`resonances_fine`) and, so that it stays the shape it began as, each parameter's move
-/// from `start` as a share of its range (its whole range weighing `cents_per_range` cents); a shape whose least closable
-/// area is under `least_area_cm2` refused, as closing the tract, as is one with fewer resonances than its goal. Each
-/// derivative a forward difference of `difference_share` of its parameter's range (backward where the forward is refused
-/// or out of range). Where `within` is given, it stops once every resonance is within that many cents of its goal.
-/// Each free parameter is kept within `bounds` (`reasonable_bounds` for a vowel's; `whole_ranges` where the shape
-/// follows a measurement of its own), its move still weighed by its share of the tract's whole range; one standing at a
-/// bound that its descent would carry further out is held for that step, the others solved without it (the active set:
-/// solved with it, the step its bound then bent stalled the tuning short of what its bounds allow -- a girl of 5's /o/
-/// 130 cents from its goal where they allow 108, M01's [ɝ] 43 where they allow 1, 26 November 2026).
+/**
+    A shape's first resonances brought to `goal_hz` on the 2.4 engine itself: its free parameters (all but those `held`:
+    a carried shape's velum's opening, a vowel's lips and velum) moved by least squares (Levenberg-Marquardt) on each
+    resonance's miss in cents (`resonances_fine`) and, so that it stays the shape it began as, each parameter's move
+    from `start` as a share of its range (its whole range weighing `cents_per_range` cents); a shape whose least closable
+    area is under `least_area_cm2` refused, as closing the tract, as is one with fewer resonances than its goal. Each
+    derivative a forward difference of `difference_share` of its parameter's range (backward where the forward is refused
+    or out of range). Where `within` is given, it stops once every resonance is within that many cents of its goal.
+    Each free parameter is kept within `bounds` (`reasonable_bounds` for a vowel's; `whole_ranges` where the shape
+    follows a measurement of its own), its move still weighed by its share of the tract's whole range; one standing at a
+    bound that its descent would carry further out is held for that step, the others solved without it (the active set:
+    solved with it, the step its bound then bent stalled the tuning short of what its bounds allow -- a girl of 5's /o/
+    130 cents from its goal where they allow 108, M01's [ɝ] 43 where they allow 1, 26 November 2026). */
+/*
+    (a held parameter stays where it starts; a free one within its bounds, themselves within the tract's range)
+
+    (Neither way allowed: the column left at nought, the parameter held this step.)
+
+    (A parameter standing at one of its bounds whose descent would carry it further out is held this step, left
+    out of the solve, so that the others take the step they would take with it held -- not one solved for a move
+    its bound then refuses, which the clamp below bends: the active set of a bounded Levenberg-Marquardt.) */
 #[allow(clippy::too_many_arguments)]
 pub fn tune(target: &mut Tract24, start: &[f64; NUM_PARAMS], goal_hz: &[f64], least_area_cm2: f64, t: &Tuning, top_hz: f64, held: &[usize], within: Option<f64>, bounds: &[(f64, f64)]) -> Result<Tuned, String> {
     let whole: Vec<(f64, f64)> = target.param.iter().map(|p| (p.min, p.max)).collect();
-    // (a held parameter stays where it starts; a free one within its bounds, themselves within the tract's range)
     let range: Vec<(f64, f64)> = (0..NUM_PARAMS).map(|k| (bounds[k].0.max(whole[k].0), bounds[k].1.min(whole[k].1))).collect();
     let free: Vec<usize> = (0..NUM_PARAMS).filter(|k| !held.contains(k)).collect();
     let n = goal_hz.len();
@@ -441,7 +463,6 @@ pub fn tune(target: &mut Tract24, start: &[f64; NUM_PARAMS], goal_hz: &[f64], le
                     }
                     break;
                 }
-                // (Neither way allowed: the column left at nought, the parameter held this step.)
             }
         }
         let mut a = vec![0.0; m * m];
@@ -452,9 +473,6 @@ pub fn tune(target: &mut Tract24, start: &[f64; NUM_PARAMS], goal_hz: &[f64], le
                 a[i * m + j] = (0..rows).map(|s| jac[i][s] * jac[j][s]).sum();
             }
         }
-        // (A parameter standing at one of its bounds whose descent would carry it further out is held this step, left
-        // out of the solve, so that the others take the step they would take with it held -- not one solved for a move
-        // its bound then refuses, which the clamp below bends: the active set of a bounded Levenberg-Marquardt.)
         let active: Vec<bool> = free.iter().enumerate().map(|(ci, &k)| (p[k] <= range[k].0 && g[ci] < 0.0) || (p[k] >= range[k].1 && g[ci] > 0.0)).collect();
         for i in (0..m).filter(|&i| active[i]) {
             for j in 0..m {
@@ -502,18 +520,21 @@ pub fn tune(target: &mut Tract24, start: &[f64; NUM_PARAMS], goal_hz: &[f64], le
 mod tests {
     use super::*;
 
+    /*
+        Sections of uneven length: each stretch's mean area is its share of their volume.
+
+        (The third stretch, 1.0 to 1.5 cm, is the narrow section alone.)
+
+        (Nothing under the tube's least area.) */
     #[test]
     fn a_profile_keeps_the_volume() {
-        // Sections of uneven length: each stretch's mean area is its share of their volume.
         let (lengths, areas) = ([1.0, 0.5, 2.5], [2.0, 0.1, 4.0]);
         let p = profile(&lengths, &areas, 8);
         assert!((p.length_cm - 4.0).abs() < 1e-12);
         let volume: f64 = p.log_area.iter().map(|x| x.exp() * 0.5).sum();
         assert!((volume - (2.0 + 0.05 + 10.0)).abs() < 1e-9, "{volume}");
         assert!((p.log_area[0] - 2f64.ln()).abs() < 1e-12);
-        // (The third stretch, 1.0 to 1.5 cm, is the narrow section alone.)
         assert!((p.log_area[2] - 0.1f64.ln()).abs() < 1e-12);
-        // (Nothing under the tube's least area.)
         assert!(profile(&[1.0], &[0.0], 2).log_area.iter().all(|&x| x == MIN_AREA_CM2.ln()));
     }
 
@@ -526,8 +547,14 @@ mod tests {
         assert!(t.least_area_share > 0.0 && t.least_area_share <= 1.0 && t.difference_share > 0.0 && t.difference_share < 0.1);
     }
 
-    /// A shape's resonances refined lie by their grid's, and tuning brings them to a goal near them; a shape narrower
-    /// than its floor is refused.
+    /**
+        A shape's resonances refined lie by their grid's, and tuning brings them to a goal near them; a shape narrower
+        than its floor is refused. */
+    /*
+        (Within its body's measured vowels' span: a goal a fifth of an octave under [i]'s leaves each parameter
+        inside its bounds, its lips no closer than the closest of the speaker's spread vowels'.)
+
+        (and bounds as narrow as a point hold a parameter where it starts) */
     #[test]
     fn a_shape_is_tuned_on_the_engine() {
         use crate::blend::{synthesis_home, voices_file, Voices};
@@ -553,8 +580,6 @@ mod tests {
         assert!(tuned.cents.iter().all(|c| c.abs() < 3.0), "{:?}", tuned.cents);
         assert!(tuned.least_area_cm2 >= 0.5 * least && tuned.moved > 0.0);
         assert!(tune(&mut tract, &start, &goal, 2.0 * least, &tuning, 4000.0, &[crate::tract::VO], None, &whole).is_err());
-        // (Within its body's measured vowels' span: a goal a fifth of an octave under [i]'s leaves each parameter
-        // inside its bounds, its lips no closer than the closest of the speaker's spread vowels'.)
         let shapes: Vec<([f64; NUM_PARAMS], Option<f64>)> = tract.shapes.iter().filter(|(n, _)| crate::blend::is_vowel_shape(n)).map(|(n, p)| (*p, crate::blend::vowel_rounding(n))).collect();
         let start = tract.shape("i").unwrap();
         tract.calculate(&start);
@@ -568,20 +593,20 @@ mod tests {
         let bounded = tune(&mut tract, &start, &goal, 0.5 * least, &tuning, 4000.0, &[crate::tract::VO], None, &bounds).unwrap();
         assert!((0..NUM_PARAMS).all(|k| bounded.params[k] >= bounds[k].0 - 1e-12 && bounded.params[k] <= bounds[k].1 + 1e-12), "{:?}", bounded.params);
         assert!(bounded.params[LD] >= least_spread - 1e-12, "its lips {} cm apart, the closest spread vowel's {least_spread}", bounded.params[LD]);
-        // (and bounds as narrow as a point hold a parameter where it starts)
         let mut pinned = bounds.clone();
         pinned[LD] = (start[LD], start[LD]);
         let held = tune(&mut tract, &start, &goal, 0.5 * least, &tuning, 4000.0, &[crate::tract::VO], None, &pinned).unwrap();
         assert_eq!(held.params[LD], start[LD]);
     }
 
-    /// The glottis shut reads the network's resonances as they always were read; held open, it couples the subglottal
-    /// system's own resonances in among the tract's, and a hairline opening reads as shut.
+    /**
+        The glottis shut reads the network's resonances as they always were read; held open, it couples the subglottal
+        system's own resonances in among the tract's, and a hairline opening reads as shut. */
+    // (The band read, Hz, and the open glottis's and the hairline's areas on both sections, cm^2.)
     #[test]
     fn an_open_glottis_couples_the_subglottal_system() {
         use crate::blend::{synthesis_home, voices_file, Voices};
         use crate::v24::speaker::Speaker;
-        // (The band read, Hz, and the open glottis's and the hairline's areas on both sections, cm^2.)
         const BELOW_HZ: f64 = 2600.0;
         const OPEN_CM2: f64 = 0.3;
         const HAIRLINE_CM2: f64 = 0.01;
