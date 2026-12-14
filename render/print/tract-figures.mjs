@@ -3,7 +3,7 @@
 // its tract as the tube it sounds; vowels sung on it, each spectrum with its envelope; its formants' spacing; a
 // speaker's vowel space -- each drawn from its tract solved in frequency (native/voice-spectra) as line art in SVG sized
 // for a page. The print-visualization service draws them (print-figures.mjs) beside the music book's other kinds, and
-// VocalWind's public repository carries this module and what it reads (scripts/vocalwind-public.mjs).
+// VocalWind's public repository carries this module and what it reads (bash scripts/musebots.sh vocalwind).
 //
 //   {id, kind, title, style, voices: [{label, tract: {speaker, vowel, variant}, sing: {f0 | contour, seconds},
 //    formantCeilingHz}], maxHz, widthMm}

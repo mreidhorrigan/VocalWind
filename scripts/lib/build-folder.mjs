@@ -1,5 +1,5 @@
 // Where a crate is built, so that a checkout beside the trunk's -- a session's folder, branches/<topic>/
-// (scripts/branches.mjs) -- never builds over the programs that the trunk's tools, its tests and the owner's live engines
+// (scripts/musebots.sh branches) -- never builds over the programs that the trunk's tools, its tests and the owner's live engines
 // run. The trunk's checkout builds where it always has; any other builds in a folder of its own, the same name with its
 // checkout's hash, as the cores' are (scripts/build-musical-core.mjs). (Found 19 November 2026 as the first sessions
 // beside the trunk's began: every tool of the voice's crate named one folder, mended on dev/voice-hash by its own
@@ -18,13 +18,14 @@
 //                         build's own (one: cc splits CFLAGS at spaces, and the checkout's path has them)
 //   PROGRAMS              the folder of the programs a launcher's first step compiled, or none: where it is set
 //                         nothing here compiles (MUSEBOTS_PROGRAMS, which scripts/lib/compiled-first.sh sets)
-//   programs(crate)       a crate's programs, said once for every tool that runs them: where each stands (`path`) and
-//                         whether they are here (`available`) -- built where cargo is, or, under a launcher, those
-//                         its first step compiled and nothing built
-//   crates()              the crates so said, each with what compiles it whole (`compiled`): the first step's own
+//   target(name)          where the crate `name` of native/musebots/programs.json is built, as native/musebots
+//                         src/programs.rs builds it, its home's folder named for this checkout
+//   programs(name)        its programs, for every tool that runs them: where each stands (`path`) and whether they are
+//                         here (`available`) -- built where cargo is, or, under a launcher, those its first step
+//                         compiled (bash scripts/musebots.sh compile) and nothing built
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync,lstatSync} from 'node:fs';
+import {existsSync,lstatSync,readFileSync} from 'node:fs';
 import {homedir,platform} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -45,26 +46,33 @@ export const remappedCPaths=()=>`-ffile-prefix-map=${homedir()}=home`;
 // among them: an error of compilation was a run's error, minutes or hours in, and what a session built or edited
 // meanwhile reached the steps still to come (the soprano saxophone's test of that evening, stopped seven minutes in).
 // A session's tools and tests build where cargo is, as they always have. A launcher's first step compiles every
-// program (scripts/compile-programs.mjs, through scripts/lib/compiled-first.sh) and gives the steps after it the folder
-// they stand in, PROGRAMS: with it set nothing here calls the compiler, and a program not among them is said, never
-// built in its place.
+// program (bash scripts/musebots.sh compile, through scripts/lib/compiled-first.sh) and gives the steps after it the
+// folder they stand in, PROGRAMS: with it set nothing here calls the compiler, and a program not among them is said,
+// never built in its place.
 export const PROGRAMS=process.env.MUSEBOTS_PROGRAMS||null;
 // (A build for this machine's own processor, as the engine and its tuner are built; the most cargo may say back of
 // one crate's build, bytes.)
 const NATIVE='-C target-cpu=native',SAID_MOST=1<<26;
-const CRATES=[];
-export const crates=()=>[...CRATES];
-// `what` it is called where it is lacking, its `crate`'s folder, the `target` folder it is built in, `native` where it
-// is built for this machine's own processor, `said` how much of a failed build's own words a reason quotes.
-// -> {path(name), available(...names)}, and for the launcher's first step, among crates(), compiled()
-export function programs({what,crate,target,native=false,said}){
-  const path=name=>PROGRAMS?join(PROGRAMS,name):join(target,'release',name);
+// (The register of crates, read when a tool first asks for one, through this checkout's top: a copy that carries this
+// module without it, VocalWind's public one, asks for none.)
+let register=null;
+const registered=()=>register??=JSON.parse(readFileSync(join(CHECKOUT,'web-musebots','native','musebots','programs.json'),'utf8'));
+const entryOf=name=>registered().crates[name]??(()=>{throw new Error(`no crate named ${name} in native/musebots/programs.json`)})();
+export function target(name){
+  const entry=entryOf(name);
+  const home=entry.home==='cache'?CARGO_CACHE:process.env[entry.env]||join(homedir(),registered().homes[entry.home],entry.in);
+  return join(home,checkoutFolder(entry.folder));
+}
+// `name` its crate's in the register, `said` how much of a failed build's own words a reason quotes.
+export function programs(name,{said}){
+  const {what,crate,native=false}=entryOf(name),built=target(name),manifest=fileURLToPath(new URL(`../../${crate}/Cargo.toml`,import.meta.url));
+  const path=program=>PROGRAMS?join(PROGRAMS,program):join(built,'release',program);
   const lacking=names=>names.filter(name=>!existsSync(path(name)));
   // (Cargo asked for `which` of its programs: every tool and the launcher's first step ask it alike, so that neither
   // builds again what the other built.)
-  const cargo=(which,rest=[])=>spawnSync('nice',['-n','10','cargo','build','--release','-j','2',...which,...rest,'--manifest-path',join(crate,'Cargo.toml'),'--target-dir',target],
+  const cargo=which=>spawnSync('nice',['-n','10','cargo','build','--release','-j','2',...which,'--manifest-path',manifest,'--target-dir',built],
     {encoding:'utf8',maxBuffer:SAID_MOST,env:native?{...process.env,RUSTFLAGS:NATIVE}:process.env});
-  const failed=built=>built.error||built.status!==0?(built.error?.message??built.stderr??'').trim():null;
+  const failed=ran=>ran.error||ran.status!==0?(ran.error?.message??ran.stderr??'').trim():null;
   // Whether its programs `names` are here -> {available, reason?}.
   const available=(...names)=>{
     if(PROGRAMS){
@@ -76,14 +84,5 @@ export function programs({what,crate,target,native=false,said}){
     const none=lacking(names);
     return none.length?{available:false,reason:`${what} is not where it was built (${path(none[0])})`}:{available:true};
   };
-  // Every program of the crate compiled, where cargo is and as its tool builds it -> {programs: where each stands} or
-  // {reason: the compiler's own words, whole}.
-  const compiled=()=>{
-    const built=cargo(['--bins'],['--message-format','json-render-diagnostics']),why=failed(built);
-    if(why!==null)return {reason:why};
-    return {programs:built.stdout.split('\n').filter(line=>line.startsWith('{')).map(line=>JSON.parse(line))
-      .filter(said=>said.reason==='compiler-artifact'&&said.executable&&said.target.kind.includes('bin')).map(said=>said.executable)};
-  };
-  CRATES.push(Object.freeze({what,crate,compiled}));
   return Object.freeze({path,available});
 }

@@ -87,7 +87,7 @@ fn main() {
         count += 1;
     }
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let root = musebots_vocaltract::places::place("research-downloads", &["voice", "speech2vocaltract"]);
+    let root = musebots_vocaltract::speech2vocaltract::corpus_folder();
     match root.and_then(|root| Corpus::open(&crate_dir.join("languages/speech2vocaltract.json"), &root).map_err(|e| e.to_string())) {
         Err(e) => eprintln!("rules_bytes: the corpus skipped: {e}"),
         Ok(corpus) => {

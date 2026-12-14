@@ -445,6 +445,20 @@ pub struct Sentence {
     pub frames: Vec<Vec<f64>>,
 }
 
+/**
+    Where the corpus is kept: the trunk's place research-downloads/voice/speech2vocaltract, as the sessions' tools find it
+    (bash scripts/musebots.sh places). The engine itself knows no places, and a copy of it with no tools beside it, as
+    VocalWind's public one, finds none. */
+#[cfg(not(target_arch = "wasm32"))]
+pub fn corpus_folder() -> Result<PathBuf, String> {
+    let tools = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/musebots.sh");
+    let said = std::process::Command::new("bash").arg(&tools).args(["places", "research-downloads", "voice", "speech2vocaltract"]).output().map_err(|e| e.to_string())?;
+    if !said.status.success() {
+        return Err(format!("the sessions' tools did not find the corpus ({}): {}", tools.display(), String::from_utf8_lossy(&said.stderr).trim()));
+    }
+    Ok(PathBuf::from(String::from_utf8_lossy(&said.stdout).trim()))
+}
+
 /// The corpus where it was kept.
 #[derive(Clone, Debug)]
 pub struct Corpus {
@@ -618,7 +632,7 @@ mod tests {
         let home = std::env::var_os("HOME")?;
         let file = Path::new(&home).join("Library/Application Support/Musebots/synthesis/vocaltractlab-src/resources/JD3.speaker");
         let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let folder = crate::places::place("research-downloads", &["voice", "speech2vocaltract"]).ok()?;
+        let folder = corpus_folder().ok()?;
         let (Ok(text), true) = (std::fs::read_to_string(&file), folder.is_dir()) else {
             eprintln!("skipped: no {} or no {}", file.display(), folder.display());
             return None;

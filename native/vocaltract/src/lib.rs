@@ -98,8 +98,6 @@ pub mod lower_tract;
 pub mod manner;
 pub mod npy;
 pub mod phones;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod places;
 pub mod rng;
 pub mod rules;
 pub mod segments;

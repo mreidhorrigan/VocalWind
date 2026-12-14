@@ -2,7 +2,7 @@
  "schema": "musebots.registry-methods/2",
  "about": "VocalWind's own tools (public/voice-fx/, public/studio/engines/vocalwind-wasi.js): its figures' drawing and their labels' places, its analysis of a voice, the vowel it sings from a tract, its WASI host. A standalone area: the registry's part VocalWind's public copy carries (scripts/lib/vocalwind-files.mjs VOCALWIND_PUBLIC), read there by registry/area.js alone, so its values are written, none derived nor read from another area.",
  "layer": "modelling",
- "standalone": "VocalWind's public copy (scripts/lib/vocalwind-files.mjs VOCALWIND_PUBLIC; scripts/vocalwind-public.mjs), which carries this file and registry/area.js without the rest of the registry",
+ "standalone": "VocalWind's public copy (scripts/vocalwind-public/files.json; bash scripts/musebots.sh vocalwind), which carries this file and registry/area.js without the rest of the registry",
  "methods": {
   "tract-spectra": {
    "about": "The sung vowel the voice tools draw from a tract (public/voice-fx/tract-spectra.js): where its harmonics stop, its ramps, its peak, and how often its contour is weighed.",
