@@ -78,6 +78,8 @@ pub fn home() -> &'static str {
     "/vocaltract"
 }
 
+mod airflow;
+mod lowpass;
 pub mod blend;
 pub mod carry;
 pub mod children;

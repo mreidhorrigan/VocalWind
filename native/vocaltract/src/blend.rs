@@ -43,6 +43,8 @@ pub struct Voices {
 /**
     A speaker: its file, and what is known of the person it was measured from.
 
+    `first_author` gives the first author's surname in the publication identifying this speaker.
+
     `walls`: Its walls' tissue as measured of people like it, by its name in acoustics/tract.json's `walls.tissues` (men's or
     women's): what a renderer asks the passive core for where it asks the speakers' own walls (`tissue=`).
 
@@ -58,6 +60,8 @@ pub struct Voices {
 #[serde(deny_unknown_fields)]
 pub struct SpeakerEntry {
     pub file: String,
+    #[serde(default)]
+    pub first_author: Option<String>,
     pub described: String,
     pub source: String,
     pub licence: String,
@@ -114,6 +118,14 @@ struct LearnedShape {
 }
 
 impl Voices {
+    /// Preserve the source ID for file lookup and blends. Composite voices keep their own names.
+    pub fn participant_name(&self, id: &str) -> String {
+        match self.speakers.get(id).and_then(|s| s.first_author.as_deref()) {
+            Some(author) => format!("{author}-{id}"),
+            None => id.to_string(),
+        }
+    }
+
     pub fn read(path: &str) -> Result<Voices, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
         serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))

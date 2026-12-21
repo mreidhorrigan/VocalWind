@@ -5,6 +5,7 @@
  "speakers": {
   "JD2": {
    "file": "JD2.speaker",
+   "first_author": "Birkholz",
    "walls": "men",
    "described": "a man; VocalTractLab's standard speaker",
    "source": "VocalTractLab 2.4 (P. Birkholz, TU Dresden), from MRI of a native German speaker's vocal tract (VTL2.4 manual, B.1)",
@@ -14,6 +15,7 @@
   },
   "M01": {
    "file": "M01.speaker",
+   "first_author": "Birkholz",
    "walls": "men",
    "described": "a man",
    "source": "VocalTractLab 2.4, from MRI of a native German speaker's vocal tract; made with T. Zhang (VTL2.4 manual, B.1 and Acknowledgments)",
@@ -23,6 +25,7 @@
   },
   "W02": {
    "file": "W02.speaker",
+   "first_author": "Birkholz",
    "walls": "women",
    "described": "a woman",
    "source": "VocalTractLab 2.4, from MRI of a native German speaker's vocal tract; made with T. Zhang (VTL2.4 manual, B.1 and Acknowledgments)",

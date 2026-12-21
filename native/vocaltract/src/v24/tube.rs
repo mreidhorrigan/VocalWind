@@ -12,7 +12,9 @@ pub const NUM_GLOTTIS_SECTIONS: usize = 2;
 pub const NUM_PHARYNX_SECTIONS: usize = 18;
 pub const NUM_MOUTH_SECTIONS: usize = 32;
 pub const NUM_PHARYNX_MOUTH_SECTIONS: usize = NUM_PHARYNX_SECTIONS + NUM_MOUTH_SECTIONS;
-pub const NUM_NOSE_SECTIONS: usize = 19;
+mod nose;
+pub use nose::{NUM_NOSE_SECTIONS, VELIC_PORT_SECTIONS};
+use nose::{NOSE_AREA_CM2, NOSE_LENGTH_CM};
 pub const NUM_SINUS_SECTIONS: usize = 4;
 pub const NUM_FOSSA_SECTIONS: usize = 5;
 pub const NUM_SECTIONS: usize = NUM_TRACHEA_SECTIONS + NUM_GLOTTIS_SECTIONS + NUM_PHARYNX_MOUTH_SECTIONS + NUM_NOSE_SECTIONS + NUM_SINUS_SECTIONS + NUM_FOSSA_SECTIONS;
@@ -34,10 +36,6 @@ pub const LAST_FOSSA_SECTION: usize = FIRST_FOSSA_SECTION + NUM_FOSSA_SECTIONS -
 pub const LAST_SINUS_SECTION: usize = FIRST_SINUS_SECTION + NUM_SINUS_SECTIONS - 1;
 pub const FOSSA_COUPLING_SECTION: usize = 4;
 pub const SINUS_COUPLING_SECTION: [usize; NUM_SINUS_SECTIONS] = [8, 9, 11, 12];
-/**
-    The nose's first sections, which the velum opens and shuts (`Tube::set_aux_params`): the velic port's, the only
-    ones of the nose whose walls move. */
-pub const VELIC_PORT_SECTIONS: usize = 4;
 
 pub const MIN_AREA_CM2: f64 = 0.01e-2;
 /*
@@ -244,8 +242,6 @@ impl Tube {
             self.section[FIRST_TRACHEA_SECTION..=LAST_TRACHEA_SECTION].copy_from_slice(&airway_tree(airways));
             self.trachea_length_cm = self.section[FIRST_TRACHEA_SECTION..=LAST_TRACHEA_SECTION].iter().map(|s| s.length_cm).sum();
         }
-        const NOSE_LENGTH_CM: [f64; NUM_NOSE_SECTIONS] = [0.57; NUM_NOSE_SECTIONS];
-        const NOSE_AREA_CM2: [f64; NUM_NOSE_SECTIONS] = [1.30, 1.25, 1.30, 1.20, 1.60, 2.50, 3.60, 2.25, 2.50, 1.75, 2.50, 2.10, 1.50, 1.50, 0.75, 1.25, 1.60, 1.65, 1.40];
         const SINUS_VOLUME_CM3: [f64; NUM_SINUS_SECTIONS] = [11.3, 6.8, 33.0, 6.2];
         const NECK_LENGTH_CM: [f64; NUM_SINUS_SECTIONS] = [0.3, 0.3, 0.45, 1.0];
         const NECK_AREA_CM2: [f64; NUM_SINUS_SECTIONS] = [0.185, 0.185, 0.145, 0.11];
@@ -393,9 +389,10 @@ impl Tube {
     pub fn set_aux_params(&mut self, nasal_port_area_cm2: f64, incisor_pos_cm: f64, tongue_tip_side_elevation: f64) {
         const N: usize = VELIC_PORT_SECTIONS;
         let target = self.section[FIRST_NOSE_SECTION + N].area_cm2;
+        let areas = nose::areas(nasal_port_area_cm2, target);
         for i in 0..N {
             let ts = &mut self.section[FIRST_NOSE_SECTION + i];
-            ts.area_cm2 = nasal_port_area_cm2 + ((i * i) as f64 * (target - nasal_port_area_cm2)) / (N * N) as f64;
+            ts.area_cm2 = areas[i];
             if ts.area_cm2 < MIN_AREA_CM2 {
                 ts.area_cm2 = MIN_AREA_CM2;
             }

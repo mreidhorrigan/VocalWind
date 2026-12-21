@@ -59,6 +59,8 @@ use super::glottis::Glottis2025;
 use super::tract::VocalTract;
 use super::tube::{self, Tube, NUM_SECTIONS};
 use crate::tally::{Bracket, Piece};
+use crate::airflow::{centred, expansion, lost_term, reattach, recovered_share};
+use crate::airflow::{jet_kept, Strike};
 use std::f64::consts::PI;
 
 /// The network as a still tube lays it, solved in frequency (PassiveModel::network).
@@ -114,7 +116,7 @@ fn trachea_switch(v: &str) -> Trachea {
     step heights (Eaton & Johnston 1981, "A review of research on subsonic turbulent flow reattachment", AIAA Journal
     19(9) 1093-1100); about 8 in an axisymmetric sudden expansion at Reynolds numbers of 10^4 (Experiments in Fluids
     2025, doi:10.1007/s00348-025-04018-9, its title and authors to be recorded); speech's jets are at some 10^4. */
-pub const REATTACHMENT_STEP_HEIGHTS: f64 = 8.0;
+pub use super::constants::REATTACHMENT_STEP_HEIGHTS;
 
 /**
     The glottis's sections' area at their widest, for the step's limit (cm^2): above what 2.4's glottis opens to (its
@@ -159,17 +161,11 @@ const CORRECTION: f64 = 1.0 / LIMIT_SQUARED;
     the plain trapezoid's, would not be shown safe beside the fourth-order correction). */
 const SHARED_COMPLIANCE: f64 = 1.0 / (LIMIT_SQUARED * (1.0 - STEP_MARGIN * STEP_MARGIN));
 
-/*
-    Zwikker and Kosten's boundary-layer losses in a duct, as OpenWInD takes them in time (`viscous_layer`, `thermal_layer`): its
-    diffusive representation, a_0 + sum_i a_i w / (1 + w b_i) in the frequency w scaled by the duct's radius squared over
-    the air's viscosity (the flow's term) or its thermal diffusivity (the pressure's), a_0 Poiseuille's 8. OpenWInD's
-    DIFF_REPR_COEFS_8 (openwind/continuous/thermoviscous_models.py, its default); Thibault & Chabassier 2021,
-    "Dissipative time-domain one-dimensional model for viscothermal acoustic propagation in wind instruments", JASA
-    150(2) 1165-1175, doi:10.1121/10.0005537. */
-const DIFFUSIVE_A0: f64 = 8.0;
-const DIFFUSIVE_A: [f64; DIFFUSIVE_N] = [8.063381e-02, 1.864109e-01, 3.520992e-02, 1.533509e-02, 6.695831e-03, 2.932507e-03, 1.328246e-03, 9.403661e-04];
-const DIFFUSIVE_B: [f64; DIFFUSIVE_N] = [5.883906e-03, 3.168418e-02, 1.112007e-03, 2.116664e-04, 4.045027e-05, 7.735956e-06, 1.444918e-06, 1.483825e-07];
-const DIFFUSIVE_N: usize = 8;
+mod diffusion;
+use diffusion::*;
+mod viscous;
+pub(crate) use viscous::viscous_per_length;
+use viscous::*;
 /// A share's thermal branches: its storage c_0 and one for each term of the representation.
 const THERMAL_N: usize = DIFFUSIVE_N + 1;
 
@@ -413,33 +409,6 @@ impl JetTerm {
     pub(crate) const NO_TERM: JetTerm = JetTerm { kind: 0, gamma: 0.0, held: 0.0, strikes: [(NONE, 0.0); 2], region: (0, 0), glottal: 0.0 };
 }
 
-/**
-    A jet's turbulence striking an element (`jets_terms`, `jets_strike`): the one exchange between a jet's
-    turbulence and the air, on one core and on several, wherever the element is solved. Its push on the element's mean
-    flow m is 2 gamma K (1 + gamma m dt), K the energy it draws on there as the step begins (its share of what its
-    stores hold) -- in the mean's equation, a resistance gamma^2 K dt beside the element's own and a drive 2 gamma K
-    against it (`terms`) -- and what the flow takes of that push the turbulence gives: it goes to K ((1 + a)^2 + a^2),
-    a = gamma m dt (`after`), the push's work exactly, and never under half of K, whatever gamma. */
-#[derive(Clone, Copy)]
-pub(crate) struct Strike {
-    pub(crate) gamma: f64,
-    pub(crate) held: f64,
-}
-
-impl Strike {
-    /// Its resistance and its drive on the element's mean flow, over a step `dt`.
-    #[inline(always)]
-    pub(crate) fn terms(self, dt: f64) -> (f64, f64) {
-        (self.gamma * self.gamma * self.held * dt, 2.0 * self.gamma * self.held)
-    }
-
-    /// The energy it holds once the flow has taken `mean` over the step.
-    #[inline(always)]
-    pub(crate) fn after(self, mean: f64, dt: f64) -> f64 {
-        let a = self.gamma * mean * dt;
-        self.held * ((1.0 + a) * (1.0 + a) + a * a)
-    }
-}
 
 impl GlottisAir {
     /**
@@ -1129,87 +1098,6 @@ pub struct PassiveModel {
     walls_stale: bool,
 }
 
-// 2.4's section resistance per unit length (TdsModel's section_coefficients: the larger of its DC and AC laws)
-pub(crate) fn viscous_per_length(a: f64) -> f64 {
-    let dc = DC_R0 * (REF_AREA_CM2 / a).powf(DC_EXPONENT);
-    let ac = AC_R0 * if AC_EXPONENT == 1.0 { REF_AREA_CM2 / a } else { (REF_AREA_CM2 / a).powf(AC_EXPONENT) } * AC_FREQUENCY_HZ.sqrt();
-    dc.max(ac)
-}
-
-/**
-    An element's viscous branches as laid, both its flow nodes' (an element's two halves are of the same length, area
-    and laws, so that every term of the one is the other's, number for number: kept once, research/VOCAL_TRACT_REALTIME
-    _PLAN.md, "The offline singer in real time"): each branch's resistance and inertance, what the centred step takes of
-    them -- r kappa (kappa = (l/dt) / (l/dt + r/2)), l/dt - r/2, l/dt + r/2 -- and the sum of r kappa, kept while the
-    element stands; and where the branches step on their flows (PassiveModel::branch_flow), the step's weights over
-    l/dt + r/2, laid once. */
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Branches {
-    r: [f64; DIFFUSIVE_N],
-    l: [f64; DIFFUSIVE_N],
-    rk: [f64; DIFFUSIVE_N],
-    low: [f64; DIFFUSIVE_N],
-    high: [f64; DIFFUSIVE_N],
-    low_over_high: [f64; DIFFUSIVE_N],
-    r_over_high: [f64; DIFFUSIVE_N],
-    psi: f64,
-}
-
-impl Branches {
-    /// None yet laid: their inertances 1, as the energy and the flows held divide and multiply by them.
-    const UNLAID: Branches = Branches {
-        r: [0.0; DIFFUSIVE_N],
-        l: [1.0; DIFFUSIVE_N],
-        rk: [0.0; DIFFUSIVE_N],
-        low: [0.0; DIFFUSIVE_N],
-        high: [0.0; DIFFUSIVE_N],
-        low_over_high: [0.0; DIFFUSIVE_N],
-        r_over_high: [0.0; DIFFUSIVE_N],
-        psi: 0.0,
-    };
-
-    /**
-        OpenWInD's branches on an element of half-length `j` on a section of area `a`, the law's unit and scale `unit`,
-        `tau` (the surfaces' factor taken in) and the surfaces' factor, at the step `dt`: per unit length Poiseuille's pi
-        mu a_i / (b_i S^2) and rho a_i / S, or the fitted law's U a_i / b_i and U a_i tau (`fitted_law`). Laid in place,
-        each branch's terms apart, then their sum in their order: the arithmetic laid branch by branch before, the
-        compiler free to take two branches at once. Where they step on their flows (`flow`), their step's weights too. */
-    #[allow(clippy::too_many_arguments)]
-    #[inline(always)]
-    pub(crate) fn lay(&mut self, a: f64, j: f64, unit: f64, tau: f64, fitted_law: bool, surfaces: f64, dt: f64, flow: bool) {
-        let rho = AMBIENT_DENSITY_CGS;
-        if fitted_law {
-            for i in 0..DIFFUSIVE_N {
-                self.l[i] = j * unit * DIFFUSIVE_A[i] * tau;
-            }
-        } else {
-            for i in 0..DIFFUSIVE_N {
-                self.l[i] = j * rho * DIFFUSIVE_A[i] / a * surfaces;
-            }
-        }
-        for i in 0..DIFFUSIVE_N {
-            self.r[i] = j * unit * DIFFUSIVE_A[i] / DIFFUSIVE_B[i];
-        }
-        for i in 0..DIFFUSIVE_N {
-            let (r, l) = (self.r[i], self.l[i]);
-            let kappa = (l / dt) / (l / dt + 0.5 * r);
-            self.rk[i] = r * kappa;
-            self.low[i] = l / dt - 0.5 * r;
-            self.high[i] = l / dt + 0.5 * r;
-        }
-        let mut psi = 0.0;
-        for i in 0..DIFFUSIVE_N {
-            psi += self.rk[i];
-        }
-        self.psi = psi;
-        if flow {
-            for i in 0..DIFFUSIVE_N {
-                self.low_over_high[i] = self.low[i] / self.high[i];
-                self.r_over_high[i] = self.r[i] / self.high[i];
-            }
-        }
-    }
-}
 
 /**
     What an edge's viscous branches add to its drive from the momenta `mom` they hold (PassiveModel::viscous_terms):
@@ -1251,58 +1139,6 @@ fn branches_step<const LOSS: bool>(
     loss
 }
 
-/**
-    What an edge's viscous branches add to its drive from the flows they hold, where they step on their flows
-    (PassiveModel::branch_flow): sum_i r_i kappa_i v_i. */
-#[inline(always)]
-fn branches_drive_flow(rk: &[f64; DIFFUSIVE_N], flow: &[f64; DIFFUSIVE_N]) -> f64 {
-    let mut drive = 0.0;
-    for i in 0..DIFFUSIVE_N {
-        drive += rk[i] * flow[i];
-    }
-    drive
-}
-
-/**
-    An edge's viscous branches stepped on their flows from its centred flow `um` (PassiveModel::branch_flow): v_1 =
-    (l/dt - r/2) / (l/dt + r/2) v_0 + r / (l/dt + r/2) um, each weight laid once; their losses as `branches_step`'s. */
-#[inline(always)]
-fn branches_step_flow<const LOSS: bool>(
-    um: f64,
-    r: &[f64; DIFFUSIVE_N],
-    low_over_high: &[f64; DIFFUSIVE_N],
-    r_over_high: &[f64; DIFFUSIVE_N],
-    flow: &mut [f64; DIFFUSIVE_N],
-) -> f64 {
-    let mut loss = 0.0;
-    for i in 0..DIFFUSIVE_N {
-        let v0 = flow[i];
-        let v1 = low_over_high[i] * v0 + r_over_high[i] * um;
-        if LOSS {
-            let d = um - 0.5 * (v0 + v1);
-            loss += r[i] * d * d;
-        }
-        flow[i] = v1;
-    }
-    loss
-}
-
-/**
-    The fitted law's longest scale (`fitted_law`), s: the representation's reach at 20 kHz -- it follows Zwikker and
-    Kosten's term within 1% to a scaled frequency of 1e6, 7% at 3e6 (research/vocal-tract-passive-core/losses.py). */
-const FITTED_TAU_MOST: f64 = 1.0e6 / (2.0 * PI * 20000.0);
-
-/**
-    The fitted law's size U and scale tau on a section of area `a` (`fitted_law`): its loss per unit length U r(j w tau),
-    r OpenWInD's representation -- U a_0 2.4's DC law, 2 U sqrt(tau) the AC law's K, K sqrt(j w) its resistance
-    R_ac (A_ref / A) sqrt(f). tau at most FITTED_TAU_MOST: in a section wider than some 3 cm^2 the resistance below a
-    hertz then over the DC law's, unheard. */
-fn fitted_scale(a: f64) -> (f64, f64) {
-    let dc = DC_R0 * (REF_AREA_CM2 / a).powf(DC_EXPONENT);
-    let k = AC_R0 * if AC_EXPONENT == 1.0 { REF_AREA_CM2 / a } else { (REF_AREA_CM2 / a).powf(AC_EXPONENT) } / PI.sqrt();
-    let tau = (4.0 * k / dc).powi(2).min(FITTED_TAU_MOST);
-    (k / (2.0 * tau.sqrt()), tau)
-}
 
 /**
     A thermal share's midpoint step from its isothermal excess c_0 and its conductances' unit: each branch's gh_i, the
@@ -1332,19 +1168,6 @@ fn tissue_per_area(measured_cavity: bool, sinus_mass_factor: f64, tissue: (f64, 
 }
 
 /**
-    What a jet loses over a join for the flow from `from` into `to` (areas), as a coefficient of the flow squared
-    over rho / 2: where it widens, what of 1/from^2 - 1/to^2 it does not recover (1 less `recovered`, a share of 1
-    at most); where it narrows, nothing. Never negative. */
-fn lost_term(from: f64, to: f64, recovered: f64) -> f64 {
-    debug_assert!((0.0..=1.0).contains(&recovered), "a jet recovers a share of its dynamic pressure: {recovered}");
-    if to > from {
-        (1.0 - recovered) * (1.0 / (from * from) - 1.0 / (to * to))
-    } else {
-        0.0
-    }
-}
-
-/**
     The duct a section is one of -- its first and its last section, and whether it ends in the open air (the mouth's
     and the nose's do); none for the glottis's two sections and the sinuses. */
 fn duct_of(i: usize) -> Option<(usize, usize, bool)> {
@@ -1356,23 +1179,6 @@ fn duct_of(i: usize) -> Option<(usize, usize, bool)> {
     ]
     .into_iter()
     .find(|&(first, last, _)| (first..=last).contains(&i))
-}
-
-/**
-    The share of a join's dynamic pressure its jet recovers this step: the pressure recovered where it reattaches
-    (`lagged`, its size; reached as the jet does) over what the flow now issuing carries (`c` times that flow
-    squared), never more than the law's share `fraction`. A jet just begun recovers nothing; one that has slowed,
-    the law's share of what it now carries. */
-#[inline(always)]
-fn recovered_share(fraction: f64, c: f64, lagged: f64, flow: f64) -> f64 {
-    let carried = c * flow * flow;
-    if lagged <= 0.0 {
-        0.0
-    } else if lagged >= fraction * carried {
-        fraction
-    } else {
-        lagged / carried
-    }
 }
 
 impl PassiveModel {
@@ -2896,7 +2702,7 @@ impl PassiveModel {
             let key = [au.to_bits(), ad.to_bits()];
             if self.join_laid[n] != key {
                 self.join_laid[n] = key;
-                self.join_c[n] = 0.5 * rho * (1.0 / (au.min(ad) * au.min(ad)) - 1.0 / (au.max(ad) * au.max(ad)));
+                self.join_c[n] = 0.5 * rho * expansion(au.min(ad), au.max(ad));
                 self.join_length[n] = REATTACHMENT_STEP_HEIGHTS * ((au.max(ad) / PI).sqrt() - (au.min(ad) / PI).sqrt());
             }
             let c = self.join_c[n];
@@ -3020,13 +2826,7 @@ impl PassiveModel {
                 continue;
             }
             let (section, narrow, length) = store_jet(s, area);
-            let kept = if length > 0.0 {
-                let (speed, own) = (self.flows[NUM_BRANCH_CURRENTS + section].abs() / narrow, 2.0 * held / (rho * narrow * length));
-                let rate = if own > speed * speed { own.sqrt() } else { speed } / length;
-                held / (1.0 + dt * rate)
-            } else {
-                0.0
-            };
+            let kept = jet_kept(held, self.flows[NUM_BRANCH_CURRENTS + section], narrow, length, rho, dt);
             decayed += held - kept;
             self.stores[s] = kept;
         }
@@ -3101,9 +2901,7 @@ impl PassiveModel {
                 continue;
             };
             let held = self.regions[from..].iter().fold(0.0, |sum, &(s, share)| sum + share * self.stores[s]);
-            let floor = 0.5 * jet.sample.abs() * jet.area * REATTACHMENT_STEP_HEIGHTS * (jet.area / PI).sqrt();
-            let most = reference.max(floor).max(held);
-            let gamma = if most > 0.0 { 0.5 * jet.sample / most } else { 0.0 };
+            let gamma = Strike::new(jet.sample, jet.area, REATTACHMENT_STEP_HEIGHTS, reference, held).gamma;
             let mut strikes = [(NONE, 0.0); 2];
             for (to, &(section, share)) in strikes.iter_mut().zip(&jet.strikes[..jet.strike_count]) {
                 *to = (self.first_element[section], share * held);
@@ -3970,7 +3768,7 @@ impl PassiveModel {
                 (beta + w, sum - p)
             });
             let c = if drive >= 0.0 { self.jpos[el] } else { self.jneg[el] };
-            let mean = drive / (with + (with * with + c * drive.abs()).sqrt());
+            let mean = centred(drive, with, self.jpos[el], self.jneg[el]);
             if let Some(s) = strike {
                 self.strike[el][1] = s.after(mean, dt);
             }
@@ -4121,25 +3919,8 @@ impl PassiveModel {
             let (an, aw) = (au.min(ad), au.max(ad));
             let c = self.join_c[n];
             let fraction = if self.borda_carnot { 2.0 * (an / aw) / (1.0 + an / aw) } else { jn.recovery };
-            let target = if ad > au && flow > 0.0 {
-                -fraction * c * flow * flow
-            } else if au > ad && flow < 0.0 {
-                fraction * c * flow * flow
-            } else {
-                0.0
-            };
-            let reach = if self.reattachment {
-                let length = self.join_length[n];
-                let held = if fraction * c > 0.0 { (jn.lagged.abs() / (fraction * c)).sqrt() } else { 0.0 };
-                if length > 0.0 {
-                    1.0 - (-dt * (flow.abs().max(held) / an) / length).exp()
-                } else {
-                    1.0
-                }
-            } else {
-                1.0
-            };
-            jn.lagged += reach * (target - jn.lagged);
+            let length = if self.reattachment { self.join_length[n] } else { 0.0 };
+            reattach(&mut jn.lagged, dt, length, an, ad > au, fraction * c, flow);
         }
         counted.end(Piece::Joins, 0);
         let counted = Bracket::begin();

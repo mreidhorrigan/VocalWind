@@ -5819,8 +5819,8 @@
   }
  },
  "folds": {
-  "source": "D. J. Rogers, J. Setlur, N. Raol, R. Maurer & C. J. Hartnick 2014, \"Evaluation of true vocal fold growth as a function of age\", Otolaryngology-Head and Neck Surgery 151(4), 681-686, doi:10.1177/0194599814547489: its abstract (the paper itself to fetch: research/SOURCES_TO_FETCH.md)",
-  "how": "205 patients from 1 month to 20 years (87 female, 118 male), the folds measured at direct laryngoscopy: the membranous fold's length under one year and at 17 years by sex, mean and standard deviation; the whole fold, its membranous and its cartilaginous part longer by 0.7, 0.5 and 0.2 mm a year, in a straight line, the sexes not apart (p = .11 for the membranous). In living children; the lengths before it were of cadavers, shorter (`cadavers`).",
+  "source": "D. J. Rogers, J. Setlur, N. Raol, R. Maurer & C. J. Hartnick 2014, \"Evaluation of true vocal fold growth as a function of age\", Otolaryngology-Head and Neck Surgery 151(4), 681-686, doi:10.1177/0194599814547489 (research-downloads/voice/from-owner-2026-12-15/)",
+  "how": "205 patients from 1 month to 20 years (87 female, 118 male), the folds measured at direct laryngoscopy: the membranous fold's length under one year and at 17 years by sex, mean and standard deviation; the whole fold, its membranous and its cartilaginous part longer by an average of 0.7, 0.5 and 0.2 mm a year, in a straight line, the sexes not apart (p = .11 for the membranous); `regression` is its Table 2, each a length (mm) at birth and its growth a year, with what a girl adds to each (none significant: its sex coded female vs male, so the first two are read here as the boys'). In living children; the lengths before it were of cadavers, shorter (`cadavers`).",
   "membranous_mm": {
    "female": [
     {
@@ -5863,6 +5863,12 @@
    "whole": 0.7,
    "membranous": 0.5,
    "cartilaginous": 0.2
+  },
+  "regression": {
+   "columns": ["at birth", "a year", "a girl's at birth", "a girl's a year", "R2"],
+   "whole": [9.52, 0.69, -0.77, -0.08, 0.62],
+   "membranous": [5.65, 0.45, -0.32, -0.06, 0.68],
+   "cartilaginous": [3.87, 0.24, -0.45, -0.01, 0.39]
   },
   "cadavers": {
    "source": "M. Hirano's lengths as C. J. Hartnick, R. Rehbar & V. Prasad 2005 give them (\"Development and maturation of the pediatric human vocal fold lamina propria\", The Laryngoscope 115(1), 4-15, Table I; research-downloads/voice/hartnick-rehbar-prasad-2005)",
@@ -5921,5 +5927,25 @@
    ],
    "about": "VocalTractLab's speakers' folds stand within its adults': the men's rest length 1.6 cm, the woman's 1.2."
   }
+ },
+ "trachea": {
+  "source": "N. T. Griscom & M. E. B. Wohl 1986, \"Dimensions of the growing trachea related to age and gender\", American Journal of Roentgenology 146(2), 233-237, doi:10.2214/ajr.146.2.233: Table 1 (research-downloads/voice/from-owner-2026-12-15/)",
+  "how": "The trachea of 130 people from birth to 20 years (59 girls, 71 boys) by computed tomography: its length, its mean diameters front to back and side to side, and its mean cross-sectional area, each a mean and a standard deviation, by two-year groups, girls and boys together to 14 years and apart from there, as the table prints them. No model reads it yet: a child's airways are the adult's scaled (voices/children.json `airways`; research/RESEARCH_BACKLOG.md, \"What a child's body has unmeasured\").",
+  "columns": ["years", "whose", "length cm", "front to back cm", "side to side cm", "area cm2"],
+  "rows": [
+   [[0, 2], "both", [5.4, 0.7], [0.53, 0.1], [0.64, 0.12], [0.28, 0.09]],
+   [[2, 4], "both", [6.4, 0.5], [0.74, 0.08], [0.81, 0.07], [0.48, 0.08]],
+   [[4, 6], "both", [7.2, 0.8], [0.8, 0.06], [0.9, 0.09], [0.58, 0.1]],
+   [[6, 8], "both", [8.2, 0.7], [0.92, 0.11], [0.93, 0.08], [0.69, 0.11]],
+   [[8, 10], "both", [8.8, 0.9], [1.05, 0.05], [1.07, 0.06], [0.89, 0.09]],
+   [[10, 12], "both", [10.0, 1.0], [1.16, 0.1], [1.18, 0.09], [1.1, 0.18]],
+   [[12, 14], "both", [10.8, 1.5], [1.3, 0.18], [1.33, 0.16], [1.39, 0.36]],
+   [[14, 16], "female", [11.2, 1.2], [1.39, 0.07], [1.46, 0.07], [1.62, 0.14]],
+   [[16, 18], "female", [12.2, 1.1], [1.37, 0.17], [1.4, 0.12], [1.54, 0.29]],
+   [[18, 20], "female", [11.8, 1.0], [1.42, 0.18], [1.39, 0.11], [1.59, 0.29]],
+   [[14, 16], "male", [12.4, 0.6], [1.45, 0.08], [1.43, 0.06], [1.62, 0.13]],
+   [[16, 18], "male", [12.4, 1.3], [1.57, 0.14], [1.59, 0.16], [2.01, 0.3]],
+   [[18, 20], "male", [13.1, 0.9], [1.75, 0.17], [1.66, 0.16], [2.3, 0.39]]
+  ]
  }
 }

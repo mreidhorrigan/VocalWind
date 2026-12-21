@@ -59,8 +59,8 @@
       "ishizaka_1975": {
         "columns": ["site", "resonance", "bandwidth", "q", "mass", "stiffness"],
         "rows": [["relaxed cheek", 32, 62, 0.52, 0.23, 9.5], ["tense cheek", 60, 115, 0.52, 0.17, 3.7], ["neck", 72, 153, 0.47, 0.27, 5.5]],
-        "conflicts": {"tense cheek": "resonance", "neck": "stiffness"},
-        "note": "Two of its entries do not follow from the others (`conflicts`: each site's, which): the tense cheek's resonance, 60 Hz where its own mass and stiffness give 23.5 -- a tensed cheek stiffer than a relaxed one would resonate higher, as 60 Hz says, so its stiffness may be the entry at fault; and the neck's stiffness, 5.5 kN/m where its resonance and its mass give 55. To be read against Ishizaka's paper itself (research/SOURCES_TO_FETCH.md, \"The tract's walls\")."
+        "conflicts": {"tense cheek": "stiffness", "neck": "stiffness"},
+        "note": "The rows preserve Hanna, Smith & Wolfe Table III as printed. Checking Ishizaka, French & Flanagan 1975, Table I, p. 372, identifies two stiffness conflicts. The tensed cheek repeats the original stiffness misprint. The 60 Hz resonance and Q support the larger stiffness reconstructed in registry/physics/constants.json. The neck should be about 55 kN/m over this area, ten times the tabulated 5.5."
       }
     }
   },

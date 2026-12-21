@@ -2,7 +2,7 @@
  "about": "Singers' voices as measured, for holding VocalWind's to them (voice-range.mjs, the range check: the owner, 15 November 2026, of the singing dynamics design's fourth item, \"Yes, as designed\"). Each measurement with its source; the papers in the trunk's research-downloads/voice/ (its README). Levels in dB SPL at 30 cm.",
  "threshold": {
   "about": "The phonation threshold pressure by pitch, Pth = kpa[0] + kpa[1] (F0 / f0_mean_hz)^2 kPa, f0_mean_hz the speakers' mean speaking pitch; and the least pressure trained singers sang at, over it (the tenors' softest notes 50 to 100% above their threshold, the non-singers' none below 100%). Measured to some 400 Hz (the tenors' 383 Hz; the women at their speaking pitch): above it, a reach.",
-  "source": "I. R. Titze & J. Sundberg 1992, \"Vocal intensity in speakers and singers\", JASA 91(5), 2936-2946, doi:10.1121/1.402929: eq. (37) and its text (in its authors' NCVS Status and Progress Report 2, April 1992, 17-37)",
+  "source": "I. R. Titze & J. Sundberg 1992, \"Vocal intensity in speakers and singers\", JASA 91(5), 2936-2946, doi:10.1121/1.402929: eq. (37) and its text (in its authors' NCVS Status and Progress Report 2, April 1992, 17-37). I. R. Titze 1992, \"Phonation threshold pressure: A missing link in glottal aerodynamics\", doi:10.1121/1.402928, prints the same law with 0.60 for 0.06 (eq. 25): a misprint, its own Table I met by 0.06",
   "kpa": [0.14, 0.06],
   "f0_mean_hz": {"men": 120, "women": 190},
   "softest_over_threshold": 1.5

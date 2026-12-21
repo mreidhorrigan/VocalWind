@@ -5,7 +5,7 @@
     distribution (TdsModel.cpp calcNoiseSample). */
 
 /// The Mersenne Twister, MT19937 (32-bit), as the C++ standard defines it.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Mt19937 {
     mt: [u32; 624],
     index: usize,
