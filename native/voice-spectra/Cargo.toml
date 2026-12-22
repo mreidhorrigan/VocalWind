@@ -2,7 +2,7 @@
 # (native/vocaltract, src/v24/passive/frequency.rs) answering at each frequency, under changes of the tract's anatomy and
 # length -- the physical side of what the voice's effects do to its formants. Read as a library: nothing in
 # native/vocaltract is changed for it. Built by scripts/voice-spectra.mjs, its build tree in the user's cache (as
-# scripts/build-world-voice.mjs keeps its own), and for a page by scripts/build-voice-fx-page.mjs.
+# bash scripts/musebots.sh modules world-voice keeps its own), and for a page by scripts/build-voice-fx-page.mjs.
 [package]
 name = "musebots_voice_spectra"
 version = "0.1.0"

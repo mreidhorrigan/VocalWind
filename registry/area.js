@@ -9,8 +9,8 @@
 //   constantIn(constants, name) -> a physical constant's value from registry/physics/constants.json, as registry.js
 //     constant gives it
 // (A test's perturbation, read at each call as registry.js reads it. Never set where the system plays.)
-const PERTURBED=(()=>{const said=globalThis.process?.env?.MUSEBOTS_REGISTRY_PERTURB;return said?JSON.parse(said):null})();
-const perturbed=()=>globalThis.MUSEBOTS_REGISTRY_PERTURB??PERTURBED;
+let environment;
+const perturbed=()=>globalThis.MUSEBOTS_REGISTRY_PERTURB??(environment??=JSON.parse(globalThis.process?.env?.MUSEBOTS_REGISTRY_PERTURB||"{}"));
 const frozenCopy=value=>value&&typeof value==='object'?Object.freeze(Array.isArray(value)?value.map(frozenCopy):Object.fromEntries(Object.entries(value).map(([key,inner])=>[key,frozenCopy(inner)]))):value;
 export function settingsIn(area,id){
   const record=area?.standalone?area.methods?.[id]:null,moved=perturbed();

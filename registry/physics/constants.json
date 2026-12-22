@@ -2,6 +2,7 @@
  "schema": "musebots.registry-constants/1",
  "about": "The physical constants and units the physics is computed with, each with its source (registry/README.md).",
  "constants": {
+  "clarinet-crook-curvature": {"value": 0.38, "unit": "1", "kind": "literature", "source": "bowen-2019-crook", "note": "Section 4.1. Ratio of tube radius to bend radius at the tightest point of the studied bass clarinet crook. Used as a bound for drawing the player's instrument."},
   "a4": {"value": 440, "unit": "Hz", "kind": "literature", "source": "iso-16-1975", "note": "the standard tuning frequency, A above middle C: MIDI 69"},
   "t60-db": {"value": 60, "unit": "dB", "kind": "literature", "source": "iso-3382-1-2009", "note": "a reverberation time's fall: the time a sound takes to decay by 60 dB"},
   "milli": {"value": 1000, "unit": "1", "kind": "literature", "source": "nist-sp811-2008", "note": "SI's milli: thousandths in one (ms in a second)"},
@@ -68,6 +69,8 @@
   "decibels-per-neper": {"value": 8.685889638065035, "unit": "1", "kind": "literature", "source": "iso-80000-3-2019", "note": "the decibels in a neper, 20 / ln 10: a field quantity's logarithmic ratio in nepers times this is its level in decibels"},
   "fnv-offset-basis": {"value": 2166136261, "unit": "1", "kind": "literature", "source": "ietf-fnv", "note": "FNV-1a's 32-bit offset basis: the hash every deterministic draw keyed by a name starts from (public/shared/fnv1a.js, native/player-noise)"},
   "fnv-prime": {"value": 16777619, "unit": "1", "kind": "literature", "source": "ietf-fnv", "note": "FNV-1a's 32-bit prime, 2^24 + 2^8 + 0x93"},
+  "fnv64-offset-basis": {"value": [3421674724, 2216829733], "unit": "1", "kind": "literature", "source": "ietf-fnv", "note": "FNV-1a's 64-bit offset basis in high and low 32-bit words. Both are exact through binary64 readers."},
+  "fnv64-prime": {"value": 1099511628211, "unit": "1", "kind": "literature", "source": "ietf-fnv", "note": "FNV-1a's 64-bit multiplier for instrument cache keys."},
   "lcg-multiplier": {"value": 1664525, "unit": "1", "kind": "literature", "source": "press-1992-numerical-recipes", "note": "the linear congruential generator's multiplier: x' = (a x + c) mod 2^32 (public/shared/lcg.js)"},
   "lcg-increment": {"value": 1013904223, "unit": "1", "kind": "literature", "source": "press-1992-numerical-recipes", "note": "the linear congruential generator's increment"},
   "c-lcg-multiplier": {"value": 1103515245, "unit": "1", "kind": "literature", "source": "iso-9899-2018", "note": "the C standard's example rand's multiplier, x' = a x + c (public/shared/lcg.js cLcgNext: mod 2^31, as glibc's TYPE_0 takes it)"},
@@ -94,6 +97,7 @@
   "bessel-j0-first-zero": {"value": 2.404825557695773, "unit": "1", "kind": "literature", "source": "dlmf-10-21", "note": "the first positive zero of the Bessel function J0, j0,1: a clamped circular membrane's (0,1) mode"},
   "bessel-j1-first-zero": {"value": 3.8317059702075125, "unit": "1", "kind": "literature", "source": "dlmf-10-21", "note": "the first positive zero of the Bessel function J1, j1,1: a clamped circular membrane's (1,1) mode"},
   "tr808-metal-ratios": {"value": [1, 1.4827, 1.8003, 2.546, 2.6303, 3.8967], "unit": "1", "kind": "literature", "source": "werner-abel-smith-2014", "note": "the TR-808's six cymbal and hi-hat oscillators as ratios of the first (205.3 to 800 Hz), to four places, played at a note's frequency so that the metal can be tuned: the browser's synth and the compiled one alike"},
+  "hall-ratio-reference": {"value": 1000, "unit": "Hz", "kind": "literature", "source": "beranek-2004", "note": "Upper mid-band centre for the bass-ratio and treble-ratio definitions. The other five centres follow at whole octaves."},
   "t30-range-db": {"value": [5, 35], "unit": "dB", "kind": "literature", "source": "iso-3382-1-2009", "note": "the T30's range: a decay read from 5 to 35 dB below its start, its reverberation time the time that range takes, twice over"},
   "numpy-isclose": {"value": [1e-8, 0.00001], "unit": "1", "kind": "other", "source": "numpy", "note": "numpy's isclose(a, b), |a - b| <= atol + rtol |b|: its default atol (in the compared values' unit) and rtol, as the Python maker compared with them and the Rust takes them"},
   "artifastring-modes-top": {"value": 0.45, "unit": "share", "kind": "other", "source": "artifastring", "note": "Artifastring keeps a string's modes each under this share of its rate, as NESS's bowed adapter keeps them (render/synthesis/src/ness-bowed.mjs modesOf)"}

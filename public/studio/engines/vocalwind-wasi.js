@@ -1,17 +1,6 @@
-// The voice's engine in a page: VocalTractLab in Rust (native/vocaltract: VocalWind 4.0, VocalFork 3.0, 2.4), its own
-// programs -- vtl-stream, the streaming player; vtl-blend, which makes a singer's body -- built for
-// wasm32-wasip1-threads as they stand and run here as their command lines run them (the owner, 18 November 2026: "Add
-// the Renaissance counterpoint making capacity to our studio / instrument-test website"; of the engine: "The most
-// recent counterpoint renders have been with our VocalWind 4.0 development from VTL"). Nothing of the engine is
-// written again for the page: a program is given its arguments, its environment and its files, and what it reads and
-// writes is the host's below (WASI preview 1) -- its files held in memory, its standard input a line the page writes
-// (a mailbox, read where the program waits), its standard output handed on as it is written, each thread it starts a
-// Worker sharing its memory (wasi-threads). Three Workers' work, so that what asks the engine to sing only sends it
-// messages (docs/SITE_LICENSING.md, "Where the line is drawn"): an overseer that never waits and passes them on
-// (vocalwind-worker.js), the program's own, which waits on its input (vocalwind-program.js), and its threads'
-// (vocalwind-thread.js). The same in a page's Workers and in Node's.
-//   oversee(bytes, {args, env, files, back, threads, program, thread, tell}) -> {line(text), close(), end()}
-//   programMain(given, say), threadMain(given, say)     the program's own Worker's work, and a thread's
+/* Shared WASI preview 1 host for threaded voices and winds. The streaming
+player exposes only clocks, entropy, diagnostics and an empty environment.
+A VocalWind process also has in-memory files, input and a worker pool. */
 import {memoryLimits} from './wasm-memory.js';
 import VOCALWIND_AREA from '../../../registry/method/vocalwind.json' with {type:'json'};
 import {settingsIn} from '../../../registry/area.js';
@@ -153,8 +142,8 @@ function host(memory,{args=[],env={},files=new Map,take=null,out=()=>{},said=()=
       let total=0;
       for(const {at,length} of vectors(iovs,n)){
         if(!length)continue;
-        if(fd===STDOUT)out(bytesAt(at,length).slice());
-        else if(fd===STDERR){line+=textAt(at,length);for(let end;(end=line.indexOf('\n'))>=0;line=line.slice(end+1))said(line.slice(0,end))}
+        if(fd===STDOUT&&out)out(bytesAt(at,length).slice());
+        else if(fd===STDERR||fd===STDOUT){line+=textAt(at,length);for(let end;(end=line.indexOf('\n'))>=0;line=line.slice(end+1))said(line.slice(0,end))}
         else{
           const file=open.get(fd);if(!file||file.folder)return BADF;
           const data=files.get(file.path),from=file.append?data.length:file.at,grown=new Uint8Array(Math.max(data.length,from+length));
@@ -165,6 +154,14 @@ function host(memory,{args=[],env={},files=new Map,take=null,out=()=>{},said=()=
       view().setUint32(written,total,true);return OK;
     },
   };
+}
+export function wasiImports(memory,{said=text=>console.error(text)}={}){
+  const {clock_time_get,random_get,environ_sizes_get,environ_get,fd_write,sched_yield}=host(memory,{said,out:null});
+  const unavailable=()=>BADF;
+  return {clock_time_get,random_get,environ_sizes_get,environ_get,fd_write,sched_yield,
+    fd_close:unavailable,fd_fdstat_get:unavailable,fd_filestat_get:unavailable,fd_prestat_get:unavailable,
+    fd_prestat_dir_name:unavailable,fd_read:unavailable,path_open:unavailable,
+    proc_exit(code){throw new Error(`the winds' engine exited (${code})`)}};
 }
 // (Every call a program's module asks of its host: those above, and any other answered that the host has none, said
 // once -- a module is not made without each of its imports.)
@@ -203,7 +200,7 @@ export async function oversee(bytes,{args=[],env={},files=[],back=[],threads=0,p
   return {line:text=>post(input,text),close:()=>shut(input),end};
 }
 
-// A program in its own Worker (vocalwind-program.js), run to its end as its command line runs it: its module made on
+// A program in its own Worker (vocalwind-worker.js, program), run to its end as its command line runs it: its module made on
 // the memory it is handed, its standard input the mailbox, its files held here. `say(message, transfer)`: {out} its
 // standard output as written, {said} its standard error a line at a time, then {exit, files} or {error}.
 export async function programMain({module,memory,control,input,args,env,files,back=[]},say){
@@ -217,7 +214,7 @@ export async function programMain({module,memory,control,input,args,env,files,ba
   }catch(error){say({error:String(error?.message??error)})}
 }
 
-// One of a program's threads' Workers (vocalwind-thread.js): the module made on the program's memory, then each thread
+// One of a program's threads' Workers (vocalwind-worker.js, thread): the module made on the program's memory, then each thread
 // it is handed run to its end (wasi-threads' wasi_thread_start), and the next waited for on its slot. `say(message)`:
 // 'ready' or {error} as it is made; {said} what a thread writes to its standard error; {failed} a thread that stopped.
 export async function threadMain({module,memory,control,at},say){

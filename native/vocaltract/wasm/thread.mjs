@@ -1,5 +1,4 @@
-// One of the voice's engine's threads in one of Node's Workers, as public/studio/engines/vocalwind-thread.js is in a
-// page's.
+/* Thread role of public/studio/engines/vocalwind-worker.js for the command-line WebAssembly host. */
 import {parentPort} from 'node:worker_threads';
 import {threadMain} from '../../../public/studio/engines/vocalwind-wasi.js';
 

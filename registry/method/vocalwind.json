@@ -4,6 +4,20 @@
  "layer": "modelling",
  "standalone": "VocalWind's public copy (scripts/vocalwind-public/files.json; bash scripts/musebots.sh vocalwind), which carries this file and registry/area.js without the rest of the registry",
  "methods": {
+  "faust-host": {
+   "about": "Faust DSP memory layout and rendering settings shared by the live worklet and VocalWind.",
+   "home": "public/faust/host.js",
+   "settings": {
+    "alignment": {"value": 8, "unit": "bytes", "unitsInWords": "bytes", "kind": "setting", "reason": "Faust ABI buffer alignment"},
+    "defaultSampleRate": {"value": 48000, "unit": "Hz", "unitsInWords": "Hz", "kind": "setting", "reason": "Offline rendering rate when the caller omits it"},
+    "maxBlock": {"value": 8192, "unit": "frames", "unitsInWords": "frames", "kind": "setting", "reason": "Faust maximum delay build limit"},
+    "defaultBlock": {"value": 512, "unit": "frames", "unitsInWords": "frames", "kind": "setting", "reason": "Offline compute quantum"},
+    "minimumPages": {"value": 2, "unit": "1", "unitsInWords": "pages", "kind": "setting", "reason": "Initial memory in WebAssembly pages"},
+    "pageBytes": {"value": 65536, "unit": "bytes", "unitsInWords": "bytes", "kind": "setting", "reason": "WebAssembly linear memory page size"},
+    "offlinePages": {"value": 4, "unit": "1", "unitsInWords": "pages", "kind": "setting", "reason": "Extra memory pages for offline rendering"},
+    "livePages": {"value": 8, "unit": "1", "unitsInWords": "pages", "kind": "setting", "reason": "Extra memory pages for live worklets"}
+   }
+  },
   "tract-spectra": {
    "about": "The sung vowel the voice tools draw from a tract (public/voice-fx/tract-spectra.js): where its harmonics stop, its ramps, its peak, and how often its contour is weighed.",
    "home": "public/voice-fx/tract-spectra.js",
@@ -120,10 +134,9 @@
    }
   },
   "yin-correlation": {
-   "about": "What yin-correlation.js keeps (public/shared/estimation/yin-correlation.js): the most of each record it holds before it drops the oldest -- memory's bounds, never a musical choice.",
+   "about": "Transform limits and treatment of cancellation in the YIN correlation reader.",
    "home": "public/shared/estimation/yin-correlation.js",
    "settings": {
-    "keptPlans": {"value": 4, "unit": "entries", "unitsInWords": "the plans kept", "kind": "setting", "reason": "ours: the most plans it keeps before it drops the oldest -- a memory's bound; what it reads is the latest"},
     "transform": {"value": {"least": 2, "unasked": 131072, "most": 262144}, "unit": "samples", "kind": "setting", "reason": "ours: a correlation's transform two samples at least (its radix's), 131,072 where no budget is asked, 262,144 at most"},
     "directBelowShare": {"value": 1e-10, "unit": "1", "kind": "setting", "reason": "ours: a difference under 1e-10 of its energies summed directly, where the transform's cancellation leaves too little of it"}
    }

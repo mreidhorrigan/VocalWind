@@ -16,7 +16,7 @@ import {yinFixedDifferences} from '../shared/estimation/yin-correlation.js';
 import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'json'};
 import {settingsIn} from '../../registry/area.js';
 import TABLES from './voice-analysis.json' with {type:'json'};
-import {DB_PER_BEL as DB_PER_POWER_DECADE,DB_AMPLITUDE as DB_PER_AMPLITUDE_DECADE} from '../shared/units.js';
+import {dbOfPower,powerOfDb,DB_AMPLITUDE as DB_PER_AMPLITUDE_DECADE} from '../shared/units.js';
 import {parabolicPeak} from '../shared/parabola.js';
 import {median as medianOf} from '../shared/order-statistics.js';
 // Its choices, the registry's (registry/method/vocalwind.json: voice-analysis).
@@ -65,7 +65,7 @@ const YIN_THRESHOLD=VOICE_ANALYSIS_SETTINGS.yinThreshold;
 // where it passes the threshold at all), while the fundamental's own dip and those at its multiples differ by far less.
 const NEAR_DEEPEST=VOICE_ANALYSIS_SETTINGS.nearDeepest;
 
-const decibels=power=>DB_PER_POWER_DECADE*Math.log10(Math.max(POWER_FLOOR,power));
+export const decibels=power=>dbOfPower(Math.max(POWER_FLOOR,power));
 // (A window's transform size: the least power of two at least n, and at least one doubling -- two points.)
 const powerOfTwoAtLeast=n=>2**Math.max(1,Math.ceil(Math.log2(n)));
 
@@ -94,7 +94,7 @@ export function spectrogram(samples,sampleRate,{windowSeconds=WINDOW_SECONDS,hop
 /** The long-term average spectrum of a spectrogram (or of `frames` of it): each bin's mean power, in dB. */
 export function averageSpectrum(spec,{from=0,to=spec.frames.length}={}){
   const power=new Float64Array(spec.bins);let count=0;
-  for(let f=from;f<to;f++){const frame=spec.frames[f];for(let k=0;k<spec.bins;k++)power[k]+=DB_PER_POWER_DECADE**(frame[k]/DB_PER_POWER_DECADE);count++}
+  for(let f=from;f<to;f++){const frame=spec.frames[f];for(let k=0;k<spec.bins;k++)power[k]+=powerOfDb(frame[k]);count++}
   const hz=Array.from({length:spec.bins},(_,k)=>k*spec.binHz);
   return {hz,db:Array.from(power,p=>decibels(p/Math.max(1,count)))};
 }

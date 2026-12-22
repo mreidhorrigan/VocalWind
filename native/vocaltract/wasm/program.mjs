@@ -1,5 +1,4 @@
-// One of the voice's engine's programs in one of Node's Workers, as public/studio/engines/vocalwind-program.js is in a
-// page's.
+/* Program role of public/studio/engines/vocalwind-worker.js for the command-line WebAssembly host. */
 import {parentPort} from 'node:worker_threads';
 import {programMain} from '../../../public/studio/engines/vocalwind-wasi.js';
 

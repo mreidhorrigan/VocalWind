@@ -1,0 +1,37 @@
+{
+ "schema": "musebots.registry-methods/2",
+ "about": "Process, build and checkout settings shared by the tools and standalone packages.",
+ "layer": "computing",
+ "standalone": "VocalWind uses scripts/lib/build-folder.mjs with this file and registry/area.js.",
+ "methods": {
+  "command-line": {
+   "about": "Process status and scheduling shared by the tools.",
+   "home": "scripts/lib/build-folder.mjs",
+   "source": "ours",
+   "settings": {
+    "notFound": {"value": 127, "unit": "1", "unitsInWords": "process exit code", "kind": "setting", "reason": "Exit status when nice cannot find the requested command."},
+    "exampleBytes": {"value": 268435456, "unit": "bytes", "kind": "setting", "reason": "Maximum draw log for the player noise example."},
+    "gitBytes": {"value": 268435456, "unit": "bytes", "kind": "setting", "reason": "Allow large binary engine assets when extracting committed sources."},
+    "diagnosticArgs": {"value": 3, "unit": "1", "unitsInWords": "command arguments", "kind": "setting", "reason": "Include the start of the compiler command in a short error."},
+    "diagnosticTail": {"value": 400, "unit": "characters", "kind": "setting", "reason": "Keep the tail of compiler diagnostics in brief build receipts."},
+    "runStartTolerance": {"value": 120000, "unit": "ms", "kind": "setting", "reason": "Allow for uncertainty in the process start time reported by the operating system when matching a PID to a recorded run."},
+    "hostNameBytes": {"value": 256, "unit": "bytes", "kind": "setting", "reason": "Space reserved for gethostname in the local run ledger, including its terminating byte."},
+    "runTitleChars": {"value": 48, "unit": "characters", "kind": "setting", "reason": "Limit the title portion of the directory name for an experiment so longer descriptions stay in its ledger."},
+    "testJobs": {"value": 2, "unit": "1", "unitsInWords": "test workers", "kind": "setting", "reason": "Run at most this many test files concurrently to leave capacity for the sound engine."},
+    "runPoll": {"value": 30, "unit": "s", "kind": "setting", "reason": "Default interval between status checks on a registered experiment."},
+    "signalPoll": {"value": 100, "unit": "ms", "kind": "setting", "reason": "Upper bound on the interval between checks for a forwarded signal or a completed child process."},
+    "logBlock": {"value": 65536, "unit": "bytes", "kind": "setting", "reason": "Read a stream of experiment output in bounded blocks to keep the ledger current."},
+    "shortDigest": {"value": 12, "unit": "digits", "unitsInWords": "hexadecimal digits", "kind": "setting", "reason": "Short form of the Git revision in a diagnostic or a file listing."},
+    "archiveDigest": {"value": 16, "unit": "digits", "unitsInWords": "hexadecimal digits", "kind": "setting", "reason": "Length of the checksum shown in a table of archived files."},
+    "checkoutDigits": {"value": 12, "unit": "digits", "unitsInWords": "hexadecimal digits", "kind": "setting", "reason": "Hexadecimal prefix identifying a checkout in the shared build cache."},
+    "programDigits": {"value": 16, "unit": "digits", "unitsInWords": "hexadecimal digits", "kind": "setting", "reason": "Hexadecimal prefix distinguishing cached sets of directly invoked tools."},
+    "buildJobs": {"value": 2, "unit": "1", "unitsInWords": "compiler jobs", "kind": "setting", "reason": "Limit local compiler parallelism while the model and Studio are active."},
+    "buildNice": {"value": 10, "unit": "1", "unitsInWords": "niceness increment", "kind": "setting", "reason": "Keep compiler processes behind interactive playback at their existing priority."},
+    "buildLogBytes": {"value": 67108864, "unit": "bytes", "kind": "setting", "reason": "Maximum captured compiler diagnostics for a Studio tool built on demand."},
+    "usage": {"value": 2, "unit": "1", "kind": "setting", "reason": "ours: a command with missing or malformed arguments exits with the usage status"},
+    "interrupted": {"value": 130, "unit": "1", "kind": "setting", "reason": "ours: preserve the shell convention for a command ending on interrupt, including a worker whose parent is gone"},
+    "parentPoll": {"value": 1, "unit": "s", "kind": "setting", "reason": "ours: worker interval for detecting an exited parent between long computations"}
+   }
+  }
+ }
+}
