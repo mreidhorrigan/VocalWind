@@ -7,17 +7,21 @@
     complex frequency:
         w  = (s1 E - A)^-1 (E x + g / s1),   s1 = (3 + i sqrt 3) / h
         x+ = x - (2/h) Re[(6 - 6 sqrt 3 i) w]
-    w is the network's own answer at s1 from what it carries: the nodes' system as a response solves it
-    (`Network::assembled`), each edge, branch and share adding what it holds to the right side, and each one's own
+    w is the network's own answer at s1 from what it carries: the nodes' system a response solves
+    (`Network::assemble`), each edge, branch and share adding what it holds to the right side, and each one's own
     answer read back from the nodes'. The step's two stages are the real parts of other weights on the same w, so
     what the resistances take over a step and what the sources give are said exactly, and the method conserves every
     quadratic invariant: the energy stored changes by just that (`Account`).
       Of order four, and stable whatever the step: no shortest element limits it, and a lossless mode turns on the
     unit circle. Its response is the continuous one's at two frequencies (`Network::response_sampled`), by which a
-    step is held to the network it steps (the tests). Slow and plain, as stage 1 of the plan is: one banded solve a
-    step, and every branch in its turn. */
+    step is held to the network it steps (the tests).
+      What the answers are made with at s1 is laid once and not each step ("Stages" 2): each edge's admittance, a wall's
+    with its spring's in it (`Network::sprung`), so that a wall is no unknown; each boundary layer's branches' answers
+    (`Layer`, `Weighing`), so that a branch costs a step a few products; and the nodes' system, factored in the order
+    that fills it least, what stands before what moves (frequency/symmetric.rs). */
 use super::super::{duct_of, wall_moves, Kind, THERMAL_N};
-use super::{pole, Assembled, Complex, Factored, Laid, Network, PassiveModel, Response, Share, Stepping, DIFFUSIVE_N, LUNGS};
+use super::symmetric::{least_degree, Symmetric};
+use super::{pole, Assembled, Branches, Complex, Laid, Network, PassiveModel, Response, Spring, Stepping, DIFFUSIVE_N, LUNGS};
 use crate::v24::tube;
 
 /*
@@ -31,107 +35,187 @@ const AFTER: Complex = Complex::new(6.0, -6.0 * SQRT_3);
 const MEAN: Complex = Complex::new(0.0, -2.0 * SQRT_3);
 const APART: Complex = Complex::new(-SQRT_3, 3.0);
 
+/// The nodes a flow is between at most: an element's three.
+const JOINED: usize = 3;
+
+/// The edges a radiating end's flows are solved on together: its element's two and its radiation's inductance.
+const END: usize = 3;
+
 /**
-    Where each part's own values stand among a step's: the nodes' pressures first, an unknown each; then each edge's
-    flow with its viscous branches' flows after it, each radiating end's two flows likewise, its radiation's
-    inductance's flow, and each share's pressures, c_0's and then its branches'. */
-#[derive(Clone, Debug)]
+    Where each part's own values stand among a step's: the nodes' pressures first, an unknown each; then from `flows`
+    the flows (`Network::flows`, then the radiations' inductances'), from `charges` each share's c_0's pressure, from
+    `springs` each spring's, and from `layers` each boundary layer's branches' values (`Network::layers`). Those before
+    `springs` have each an answer of its own in a step; the rest are read from what drives them (`Weighing`). */
+#[derive(Clone, Copy, Debug)]
 struct Places {
-    flows: Vec<usize>,
-    ends: [[usize; 2]; 2],
-    radiated: [usize; 2],
-    charges: Vec<Vec<usize>>,
+    flows: usize,
+    charges: usize,
+    springs: usize,
+    layers: usize,
     all: usize,
 }
 
 impl Places {
     fn of(network: &Network) -> Places {
-        let mut next = network.mp.len();
-        let mut take = |count: usize| {
-            let at = next;
-            next += count;
-            at
+        let flows = network.mp.len();
+        let charges = flows + network.flows().count() + network.ends.len();
+        let springs = charges + network.shares.iter().map(Vec::len).sum::<usize>();
+        let layers = springs + network.springs().count();
+        Places { flows, charges, springs, layers, all: layers + DIFFUSIVE_N * network.layers().count() }
+    }
+}
+
+/// The nodes a flow is between, with B's coefficients: nought where it has fewer than `JOINED`.
+#[derive(Clone, Copy, Debug)]
+struct Joined {
+    at: [usize; JOINED],
+    by: [f64; JOINED],
+}
+
+impl Joined {
+    /// `v` put into its nodes, by its coefficients.
+    #[inline]
+    fn give(&self, right: &mut [Complex], v: Complex) {
+        for (&a, &c) in self.at.iter().zip(&self.by) {
+            right[a] += v * c;
+        }
+    }
+
+    /// The pressure `p` across it.
+    #[inline]
+    fn across(&self, p: &[Complex]) -> Complex {
+        self.at.iter().zip(&self.by).fold(Complex::ZERO, |sum, (&a, &c)| sum + p[a] * c)
+    }
+}
+
+/**
+    An edge that ends on a spring of its own, as a step takes it: the node it is on with B's coefficient, what its
+    spring's pressure puts on it, and its admittance. */
+#[derive(Clone, Copy, Debug)]
+struct Sprung {
+    node: usize,
+    by: f64,
+    pressed: Complex,
+    admittance: Complex,
+}
+
+/**
+    A boundary layer's branches at the step's frequency: what each one's value puts on its flow's or its node's
+    equation, a e / (s e + a) for a branch of resistance or conductance a that stores by e. */
+#[derive(Clone, Copy, Debug)]
+struct Layer {
+    holds: [Complex; DIFFUSIVE_N],
+}
+
+impl Layer {
+    fn of(branches: &Branches, s: Complex) -> Layer {
+        Layer { holds: branches.map(|(a, e)| (s * e + Complex::new(a, 0.0)).recip() * (a * e)) }
+    }
+
+    /// What its values `v` put together.
+    #[inline]
+    fn held(&self, v: &[f64; DIFFUSIVE_N]) -> Complex {
+        self.holds.iter().zip(v).fold(Complex::ZERO, |sum, (&holds, &v)| sum + holds * v)
+    }
+}
+
+/**
+    A share as a step takes it: its node, what its c_0's pressure and its branches' put on its node's equation (its
+    admittance over s, and over what stands beside c_0), and its c_0's own answer: from its node's pressure, and from
+    what it holds. */
+#[derive(Clone, Copy, Debug)]
+struct Charged {
+    node: usize,
+    own: Complex,
+    beside: Complex,
+    pressed: Complex,
+    left: Complex,
+}
+
+/**
+    One reading of a step from its answers: each value `kept` times what it was and the real part of `by` times its
+    own answer. What has no answer of its own stores by some e, leaks by some a and is driven through some c, and
+    answers (c q + e v) / (s e + a) from what drives it, q, and its value v: `springs` and `layers` hold the products
+    of v, of q's real part and of its imaginary. A spring is driven by its edge's flow through B's coefficient and
+    leaks nothing; a layer's branch is driven through its own a by its flow, or by its node's pressure less its c_0's. */
+#[derive(Clone, Debug)]
+struct Weighing {
+    kept: f64,
+    by: Complex,
+    springs: Vec<[f64; 3]>,
+    layers: Vec<[[f64; DIFFUSIVE_N]; 3]>,
+}
+
+impl Weighing {
+    /// The reading of `network`'s steps of `h` seconds with `weight` at the approximant's pole.
+    fn of(network: &Network, h: f64, weight: Complex, kept: f64) -> Weighing {
+        let (s, by) = (POLE * (1.0 / h), weight * (-2.0 / h));
+        let products = |e: f64, a: f64, c: f64| {
+            let answer = by * (s * e + Complex::new(a, 0.0)).recip();
+            [kept + e * answer.re, c * answer.re, -c * answer.im]
         };
-        let flows = network.edges.iter().map(|edge| take(1 + edge.branches.len())).collect();
-        let ends = [0, 1].map(|e| [0, 1].map(|k| take(1 + network.ends[e].flows[k].branches.len())));
-        let radiated = [0, 1].map(|_| take(1));
-        let charges = network.shares.iter().map(|shares| shares.iter().map(|_| take(1 + DIFFUSIVE_N)).collect()).collect();
-        Places { flows, ends, radiated, charges, all: next }
+        let springs = network.springs().map(|spring| products(spring.c, 0.0, spring.by)).collect();
+        let layers = network.layers().map(|branches| {
+            let read = branches.map(|(a, e)| products(e, a, a));
+            std::array::from_fn(|k| read.map(|products| products[k]))
+        });
+        Weighing { kept, by, springs, layers: layers.collect() }
     }
 }
 
-impl Laid {
-    /// What its own values store energy by: its inertance, then each branch's.
-    fn stores(&self, stored: &mut [f64]) {
-        stored[0] = self.mu;
-        for (i, &(_, l)) in self.branches.iter().enumerate() {
-            stored[1 + i] = l;
-        }
-    }
-
-    /**
-        What it holds, on its own equation's right side at `s`: its flow's momentum, each branch's flow through
-        r l / (s l + r), and the lungs' pressure over s (`held`) by B's coefficient on their node. `own`: its
-        flow, then its branches'. */
-    fn holds(&self, s: Complex, own: &[f64], held: Complex) -> Complex {
-        self.branches.iter().zip(&own[1..]).fold(Complex::new(self.mu * own[0], 0.0) - held * self.held, |sum, (&(r, l), &flow)| sum + (s * l + Complex::new(r, 0.0)).recip() * (r * l * flow))
-    }
-
-    /// Its own answers at `s` from its flow's: the flow, and each branch's inertance's, (r U + l j) / (s l + r).
-    fn answers(&self, s: Complex, flow: Complex, own: &[f64], answers: &mut [Complex]) {
-        answers[0] = flow;
-        for (i, &(r, l)) in self.branches.iter().enumerate() {
-            answers[1 + i] = (flow * r + Complex::new(l * own[1 + i], 0.0)) / (s * l + Complex::new(r, 0.0));
-        }
-    }
-
-    /// What it takes (erg/s) at the values `v`: its resistance on its flow, each branch's on what passes its inertance by.
-    fn takes(&self, v: &[f64]) -> f64 {
-        self.branches.iter().zip(&v[1..]).fold(self.r * v[0] * v[0], |sum, (&(r, _), &flow)| sum + r * (v[0] - flow) * (v[0] - flow))
-    }
-}
-
-impl Share {
-    /// What its own values store energy by: c_0, then each branch's c_i.
-    fn stores(&self, stored: &mut [f64]) {
-        stored[0] = self.c0;
-        for (i, &(_, c)) in self.branches().iter().enumerate() {
-            stored[1 + i] = c;
-        }
-    }
-
-    /**
-        What it holds, on its node's right side at `s`: its admittance on c_0's pressure over s and on its branches'
-        pressures, each through g c / (s c + g), over what stands beside them. `own`: c_0's pressure, then the
-        branches'. */
-    fn holds(&self, s: Complex, own: &[f64]) -> Complex {
-        let branches = self.branches().iter().zip(&own[1..]).fold(Complex::ZERO, |sum, (&(g, c), &v)| sum + (s * c + Complex::new(g, 0.0)).recip() * (g * c * v));
-        self.admittance(s) * (Complex::new(own[0], 0.0) / s + branches / self.beside(s))
-    }
-
-    /**
-        Its own answers at `s` from its node's pressure's: c_0's from the flux it takes, then each branch's from what
-        is left across it. */
-    fn answers(&self, s: Complex, pressure: Complex, own: &[f64], answers: &mut [Complex]) {
-        let flux = self.admittance(s) * pressure - self.holds(s, own);
-        answers[0] = (flux + Complex::new(self.c0 * own[0], 0.0)) / (s * self.c0);
-        for (i, &(g, c)) in self.branches().iter().enumerate() {
-            answers[1 + i] = ((pressure - answers[0]) * g + Complex::new(c * own[1 + i], 0.0)) / (s * c + Complex::new(g, 0.0));
-        }
-    }
-
-    /// What it takes (erg/s) at its node's pressure and the values `v`: g_0 and each g_i on the pressure across it.
-    fn takes(&self, pressure: f64, v: &[f64]) -> f64 {
-        let across = pressure - v[0];
-        self.branches().iter().zip(&v[1..]).fold(self.leak() * across * across, |sum, (&(g, _), &held)| sum + g * (across - held) * (across - held))
-    }
+/// What a boundary layer's branches take (erg/s) with `drive` on them all and the values `v` held.
+fn layer_takes(branches: &Branches, drive: f64, v: &[f64]) -> f64 {
+    branches.iter().zip(v).map(|(&(a, _), &held)| a * (drive - held) * (drive - held)).sum()
 }
 
 impl Network {
+    /// Its boundary layers' branches: each flow's that has them, in the flows' order, then each share's in its node's.
+    fn layers(&self) -> impl Iterator<Item = Branches> + '_ {
+        self.flows().filter_map(|flow| flow.branches).chain(self.shares.iter().flatten().map(|share| share.branches()))
+    }
+
+    /// The springs its edges end on alone, in the edges' order.
+    fn springs(&self) -> impl Iterator<Item = Spring> + '_ {
+        self.edges.iter().filter_map(|edge| edge.spring)
+    }
+
+    /// What each of a step's values stores energy by, in their order (`Places`).
+    fn stores(&self) -> Vec<f64> {
+        let flows = self.flows().map(|flow| flow.mu).chain(self.ends.iter().map(|end| end.inductance));
+        let charges = self.shares.iter().flatten().map(|share| share.c0);
+        let springs = self.springs().map(|spring| spring.c);
+        let layers = self.layers().flat_map(|branches| branches.map(|(_, e)| e));
+        self.mp.iter().copied().chain(flows).chain(charges).chain(springs).chain(layers).collect()
+    }
+
     /// The flow into the lungs' held node (cm^3/s) at the values `v`: what they draw is its opposite.
     fn into_lungs(&self, places: &Places, v: &[f64]) -> f64 {
-        let ends: f64 = (0..2).map(|e| (0..2).map(|k| self.ends[e].flows[k].held * v[places.ends[e][k]]).sum::<f64>()).sum();
-        self.edges.iter().zip(&places.flows).map(|(edge, &at)| edge.held * v[at]).sum::<f64>() + ends
+        self.flows().zip(&v[places.flows..]).map(|(flow, &u)| flow.held * u).sum()
+    }
+
+    /**
+        What its resistances take (erg/s) at the values `v`: each flow's and its branches'; each radiating end's on
+        what leaves it beside its inductance; each share's conductance g_0 and its branches', on its node's pressure
+        less its c_0's. */
+    fn takes(&self, places: &Places, v: &[f64]) -> f64 {
+        let mut layers = v[places.layers..].chunks_exact(DIFFUSIVE_N);
+        let mut of_layer = |branches: &Branches, drive: f64| layer_takes(branches, drive, layers.next().expect("a layer's values"));
+        let mut taken = 0.0;
+        for (flow, &u) in self.flows().zip(&v[places.flows..]) {
+            taken += flow.r * u * u + flow.branches.as_ref().map_or(0.0, |branches| of_layer(branches, u));
+        }
+        let ends = &v[places.flows + self.edges.len()..places.charges];
+        let (elements, inductances) = ends.split_at(ends.len() - self.ends.len());
+        for ((end, u), radiated) in self.ends.iter().zip(elements.chunks_exact(END - 1)).zip(inductances) {
+            let out = end.d[0] * u[0] + end.d[1] * u[1] - radiated;
+            taken += end.resistance * out * out;
+        }
+        let shares = self.shares.iter().enumerate().flat_map(|(a, shares)| shares.iter().map(move |share| (a, share)));
+        for ((a, share), &charge) in shares.zip(&v[places.charges..]) {
+            let across = v[a] - charge;
+            taken += share.leak() * across * across + of_layer(&share.branches(), across);
+        }
+        taken
     }
 
     /**
@@ -174,54 +258,128 @@ pub struct Account {
     pub taken: f64,
 }
 
+/// A step as it is read: its answers, the values before it, and what drives the values that have no answer of their own.
+struct Reading<'a> {
+    places: &'a Places,
+    answers: &'a [Complex],
+    was: &'a [f64],
+    sprung: usize,
+    on: &'a [usize],
+    charged: &'a [Charged],
+}
+
+impl Reading<'_> {
+    /// Every value read by `weighing` into `values`.
+    fn read(&self, weighing: &Weighing, values: &mut [f64]) {
+        let Places { flows, charges, springs, layers, .. } = *self.places;
+        let (through, charge) = (&self.answers[flows..charges], &self.answers[charges..]);
+        let Weighing { kept, by, .. } = *weighing;
+        for ((v, &was), w) in values[..springs].iter_mut().zip(self.was).zip(self.answers) {
+            *v = kept * was + (by.re * w.re - by.im * w.im);
+        }
+        for (((v, &was), [held, re, im]), drive) in values[springs..layers].iter_mut().zip(&self.was[springs..]).zip(&weighing.springs).zip(&through[self.sprung..]) {
+            *v = held * was + (re * drive.re + im * drive.im);
+        }
+        let of_flows = self.on.iter().map(|&flow| through[flow]);
+        let of_shares = self.charged.iter().zip(charge).map(|(share, &charge)| self.answers[share.node] - charge);
+        let (values, _) = values[layers..].as_chunks_mut::<DIFFUSIVE_N>();
+        let (was, _) = self.was[layers..].as_chunks::<DIFFUSIVE_N>();
+        for (((v, was), [held, re, im]), drive) in values.iter_mut().zip(was).zip(&weighing.layers).zip(of_flows.chain(of_shares)) {
+            for i in 0..DIFFUSIVE_N {
+                v[i] = held[i] * was[i] + (re[i] * drive.re + im[i] * drive.im);
+            }
+        }
+    }
+}
+
 /**
-    A still network and what it carries from step to step, each `h` seconds long (the module's): the nodes' system
-    at the step's frequency, factored once; each edge's admittance there and the radiating ends' matrices inverted;
-    its values `x`, the energy each stores by (`stored`), and of its last step the answers `w`, the stages' mean and
-    half their difference, what it stored before and what it was given. */
+    A still network and what it carries from step to step, each `h` seconds long (the module's), its walls sprung and its
+    unknowns in the order they are eliminated in.
+
+    `stands`: How many of its unknowns stand as the tract speaks: the first.
+
+    `system`: The nodes' system at the step's frequency, factored. `stores`: What each value stores energy by.
+
+    `flows`: The nodes its flows are between, but those that end on a spring and the radiations' inductances': the
+    edges' first. `admittances`: Each such edge's at the step's frequency; `inverses`, the radiating ends' edges'
+    matrices inverted there; `sprung`, the edges that end on a spring. `pressed`: The flows on the lungs' node, with
+    B's coefficient on it.
+
+    `layers`: Its boundary layers (`Network::layers`); `on`, the flow each of a flow's is on. `charged`: Its shares.
+
+    `after`: How a step's end is read from its answers.
+
+    `x`, `was`: Its values, and as they were before the last step; `answers`, that step's; `put`, the flow put in
+    through it and the lungs' pressure it was pressed by. `lungs`: The lungs' pressure from the next step on. */
 pub struct Sampled {
     network: Network,
     h: f64,
-    s: Complex,
-    factors: Factored,
-    inverses: [[[Complex; 3]; 3]; 2],
+    stands: usize,
+    system: Symmetric,
+    stores: Vec<f64>,
+    flows: Vec<Joined>,
     admittances: Vec<Complex>,
+    inverses: [[[Complex; END]; END]; 2],
+    sprung: Vec<Sprung>,
+    pressed: Vec<(usize, f64)>,
+    layers: Vec<Layer>,
+    on: Vec<usize>,
+    charged: Vec<Charged>,
+    after: Weighing,
     places: Places,
-    stored: Vec<f64>,
     x: Vec<f64>,
-    w: Vec<Complex>,
-    mean: Vec<f64>,
-    apart: Vec<f64>,
-    before: f64,
-    given: f64,
+    was: Vec<f64>,
+    answers: Vec<Complex>,
+    put: [f64; 2],
     lungs: f64,
 }
 
 impl Sampled {
     /// `network` at rest, to be stepped `h` seconds at a time.
     pub fn new(network: Network, h: f64) -> Sampled {
+        let network = network.sprung();
+        let order = least_degree(&network.graph(), &network.moves);
+        let network = network.renumbered(&order);
         let s = POLE * (1.0 / h);
-        let Assembled { k, inverses, .. } = network.assembled(s, Stepping::Continuous);
+        let mut system = Symmetric::new(&network.graph());
+        let Assembled { inverses, .. } = network.assemble(s, Stepping::Continuous, &mut system);
+        system.factor(0);
+        let joined = |flow: &Laid| {
+            let node = |i: usize| flow.at.get(i).copied().unwrap_or((0, 0.0));
+            Joined { at: std::array::from_fn(|i| node(i).0), by: std::array::from_fn(|i| node(i).1) }
+        };
+        let sprung = network.edges.iter().filter_map(|edge| {
+            let (spring, (node, by)) = (edge.spring?, edge.at[0]);
+            Some(Sprung { node, by, pressed: s.recip() * -spring.by, admittance: edge.impedance(s).recip() })
+        });
+        let shares = network.shares.iter().enumerate().flat_map(|(node, shares)| shares.iter().map(move |share| (node, share)));
+        let charged = shares.map(|(node, share)| {
+            let (admittance, stored) = (share.admittance(s), (s * share.c0).recip());
+            Charged { node, own: admittance / s, beside: admittance / share.beside(s), pressed: admittance * stored, left: stored }
+        });
         let places = Places::of(&network);
-        let admittances = network.edges.iter().map(|edge| edge.impedance(s).recip()).collect();
-        let mut stored = vec![0.0; places.all];
-        stored[..network.mp.len()].copy_from_slice(&network.mp);
-        for (edge, &at) in network.edges.iter().zip(&places.flows) {
-            edge.stores(&mut stored[at..]);
+        Sampled {
+            h,
+            stands: network.moves.iter().filter(|&&moves| !moves).count(),
+            system,
+            stores: network.stores(),
+            flows: network.flows().filter(|flow| flow.spring.is_none()).map(joined).collect(),
+            admittances: network.edges.iter().filter(|edge| edge.spring.is_none()).map(|edge| edge.impedance(s).recip()).collect(),
+            inverses,
+            sprung: sprung.collect(),
+            pressed: network.flows().map(|flow| flow.held).enumerate().filter(|&(_, held)| held != 0.0).collect(),
+            layers: network.layers().map(|branches| Layer::of(&branches, s)).collect(),
+            on: network.flows().enumerate().filter(|(_, flow)| flow.branches.is_some()).map(|(i, _)| i).collect(),
+            charged: charged.collect(),
+            after: Weighing::of(&network, h, AFTER, 1.0),
+            x: vec![0.0; places.all],
+            was: vec![0.0; places.all],
+            answers: vec![Complex::ZERO; places.springs],
+            places,
+            put: [0.0; 2],
+            lungs: 0.0,
+            network,
         }
-        for e in 0..2 {
-            for k in 0..2 {
-                network.ends[e].flows[k].stores(&mut stored[places.ends[e][k]..]);
-            }
-            stored[places.radiated[e]] = network.ends[e].inductance;
-        }
-        for (shares, at) in network.shares.iter().zip(&places.charges) {
-            for (share, &at) in shares.iter().zip(at) {
-                share.stores(&mut stored[at..]);
-            }
-        }
-        let all = places.all;
-        Sampled { network, h, s, factors: k.factored(), inverses, admittances, places, stored, x: vec![0.0; all], w: vec![Complex::ZERO; all], mean: vec![0.0; all], apart: vec![0.0; all], before: 0.0, given: 0.0, lungs: 0.0 }
     }
 
     /// The lungs' pressure (dPa), held from the next step on.
@@ -229,80 +387,102 @@ impl Sampled {
         self.lungs = pressure;
     }
 
-    /// Its values: the nodes' pressures, the flows and what the boundary layers carry.
+    /// Its values: the nodes' pressures, the flows, the springs' and what the boundary layers carry.
     pub fn size(&self) -> usize {
         self.places.all
     }
 
-    /// The energy it stores (erg).
-    pub fn energy(&self) -> f64 {
-        self.stored.iter().zip(&self.x).map(|(c, v)| c * v * v).sum::<f64>() / 2.0
+    /// The unknowns that stand as the tract speaks and those that move, and the entries their factors have below the diagonal.
+    pub fn eliminated(&self) -> ([usize; 2], usize) {
+        ([self.stands, self.places.flows - self.stands], self.system.fill())
+    }
+
+    /// The moving unknowns' rows factored again, as a tract that moves has them each step; what stands is kept.
+    pub fn factor_moving(&mut self) {
+        self.system.factor(self.stands);
     }
 
     /**
         One step (the module's), with the flow `inlet` (cm^3/s) put into the pharynx's first node throughout it and
         the lungs' pressure held as set. */
+    /*
+        what each node, flow and share's c_0 holds of its own; each flow's branches', the lungs' pressure, the flow
+        put in
+
+        each edge's answer to what it holds, put into its nodes: the edges', the sprung ones', the radiating ends',
+        the shares'
+
+        the nodes' pressures, and each answer completed by them
+
+        every value read as the step leaves it */
     pub fn step(&mut self, inlet: f64) {
-        self.before = self.energy();
-        let Sampled { network, h, s, factors, inverses, admittances, places, x, w, mean, apart, given, lungs, .. } = self;
-        let (s, n) = (*s, network.mp.len());
-        let held = Complex::new(*lungs, 0.0) / s;
-        let mut right: Vec<Complex> = (0..n).map(|a| Complex::new(network.mp[a] * x[a], 0.0)).collect();
-        right[network.inlet] += Complex::new(inlet, 0.0) / s;
-        let sources: Vec<Complex> = network.edges.iter().zip(&places.flows).map(|(edge, &at)| edge.holds(s, &x[at..], held)).collect();
-        for ((edge, &source), &y) in network.edges.iter().zip(&sources).zip(admittances.iter()) {
-            for &(a, ca) in &edge.at {
-                right[a] += source * y * ca;
-            }
+        std::mem::swap(&mut self.x, &mut self.was);
+        self.put = [inlet, self.lungs];
+        let Sampled { network, h, system, stores, flows, admittances, inverses, sprung, pressed, layers, on, charged, after, places, x, was, answers, lungs, .. } = self;
+        let over_s = POLE.recip() * *h;
+        for ((w, &e), &v) in answers.iter_mut().zip(stores.iter()).zip(was.iter()) {
+            *w = Complex::new(e * v, 0.0);
         }
-        let ends: [[Complex; 3]; 2] = [0, 1].map(|e| {
-            let end = &network.ends[e];
-            [end.flows[0].holds(s, &x[places.ends[e][0]..], held), end.flows[1].holds(s, &x[places.ends[e][1]..], held), Complex::new(end.inductance * x[places.radiated[e]], 0.0)]
-        });
-        for e in 0..2 {
-            for (k, flow) in network.ends[e].flows.iter().enumerate() {
-                let through = (0..3).fold(Complex::ZERO, |sum, j| sum + inverses[e][k][j] * ends[e][j]);
-                for &(a, ca) in &flow.at {
-                    right[a] += through * ca;
-                }
-            }
+        let (p, rest) = answers.split_at_mut(places.flows);
+        let (through, charge) = rest.split_at_mut(places.charges - places.flows);
+        let (values, _) = was[places.layers..].as_chunks::<DIFFUSIVE_N>();
+        let (of_flows, of_shares) = layers.split_at(on.len());
+        let (on_flows, on_shares) = values.split_at(on.len());
+        for ((layer, v), &flow) in of_flows.iter().zip(on_flows).zip(on.iter()) {
+            through[flow] += layer.held(v);
         }
-        for (a, (shares, at)) in network.shares.iter().zip(&places.charges).enumerate() {
-            for (share, &at) in shares.iter().zip(at) {
-                right[a] += share.holds(s, &x[at..]);
-            }
+        for &(flow, held) in pressed.iter() {
+            through[flow] -= over_s * (*lungs * held);
         }
-        let p = factors.solve(right);
-        let drive = |flow: &Laid| flow.at.iter().fold(Complex::ZERO, |sum, &(a, ca)| sum + p[a] * ca);
-        for (((edge, &at), &source), &y) in network.edges.iter().zip(&places.flows).zip(&sources).zip(admittances.iter()) {
-            edge.answers(s, (source - drive(edge)) * y, &x[at..], &mut w[at..]);
+        p[network.inlet] += over_s * inlet;
+        let (edges, ends) = flows.split_at(admittances.len());
+        let (through_edges, rest) = through.split_at_mut(edges.len());
+        let (through_sprung, rest) = rest.split_at_mut(sprung.len());
+        let (through_ends, radiated) = rest.split_at_mut(ends.len());
+        for ((w, edge), &y) in through_edges.iter_mut().zip(edges).zip(admittances.iter()) {
+            *w = *w * y;
+            edge.give(p, *w);
         }
-        for e in 0..2 {
-            let end = &network.ends[e];
-            let right = [ends[e][0] - drive(&end.flows[0]), ends[e][1] - drive(&end.flows[1]), ends[e][2]];
-            let through = [0, 1, 2].map(|k| (0..3).fold(Complex::ZERO, |sum, j| sum + inverses[e][k][j] * right[j]));
-            for k in 0..2 {
-                end.flows[k].answers(s, through[k], &x[places.ends[e][k]..], &mut w[places.ends[e][k]..]);
-            }
-            w[places.radiated[e]] = through[2];
+        for ((w, edge), &v) in through_sprung.iter_mut().zip(sprung.iter()).zip(&was[places.springs..]) {
+            *w = (*w + edge.pressed * v) * edge.admittance;
+            p[edge.node] += *w * edge.by;
         }
-        for (a, (shares, at)) in network.shares.iter().zip(&places.charges).enumerate() {
-            for (share, &at) in shares.iter().zip(at) {
-                share.answers(s, p[a], &x[at..], &mut w[at..]);
-            }
+        let pairs = || ends.chunks_exact(END - 1).zip(inverses.iter());
+        for (((pair, inverse), w), out) in pairs().zip(through_ends.chunks_exact_mut(END - 1)).zip(radiated.iter_mut()) {
+            let holds = [w[0], w[1], *out];
+            [w[0], w[1], *out] = inverse.map(|row| row.iter().zip(&holds).fold(Complex::ZERO, |sum, (&y, &v)| sum + y * v));
+            pair[0].give(p, w[0]);
+            pair[1].give(p, w[1]);
         }
-        w[..n].copy_from_slice(&p);
-        let by = -2.0 / *h;
-        for (((x, w), mean), apart) in x.iter_mut().zip(w.iter()).zip(mean.iter_mut()).zip(apart.iter_mut()) {
-            (*mean, *apart) = (by * (MEAN * *w).re, by * (APART * *w).re);
-            *x += by * (AFTER * *w).re;
+        for (((w, share), &v), (layer, held)) in charge.iter_mut().zip(charged.iter()).zip(&was[places.charges..]).zip(of_shares.iter().zip(on_shares)) {
+            let holds = share.own * v + share.beside * layer.held(held);
+            p[share.node] += holds;
+            *w = (*w - holds) * share.left;
         }
-        *given = *h * (inlet * mean[network.inlet] - *lungs * network.into_lungs(places, mean));
+        system.solve(p);
+        for ((w, edge), &y) in through_edges.iter_mut().zip(edges).zip(admittances.iter()) {
+            *w -= edge.across(p) * y;
+        }
+        for (w, edge) in through_sprung.iter_mut().zip(sprung.iter()) {
+            *w -= p[edge.node] * edge.by * edge.admittance;
+        }
+        for (((pair, inverse), w), out) in pairs().zip(through_ends.chunks_exact_mut(END - 1)).zip(radiated.iter_mut()) {
+            let across = [pair[0].across(p), pair[1].across(p)];
+            let [a, b, c] = inverse.map(|row| row[0] * across[0] + row[1] * across[1]);
+            w[0] -= a;
+            w[1] -= b;
+            *out -= c;
+        }
+        for (w, share) in charge.iter_mut().zip(charged.iter()) {
+            *w += share.pressed * p[share.node];
+        }
+        Reading { places, answers, was, sprung: edges.len(), on, charged }.read(after, x);
     }
 
     /// The flows out at the lips and at the nostrils as the last step left them (cm^3/s).
     pub fn radiated(&self) -> [f64; 2] {
-        [0, 1].map(|e| self.network.ends[e].d[0] * self.x[self.places.ends[e][0]] + self.network.ends[e].d[1] * self.x[self.places.ends[e][1]])
+        let ends = &self.x[self.places.flows + self.network.edges.len()..];
+        [0, 1].map(|e| self.network.ends[e].d.iter().zip(&ends[e * (END - 1)..]).map(|(d, u)| d * u).sum())
     }
 
     /// The pressures beside the glottis as the last step left them (dPa): the trachea's last node's, the pharynx's first's.
@@ -310,28 +490,27 @@ impl Sampled {
         [self.x[self.network.below], self.x[self.network.inlet]]
     }
 
-    /// The last step's account.
-    pub fn account(&self) -> Account {
-        Account { before: self.before, after: self.energy(), given: self.given, taken: self.h * (self.takes(&self.mean) + self.takes(&self.apart)) }
+    /// The last step, to be read.
+    fn last(&self) -> Reading<'_> {
+        Reading { places: &self.places, answers: &self.answers, was: &self.was, sprung: self.admittances.len(), on: &self.on, charged: &self.charged }
     }
 
-    /**
-        What its resistances take (erg/s) at the values `v`: each edge's and its branches'; each radiating end's on
-        what leaves it beside its inductance; each share's conductances. */
-    fn takes(&self, v: &[f64]) -> f64 {
+    /// The last step's account: its stages' mean and half their difference read off its answers, as its end was.
+    pub fn account(&self) -> Account {
         let (network, places) = (&self.network, &self.places);
-        let mut taken: f64 = network.edges.iter().zip(&places.flows).map(|(edge, &at)| edge.takes(&v[at..])).sum();
-        for e in 0..2 {
-            let (end, [a, b]) = (&network.ends[e], places.ends[e]);
-            let out = end.d[0] * v[a] + end.d[1] * v[b] - v[places.radiated[e]];
-            taken += end.flows[0].takes(&v[a..]) + end.flows[1].takes(&v[b..]) + end.resistance * out * out;
+        let energy = |v: &[f64]| self.stores.iter().zip(v).map(|(c, v)| c * v * v).sum::<f64>() / 2.0;
+        let [mean, apart] = [MEAN, APART].map(|weight| {
+            let mut read = vec![0.0; places.all];
+            self.last().read(&Weighing::of(network, self.h, weight, 0.0), &mut read);
+            read
+        });
+        let [inlet, lungs] = self.put;
+        Account {
+            before: energy(&self.was),
+            after: energy(&self.x),
+            given: self.h * (inlet * mean[network.inlet] - lungs * network.into_lungs(places, &mean)),
+            taken: self.h * (network.takes(places, &mean) + network.takes(places, &apart)),
         }
-        for (a, (shares, at)) in network.shares.iter().zip(&places.charges).enumerate() {
-            for (share, &at) in shares.iter().zip(at) {
-                taken += share.takes(v[a], &v[at..]);
-            }
-        }
-        taken
     }
 }
 

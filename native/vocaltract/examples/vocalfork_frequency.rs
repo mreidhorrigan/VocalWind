@@ -9,7 +9,7 @@
       And the reduction's first stage (research/VOCALWIND_REDUCTION_PLAN.md, "Stages" 1): the network counted by its
     parts, those whose walls move as the tract speaks apart from those that stand; each resonance as a step a sample
     long has it (src/v24/passive/frequency/sample_step.rs), at one step a 48 kHz sample and at two, against the
-    continuous; and what such a step costs, plain as it is, against the model's own steps over the same time.
+    continuous; and what such a step costs, and factoring again the nodes a moving tract moves, against the model's own steps over the same time.
       cargo run --release --example vocalfork_frequency -- <speaker.speaker> [vowel,vowel,...] [losses] */
 use musebots_vocaltract::counters::Counts;
 use musebots_vocaltract::v24::passive::frequency::{Complex, Counted, Sampled, Stepping};
@@ -122,10 +122,18 @@ fn main() {
         }
         let (stepping, stepping_s) = (counted(&began).map(|c| c as f64 / 480.0), clock.elapsed().as_secs_f64() / 480.0);
         println!(
-            "   a sample-long step, plain, on {} values: {} ({:.0} us)",
+            "   a sample-long step on {} values: {} ({:.0} us)",
             sampled.size(),
             stepping.map_or(String::new(), |c| format!("{c:.0} instructions")),
             1e6 * stepping_s
+        );
+        let ([stand, move_], entries) = sampled.eliminated();
+        let began = Counts::now();
+        sampled.factor_moving();
+        let factoring = counted(&began);
+        println!(
+            "   its nodes: {stand} that stand, {move_} that move, {entries} entries in their factors; the moving ones factored again: {}",
+            factoring.map_or(String::new(), |c| format!("{c} instructions"))
         );
         let n = (0.25 * rate) as usize;
         let (began, clock) = (Counts::now(), Instant::now());
