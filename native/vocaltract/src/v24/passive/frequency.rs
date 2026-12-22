@@ -29,6 +29,9 @@ use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 // (The pole finder's secant settings, acoustics/tract.json "poles".)
 include!(concat!(env!("OUT_DIR"), "/tract-v24-passive-frequency.rs"));
 
+mod sample_step;
+pub use sample_step::{Account, Counted, Sampled};
+
 /// A complex number: a frequency (rad/s) or a response.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Complex {
@@ -71,6 +74,12 @@ impl Complex {
     pub fn exp(self) -> Complex {
         let m = self.re.exp();
         Complex::new(m * self.im.cos(), m * self.im.sin())
+    }
+
+    /// Its square root, the one of the right half plane.
+    pub fn sqrt(self) -> Complex {
+        let m = self.abs();
+        Complex::new(((m + self.re) / 2.0).sqrt(), ((m - self.re) / 2.0).sqrt().copysign(self.im))
     }
 
     fn sinh(self) -> Complex {
@@ -163,14 +172,16 @@ pub struct Response {
 }
 
 /**
-    An edge as laid: the unknowns it joins with B's coefficients, its inertance and resistance, and its viscous branches
-    (each a resistance and an inertance in parallel: `viscous_layer`). */
+    An edge as laid: the unknowns it joins with B's coefficients, its inertance and resistance, its viscous branches
+    (each a resistance and an inertance in parallel: `viscous_layer`), and B's coefficient on the lungs' held node
+    (`held`: nought where it does not reach it), which a response leaves at rest and a step takes its pressure by. */
 #[derive(Clone, Debug)]
 struct Laid {
     at: Vec<(usize, f64)>,
     mu: f64,
     r: f64,
     branches: Vec<(f64, f64)>,
+    held: f64,
 }
 
 impl Laid {
@@ -239,12 +250,22 @@ impl Share {
         Its admittance at s: c_0 in series with g_0 beside the branches g_i -- c_i in series (OpenWInD's, as `lay`
         lays them: g_0 = unit a_0, g_i = unit a_i / b_i, c_i = c_0 a_i). */
     fn admittance(&self, s: Complex) -> Complex {
-        let mut g = Complex::new(self.unit * DIFFUSIVE_A0, 0.0);
-        for i in 0..DIFFUSIVE_N {
-            let (gi, ci) = (self.unit * DIFFUSIVE_A[i] / DIFFUSIVE_B[i], self.c0 * DIFFUSIVE_A[i]);
-            g += (Complex::new(1.0 / gi, 0.0) + (s * ci).recip()).recip();
-        }
-        ((s * self.c0).recip() + g.recip()).recip()
+        ((s * self.c0).recip() + self.beside(s).recip()).recip()
+    }
+
+    /// Its branches as `lay` lays them: each one's conductance g_i and capacity c_i.
+    fn branches(&self) -> [(f64, f64); DIFFUSIVE_N] {
+        std::array::from_fn(|i| (self.unit * DIFFUSIVE_A[i] / DIFFUSIVE_B[i], self.c0 * DIFFUSIVE_A[i]))
+    }
+
+    /// Its conductance g_0, which stands beside its branches.
+    fn leak(&self) -> f64 {
+        self.unit * DIFFUSIVE_A0
+    }
+
+    /// What stands in series with c_0, at s: g_0 beside the branches, each g_i with its c_i in series.
+    fn beside(&self, s: Complex) -> Complex {
+        self.branches().iter().fold(Complex::new(self.leak(), 0.0), |g, &(gi, ci)| g + (Complex::new(1.0 / gi, 0.0) + (s * ci).recip()).recip())
     }
 }
 
@@ -311,7 +332,7 @@ impl PassiveModel {
             free[end] = false;
         }
         let fe = self.fe_edges;
-        let rows: Vec<Vec<(usize, f64)>> = (0..self.u.len())
+        let (rows, held): (Vec<Vec<(usize, f64)>>, Vec<f64>) = (0..self.u.len())
             .map(|e| {
                 let mut at = Vec::with_capacity(3);
                 if e < fe {
@@ -326,10 +347,11 @@ impl PassiveModel {
                     }
                     at.push((edge.from, -1.0));
                 }
+                let held = at.iter().find(|&&(node, _)| node == LUNGS).map_or(0.0, |&(_, c)| c);
                 at.retain(|&(node, _)| free[node]);
-                at
+                (at, held)
             })
-            .collect();
+            .unzip();
         let nodes: Vec<usize> = (0..n_nodes).filter(|&v| free[v]).collect();
         let mut local = vec![NONE; n_nodes];
         for (i, &v) in nodes.iter().enumerate() {
@@ -373,7 +395,7 @@ impl PassiveModel {
         }
         let laid = |e: usize| -> Laid {
             let branches = if self.viscous_layer && e < fe { (0..DIFFUSIVE_N).map(|i| (self.branches[e / 2].r[i], self.branches[e / 2].l[i])).collect() } else { Vec::new() };
-            Laid { at: renumber(&rows[e]), mu: self.mu[e], r: self.r[e], branches }
+            Laid { at: renumber(&rows[e]), mu: self.mu[e], r: self.r[e], branches, held: held[e] }
         };
         let edges = (0..self.u.len()).filter(|&e| !self.in_block[e]).map(|e| laid(e)).collect();
         let ends = [0, 1].map(|w| {
@@ -461,6 +483,33 @@ impl Network {
     fn answer(&self, s: Complex, stepping: Stepping, inlet: usize) -> Response {
         let n = self.mp.len();
         let stepped = stepping == Stepping::Stepped;
+        let Assembled { k, inverses, half } = self.assembled(s, stepping);
+        let mut rhs = vec![Complex::ZERO; n];
+        rhs[inlet] = half;
+        let p = k.solve(rhs);
+        let corrected_pressure = |a: usize| -> Complex {
+            if stepped {
+                self.correction[a].iter().fold(Complex::ZERO, |sum, &(c, v)| sum + p[c] * v)
+            } else {
+                p[a]
+            }
+        };
+        let out = |w: usize| -> Complex {
+            let (end, inverse) = (&self.ends[w], &inverses[w]);
+            let drive: Vec<Complex> = end.flows.iter().map(|f| f.at.iter().fold(Complex::ZERO, |sum, &(a, ca)| sum + corrected_pressure(a) * ca)).collect();
+            let centred = [0, 1].map(|i| -(inverse[i][0] * drive[0] + inverse[i][1] * drive[1]));
+            (centred[0] * end.d[0] + centred[1] * end.d[1]) / half
+        };
+        Response { mouth: out(0), nostrils: out(1), inlet: p[inlet] / half }
+    }
+
+    /**
+        The nodes' system at `s` (the module's (D sigma + (B^T Z^-1 B + Phi) C), continuous or stepped), with the
+        radiating ends' edges' matrices inverted there and what a flow put in is weighed by: what `answer` solves,
+        and what a step a sample long solves at its own frequency (frequency/sample_step.rs). */
+    fn assembled(&self, s: Complex, stepping: Stepping) -> Assembled {
+        let n = self.mp.len();
+        let stepped = stepping == Stepping::Stepped;
         let (edge_s, node_s, half, both) = if stepped {
             let x = s * self.dt;
             let c = (x * 0.5).cosh();
@@ -516,23 +565,7 @@ impl Network {
             k.add(a, b, -g);
             k.add(b, a, -g);
         }
-        let mut rhs = vec![Complex::ZERO; n];
-        rhs[inlet] = half;
-        let p = k.solve(rhs);
-        let corrected_pressure = |a: usize| -> Complex {
-            if stepped {
-                self.correction[a].iter().fold(Complex::ZERO, |sum, &(c, v)| sum + p[c] * v)
-            } else {
-                p[a]
-            }
-        };
-        let out = |w: usize| -> Complex {
-            let (end, inverse) = (&self.ends[w], &inverses[w]);
-            let drive: Vec<Complex> = end.flows.iter().map(|f| f.at.iter().fold(Complex::ZERO, |sum, &(a, ca)| sum + corrected_pressure(a) * ca)).collect();
-            let centred = [0, 1].map(|i| -(inverse[i][0] * drive[0] + inverse[i][1] * drive[1]));
-            (centred[0] * end.d[0] + centred[1] * end.d[1]) / half
-        };
-        Response { mouth: out(0), nostrils: out(1), inlet: p[inlet] / half }
+        Assembled { k, inverses, half }
     }
 
     /**
@@ -571,6 +604,15 @@ pub(crate) fn pole(f: impl Fn(Complex) -> Complex, guess: Complex) -> Option<Com
 }
 
 /**
+    The nodes' system at one frequency (`Network::assembled`): its matrix, the radiating ends' edges' matrices
+    inverted there, and what a flow put in is weighed by ((1 + z^-1)/2 stepped, one continuous). */
+struct Assembled {
+    k: Band,
+    inverses: [[[Complex; 3]; 3]; 2],
+    half: Complex,
+}
+
+/**
     A banded matrix: each row's entries from `band` before its diagonal to twice `band` after it (room for partial
     pivoting's fill). */
 struct Band {
@@ -596,11 +638,17 @@ impl Band {
         self.a[x] += v;
     }
 
+    /// x with A x = b: by its factors, made for the one right side.
+    fn solve(self, b: Vec<Complex>) -> Vec<Complex> {
+        self.factored().solve(b)
+    }
+
     /**
-        x with A x = b: Gaussian elimination with partial pivoting, each column's pivot from the band's rows below it,
-        then back substitution. */
-    fn solve(mut self, mut b: Vec<Complex>) -> Vec<Complex> {
+        Its factors: Gaussian elimination with partial pivoting, each column's pivot from the band's rows below it,
+        each row's multiplier kept where it cleared. */
+    fn factored(mut self) -> Factored {
         let (n, band) = (self.n, self.band);
+        let mut pivots = Vec::with_capacity(n);
         for k in 0..n {
             let (last, end) = ((k + band).min(n - 1), (k + 2 * band).min(n - 1));
             let mut p = k;
@@ -614,11 +662,13 @@ impl Band {
                     let (x, y) = (self.at(k, c), self.at(p, c));
                     self.a.swap(x, y);
                 }
-                b.swap(k, p);
             }
+            pivots.push(p);
             let pivot = self.a[self.at(k, k)];
             for i in k + 1..=last {
-                let f = self.a[self.at(i, k)] / pivot;
+                let cleared = self.at(i, k);
+                let f = self.a[cleared] / pivot;
+                self.a[cleared] = f;
                 if f == Complex::ZERO {
                     continue;
                 }
@@ -626,17 +676,37 @@ impl Band {
                     let (v, x) = (self.a[self.at(k, c)], self.at(i, c));
                     self.a[x] -= f * v;
                 }
-                let bk = b[k];
-                b[i] -= f * bk;
+            }
+        }
+        Factored { band: self, pivots }
+    }
+}
+
+/**
+    A banded matrix factored (`Band::factored`): its rows cleared, each multiplier where it cleared, and each column's
+    pivot's row -- for as many right sides as are asked of it. */
+struct Factored {
+    band: Band,
+    pivots: Vec<usize>,
+}
+
+impl Factored {
+    /// x with A x = b: the rows' exchanges and clearings in their order, then back substitution.
+    fn solve(&self, mut b: Vec<Complex>) -> Vec<Complex> {
+        let (n, band, a) = (self.band.n, self.band.band, &self.band.a);
+        for k in 0..n {
+            b.swap(k, self.pivots[k]);
+            let bk = b[k];
+            for i in k + 1..=(k + band).min(n - 1) {
+                b[i] -= a[self.band.at(i, k)] * bk;
             }
         }
         for k in (0..n).rev() {
-            let end = (k + 2 * band).min(n - 1);
             let mut v = b[k];
-            for c in k + 1..=end {
-                v -= self.a[self.at(k, c)] * b[c];
+            for c in k + 1..=(k + 2 * band).min(n - 1) {
+                v -= a[self.band.at(k, c)] * b[c];
             }
-            b[k] = v / self.a[self.at(k, k)];
+            b[k] = v / a[self.band.at(k, k)];
         }
         b
     }
@@ -692,33 +762,15 @@ mod tests {
     use crate::v24::tds::{TdsModel, MIN_AREA_CM2};
     use crate::v24::tube::{self, Articulator, Tube, NUM_PHARYNX_MOUTH_SECTIONS};
 
+    /// A glottis open as in breathy voice (cm^2), against the shut one's least area.
+    pub(super) const OPEN_GLOTTIS_CM2: f64 = 0.1;
+
     /**
-        The stepped response is the step's own: a still tube -- a vowel's two tubes, narrow behind and wide in front,
-        the velum open -- stepped from a small volume put into the pharynx's first node, the glottis shut as
-        vocalfork_transfer shuts it; the lips' and the nostrils' flows' and that node's pressure's z-transforms taken
-        where they are damped enough that their sums have ended, against Network::response, with each law of the ducts'
-        losses (the fitted law, Zwikker and Kosten's with its thermal branches, 2.4's): within 1e-10 of the response's
-        largest (2e-12 when written, 674 unknowns, 4800 steps). The volume a picolitre, so that the jets' terms,
-        quadratic in the flow, are some 1e-12 of the response. And the continuous response is the limit the stepped one
-        tends to as the step shrinks (halving it brought the lips' 4.2 times nearer at 1 kHz, the pressure 5 times).
-        The glottis's edge stepped implicitly, as it is unless asked otherwise, and explicitly; and with the glottis
-        open (OPEN_GLOTTIS_CM2), where the compliance its two nodes share is a thousand times what it is shut and the
-        trachea answers through it: 2.7e-12 at most in the seven (21 November 2026; before the response took that
-        compliance, the edge implicit and the glottis shut, 3e-6).
-
-        A glottis open as in breathy voice (cm^2), against the shut one's least area. */
-    /*
-        (the lips' and the nostrils' flows after each step, and the node's pressure, a unit volume's)
-
-        (damped so that e^-30 of the sums' start is left at their end)
-
-        (the node's pressure as a step leaves it is the next step's, z times the step's own; the response's
-        pressure the step's own over (1 + z^-1)/2)
-
-        the continuous response the stepped one's limit */
-    #[test]
-    fn the_stepped_response_is_the_steps_own() {
-        const OPEN_GLOTTIS_CM2: f64 = 0.1;
+        The still tube this module's steps are held on: a vowel's two tubes, narrow behind and wide in front, the
+        velum open, the noise silent, the lungs at rest; its ducts' losses by `law`, its glottis's edge stepped as
+        `edge` says and `area` (cm^2) open, at the rate its own step needs. -> the model, its tube's coefficients
+        and that rate (Hz). */
+    pub(super) fn still_tube(law: &str, edge: &str, area: f64) -> (PassiveModel, TubeCoefficients, f64) {
         let mut template = Tube::new();
         let n = NUM_PHARYNX_MOUTH_SECTIONS;
         let areas: Vec<f64> = (0..n).map(|i| if i < n / 2 { 1.0 } else { 6.0 }).collect();
@@ -732,6 +784,39 @@ mod tests {
         let mut k = TubeCoefficients::default();
         tds.tube_coefficients(&mut k);
         let glottis = [0.3, 0.3];
+        let mut model = PassiveModel::new(&template, options);
+        model.take_switches(&[format!("losses={law}"), format!("glottisedge={edge}")]);
+        let rate = 48000.0 * model.steps_needed(&k, &glottis) as f64;
+        model.set_rate(rate);
+        model.set_glottis_sections(&glottis, &[area; 2]);
+        model.set_pressure_source(0.0, 0);
+        (model, k, rate)
+    }
+
+    /**
+        The stepped response is the step's own: a still tube -- a vowel's two tubes, narrow behind and wide in front,
+        the velum open -- stepped from a small volume put into the pharynx's first node, the glottis shut as
+        vocalfork_transfer shuts it; the lips' and the nostrils' flows' and that node's pressure's z-transforms taken
+        where they are damped enough that their sums have ended, against Network::response, with each law of the ducts'
+        losses (the fitted law, Zwikker and Kosten's with its thermal branches, 2.4's): within 1e-10 of the response's
+        largest (2e-12 when written, 674 unknowns, 4800 steps). The volume a picolitre, so that the jets' terms,
+        quadratic in the flow, are some 1e-12 of the response. And the continuous response is the limit the stepped one
+        tends to as the step shrinks (halving it brought the lips' 4.2 times nearer at 1 kHz, the pressure 5 times).
+        The glottis's edge stepped implicitly, as it is unless asked otherwise, and explicitly; and with the glottis
+        open (OPEN_GLOTTIS_CM2), where the compliance its two nodes share is a thousand times what it is shut and the
+        trachea answers through it: 2.7e-12 at most in the seven (21 November 2026; before the response took that
+        compliance, the edge implicit and the glottis shut, 3e-6). */
+    /*
+        (the lips' and the nostrils' flows after each step, and the node's pressure, a unit volume's)
+
+        (damped so that e^-30 of the sums' start is left at their end)
+
+        (the node's pressure as a step leaves it is the next step's, z times the step's own; the response's
+        pressure the step's own over (1 + z^-1)/2)
+
+        the continuous response the stepped one's limit */
+    #[test]
+    fn the_stepped_response_is_the_steps_own() {
         for (law, edge, area) in [
             ("fitted", "implicit", MIN_AREA_CM2),
             ("zk", "implicit", MIN_AREA_CM2),
@@ -742,13 +827,7 @@ mod tests {
             ("fitted", "explicit", OPEN_GLOTTIS_CM2),
         ] {
             let losses = format!("{law}, the glottis's edge {edge}, its area {area} cm^2");
-            let mut model = PassiveModel::new(&template, options);
-            model.take_switches(&[format!("losses={law}"), format!("glottisedge={edge}")]);
-            let steps = model.steps_needed(&k, &glottis);
-            let rate = 48000.0 * steps as f64;
-            model.set_rate(rate);
-            model.set_glottis_sections(&glottis, &[area; 2]);
-            model.set_pressure_source(0.0, 0);
+            let (mut model, k, rate) = still_tube(law, edge, area);
             let (volume, n) = (1e-12, (0.02 * rate) as usize);
             let out: Vec<[f64; 3]> = (0..n)
                 .map(|s| {

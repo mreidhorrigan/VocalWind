@@ -6,9 +6,13 @@
     glottis shut as vocalfork_transfer shuts it; the noise silent; the losses' law `losses` (fitted, the default; 2.4, zk,
     viscous, thermal). The resonances from the transfer's peaks on a 10-Hz grid to 12 kHz, each pole then found by the
     secant method (Network::resonance).
+      And the reduction's first stage (research/VOCALWIND_REDUCTION_PLAN.md, "Stages" 1): the network counted by its
+    parts, those whose walls move as the tract speaks apart from those that stand; each resonance as a step a sample
+    long has it (src/v24/passive/frequency/sample_step.rs), at one step a 48 kHz sample and at two, against the
+    continuous; and what such a step costs, plain as it is, against the model's own steps over the same time.
       cargo run --release --example vocalfork_frequency -- <speaker.speaker> [vowel,vowel,...] [losses] */
 use musebots_vocaltract::counters::Counts;
-use musebots_vocaltract::v24::passive::frequency::{Complex, Stepping};
+use musebots_vocaltract::v24::passive::frequency::{Complex, Counted, Sampled, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tds::{TdsModel, TubeCoefficients};
@@ -72,7 +76,23 @@ fn main() {
             each.map_or(String::new(), |c| format!("{c:.0} instructions")),
             1e6 * responses_s / grid.len() as f64
         );
-        println!("   continuous: f (Hz), bandwidth (Hz)   stepped: f, bandwidth   the step's error: cents, bandwidth's ratio");
+        let census = model.census();
+        for part in &census {
+            println!(
+                "   {:18} {:6}: {:3} elements, {:4} pressures, {:4} flows, {:5} in its boundary layers, {:3} walls: {:5} values",
+                part.part,
+                if part.moves { "moves" } else { "stands" },
+                part.elements,
+                part.pressures,
+                part.flows,
+                part.layers,
+                part.walls,
+                part.values()
+            );
+        }
+        let values = |moves: bool| census.iter().filter(|part| part.moves == moves).map(Counted::values).sum::<usize>();
+        println!("   {} values where the walls move, {} where they stand", values(true), values(false));
+        println!("   continuous: f (Hz), bandwidth (Hz)   stepped: f, bandwidth   the step's error: cents, bandwidth's ratio   a sample-long step's, one a sample and two: cents, bandwidth's ratio");
         for i in 1..grid.len() - 1 {
             if !(size[i] > size[i - 1] && size[i] >= size[i + 1]) {
                 continue;
@@ -83,11 +103,30 @@ fn main() {
             match (continuous, stepped) {
                 (Some(c), Some(s)) => {
                     let ((fc, bc), (fs, bs)) = (c.frequency_and_bandwidth(), s.frequency_and_bandwidth());
-                    println!("   {fc:10.2} {bc:9.2}                   {fs:10.2} {bs:9.2}       {:+8.4} {:9.6}", 1200.0 * (fs / fc).log2(), bs / bc);
+                    let sampled: String = [1.0, 2.0]
+                        .iter()
+                        .map(|steps| match network.resonance_sampled(c, 1.0 / (48000.0 * steps)).map(|p| p.frequency_and_bandwidth()) {
+                            Some((f, b)) => format!("   {:+9.4} {:9.6}", 1200.0 * (f / fc).log2(), b / bc),
+                            None => "   (its pole not settled)".to_string(),
+                        })
+                        .collect();
+                    println!("   {fc:10.2} {bc:9.2}                   {fs:10.2} {bs:9.2}       {:+8.4} {:9.6}   {sampled}", 1200.0 * (fs / fc).log2(), bs / bc);
                 }
                 _ => println!("   (a peak at {} Hz: its pole not settled)", grid[i]),
             }
         }
+        let mut sampled = Sampled::new(network.clone(), 1.0 / 48000.0);
+        let (began, clock) = (Counts::now(), Instant::now());
+        for s in 0..480 {
+            sampled.step(if s == 0 { 1.0 } else { 0.0 });
+        }
+        let (stepping, stepping_s) = (counted(&began).map(|c| c as f64 / 480.0), clock.elapsed().as_secs_f64() / 480.0);
+        println!(
+            "   a sample-long step, plain, on {} values: {} ({:.0} us)",
+            sampled.size(),
+            stepping.map_or(String::new(), |c| format!("{c:.0} instructions")),
+            1e6 * stepping_s
+        );
         let n = (0.25 * rate) as usize;
         let (began, clock) = (Counts::now(), Instant::now());
         for &f in grid.iter().take(200) {
