@@ -21,7 +21,7 @@
     that fills it least, what stands before what moves (frequency/symmetric.rs). */
 use super::super::{duct_of, wall_moves, Kind, THERMAL_N};
 use super::symmetric::{least_degree, Symmetric};
-use super::{pole, Assembled, Branches, Complex, Laid, Network, PassiveModel, Response, Spring, Stepping, DIFFUSIVE_N, LUNGS};
+use super::{pole, Assembled, Branches, Complex, Ends, Laid, Network, PassiveModel, Response, Spring, Stepping, DIFFUSIVE_N, FLOWS, LUNGS, NODES, OPENINGS};
 use crate::v24::tube;
 
 /*
@@ -35,11 +35,14 @@ const AFTER: Complex = Complex::new(6.0, -6.0 * SQRT_3);
 const MEAN: Complex = Complex::new(0.0, -2.0 * SQRT_3);
 const APART: Complex = Complex::new(-SQRT_3, 3.0);
 
-/// The nodes a flow is between at most: an element's three.
-const JOINED: usize = 3;
+/// A complex answer and its conjugate's, taken together: twice its real part.
+const PAIRED: f64 = 2.0;
 
-/// The edges a radiating end's flows are solved on together: its element's two and its radiation's inductance.
-const END: usize = 3;
+/// The products a reading of a branch is the sum of (`Weighing`): of its value, and of its drive's two parts.
+const PRODUCTS: usize = 3;
+
+/// A wall's values: its flow and its spring's pressure.
+const WALL_VALUES: usize = 2;
 
 /**
     Where each part's own values stand among a step's: the nodes' pressures first, an unknown each; then from `flows`
@@ -65,11 +68,11 @@ impl Places {
     }
 }
 
-/// The nodes a flow is between, with B's coefficients: nought where it has fewer than `JOINED`.
+/// The nodes a flow is between, with B's coefficients: nought where it has fewer than an element's.
 #[derive(Clone, Copy, Debug)]
 struct Joined {
-    at: [usize; JOINED],
-    by: [f64; JOINED],
+    at: [usize; NODES],
+    by: [f64; NODES],
 }
 
 impl Joined {
@@ -142,14 +145,14 @@ struct Charged {
 struct Weighing {
     kept: f64,
     by: Complex,
-    springs: Vec<[f64; 3]>,
-    layers: Vec<[[f64; DIFFUSIVE_N]; 3]>,
+    springs: Vec<[f64; PRODUCTS]>,
+    layers: Vec<[[f64; DIFFUSIVE_N]; PRODUCTS]>,
 }
 
 impl Weighing {
     /// The reading of `network`'s steps of `h` seconds with `weight` at the approximant's pole.
     fn of(network: &Network, h: f64, weight: Complex, kept: f64) -> Weighing {
-        let (s, by) = (POLE * (1.0 / h), weight * (-2.0 / h));
+        let (s, by) = (POLE * (1.0 / h), weight * (-PAIRED / h));
         let products = |e: f64, a: f64, c: f64| {
             let answer = by * (s * e + Complex::new(a, 0.0)).recip();
             [kept + e * answer.re, c * answer.re, -c * answer.im]
@@ -206,7 +209,7 @@ impl Network {
         }
         let ends = &v[places.flows + self.edges.len()..places.charges];
         let (elements, inductances) = ends.split_at(ends.len() - self.ends.len());
-        for ((end, u), radiated) in self.ends.iter().zip(elements.chunks_exact(END - 1)).zip(inductances) {
+        for ((end, u), radiated) in self.ends.iter().zip(elements.chunks_exact(FLOWS)).zip(inductances) {
             let out = end.d[0] * u[0] + end.d[1] * u[1] - radiated;
             taken += end.resistance * out * out;
         }
@@ -319,7 +322,7 @@ pub struct Sampled {
     stores: Vec<f64>,
     flows: Vec<Joined>,
     admittances: Vec<Complex>,
-    inverses: [[[Complex; END]; END]; 2],
+    inverses: Ends,
     sprung: Vec<Sprung>,
     pressed: Vec<(usize, f64)>,
     layers: Vec<Layer>,
@@ -330,7 +333,7 @@ pub struct Sampled {
     x: Vec<f64>,
     was: Vec<f64>,
     answers: Vec<Complex>,
-    put: [f64; 2],
+    put: (f64, f64),
     lungs: f64,
 }
 
@@ -376,7 +379,7 @@ impl Sampled {
             was: vec![0.0; places.all],
             answers: vec![Complex::ZERO; places.springs],
             places,
-            put: [0.0; 2],
+            put: (0.0, 0.0),
             lungs: 0.0,
             network,
         }
@@ -393,8 +396,8 @@ impl Sampled {
     }
 
     /// The unknowns that stand as the tract speaks and those that move, and the entries their factors have below the diagonal.
-    pub fn eliminated(&self) -> ([usize; 2], usize) {
-        ([self.stands, self.places.flows - self.stands], self.system.fill())
+    pub fn eliminated(&self) -> ((usize, usize), usize) {
+        ((self.stands, self.places.flows - self.stands), self.system.fill())
     }
 
     /// The moving unknowns' rows factored again, as a tract that moves has them each step; what stands is kept.
@@ -417,7 +420,7 @@ impl Sampled {
         every value read as the step leaves it */
     pub fn step(&mut self, inlet: f64) {
         std::mem::swap(&mut self.x, &mut self.was);
-        self.put = [inlet, self.lungs];
+        self.put = (inlet, self.lungs);
         let Sampled { network, h, system, stores, flows, admittances, inverses, sprung, pressed, layers, on, charged, after, places, x, was, answers, lungs, .. } = self;
         let over_s = POLE.recip() * *h;
         for ((w, &e), &v) in answers.iter_mut().zip(stores.iter()).zip(was.iter()) {
@@ -447,8 +450,8 @@ impl Sampled {
             *w = (*w + edge.pressed * v) * edge.admittance;
             p[edge.node] += *w * edge.by;
         }
-        let pairs = || ends.chunks_exact(END - 1).zip(inverses.iter());
-        for (((pair, inverse), w), out) in pairs().zip(through_ends.chunks_exact_mut(END - 1)).zip(radiated.iter_mut()) {
+        let pairs = || ends.chunks_exact(FLOWS).zip(inverses.iter());
+        for (((pair, inverse), w), out) in pairs().zip(through_ends.chunks_exact_mut(FLOWS)).zip(radiated.iter_mut()) {
             let holds = [w[0], w[1], *out];
             [w[0], w[1], *out] = inverse.map(|row| row.iter().zip(&holds).fold(Complex::ZERO, |sum, (&y, &v)| sum + y * v));
             pair[0].give(p, w[0]);
@@ -466,7 +469,7 @@ impl Sampled {
         for (w, edge) in through_sprung.iter_mut().zip(sprung.iter()) {
             *w -= p[edge.node] * edge.by * edge.admittance;
         }
-        for (((pair, inverse), w), out) in pairs().zip(through_ends.chunks_exact_mut(END - 1)).zip(radiated.iter_mut()) {
+        for (((pair, inverse), w), out) in pairs().zip(through_ends.chunks_exact_mut(FLOWS)).zip(radiated.iter_mut()) {
             let across = [pair[0].across(p), pair[1].across(p)];
             let [a, b, c] = inverse.map(|row| row[0] * across[0] + row[1] * across[1]);
             w[0] -= a;
@@ -480,14 +483,14 @@ impl Sampled {
     }
 
     /// The flows out at the lips and at the nostrils as the last step left them (cm^3/s).
-    pub fn radiated(&self) -> [f64; 2] {
+    pub fn radiated(&self) -> [f64; OPENINGS] {
         let ends = &self.x[self.places.flows + self.network.edges.len()..];
-        [0, 1].map(|e| self.network.ends[e].d.iter().zip(&ends[e * (END - 1)..]).map(|(d, u)| d * u).sum())
+        [0, 1].map(|e| self.network.ends[e].d.iter().zip(&ends[e * FLOWS..]).map(|(d, u)| d * u).sum())
     }
 
     /// The pressures beside the glottis as the last step left them (dPa): the trachea's last node's, the pharynx's first's.
-    pub fn beside_glottis(&self) -> [f64; 2] {
-        [self.x[self.network.below], self.x[self.network.inlet]]
+    pub fn beside_glottis(&self) -> (f64, f64) {
+        (self.x[self.network.below], self.x[self.network.inlet])
     }
 
     /// The last step, to be read.
@@ -504,7 +507,7 @@ impl Sampled {
             self.last().read(&Weighing::of(network, self.h, weight, 0.0), &mut read);
             read
         });
-        let [inlet, lungs] = self.put;
+        let (inlet, lungs) = self.put;
         Account {
             before: energy(&self.was),
             after: energy(&self.x),
@@ -530,9 +533,9 @@ pub struct Counted {
 }
 
 impl Counted {
-    /// The values a step carries for it: its pressures, flows and layers, and each wall's two.
+    /// The values a step carries for it: its pressures, flows and layers, and each wall's.
     pub fn values(&self) -> usize {
-        self.pressures + self.flows + self.layers + 2 * self.walls
+        self.pressures + self.flows + self.layers + WALL_VALUES * self.walls
     }
 }
 
@@ -587,13 +590,13 @@ impl PassiveModel {
         for &(_, end) in &self.radiating {
             of[end] = Some(("radiation", false));
         }
-        let viscous = if self.viscous_layer { 2 * DIFFUSIVE_N } else { 0 };
+        let viscous = if self.viscous_layer { FLOWS * DIFFUSIVE_N } else { 0 };
         for (e, el) in self.elements.iter().enumerate() {
             let part = part_of(el.section);
-            let thermal = if self.thermal_live() { (0..3).filter(|m| self.ty[3 * e + m] != 0.0).count() * THERMAL_N } else { 0 };
+            let thermal = if self.thermal_live() { (0..NODES).filter(|m| self.ty[NODES * e + m] != 0.0).count() * THERMAL_N } else { 0 };
             let fresh = taken(&mut of, &el.nodes, part);
             let count = counted(&mut parts, part);
-            (count.elements, count.pressures, count.flows, count.layers) = (count.elements + 1, count.pressures + fresh, count.flows + 2, count.layers + viscous + thermal);
+            (count.elements, count.pressures, count.flows, count.layers) = (count.elements + 1, count.pressures + fresh, count.flows + FLOWS, count.layers + viscous + thermal);
         }
         for edge in &self.edges {
             match edge.kind {
@@ -648,7 +651,7 @@ mod tests {
                 let (mut out, mut open, mut most) = (Vec::with_capacity(n), 0.0f64, 0.0f64);
                 for step in 0..n {
                     sampled.step(if step == 0 { 1.0 } else { 0.0 });
-                    let (account, [mouth, nostrils], [_, inlet]) = (sampled.account(), sampled.radiated(), sampled.beside_glottis());
+                    let (account, [mouth, nostrils], (_, inlet)) = (sampled.account(), sampled.radiated(), sampled.beside_glottis());
                     out.push([mouth, nostrils, inlet]);
                     open = open.max((account.after - account.before - account.given + account.taken).abs());
                     most = most.max(account.after);
@@ -723,7 +726,7 @@ mod tests {
             open = open.max((account.after - account.before - account.given + account.taken).abs());
             most = most.max(account.after);
             if step >= n - tail {
-                let ([mouth, nostrils], [below, above]) = (sampled.radiated(), sampled.beside_glottis());
+                let ([mouth, nostrils], (below, above)) = (sampled.radiated(), sampled.beside_glottis());
                 for (sum, v) in own.iter_mut().zip([mouth, nostrils, below, above]) {
                     *sum += v / tail as f64;
                 }

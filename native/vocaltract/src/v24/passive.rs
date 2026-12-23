@@ -174,8 +174,12 @@ const THERMAL_N: usize = DIFFUSIVE_N + 1;
     1/sqrt 3 (Gauss, weights 1, 1). D[k][m]: the pressure's m-th basis's derivative at the flow's k-th node (L0' = x - 1/2,
     L1' = -2x, L2' = x + 1/2), the element's coupling (w_k D[k][m], w_k = 1), its length cancelling. */
 const S3: f64 = 0.577_350_269_189_625_8;
-const GL_W: [f64; 3] = [1.0 / 3.0, 4.0 / 3.0, 1.0 / 3.0];
-const D: [[f64; 3]; 2] = [[-S3 - 0.5, 2.0 * S3, 0.5 - S3], [S3 - 0.5, -2.0 * S3, S3 + 0.5]];
+/// An element's pressures: its nodes at its two ends and its middle.
+const NODES: usize = 3;
+/// Its flows: one either side of its middle.
+const FLOWS: usize = NODES - 1;
+const GL_W: [f64; NODES] = [1.0 / 3.0, 4.0 / 3.0, 1.0 / 3.0];
+const D: [[f64; NODES]; FLOWS] = [[-S3 - 0.5, 2.0 * S3, 0.5 - S3], [S3 - 0.5, -2.0 * S3, S3 + 0.5]];
 
 const LUNGS: usize = 0;
 const ATMOSPHERE: usize = usize::MAX;

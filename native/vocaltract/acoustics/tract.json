@@ -485,9 +485,10 @@
  },
  "poles": {
   "modules": ["v24-passive-frequency"],
-  "about": "How a pole of the engine's network is found from a guess (src/v24/passive/frequency.rs pole): the secant method's second point and its steps at most -- the crate's own.",
+  "about": "How a pole of the engine's network is found from a guess (src/v24/passive/frequency.rs pole): the secant method's second point, the step it is settled by and its steps at most -- the crate's own.",
   "secantStart": {"rust": "SECANT_START", "values": [-1e-4, 1e-4], "unit": "of the guess's size: the second point's offset, its real and imaginary parts"},
-  "secantSteps": {"rust": "SECANT_STEPS", "value": 40, "type": "usize", "unit": "steps: none found where it does not settle in so many"}
+  "secantSettled": {"rust": "SECANT_SETTLED", "value": 1e-10, "unit": "of the pole's size: settled where a step is no longer than this"},
+    "secantSteps": {"rust": "SECANT_STEPS", "value": 40, "type": "usize", "unit": "steps: none found where it does not settle in so many"}
  },
  "geometryLibrary": {
   "modules": ["geometry"],

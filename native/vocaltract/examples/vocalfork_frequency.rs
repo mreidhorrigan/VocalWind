@@ -70,8 +70,8 @@ fn main() {
         let each = responses.map(|c| c as f64 / grid.len() as f64);
         println!(
             "/{vowel}/: {unknowns} unknowns, banded {} (stepped {}); the network laid in {}, a continuous response {} ({:.0} us)",
-            band[0],
-            band[1],
+            band.0,
+            band.1,
             laying.map_or(format!("{:.1} ms", 1e3 * laying_s), |c| format!("{c} instructions")),
             each.map_or(String::new(), |c| format!("{c:.0} instructions")),
             1e6 * responses_s / grid.len() as f64
@@ -127,7 +127,7 @@ fn main() {
             stepping.map_or(String::new(), |c| format!("{c:.0} instructions")),
             1e6 * stepping_s
         );
-        let ([stand, move_], entries) = sampled.eliminated();
+        let ((stand, move_), entries) = sampled.eliminated();
         let began = Counts::now();
         sampled.factor_moving();
         let factoring = counted(&began);

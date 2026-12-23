@@ -20,7 +20,7 @@
     default), D with the compliance its two nodes share between them, D' = D + g (1, -1; -1, 1) on the two (`shared`), in
     the nodes' term and in the correction alike, as the step takes them (`with_shared`). The unknowns numbered in reverse
     Cuthill-McKee order, which bands them; solved by Gaussian elimination with partial pivoting within the band. */
-use super::{wall_moves, Kind, PassiveModel, ATMOSPHERE, D, DIFFUSIVE_A, DIFFUSIVE_A0, DIFFUSIVE_B, DIFFUSIVE_N, LUNGS, NONE};
+use super::{wall_moves, Kind, PassiveModel, ATMOSPHERE, D, DIFFUSIVE_A, DIFFUSIVE_A0, DIFFUSIVE_B, DIFFUSIVE_N, FLOWS, HALF, LIMIT_SQUARED, LUNGS, NODES, NONE};
 use crate::v24::tds::TubeCoefficients;
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
@@ -32,6 +32,14 @@ include!(concat!(env!("OUT_DIR"), "/tract-v24-passive-frequency.rs"));
 mod sample_step;
 mod symmetric;
 pub use sample_step::{Account, Counted, Sampled};
+
+/// The openings that radiate: the mouth's and the nostrils'.
+const OPENINGS: usize = 2;
+/// The edges a radiating end's flows are solved on together: its element's and its radiation's inductance.
+const END: usize = FLOWS + 1;
+
+/// The matrices of the radiating ends' edges at one frequency, inverted.
+type Ends = [[[Complex; END]; END]; OPENINGS];
 
 /// A complex number: a frequency (rad/s) or a response.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -92,7 +100,7 @@ impl Complex {
     }
 
     fn tanh(self) -> Complex {
-        let (a, b) = (2.0 * self.re, 2.0 * self.im);
+        let (a, b) = (self.re + self.re, self.im + self.im);
         let d = a.cosh() + b.cos();
         Complex::new(a.sinh() / d, b.sin() / d)
     }
@@ -218,8 +226,8 @@ impl Laid {
     the radiation's resistance R [d; -1][d; -1]^T across them. */
 #[derive(Clone, Debug)]
 struct Radiating {
-    flows: [Laid; 2],
-    d: [f64; 2],
+    flows: [Laid; FLOWS],
+    d: [f64; FLOWS],
     resistance: f64,
     inductance: f64,
 }
@@ -227,11 +235,11 @@ struct Radiating {
 impl Radiating {
     /// Its three edges' matrix at s, inverted (the first two rows and columns are its element's flows').
     // (by cofactors, the indices taken cyclically: their signs come with them)
-    fn inverse(&self, s: Complex) -> [[Complex; 3]; 3] {
+    fn inverse(&self, s: Complex) -> [[Complex; END]; END] {
         let d = [self.d[0], self.d[1], -1.0];
-        let mut a = [[Complex::ZERO; 3]; 3];
-        for i in 0..3 {
-            for j in 0..3 {
+        let mut a = [[Complex::ZERO; END]; END];
+        for i in 0..END {
+            for j in 0..END {
                 a[i][j] = Complex::new(self.resistance * d[i] * d[j], 0.0);
             }
         }
@@ -239,13 +247,13 @@ impl Radiating {
         a[1][1] += self.flows[1].impedance(s);
         a[2][2] += s * self.inductance;
         let cofactor = |i: usize, j: usize| {
-            let (i1, i2, j1, j2) = ((i + 1) % 3, (i + 2) % 3, (j + 1) % 3, (j + 2) % 3);
+            let [(i1, i2), (j1, j2)] = [i, j].map(|k| ((k + 1) % END, (k + FLOWS) % END));
             a[i1][j1] * a[i2][j2] - a[i1][j2] * a[i2][j1]
         };
-        let det = a[0][0] * cofactor(0, 0) + a[0][1] * cofactor(0, 1) + a[0][2] * cofactor(0, 2);
-        let mut inverse = [[Complex::ZERO; 3]; 3];
-        for i in 0..3 {
-            for j in 0..3 {
+        let det = (0..END).fold(Complex::ZERO, |sum, j| sum + a[0][j] * cofactor(0, j));
+        let mut inverse = [[Complex::ZERO; END]; END];
+        for i in 0..END {
+            for j in 0..END {
                 inverse[i][j] = cofactor(j, i) / det;
             }
         }
@@ -328,7 +336,7 @@ pub struct Network {
     shares: Vec<Vec<Share>>,
     moves: Vec<bool>,
     edges: Vec<Laid>,
-    ends: [Radiating; 2],
+    ends: [Radiating; OPENINGS],
     band: usize,
     inlet: usize,
     below: usize,
@@ -371,11 +379,11 @@ impl PassiveModel {
         let fe = self.fe_edges;
         let (rows, held): (Vec<Vec<(usize, f64)>>, Vec<f64>) = (0..self.u.len())
             .map(|e| {
-                let mut at = Vec::with_capacity(3);
+                let mut at = Vec::with_capacity(NODES);
                 if e < fe {
-                    let el = self.elements[e / 2];
-                    for m in 0..3 {
-                        at.push((el.nodes[m], D[e % 2][m]));
+                    let el = self.elements[e / FLOWS];
+                    for m in 0..NODES {
+                        at.push((el.nodes[m], D[e % FLOWS][m]));
                     }
                 } else {
                     let edge = self.edges[e - fe];
@@ -423,8 +431,8 @@ impl PassiveModel {
         let mut shares = vec![Vec::new(); n];
         if self.thermal_live() {
             for (e, el) in self.elements.iter().enumerate() {
-                for m in 0..3 {
-                    let share = 3 * e + m;
+                for m in 0..NODES {
+                    let share = NODES * e + m;
                     if self.ty[share] != 0.0 {
                         shares[unknown[el.nodes[m]]].push(Share { c0: self.tc0[share], unit: self.tunit[share], y: self.ty[share] });
                     }
@@ -432,24 +440,24 @@ impl PassiveModel {
             }
         }
         let laid = |e: usize| -> Laid {
-            let branches = (self.viscous_layer && e < fe).then(|| std::array::from_fn(|i| (self.branches[e / 2].r[i], self.branches[e / 2].l[i])));
+            let branches = (self.viscous_layer && e < fe).then(|| std::array::from_fn(|i| (self.branches[e / FLOWS].r[i], self.branches[e / FLOWS].l[i])));
             Laid { at: renumber(&rows[e]), mu: self.mu[e], r: self.r[e], branches, held: held[e], spring: None }
         };
         let edges = (0..self.u.len()).filter(|&e| !self.in_block[e]).map(|e| laid(e)).collect();
         let ends = [0, 1].map(|w| {
             let (el, _) = self.radiating[w];
-            Radiating { flows: [laid(2 * el), laid(2 * el + 1)], d: [D[0][2], D[1][2]], resistance: self.resistance[w], inductance: self.mu[self.radiation[w]] }
+            Radiating { flows: std::array::from_fn(|k| laid(FLOWS * el + k)), d: D.map(|at| at[NODES - 1]), resistance: self.resistance[w], inductance: self.mu[self.radiation[w]] }
         });
         let (shared, pair) = (self.shared, [unknown[self.trachea_top], unknown[self.pharynx_bottom]]);
         let mut c: Vec<BTreeMap<usize, f64>> = (0..n).map(|a| BTreeMap::from([(a, 1.0)])).collect();
-        let mut together: [BTreeMap<usize, f64>; 2] = [BTreeMap::new(), BTreeMap::new()];
+        let mut together = [BTreeMap::<usize, f64>::new(), BTreeMap::new()];
         for (e, row) in rows.iter().enumerate() {
             for &(va, ca) in row {
                 let a = unknown[va];
                 for &(vb, cb) in row {
                     match pair.iter().position(|&x| x == a).filter(|_| shared > 0.0) {
                         Some(side) => *together[side].entry(unknown[vb]).or_insert(0.0) += ca * cb / self.mu[e],
-                        None => *c[a].entry(unknown[vb]).or_insert(0.0) -= dt * dt / 12.0 * ca * cb / (self.mu[e] * own[a]),
+                        None => *c[a].entry(unknown[vb]).or_insert(0.0) -= dt * dt / LIMIT_SQUARED * ca * cb / (self.mu[e] * own[a]),
                     }
                 }
             }
@@ -460,7 +468,7 @@ impl PassiveModel {
             for (side, weights) in [[(db + shared) / det, shared / det], [shared / det, (da + shared) / det]].iter().enumerate() {
                 for (from, w) in together.iter().zip(weights) {
                     for (&b, &v) in from {
-                        *c[pair[side]].entry(b).or_insert(0.0) -= dt * dt / 12.0 * w * v;
+                        *c[pair[side]].entry(b).or_insert(0.0) -= dt * dt / LIMIT_SQUARED * w * v;
                     }
                 }
             }
@@ -545,8 +553,8 @@ impl Network {
     }
 
     /// Its unknowns (the nodes' pressures, the held left out) and the bands they are solved in, continuous and stepped.
-    pub fn size(&self) -> (usize, [usize; 2]) {
-        (self.mp.len(), [self.band, self.leapfrog(Stepping::Stepped).map_or(0, |step| step.band)])
+    pub fn size(&self) -> (usize, (usize, usize)) {
+        (self.mp.len(), (self.band, self.leapfrog(Stepping::Stepped).map_or(0, |step| step.band)))
     }
 
     /// Its response at the complex frequency `s` (rad/s; Complex::tone for a steady tone).
@@ -602,8 +610,8 @@ impl Network {
         let (edge_s, node_s, half, both) = match step {
             Some(step) => {
                 let x = s * step.dt;
-                let c = (x * 0.5).cosh();
-                ((x * 0.5).tanh() * (2.0 / step.dt), x.sinh() * (1.0 / step.dt), (Complex::ONE + (-x).exp()) * 0.5, c * c)
+                let c = (x * HALF).cosh();
+                ((x * HALF).tanh() * (1.0 / (HALF * step.dt)), x.sinh() * (1.0 / step.dt), (Complex::ONE + (-x).exp()) * HALF, c * c)
             }
             None => (s, s, Complex::ONE, Complex::ONE),
         };
@@ -621,8 +629,8 @@ impl Network {
         }
         let inverses = [self.ends[0].inverse(edge_s), self.ends[1].inverse(edge_s)];
         for (end, inverse) in self.ends.iter().zip(&inverses) {
-            for i in 0..2 {
-                for j in 0..2 {
+            for i in 0..FLOWS {
+                for j in 0..FLOWS {
                     for &(a, ca) in &end.flows[i].at {
                         for &(b, cb) in &end.flows[j].at {
                             corrected(k, a, b, inverse[i][j] * (ca * cb));
@@ -678,7 +686,7 @@ pub(crate) fn pole(f: impl Fn(Complex) -> Complex, guess: Complex) -> Option<Com
         if !(s2.re.is_finite() && s2.im.is_finite()) {
             return None;
         }
-        if step.abs() <= 1e-10 * s2.abs() {
+        if step.abs() <= SECANT_SETTLED * s2.abs() {
             return Some(s2);
         }
         (s0, f0, s1) = (s1, f1, s2);
@@ -691,7 +699,7 @@ pub(crate) fn pole(f: impl Fn(Complex) -> Complex, guess: Complex) -> Option<Com
     What the nodes' system was laid with at one frequency (`Network::assemble`): the radiating ends' edges' matrices
     inverted there, and what a flow put in is weighed by ((1 + z^-1)/2 stepped, one continuous). */
 struct Assembled {
-    inverses: [[[Complex; 3]; 3]; 2],
+    inverses: Ends,
     half: Complex,
 }
 
@@ -707,14 +715,16 @@ trait Entries {
 struct Band {
     n: usize,
     band: usize,
+    after: usize,
     width: usize,
     a: Vec<Complex>,
 }
 
 impl Band {
     fn new(n: usize, band: usize) -> Band {
-        let width = 3 * band + 1;
-        Band { n, band, width, a: vec![Complex::ZERO; n * width] }
+        let after = band + band;
+        let width = band + 1 + after;
+        Band { n, band, after, width, a: vec![Complex::ZERO; n * width] }
     }
 
     #[inline]
@@ -726,9 +736,9 @@ impl Band {
         x with A x = b: Gaussian elimination with partial pivoting, each column's pivot from the band's rows below it,
         then back substitution. */
     fn solve(mut self, mut b: Vec<Complex>) -> Vec<Complex> {
-        let (n, band) = (self.n, self.band);
+        let (n, band, after) = (self.n, self.band, self.after);
         for k in 0..n {
-            let (last, end) = ((k + band).min(n - 1), (k + 2 * band).min(n - 1));
+            let (last, end) = ((k + band).min(n - 1), (k + after).min(n - 1));
             let mut p = k;
             for i in k + 1..=last {
                 if self.a[self.at(i, k)].abs() > self.a[self.at(p, k)].abs() {
@@ -757,7 +767,7 @@ impl Band {
             }
         }
         for k in (0..n).rev() {
-            let end = (k + 2 * band).min(n - 1);
+            let end = (k + after).min(n - 1);
             let mut v = b[k];
             for c in k + 1..=end {
                 v -= self.a[self.at(k, c)] * b[c];
