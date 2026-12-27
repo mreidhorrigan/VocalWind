@@ -1,7 +1,8 @@
 /*
     The voice played live (src/stream.rs), driven over its standard input a line at a time, each answered with one JSON
     line on its standard output: `set key=value ...` (vowel, vowel2, blend, pitch, pressure, glottis, tau, ramp,
-    vibrato_hz, vibrato_cents, sounding 0|1; t.NAME and g.NAME, a tract or glottis parameter by its speaker-file name, a
+    vibrato_hz, vibrato_cents, sounding 0|1, pitch_ratio and pressure_ratio (multipliers of glottal drive
+    for both set and sing, one by default); t.NAME and g.NAME, a tract or glottis parameter by its speaker-file name, a
     number or none; s.NAME, a static parameter of the glottis; jitter_share, the folds' jitter as a share of the pitch
     they sound, percent a hertz, or none) answered with the controls and the targets they give -- a shape chosen (vowel, vowel2, blend; glottis)
     lets go of the parameters set by themselves; vowel and vowel2 also take a vowel by its IPA, `[æ]`, said in `language`
@@ -321,7 +322,7 @@ fn targets(v: &LiveVoice) -> String {
 fn controls(v: &LiveVoice) -> String {
     let c = &v.controls;
     format!(
-        "{{\"vowel\":{},\"vowel2\":{},\"blend\":{},\"tract\":{},\"glottis_values\":{},\"statics\":{},\"pitch\":{},\"pressure\":{},\"glottis\":{},\"tau\":{},\"ramp\":{},\"vibrato_hz\":{},\"vibrato_cents\":{},\"sounding\":{}}}",
+        "{{\"vowel\":{},\"vowel2\":{},\"blend\":{},\"tract\":{},\"glottis_values\":{},\"statics\":{},\"pitch\":{},\"pressure\":{},\"pitch_ratio\":{},\"pressure_ratio\":{},\"glottis\":{},\"tau\":{},\"ramp\":{},\"vibrato_hz\":{},\"vibrato_cents\":{},\"sounding\":{}}}",
         json(&c.vowel),
         json(&c.vowel2),
         c.blend,
@@ -330,6 +331,8 @@ fn controls(v: &LiveVoice) -> String {
         held(&c.statics),
         c.pitch,
         c.pressure_dpa,
+        c.pitch_ratio,
+        c.pressure_ratio,
         json(&c.glottis),
         c.tau_s,
         c.ramp_s,
@@ -718,6 +721,8 @@ fn main() {
                         }
                         ("pitch", Ok(x)) => c.pitch = x,
                         ("pressure", Ok(x)) => c.pressure_dpa = x.max(0.0),
+                        ("pitch_ratio", Ok(x)) if x.is_finite() && x > 0.0 => c.pitch_ratio = x,
+                        ("pressure_ratio", Ok(x)) if x.is_finite() && x >= 0.0 => c.pressure_ratio = x,
                         ("tau", Ok(x)) => c.tau_s = x.max(0.0),
                         ("ramp", Ok(x)) => c.ramp_s = x.max(0.0),
                         ("vibrato_hz", Ok(x)) => c.vibrato_hz = x.max(0.0),

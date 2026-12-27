@@ -75,6 +75,8 @@ pub struct Controls {
     pub tract: [Option<f64>; NUM_PARAMS],
     pub pitch: f64,
     pub pressure_dpa: f64,
+    pub pitch_ratio: f64,
+    pub pressure_ratio: f64,
     pub glottis: String,
     pub glottis_values: Vec<Option<f64>>,
     pub statics: Vec<Option<f64>>,
@@ -953,6 +955,8 @@ impl LiveVoice {
             tract: [None; NUM_PARAMS],
             pitch: midi_of(neutral_glottis[FREQUENCY]),
             pressure_dpa: neutral_glottis[PRESSURE],
+            pitch_ratio: 1.0,
+            pressure_ratio: 1.0,
             glottis: String::new(),
             glottis_values: vec![None; neutral_glottis.len()],
             statics: vec![None; speaker_statics.len()],
@@ -1179,9 +1183,12 @@ impl LiveVoice {
         made from one -- is none given, and the frame takes the one before's (the owner, 5 December 2026: "make sure
         that the possibility of blowups, and thus the need for the 'safety net', is completely eliminated"). From
         numbers the passive core makes numbers (research/VOCALWIND_DEEPER_MODELS.md, 7, "Nothing presses without
-        limit"), and nothing watches its sound. */
+        limit"). The host may trim the glottal drive of both phrases and live controls. These ratios
+        apply once to the requested frame, never to the score or the approach state. */
     fn step(&mut self) -> ([f64; NUM_PARAMS], Vec<f64>) {
         let (mut tract, mut glottis) = self.step_asked();
+        glottis[FREQUENCY] *= self.controls.pitch_ratio;
+        glottis[PRESSURE] *= self.controls.pressure_ratio;
         for (x, given) in tract.iter_mut().zip(&mut self.given.0).chain(glottis.iter_mut().zip(&mut self.given.1)) {
             if x.is_finite() {
                 *given = *x;
@@ -1982,6 +1989,43 @@ mod tests {
             *sent += 1;
         }
         made
+    }
+
+    #[test]
+    fn glottal_feedback_is_relative_and_releases_on_both_live_and_scored_frames() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::v24;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: {file} is not there");
+            return;
+        }
+        let speaker = v24::speaker::Speaker::read(&file).unwrap();
+        for scored in [false, true] {
+            let start = || {
+                let mut v = super::LiveVoice::new_vocalwind(speaker.tract.clone(), speaker.glottis.clone(), &[], 1, v24::tds::Solver::Envelope, 1, 1);
+                v.controls.sounding = true;
+                v.controls.pressure_dpa = 8000.0;
+                if scored {
+                    v.sing(0.1, &[("a".into(), 1.0, 1)], &[(0.0, 130.0)], &[(0.0, 8000.0)], 0.01, Some(0.0)).unwrap();
+                }
+                v
+            };
+            let (mut original, mut driven) = (start(), start());
+            for (pitch, pressure) in [(1.0, 1.0), (1.03, 0.9), (1.0, 1.0)] {
+                driven.controls.pitch_ratio = pitch;
+                driven.controls.pressure_ratio = pressure;
+                let mut sounded = false;
+                for _ in 0..120 {
+                    let (tract, mut glottis) = frame_of(&mut original);
+                    sounded |= glottis[super::PRESSURE] > 0.0;
+                    glottis[super::FREQUENCY] *= pitch;
+                    glottis[super::PRESSURE] *= pressure;
+                    assert_eq!(frame_of(&mut driven), (tract, glottis));
+                }
+                assert!(sounded);
+            }
+        }
     }
 
     /**
