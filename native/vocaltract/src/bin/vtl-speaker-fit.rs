@@ -149,7 +149,12 @@ fn main() {
         (totals, moved, fit.make(&items, &vt, &extra))
     };
     drop(first);
-    println!("rms {:.3e} over {} residuals; {} sentences' frames not as many as the corpus's ({:.0} s)", (totals.cost / totals.residuals.max(1) as f64).sqrt(), totals.residuals, totals.counts_differ, t0.elapsed().as_secs_f64());
+    let total_rms = (totals.cost / totals.residuals.max(1) as f64).sqrt();
+    if let Some(path) = setting("metrics") {
+        let metrics = serde_json::json!({"rms": total_rms, "residuals": totals.residuals, "sentences": items.len(), "counts_differ": totals.counts_differ, "scores_changed": totals.scores_changed});
+        std::fs::write(path, metrics.to_string()).expect("metrics");
+    }
+    println!("rms {:.3e} over {} residuals; {} sentences' frames not as many as the corpus's ({:.0} s)", total_rms, totals.residuals, totals.counts_differ, t0.elapsed().as_secs_f64());
 
     let kn = kept.len();
     let frame_s = spec.frame_s();
@@ -232,7 +237,7 @@ fn main() {
         about: "The speech2vocaltract corpus's speaker: each shape its scores read, found by vtl-speaker-fit from the corpus's frames through this port's VocalTractLab 2.3 rules (research/VOCALWIND_LANGUAGES.md). Each replaces the speaker's shape of its name or joins them; the tongue's sides (in no frame) are those the fit held: the speaker's own, or for a shape it lacks those of its vowel nearest the shape.".into(),
         speaker: Path::new(&args[0]).file_name().map(|f| f.to_string_lossy().to_string()).unwrap_or_default(),
         params: kept.iter().map(|&k| PARAM_NAMES[k].to_string()).collect(),
-        made: format!("{} sentences of {}; rms {:.3e} over {} residuals; {} sentences' frames not as many as the corpus's", items.len(), languages.join(", "), (totals.cost / totals.residuals.max(1) as f64).sqrt(), totals.residuals, totals.counts_differ),
+        made: format!("{} sentences of {}; rms {:.3e} over {} residuals; {} sentences' frames not as many as the corpus's", items.len(), languages.join(", "), total_rms, totals.residuals, totals.counts_differ),
         shapes,
     };
     std::fs::write(&out, serde_json::to_string_pretty(&found).unwrap() + "\n").expect("out");

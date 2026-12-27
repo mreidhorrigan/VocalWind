@@ -230,10 +230,14 @@ fn fit(parameter: &str, on: &str, rest: &[String]) -> Result<(), String> {
         println!("{}", said(&format!("{name} at {best:.3}"), &b));
         checked.insert(name.clone(), serde_json::json!({"before": a, "after": b}));
     }
-    let path = fitting::acoustics("fitted.json");
-    let mut fitted: serde_json::Value = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| {
+    let path = std::env::var("MUSEBOTS_TRACT_FIT_OUT").unwrap_or_else(|_| fitting::acoustics("fitted.json"));
+    let mut fitted: serde_json::Value = match std::fs::read_to_string(&path) {
+        Ok(text) => serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
         serde_json::json!({"about": "The voice's fits' results, each as vtl-fit wrote it: the parameter's value, its feasible range and that range's source, the set it was fitted on and those checked with it, the error before and after (Fant's measure), and when (src/fitting.rs; research/VOCALWIND_FITS.md). A value here is adopted by no default: a switch asks it, once the owner has heard it.", "fits": {}})
-    });
+        }
+        Err(e) => return Err(format!("{path}: {e}")),
+    };
     let date = std::process::Command::new("date").arg("+%Y-%m-%dT%H:%M").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
     let key = format!("{parameter} on {on}{}", if extra.is_empty() { String::new() } else { format!(" with {}", extra.join(" ")) });
     fitted["fits"][key] = serde_json::json!({

@@ -100,6 +100,12 @@ pub struct Totals {
     pub cost: f64,
     pub residuals: usize,
     pub counts_differ: usize,
+    pub scores_changed: Option<usize>,
+}
+
+/** The same stopping comparison for an uninterrupted fit and a pass whose shapes will be saved. */
+fn scores_changed(before: &[GesturalScore], after: &[Made]) -> usize {
+    before.iter().zip(after).filter(|(a, b)| a.seq.iter().zip(&b.score.seq).any(|(x, y)| x.gestures != y.gestures)).count()
 }
 
 /**
@@ -205,7 +211,7 @@ impl Fit {
             t
         })
         .into_iter()
-        .fold(Totals::default(), |a, b| Totals { cost: a.cost + b.cost, residuals: a.residuals + b.residuals, counts_differ: a.counts_differ + b.counts_differ })
+        .fold(Totals::default(), |a, b| Totals { cost: a.cost + b.cost, residuals: a.residuals + b.residuals, counts_differ: a.counts_differ + b.counts_differ, scores_changed: None })
     }
 
     /**
@@ -320,15 +326,14 @@ impl Fit {
         for o in 0..outer {
             prepare(vt);
             let made = self.make(items, vt, extra);
-            let scores: Vec<GesturalScore> = made.iter().map(|m| m.score.clone()).collect();
             if let Some(p) = &previous {
-                let changed = p.iter().zip(&scores).filter(|(a, b)| a.seq.iter().zip(&b.seq).any(|(x, y)| x.gestures != y.gestures)).count();
-                log(&format!("scores made again: {changed} of {} changed", scores.len()));
+                let changed = scores_changed(p, &made);
+                log(&format!("scores made again: {changed} of {} changed", made.len()));
                 if changed == 0 {
                     break;
                 }
             }
-            previous = Some(scores);
+            previous = Some(made.iter().map(|m| m.score.clone()).collect());
             let mut lambda = 1e-6;
             for it in 0..inner {
                 let (a, g, t, m) = self.normal(items, &made, vt);
@@ -358,7 +363,9 @@ impl Fit {
         }
         prepare(vt);
         let made = self.make(items, vt, extra);
-        (self.totals(items, &made, vt), moved)
+        let mut totals = self.totals(items, &made, vt);
+        totals.scores_changed = previous.as_deref().map(|scores| scores_changed(scores, &made));
+        (totals, moved)
     }
 }
 

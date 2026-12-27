@@ -549,6 +549,24 @@ mod tests {
     }
 
     #[test]
+    fn saved_speaker_parameters_survive_a_restart_exactly() {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("languages/speech2vocaltract-speaker.json");
+        let mut before = FoundSpeaker::read(&file).unwrap();
+        for shape in &mut before.shapes {
+            for value in shape.params.iter_mut().chain(&mut shape.sides) {
+                *value = value.next_up();
+            }
+        }
+        let bytes = serde_json::to_vec(&before).unwrap();
+        let after: FoundSpeaker = serde_json::from_slice(&bytes).unwrap();
+        assert!(!before.shapes.is_empty());
+        for (saved, loaded) in before.shapes.iter().zip(&after.shapes) {
+            assert_eq!(saved.params, loaded.params, "{}", saved.name);
+            assert_eq!(saved.sides, loaded.sides, "{}", saved.name);
+        }
+    }
+
+    #[test]
     fn the_corpus_description_holds() {
         let s = spec();
         assert_eq!(s.param_indices(), (0..16).collect::<Vec<_>>());
