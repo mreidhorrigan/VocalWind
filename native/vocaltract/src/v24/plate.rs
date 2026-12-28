@@ -33,7 +33,7 @@ use std::sync::OnceLock;
 include!(concat!(env!("OUT_DIR"), "/tract-v24-plate.rs"));
 
 /// Gauss-Legendre's points on each sub-piece.
-const N: usize = PLATE_GAUSS_POINTS;
+pub(super) const N: usize = PLATE_GAUSS_POINTS;
 const HALF: f64 = 0.5;
 const A_THIRD: f64 = 1.0 / 3.0;
 const A_QUARTER: f64 = 0.25;
@@ -42,12 +42,12 @@ const BOTH_FOLDS: f64 = 2.0;
 /**
     Of half a square's mean: where a pass beyond the midline runs straight from a to b along the folds' length, half
     its square's mean is (a^2 + ab + b^2)/6; a triangle's closed part's, -s^3/(6 r). */
-const A_SIXTH: f64 = 1.0 / 6.0;
+pub(super) const A_SIXTH: f64 = 1.0 / 6.0;
 /**
     Simpson's weights, of a piece's length: each end's and the middle's (exact where the integrand is a square in
     the depth). */
-const SIMPSON_END: f64 = 1.0 / 6.0;
-const SIMPSON_MIDDLE: f64 = 4.0 / 6.0;
+pub(super) const SIMPSON_END: f64 = 1.0 / 6.0;
+pub(super) const SIMPSON_MIDDLE: f64 = 4.0 / 6.0;
 /**
     Where the opening's change over a straight piece, over its opening at the piece's start, is under this, log(1 +
     d)/d is taken by its series to d^3/4: the next term, d^4/5, is then under a 64-bit float's last place. */
@@ -59,14 +59,14 @@ const LEGENDRE_ROUNDS: usize = 100;
 const TRICOMI_SHIFT: f64 = 0.75;
 
 /**
-    Gauss-Legendre's rule on [-1, 1] with N points: its nodes, rising, and weights; and its integral matrix, the
-    integral from -1 to each node of the polynomial through the N values there, as weights on the values (exact where
-    the integrand is a polynomial of degree under N): with the Legendre series through the values, each P_m's
+    Gauss-Legendre's rule on [-1, 1] with M points, no more than N: its nodes, rising, and weights; and its integral matrix, the
+    integral from -1 to each node of the polynomial through the M values there, as weights on the values (exact where
+    the integrand is a polynomial of degree under M): with the Legendre series through the values, each P_m's
     integral Q_0 = t + 1 and Q_m = (P_{m+1} - P_{m-1}) / (2m + 1). */
-struct Rule {
-    nodes: [f64; N],
-    weights: [f64; N],
-    within: [[f64; N]; N],
+pub(super) struct Rule<const M: usize = N> {
+    pub(super) nodes: [f64; M],
+    pub(super) weights: [f64; M],
+    pub(super) within: [[f64; M]; M],
 }
 
 /// The Legendre polynomials P_0 to P_{N+1} at t, by Bonnet's recurrence.
@@ -80,43 +80,48 @@ fn legendre(t: f64) -> [f64; N + 2] {
     p
 }
 
-// (the roots found from the top down, kept rising)
-fn rule() -> &'static Rule {
+/// The plate's own rule, of N points.
+pub(super) fn rule() -> &'static Rule {
     static RULE: OnceLock<Rule> = OnceLock::new();
-    RULE.get_or_init(|| {
-        let n = N as f64;
-        let slope = |t: f64, p: &[f64; N + 2]| n * (t * p[N] - p[N - 1]) / (t * t - 1.0);
-        let (mut nodes, mut weights) = ([0.0; N], [0.0; N]);
-        for i in 0..N {
+    RULE.get_or_init(Rule::of)
+}
+
+impl<const M: usize> Rule<M> {
+    // (the roots found from the top down, kept rising)
+    pub(super) fn of() -> Rule<M> {
+        let n = M as f64;
+        let slope = |t: f64, p: &[f64; N + 2]| n * (t * p[M] - p[M - 1]) / (t * t - 1.0);
+        let (mut nodes, mut weights) = ([0.0; M], [0.0; M]);
+        for i in 0..M {
             let mut t = (PI * (i as f64 + TRICOMI_SHIFT) / (n + HALF)).cos();
             for _ in 0..LEGENDRE_ROUNDS {
                 let p = legendre(t);
-                let step = p[N] / slope(t, &p);
+                let step = p[M] / slope(t, &p);
                 t -= step;
                 if step.abs() <= f64::EPSILON {
                     break;
                 }
             }
             let d = slope(t, &legendre(t));
-            nodes[N - 1 - i] = t;
-            weights[N - 1 - i] = 2.0 / ((1.0 - t * t) * d * d);
+            nodes[M - 1 - i] = t;
+            weights[M - 1 - i] = 2.0 / ((1.0 - t * t) * d * d);
         }
         let within = std::array::from_fn(|i| {
             let q = legendre(nodes[i]);
             std::array::from_fn(|j| {
                 let p = legendre(nodes[j]);
-                weights[j] * (0..N).map(|m| (m as f64 + HALF) * p[m] * if m == 0 { nodes[i] + 1.0 } else { (q[m + 1] - q[m - 1]) / (2 * m + 1) as f64 }).sum::<f64>()
+                weights[j] * (0..M).map(|m| (m as f64 + HALF) * p[m] * if m == 0 { nodes[i] + 1.0 } else { (q[m + 1] - q[m - 1]) / (2 * m + 1) as f64 }).sum::<f64>()
             })
         });
         Rule { nodes, weights, within }
-    })
+    }
 }
 
 /**
     A piece's sub-pieces, from `from` to `to`, their lengths geometric in a measure that runs straight from `first` to
     `last` over it (both above nothing) -- each sub-piece's measure the last's times the same -- even where the two
     are equal; `n` of them. */
-fn graded(from: f64, to: f64, first: f64, last: f64, n: usize) -> impl Iterator<Item = (f64, f64)> {
+pub(super) fn graded(from: f64, to: f64, first: f64, last: f64, n: usize) -> impl Iterator<Item = (f64, f64)> {
     let l = ((last - first) / first).ln_1p();
     let at = move |i: usize| {
         if i == n {
@@ -129,7 +134,7 @@ fn graded(from: f64, to: f64, first: f64, last: f64, n: usize) -> impl Iterator<
 }
 
 /// The mean of 1/a over a piece along which a runs straight from `a` to `b` (both above nothing): log(b/a)/(b - a).
-fn mean_inverse(a: f64, b: f64) -> f64 {
+pub(super) fn mean_inverse(a: f64, b: f64) -> f64 {
     let d = (b - a) / a;
     if d.abs() < SERIES_UNDER {
         (1.0 - d * (HALF - d * (A_THIRD - A_QUARTER * d))) / a
@@ -141,12 +146,12 @@ fn mean_inverse(a: f64, b: f64) -> f64 {
 /**
     The opening at which 2.4's viscous law changes from its acoustic part to its flow's (cm2): where the two are
     equal, the larger taken (`viscous_per_length`). */
-fn viscous_crossover() -> f64 {
+pub(super) fn viscous_crossover() -> f64 {
     REF_AREA_CM2 * (DC_R0 / (AC_R0 * AC_FREQUENCY_HZ.sqrt())).powf(1.0 / (DC_EXPONENT - AC_EXPONENT))
 }
 
 /// The roots of a t^2 + b t + c, real ones, by the form that keeps both to their last places.
-fn roots(a: f64, b: f64, c: f64) -> [Option<f64>; 2] {
+pub(super) fn roots(a: f64, b: f64, c: f64) -> [Option<f64>; 2] {
     if a == 0.0 {
         return [(b != 0.0).then(|| -c / b), None];
     }
@@ -160,18 +165,18 @@ fn roots(a: f64, b: f64, c: f64) -> [Option<f64>; 2] {
 
 /// A line along the depth: its value at the entrance and its slope (per cm).
 #[derive(Clone, Copy, Debug)]
-struct Line {
-    at: f64,
-    slope: f64,
+pub(super) struct Line {
+    pub(super) at: f64,
+    pub(super) slope: f64,
 }
 
 impl Line {
-    fn of(&self, z: f64) -> f64 {
+    pub(super) fn of(&self, z: f64) -> f64 {
         self.at + self.slope * z
     }
 
     /// Where it crosses nothing, strictly between `from` and `to`, if it does.
-    fn root(&self, from: f64, to: f64) -> Option<f64> {
+    pub(super) fn root(&self, from: f64, to: f64) -> Option<f64> {
         let z = -self.at / self.slope;
         (self.slope != 0.0 && z > from && z < to).then_some(z)
     }
@@ -181,7 +186,7 @@ impl Line {
     How the folds stand at a height, along their length: a triangle open whole (its swing over nothing), open behind
     and closed in front, closed whole; pressed (its rest under nothing), parallel apart or met. */
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Kind {
+pub(super) enum Kind {
     Open,
     Partial,
     Shut,
@@ -192,7 +197,7 @@ enum Kind {
 /**
     At a height with swing `s` and rest `r` (cm): open where the front and the back both stand apart, closed where
     neither does, as 2.4's triangle has it (`part_of`). */
-fn kind(s: f64, r: f64) -> Kind {
+pub(super) fn kind(s: f64, r: f64) -> Kind {
     let u = s + r;
     if r >= 0.0 {
         if s > 0.0 {
@@ -212,25 +217,209 @@ fn kind(s: f64, r: f64) -> Kind {
 /**
     The plate at one height: its opening between the folds (cm2, the chink's not with it) and the opening's slope along
     the depth (cm); its open length and its closed length along the folds (cm); and the contact's energy there for a
-    unit of its spring, half the pass beyond the midline squared, its mean along the length (cm2). */
+    unit of its spring, half the pass beyond the midline squared, its mean along the length (cm2), and that energy's
+    slope by the swing (cm). */
 #[derive(Clone, Copy, Debug)]
-struct Height {
-    area: f64,
-    rising: f64,
-    open: f64,
-    closed: f64,
-    pass: f64,
+pub(super) struct Height {
+    pub(super) area: f64,
+    pub(super) rising: f64,
+    pub(super) open: f64,
+    pub(super) closed: f64,
+    pub(super) pass: f64,
+    pub(super) presses: f64,
+}
+
+impl Height {
+    /**
+        The folds at a height of the kind given (the kind they stand in there, `kind`), their cords `cord` long, their
+        swing `s` and rest `r` there and their slopes along the depth. A triangle open behind is laid by its open and
+        closed shares of the length, q = u/r and -s/r: where the folds stand so -- the back's rest over nothing, the
+        swing not, their sum over nothing -- the sum is under the rest, so that each share lies within [0, 1] to the
+        last place and every form of the triangle is bounded, nothing divided by a rest that is nothing: its opening
+        L u q, the opening's slope L q (2 u' - q r'), its open length L q and closed L (-s/r), the contact's
+        s^2 (-s/r) / 6. */
+    pub(super) fn of(cord: f64, kind: Kind, s: f64, r: f64, ds: f64, dr: f64) -> Height {
+        let l = cord;
+        let (u, du) = (s + r, ds + dr);
+        match kind {
+            Kind::Open => Height { area: l * (BOTH_FOLDS * s + r), rising: l * (BOTH_FOLDS * ds + dr), open: l, closed: 0.0, pass: 0.0, presses: 0.0 },
+            Kind::Parallel => Height { area: BOTH_FOLDS * l * u, rising: BOTH_FOLDS * l * du, open: l, closed: 0.0, pass: 0.0, presses: 0.0 },
+            Kind::Partial => {
+                let (open, shut) = (u / r, -s / r);
+                Height { area: l * u * open, rising: l * open * (BOTH_FOLDS * du - open * dr), open: l * open, closed: l * shut, pass: A_SIXTH * s * s * shut, presses: HALF * s * shut }
+            }
+            Kind::Shut => Height { area: 0.0, rising: 0.0, open: 0.0, closed: l, pass: A_SIXTH * (u * u + u * s + s * s), presses: HALF * (u + s) },
+            Kind::Pressed => Height { area: 0.0, rising: 0.0, open: 0.0, closed: l, pass: HALF * u * u, presses: u },
+        }
+    }
 }
 
 /**
     A piece of the depth on which the plate is of one kind, its opening wholly held to the least the engine holds or
     wholly not (`floored`). */
 #[derive(Clone, Copy, Debug)]
-struct Piece {
-    from: f64,
-    to: f64,
-    kind: Kind,
-    floored: bool,
+pub(super) struct Piece {
+    pub(super) from: f64,
+    pub(super) to: f64,
+    pub(super) kind: Kind,
+    pub(super) floored: bool,
+}
+
+/**
+    The places a stretch of the depth is cut at, rising, its two ends the first and the last: no more than its three
+    lines' crossings of nothing, or a piece's turn and its crossings of two openings, twice each, ask. */
+pub(super) struct Cuts {
+    at: [f64; Cuts::MOST],
+    n: usize,
+}
+
+impl Cuts {
+    pub(super) const MOST: usize = 8;
+
+    pub(super) fn between(from: f64, to: f64) -> Cuts {
+        let mut at = [to; Cuts::MOST];
+        at[0] = from;
+        Cuts { at, n: 2 }
+    }
+
+    /// Cut at `z` too, where it lies within and is not cut there already.
+    pub(super) fn add(&mut self, z: Option<f64>) {
+        let Some(z) = z.filter(|z| *z > self.at[0] && *z < self.at[self.n - 1]) else { return };
+        let after = self.at[..self.n].iter().position(|at| *at >= z).unwrap_or(self.n);
+        if self.at[after] != z && self.n < Cuts::MOST {
+            self.at.copy_within(after..self.n, after + 1);
+            self.at[after] = z;
+            self.n += 1;
+        }
+    }
+
+    /// Each piece between two cuts, rising, given to `each`.
+    pub(super) fn each(&self, mut each: impl FnMut(f64, f64)) {
+        for w in self.at[..self.n].windows(2) {
+            if w[1] > w[0] {
+                each(w[0], w[1]);
+            }
+        }
+    }
+}
+
+/**
+    A straight stretch of the folds' faces: the cords' length (cm), the chink's area beside them (cm2), and the swing's,
+    the rest's and their sum's lines along the depth. */
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Slit {
+    pub(super) cord: f64,
+    pub(super) chink: f64,
+    pub(super) lines: [Line; 3],
+}
+
+impl Slit {
+    /**
+        The folds at height `z`, as they stand there: at a piece's end, as they stand where the piece meets the next, so
+        that each kind's form is asked only where the folds stand in that kind -- where the rest and the swing both come
+        to nothing at the end of a triangle open behind, the folds there meet along their whole length. */
+    pub(super) fn at(&self, z: f64) -> Height {
+        let [s, r, _] = self.lines;
+        let (s_z, r_z) = (s.of(z), r.of(z));
+        Height::of(self.cord, kind(s_z, r_z), s_z, r_z, s.slope, r.slope)
+    }
+
+    /**
+        The piece from `from` to `to`, of the kind the folds stand in at its middle: one kind along it wherever the
+        depth is cut where the swing, the rest and their sum cross nothing, and its own where rounding leaves a piece
+        a few last places long on the other side of a cut. */
+    pub(super) fn piece(&self, from: f64, to: f64) -> Piece {
+        let [s, r, _] = self.lines;
+        let middle = HALF * (from + to);
+        let (s_m, r_m) = (s.of(middle), r.of(middle));
+        let kind = kind(s_m, r_m);
+        Piece { from, to, kind, floored: Height::of(self.cord, kind, s_m, r_m, s.slope, r.slope).area + self.chink < MIN_AREA_CM2 }
+    }
+
+    /**
+        Where the opening between the folds (the chink's not with it) reaches `target` (over nothing), strictly within
+        a piece of the kind given: a line's root where it is straight, a quadratic's where it is a triangle open behind
+        (L u^2 = target r, taken about the piece's middle). */
+    pub(super) fn reaching(&self, kind: Kind, target: f64, from: f64, to: f64) -> [Option<f64>; 2] {
+        let ([s, r, u], l) = (self.lines, self.cord);
+        match kind {
+            Kind::Open => [Line { at: l * (BOTH_FOLDS * s.at + r.at) - target, slope: l * (BOTH_FOLDS * s.slope + r.slope) }.root(from, to), None],
+            Kind::Parallel => [Line { at: BOTH_FOLDS * l * u.at - target, slope: BOTH_FOLDS * l * u.slope }.root(from, to), None],
+            Kind::Partial => {
+                let m = HALF * (from + to);
+                let (um, rm) = (u.of(m), r.of(m));
+                roots(l * u.slope * u.slope, BOTH_FOLDS * l * um * u.slope - target * r.slope, l * um * um - target * rm).map(|t| t.map(|t| m + t).filter(|&z| z > from && z < to))
+            }
+            Kind::Shut | Kind::Pressed => [None, None],
+        }
+    }
+
+    /**
+        The stretch's pieces between two heights, rising, each given to `each`: cut where the swing, the rest and their
+        sum cross nothing, each piece of one kind; then where its opening crosses the least the engine holds; and with
+        `losses`, where a loss's law changes along it -- where a triangle open behind turns, and where 2.4's viscous
+        law turns from its acoustic part to its flow's, at the opening `crossover`. */
+    // (a triangle open behind turns where 2 u' r = u r': its opening's slope's other root than u's)
+    pub(super) fn pieces(&self, from: f64, to: f64, losses: Option<f64>, mut each: impl FnMut(Piece)) {
+        let ([s, r, u], chink) = (self.lines, self.chink);
+        let mut cuts = Cuts::between(from, to);
+        for line in [s, r, u] {
+            cuts.add(line.root(from, to));
+        }
+        for w in cuts.at[..cuts.n].windows(2) {
+            let (from, to) = (w[0], w[1]);
+            if to <= from {
+                continue;
+            }
+            let m = HALF * (from + to);
+            let stands = kind(s.of(m), r.of(m));
+            let mut inner = Cuts::between(from, to);
+            if chink < MIN_AREA_CM2 {
+                self.reaching(stands, MIN_AREA_CM2 - chink, from, to).into_iter().for_each(|z| inner.add(z));
+            }
+            if let Some(crossover) = losses {
+                if stands == Kind::Partial {
+                    inner.add(Line { at: BOTH_FOLDS * u.slope * r.at - u.at * r.slope, slope: u.slope * r.slope }.root(from, to));
+                }
+                if crossover > chink {
+                    self.reaching(stands, crossover - chink, from, to).into_iter().for_each(|z| inner.add(z));
+                }
+            }
+            for v in inner.at[..inner.n].windows(2) {
+                if v[1] > v[0] {
+                    each(self.piece(v[0], v[1]));
+                }
+            }
+        }
+    }
+
+    /// The opening on a piece at height `z` (cm2): the chink's with it, held to the least the engine holds.
+    pub(super) fn opening(&self, piece: &Piece, z: f64) -> f64 {
+        if piece.floored {
+            MIN_AREA_CM2
+        } else {
+            (self.at(z).area + self.chink).max(MIN_AREA_CM2)
+        }
+    }
+
+    /**
+        A piece's grading: its measure at its two ends, and how many sub-pieces. Where a triangle open behind closes,
+        its opening runs as u^2: the measure is u and the u at which that opening is the chink's or the least the
+        engine holds, u_s = sqrt(that r / L), so that the sub-pieces are fine where the opening closes and coarse
+        where it is open; where the opening is straight and not held, the opening itself; else one even piece. (The
+        rest at the middle of a triangle's piece is over nothing, its kind laid there; u_s is its root times the rest
+        of it, so that it is over nothing too, down to the least rest a float holds.) */
+    pub(super) fn grading(&self, piece: &Piece) -> (f64, f64, usize) {
+        let [_, r, u] = self.lines;
+        match piece.kind {
+            Kind::Partial => {
+                let held = r.of(HALF * (piece.from + piece.to)).sqrt() * (self.chink.max(MIN_AREA_CM2) / self.cord).sqrt();
+                (u.of(piece.from).max(0.0) + held, u.of(piece.to).max(0.0) + held, PLATE_GRADED_PIECES)
+            }
+            Kind::Open | Kind::Parallel if !piece.floored => (self.opening(piece, piece.from), self.opening(piece, piece.to), PLATE_GRADED_PIECES),
+            _ => (1.0, 1.0, 1),
+        }
+    }
 }
 
 /**
@@ -341,139 +530,19 @@ impl Plate {
         [s, r, Line { at: s.at + r.at, slope: s.slope + r.slope }]
     }
 
-    /**
-        The plate at a height of the kind given (the kind the folds stand in there, `kind`), its swing `s` and rest `r`
-        there and their slopes along the depth. A triangle open behind is laid by its open and closed shares of the
-        length, q = u/r and -s/r: where the folds stand so -- the back's rest over nothing, the swing not, their sum over
-        nothing -- the sum is under the rest, so that each share lies within [0, 1] to the last place and every form of
-        the triangle is bounded, nothing divided by a rest that is nothing: its opening L u q, the opening's slope
-        L q (2 u' - q r'), its open length L q and closed L (-s/r), the contact's s^2 (-s/r) / 6. */
-    fn height(&self, kind: Kind, s: f64, r: f64, ds: f64, dr: f64) -> Height {
-        let l = self.cord;
-        let (u, du) = (s + r, ds + dr);
-        match kind {
-            Kind::Open => Height { area: l * (BOTH_FOLDS * s + r), rising: l * (BOTH_FOLDS * ds + dr), open: l, closed: 0.0, pass: 0.0 },
-            Kind::Parallel => Height { area: BOTH_FOLDS * l * u, rising: BOTH_FOLDS * l * du, open: l, closed: 0.0, pass: 0.0 },
-            Kind::Partial => {
-                let (open, shut) = (u / r, -s / r);
-                Height { area: l * u * open, rising: l * open * (BOTH_FOLDS * du - open * dr), open: l * open, closed: l * shut, pass: A_SIXTH * s * s * shut }
-            }
-            Kind::Shut => Height { area: 0.0, rising: 0.0, open: 0.0, closed: l, pass: A_SIXTH * (u * u + u * s + s * s) },
-            Kind::Pressed => Height { area: 0.0, rising: 0.0, open: 0.0, closed: l, pass: HALF * u * u },
-        }
+    /// The plate's one straight face at the masses' places `x` (cm).
+    fn slit(&self, x: [f64; 2]) -> Slit {
+        Slit { cord: self.cord, chink: self.chink, lines: self.lines(x) }
     }
 
-    /**
-        The plate at height `z`, by its lines, as the folds stand there: at a piece's end, as they stand where the
-        piece meets the next, so that each kind's form is asked only where the folds stand in that kind -- where the
-        rest and the swing both come to nothing at the end of a triangle open behind, the folds there meet along
-        their whole length. */
-    fn at(&self, [s, r, _]: [Line; 3], z: f64) -> Height {
-        let (s_z, r_z) = (s.of(z), r.of(z));
-        self.height(kind(s_z, r_z), s_z, r_z, s.slope, r.slope)
-    }
-
-    /**
-        The piece from `from` to `to`, of the kind the folds stand in at its middle: one kind along it wherever the
-        depth is cut where the swing, the rest and their sum cross nothing, and its own where rounding leaves a piece
-        a few last places long on the other side of a cut. */
-    fn piece(&self, lines: [Line; 3], from: f64, to: f64) -> Piece {
-        let [s, r, _] = lines;
-        let middle = HALF * (from + to);
-        let (s_m, r_m) = (s.of(middle), r.of(middle));
-        let kind = kind(s_m, r_m);
-        Piece { from, to, kind, floored: self.height(kind, s_m, r_m, s.slope, r.slope).area + self.chink < MIN_AREA_CM2 }
-    }
-
-    /**
-        Where the opening between the folds (the chink's not with it) reaches `target` (over nothing), strictly within
-        a piece of the kind given: a line's root where it is straight, a quadratic's where it is a triangle open behind
-        (L u^2 = target r, taken about the piece's middle). */
-    fn reaching(&self, kind: Kind, [s, r, u]: [Line; 3], target: f64, from: f64, to: f64) -> [Option<f64>; 2] {
-        let l = self.cord;
-        match kind {
-            Kind::Open => [Line { at: l * (BOTH_FOLDS * s.at + r.at) - target, slope: l * (BOTH_FOLDS * s.slope + r.slope) }.root(from, to), None],
-            Kind::Parallel => [Line { at: BOTH_FOLDS * l * u.at - target, slope: BOTH_FOLDS * l * u.slope }.root(from, to), None],
-            Kind::Partial => {
-                let m = HALF * (from + to);
-                let (um, rm) = (u.of(m), r.of(m));
-                roots(l * u.slope * u.slope, BOTH_FOLDS * l * um * u.slope - target * r.slope, l * um * um - target * rm).map(|t| t.map(|t| m + t).filter(|&z| z > from && z < to))
-            }
-            Kind::Shut | Kind::Pressed => [None, None],
-        }
-    }
-
-    /**
-        The plate's pieces along the depth: split at the regions' junction and where the swing, the rest and their sum
-        cross nothing, each piece of one kind; then where its opening crosses the least the engine holds; and with
-        `losses`, where a loss's law changes along it -- where a triangle open behind turns, and where 2.4's viscous
-        law turns from its acoustic part to its flow's. */
-    // (a triangle open behind turns where 2 u' r = u r': its opening's slope's other root than u's)
-    fn pieces(&self, lines: [Line; 3], losses: bool) -> Vec<Piece> {
-        let [s, r, u] = lines;
-        let (depth, chink) = (self.depth(), self.chink);
-        let mut cuts = vec![0.0, self.thickness[0], depth];
-        cuts.extend([s, r, u].iter().filter_map(|line| line.root(0.0, depth)));
-        cuts.sort_by(f64::total_cmp);
-        cuts.dedup();
-        let crossover = viscous_crossover();
-        let mut out = Vec::with_capacity(cuts.len() + 8);
-        for w in cuts.windows(2) {
-            let (from, to) = (w[0], w[1]);
-            if to <= from {
-                continue;
-            }
-            let m = HALF * (from + to);
-            let stands = kind(s.of(m), r.of(m));
-            let mut inner = vec![from, to];
-            if chink < MIN_AREA_CM2 {
-                inner.extend(self.reaching(stands, lines, MIN_AREA_CM2 - chink, from, to).into_iter().flatten());
-            }
-            if losses {
-                if stands == Kind::Partial {
-                    inner.extend(Line { at: BOTH_FOLDS * u.slope * r.at - u.at * r.slope, slope: u.slope * r.slope }.root(from, to));
-                }
-                if crossover > chink {
-                    inner.extend(self.reaching(stands, lines, crossover - chink, from, to).into_iter().flatten());
-                }
-            }
-            inner.sort_by(f64::total_cmp);
-            inner.dedup();
-            for v in inner.windows(2) {
-                if v[1] > v[0] {
-                    out.push(self.piece(lines, v[0], v[1]));
-                }
-            }
+    /// The plate's pieces along the depth (`Slit::pieces`), cut at the regions' junction too.
+    fn pieces(&self, slit: &Slit, losses: bool) -> Vec<Piece> {
+        let crossover = losses.then(viscous_crossover);
+        let mut out = Vec::new();
+        for (from, to) in [(0.0, self.thickness[0]), (self.thickness[0], self.depth())] {
+            slit.pieces(from, to, crossover, |piece| out.push(piece));
         }
         out
-    }
-
-    /// The opening on a piece at height `z` (cm2): the chink's with it, held to the least the engine holds.
-    fn opening(&self, piece: &Piece, lines: [Line; 3], z: f64) -> f64 {
-        if piece.floored {
-            MIN_AREA_CM2
-        } else {
-            (self.at(lines, z).area + self.chink).max(MIN_AREA_CM2)
-        }
-    }
-
-    /**
-        A piece's grading: its measure at its two ends, and how many sub-pieces. Where a triangle open behind closes,
-        its opening runs as u^2: the measure is u and the u at which that opening is the chink's or the least the
-        engine holds, u_s = sqrt(that r / L), so that the sub-pieces are fine where the opening closes and coarse
-        where it is open; where the opening is straight and not held, the opening itself; else one even piece. (The
-        rest at the middle of a triangle's piece is over nothing, its kind laid there; u_s is its root times the rest
-        of it, so that it is over nothing too, down to the least rest a float holds.) */
-    fn grading(&self, piece: &Piece, lines: [Line; 3]) -> (f64, f64, usize) {
-        let [_, r, u] = lines;
-        match piece.kind {
-            Kind::Partial => {
-                let held = r.of(HALF * (piece.from + piece.to)).sqrt() * (self.chink.max(MIN_AREA_CM2) / self.cord).sqrt();
-                (u.of(piece.from).max(0.0) + held, u.of(piece.to).max(0.0) + held, PLATE_GRADED_PIECES)
-            }
-            Kind::Open | Kind::Parallel if !piece.floored => (self.opening(piece, lines, piece.from), self.opening(piece, lines, piece.to), PLATE_GRADED_PIECES),
-            _ => (1.0, 1.0, 1),
-        }
     }
 
     /**
@@ -489,19 +558,19 @@ impl Plate {
         where the swing and the rest come to nothing at one height, the folds meet there along their whole
         length, and only the chink is open) */
     pub fn stored(&self, x: [f64; 2]) -> Stored {
-        let lines = self.lines(x);
+        let slit = self.slit(x);
         let (cord, chink, junction) = (self.cord, self.chink, self.thickness[0]);
         let held = chink.max(MIN_AREA_CM2);
         let rule = rule();
         let mut out = Stored { least_open: [cord; 2], ..Stored::default() };
-        for p in self.pieces(lines, false) {
+        for p in self.pieces(&slit, false) {
             let (span, middle) = (p.to - p.from, HALF * (p.from + p.to));
             let region = (p.from >= junction) as usize;
-            let ends = [self.at(lines, p.from).open, self.at(lines, p.to).open];
+            let ends = [slit.at(p.from).open, slit.at(p.to).open];
             out.least_open[region] = out.least_open[region].min(ends[0]).min(ends[1]);
             match p.kind {
                 Kind::Open | Kind::Parallel => {
-                    let (a, b) = (self.at(lines, p.from).area, self.at(lines, p.to).area);
+                    let (a, b) = (slit.at(p.from).area, slit.at(p.to).area);
                     out.volume[region] += span * (HALF * (a + b) + chink);
                     out.inertance[region] += if p.floored { span / MIN_AREA_CM2 } else { span * mean_inverse((a + chink).max(MIN_AREA_CM2), (b + chink).max(MIN_AREA_CM2)) };
                     let lever = self.levers(middle);
@@ -514,18 +583,18 @@ impl Plate {
                     out.inertance[region] += span / held;
                     out.closed[region] += span * cord;
                     out.least_open[region] = 0.0;
-                    let pass = |z: f64| self.at(lines, z).pass;
+                    let pass = |z: f64| slit.at(z).pass;
                     out.contact += self.contact[region] / self.thickness[region] * span * (SIMPSON_END * (pass(p.from) + pass(p.to)) + SIMPSON_MIDDLE * pass(middle));
                 }
                 Kind::Partial => {
                     let spring = self.contact[region] / self.thickness[region];
-                    let (first, last, n) = self.grading(&p, lines);
+                    let (first, last, n) = slit.grading(&p);
                     for (a, b) in graded(p.from, p.to, first, last, n) {
                         let (half, centre) = (HALF * (b - a), HALF * (a + b));
                         for j in 0..N {
                             let z = centre + half * rule.nodes[j];
                             let w = half * rule.weights[j];
-                            let h = self.at(lines, z);
+                            let h = slit.at(z);
                             let opening = if p.floored { MIN_AREA_CM2 } else { (h.area + chink).max(MIN_AREA_CM2) };
                             out.volume[region] += w * (h.area + chink);
                             out.inertance[region] += w / opening;
@@ -564,13 +633,13 @@ impl Plate {
         (each loss's integrals against R_k = D_k(junction) - D_k(z), the flow's slope by each mass's speed at each
         height, by the region's share: f R_k = D_k(junction) f - f D_k) */
     pub fn air(&self, x: [f64; 2], wave: f64, swing: [f64; 2]) -> PlateAir {
-        let lines = self.lines(x);
+        let slit = self.slit(x);
         let (chink, junction, depth) = (self.chink, self.thickness[0], self.depth());
-        let mut pieces = self.pieces(lines, true);
+        let mut pieces = self.pieces(&slit, true);
         let mut narrowest = (f64::INFINITY, 0.0);
         for p in &pieces {
             for z in [p.from, p.to] {
-                let a = self.opening(p, lines, z);
+                let a = slit.opening(p, z);
                 if a < narrowest.0 {
                     narrowest = (a, z);
                 }
@@ -578,14 +647,14 @@ impl Plate {
         }
         let (least, at) = narrowest;
         let target = PLATE_SEPARATION_RATIO * least;
-        let crossing = |p: &Piece| self.reaching(p.kind, lines, target - chink, p.from, p.to);
-        let up = pieces.iter().filter(|p| p.from >= at).find(|p| self.opening(p, lines, p.to) >= target).map_or(depth, |p| crossing(p).into_iter().flatten().fold(p.to, f64::min));
-        let down = pieces.iter().rev().filter(|p| p.to <= at).find(|p| self.opening(p, lines, p.from) >= target).map_or(0.0, |p| crossing(p).into_iter().flatten().fold(p.from, f64::max));
+        let crossing = |p: &Piece| slit.reaching(p.kind, target - chink, p.from, p.to);
+        let up = pieces.iter().filter(|p| p.from >= at).find(|p| slit.opening(p, p.to) >= target).map_or(depth, |p| crossing(p).into_iter().flatten().fold(p.to, f64::min));
+        let down = pieces.iter().rev().filter(|p| p.to <= at).find(|p| slit.opening(p, p.from) >= target).map_or(0.0, |p| crossing(p).into_iter().flatten().fold(p.from, f64::max));
         for z in [up, down] {
             if let Some(i) = pieces.iter().position(|p| p.from < z && z < p.to) {
                 let p = pieces[i];
-                pieces[i] = self.piece(lines, p.from, z);
-                pieces.insert(i + 1, self.piece(lines, z, p.to));
+                pieces[i] = slit.piece(p.from, z);
+                pieces.insert(i + 1, slit.piece(z, p.to));
             }
         }
         let rule = rule();
@@ -598,7 +667,7 @@ impl Plate {
                 (at_junction, passed) = (d, true);
             }
             let (separated_up, separated_down) = (p.from >= up, p.to <= down);
-            let (first, last, n) = self.grading(p, lines);
+            let (first, last, n) = slit.grading(p);
             let sum = &mut sums[region];
             for (a, b) in graded(p.from, p.to, first, last, n) {
                 let (half, centre) = (HALF * (b - a), HALF * (a + b));
@@ -606,7 +675,7 @@ impl Plate {
                 let mut laws = [(0.0, 0.0, 0.0, 0.0); N];
                 for j in 0..N {
                     let z = centre + half * rule.nodes[j];
-                    let h = self.at(lines, z);
+                    let h = slit.at(z);
                     let lever = self.levers(z);
                     grows[j] = [BOTH_FOLDS * h.open * lever[0], BOTH_FOLDS * h.open * lever[1]];
                     let (opening, rising) = if p.floored { (MIN_AREA_CM2, 0.0) } else { ((h.area + chink).max(MIN_AREA_CM2), h.rising) };
@@ -650,7 +719,7 @@ impl Plate {
             }
         });
         let along = |i: usize, whole: f64, with: [f64; 2]| -> [f64; 2] { std::array::from_fn(|k| share[i] * (at_junction[k] * whole - with[k])) };
-        let mut out = PlateAir { ends: [self.opening(&pieces[0], lines, 0.0), self.opening(&pieces[pieces.len() - 1], lines, depth)], least, share, separates: [up, down], ..PlateAir::default() };
+        let mut out = PlateAir { ends: [slit.opening(&pieces[0], 0.0), slit.opening(&pieces[pieces.len() - 1], depth)], least, share, separates: [up, down], ..PlateAir::default() };
         out.entrance = [share[0] * slopes[0][0], share[0] * slopes[0][1]];
         out.exit = [-share[1] * slopes[1][0], -share[1] * slopes[1][1]];
         let (mut forward, mut backward) = ([0.0; 2], [0.0; 2]);
@@ -721,7 +790,7 @@ mod tests {
     /// The plate at height z by its kind there, without its pieces.
     fn finely(p: &Plate, x: [f64; 2], z: f64) -> Height {
         let [s, r, _] = p.lines(x);
-        p.height(kind(s.of(z), r.of(z)), s.of(z), r.of(z), s.slope, r.slope)
+        Height::of(p.cord, kind(s.of(z), r.of(z)), s.of(z), r.of(z), s.slope, r.slope)
     }
 
     /**
@@ -789,7 +858,7 @@ mod tests {
                     }
                 }
                 let (area, closed, pass) = (p.cord * area / n as f64, p.cord * closed / n as f64, pass / n as f64);
-                let h = p.height(kind(s, r), s, r, 0.0, 0.0);
+                let h = Height::of(p.cord, kind(s, r), s, r, 0.0, 0.0);
                 assert!(near(h.area, area, 1e-8, 1e-12), "s {s}, r {r}: the opening {}, along the length {area}", h.area);
                 assert!(near(h.closed, closed, 0.0, 1e-5 * p.cord), "s {s}, r {r}: the closed length {}, along the length {closed}", h.closed);
                 assert!(near(h.pass, pass, 1e-8, 1e-15), "s {s}, r {r}: the contact's {}, along the length {pass}", h.pass);

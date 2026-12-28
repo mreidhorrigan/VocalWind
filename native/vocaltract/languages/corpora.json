@@ -1,0 +1,19 @@
+{
+ "about": "The recorded corpora a reader's voice is measured against (src/corpora.rs): each one's language as eSpeak NG's voices are named, its citation, what may be done with it, its speakers, and its labels as the reader's phones (languages/phones.json), a pause as none. The recordings stay where they were fetched (data/Test-Corpora/<name>, each with its PROVENANCE.md). `beside`: what each difference between two transcriptions of a sentence costs as one is laid beside the other -- a change within a sound's kind the least, a vowel for a consonant more than leaving both out; ours, and only their order matters: they are read for which label a phone is, never for a number.",
+ "beside": {"like": 0.2, "near": 0.5, "far": 1, "crossed": 3, "left_out": 0.7, "pause_left_out": 0.3},
+ "corpora": {
+  "cmu-arctic": {
+   "language": "en-us",
+   "source": "J. Kominek & A. W. Black 2003, \"CMU ARCTIC databases for speech synthesis\", Carnegie Mellon University, technical report CMU-LTI-03-177 (http://www.festvox.org/cmu_arctic/): its four speakers of US English, each reading 1,132 phonetically balanced sentences; its 0.95 release's labels",
+   "terms": "free for any purpose, its copyright notice (Carnegie Mellon University, 2003) and its authors' names kept",
+   "speakers": {"bdl": {"sex": "male"}, "rms": {"sex": "male"}, "slt": {"sex": "female"}, "clb": {"sex": "female"}},
+   "labels": {
+    "aa": "A", "ae": "{", "ah": "V", "ao": "O", "aw": "aU", "ax": "@", "ay": "aI", "eh": "E", "er": "3`", "ey": "eI", "ih": "I", "iy": "i:",
+    "ow": "oU", "oy": "OI", "uh": "U", "uw": "u:",
+    "b": "b", "ch": "tS", "d": "d", "dh": "D", "f": "f", "g": "g", "hh": "h", "jh": "dZ", "k": "k", "l": "l", "m": "m", "n": "n", "ng": "N",
+    "p": "p", "r": "r\\", "s": "s", "sh": "S", "t": "t", "th": "T", "v": "v", "w": "w", "y": "i_^", "z": "z", "zh": "Z",
+    "pau": "", "ssil": ""
+   }
+  }
+ }
+}

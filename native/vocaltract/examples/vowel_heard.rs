@@ -117,8 +117,8 @@ fn main() {
                 let h = sounded.heard(&mut tract, p).unwrap_or_else(|e| panic!("{e}"));
                 let took = t.elapsed().as_secs_f64();
                 println!("   [{ipa}] {}  {}  {:3} {:2} {took:5.2}  read at {:4.2},{:4.2} for {:4.2},{:4.2}", show(&h.before), show(&h.after), h.soundings, h.tuned, h.read.row, h.read.column, p.row, p.column);
-                language_all.0.push(h.before);
-                language_all.1.push(h.after);
+                language_all.0.push([h.before[0], h.before[1]]);
+                language_all.1.push([h.after[0], h.after[1]]);
                 language_all.2 += h.soundings;
                 language_all.3 += took;
                 language_all.4 += 1;

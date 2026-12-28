@@ -135,7 +135,7 @@ fn main() {
                     break 'chunks;
                 }
             }
-            synth.stepper.finish(&tube, &g);
+            synth.stepper.finish();
         }
         println!("steps {n}: {}", if at < kept.len() + 1 && kept.last().map_or(false, |p| !(p.abs() < 1e5)) { format!("|p| past 1e5 dPa at {:.4} s", at as f64 / rate) } else { "bounded throughout".into() });
         let m = kept.len().saturating_sub(64);

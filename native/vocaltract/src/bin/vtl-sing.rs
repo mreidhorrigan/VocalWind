@@ -2,9 +2,9 @@
     The vocal tract sings a score: each line "start end pitch vowel pressure" (seconds, seconds, MIDI number -- any real
     value --, one of the speaker's vowel shapes, dPa); the singing's settings as key=value (src/sing.rs Singing: glottis,
     tau, onset, release, legato, portamento, vibrato_hz, vibrato_cents, anticipation, tail; none has a default: each is
-    asked for); version (2.3, its speaker JD3, 44.1 kHz; or 2.4, JD2, M01 or W02, 48 kHz), its geometry made on `workers`
+    asked for); version (2.4, JD2, M01 or W02, 48 kHz), its geometry made on `workers`
     other threads (src/live.rs), and oversampling (2.4's steps a sample: 1 as 2.4 is, 2 or more without its 12 kHz
-    low-pass; 1 for 2.3), solver=envelope|tree (2.4's each step solved in its own order -- as where none is asked -- or
+    low-pass), solver=envelope|tree (2.4's each step solved in its own order -- as where none is asked -- or
     the tube's); mended=1 for VocalTractLab's bugs mended, 0 for its own (docs/VOCAL_TRACT.md, "Found in
     reading"; 2.4's noise's speed is held under sound's either way); acoustics=vocalwind for the passive core in place of
     2.4's network with its fitted wall-loss law (VocalWind 4.0, step 1 of 4), or acoustics=vocalfork for the same core with
@@ -21,14 +21,10 @@
     its sung folds (sungfolds=) or fold law (foldlaw=, on its frames as far as its glottis is in the modal shape),
     contact= and
     jitter=. A setting given again holds over the one before it. Writes 32-bit float samples, raw, at the version's rate.
-      vtl-sing JD3.speaker score.txt out.f32 version=2.3 oversampling=1 glottis=modal tau=0.015 onset=0.04 release=0.08 \
+      vtl-sing JD2.speaker score.txt out.f32 version=2.4 oversampling=1 glottis=modal tau=0.015 onset=0.04 release=0.08 \
                legato=0.03 portamento=0.06 vibrato_hz=0 vibrato_cents=0 anticipation=0.05 tail=0.3 workers=2 mended=1 */
 use musebots_vocaltract::live;
 use musebots_vocaltract::sing::{self, Singing, SungNote};
-use musebots_vocaltract::speaker::Speaker;
-use musebots_vocaltract::synth::Synthesizer;
-use musebots_vocaltract::tds::TdsModel;
-use musebots_vocaltract::tract::VocalTract;
 use musebots_vocaltract::v24::setup;
 use std::time::Instant;
 
@@ -108,20 +104,6 @@ fn main() {
     let oversampling = num("oversampling") as usize;
     let t0 = Instant::now();
     let (audio, rate) = match version.as_str() {
-        "2.3" => {
-            if oversampling != 1 {
-                eprintln!("vtl-sing: oversampling: 2.3 is stepped at its own rate alone (oversampling=1)");
-                std::process::exit(2)
-            }
-            setup::refused_on_2_3(&args, &folds).and_then(|_| setup::larynx_asked(&args, false)?.refused_on_2_3()).unwrap_or_else(|e| refused(e));
-            let mut speaker = Speaker::read(&args[0]).unwrap_or_else(|e| panic!("{e}"));
-            let mut tract = VocalTract::from_xml(speaker.root.child("vocal_tract_model").expect("a vocal tract")).unwrap_or_else(|e| panic!("{e}"));
-            tract.mended = mended;
-            speaker.glottis.mended = mended;
-            let frames = sing::frames(&tract, &speaker.glottis.shapes, &notes, &s, num("tail")).unwrap_or_else(|e| panic!("{e}"));
-            let mut synth = Synthesizer::new(speaker.glottis.clone(), TdsModel::new());
-            (live::render(&tract, &mut synth, &frames, sing::FRAME, workers, 8), sing::RATE)
-        }
         "2.4" => {
             use musebots_vocaltract::v24::synth::NUM_CHUNK_SAMPLES;
             let mut sp = musebots_vocaltract::v24::speaker::Speaker::read(&args[0]).unwrap_or_else(|e| panic!("{e}"));
@@ -158,7 +140,7 @@ fn main() {
             (audio[late.min(audio.len())..].to_vec(), 48000.0)
         }
         x => {
-            eprintln!("vtl-sing: version={x}: 2.3 or 2.4");
+            eprintln!("vtl-sing: version={x}: expected 2.4");
             std::process::exit(2)
         }
     };

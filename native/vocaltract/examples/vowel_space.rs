@@ -220,7 +220,7 @@ fn main() {
         }).collect();
         println!("  least closable area (cm2) at each pushed point, unrounded/rounded, against the speaker's narrowest vowel's {narrowest:.2}: {}", opened.join("; "));
         for (language, vowels) in LANGUAGES {
-            let made = voices.blend_sung(&home, &format!("{id}=1"), Some(&Sung { language: language.into(), clarity: 0.0 })).unwrap_or_else(|e| panic!("{e}")).0;
+            let made = voices.blend_sung(&home, &format!("{id}=1"), Some(&Sung { language: language.into(), clarity: 0.0, ..Sung::default() })).unwrap_or_else(|e| panic!("{e}")).0;
             let mut sung = Speaker::parse(&made).unwrap_or_else(|e| panic!("{id}: {e}")).tract;
             separation(&mut tract, &mut sung, &extended, language, vowels);
         }

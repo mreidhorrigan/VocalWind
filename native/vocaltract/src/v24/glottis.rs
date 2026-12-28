@@ -18,9 +18,18 @@ use super::constants::{AUDIO_SAMPLING_RATE_HZ, PI};
 use super::two_mass::{self, TwoMass};
 use super::masses::{Exchanged, Masses, FLUTTER_HZ, FLUTTER_MEASURE, PERCENT, TRIANGULAR_LEAST_CHINK_CM2, TRIANGULAR_MOST_CHINK_CM2, TRIANGULAR_MOST_PRESSURE_DPA};
 use super::passive::GlottisAir;
-use crate::glottis::Parameter;
 use crate::iir::{ChebyshevSections, IirFilter};
 use crate::xml::Node;
+
+/// A parameter's name, range and neutral value, and its value now.
+#[derive(Clone, Debug)]
+pub struct Parameter {
+    pub name: String,
+    pub min: f64,
+    pub max: f64,
+    pub neutral: f64,
+    pub x: f64,
+}
 
 // (2.4's tables and constants, acoustics/tract.json "glottis2025".)
 include!(concat!(env!("OUT_DIR"), "/tract-v24-glottis.rs"));

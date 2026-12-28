@@ -1,0 +1,6842 @@
+{
+  "about": "Each speaker's two muscles that nobody has measured on a singer, by pitch and register (src/muscles.rs): the thyroarytenoid's activity `ta` and the lateral cricoarytenoid's `lc`, by which the law from measured larynges lays its folds. Found on the engine as it plays by `vtl-tune muscles` (native/voice-tuner src/muscles.rs), nothing of them measured on a person: what they are held to is. `sought`: how; `settings`: the engine's, the airways and the piriform fossa each speaker's own (voices/speakers.json); `speakers`: each one's notes (muscles::Note).",
+  "sought": {
+    "about": "`registers`: the pitches each register is sought at, in semitones from the body's own rest pitch, a minor third apart: chest from a low voice's floor to over the passaggio, falsetto and head voice from the overlap up. `ta`, `lc`: the grid; the lateral cricoarytenoid's from the gap Scherer's people began to sound at, by the law's own rule (0.33), to past touching. `over_threshold`: the three breaths, so many times what starts people's folds at the pitch (Titze & Sundberg 1992, their eq. 37): a trained baritone's softest, what speech at its own pitch has, and his loudest (J. Sundberg 1992, STL-QPSR 33(1), 49-64, Fig. 8: 2.3 to 2.8, 3.1 to 4.5 and 3.8 to 5.8 times over an octave). `lead_s`, `vowel_s`, `read_s`: how long the breath rises, the vowel is held, and its last part heard. `least_db`, `least_repeat`: what is a voice at all. `cents`: a pitch's tolerance. `repeat_db`: how far over its noise a voice repeats at the least, and what counts one short of it. `chest_contact`: the contact's share of a cycle in chest and its spread among singers (N. Henrich Bernardoni, J. Smith & J. Wolfe 2014, Table II: voices/measured-singing.json `register`); in head voice it is one less their open quotient by the pitch (the same file, `openByPitch`), `head_contact_spread` its spread. In chest a voice is as loud at each breath as untrained speakers, no louder than they get at that pitch, in their own spread (Björklund & Sundberg 2016 and Sulter, Schutte & Miller 1995: the same file's `loudness` and `sulter1995`); in head voice, where nobody has measured that, `louder_db`: how much louder it is for each doubling of its breath over the threshold, 8 to 9 dB (Titze & Sundberg 1992, Fig. 8), and its tolerance. `part_most`: the most a part counts; `silent_costs`: what a breath with no voice does. `near`: by how much of each activity two notes `near_st` semitones apart may differ for one. `between_st`: how far apart (semitones) the pitches the voice is held at between two notes, by the muscles between theirs: where it is no voice of its pitch's at one of them the pitch half-way between the two is sought too, until none is nearer than that. Those with no source are this file's choices.",
+    "registers": [
+      {
+        "register": 0.0,
+        "st": [
+          -9.0,
+          -6.0,
+          -3.0,
+          0.0,
+          3.0,
+          6.0,
+          9.0,
+          12.0,
+          15.0,
+          18.0
+        ]
+      },
+      {
+        "register": 1.0,
+        "st": [
+          6.0,
+          9.0,
+          12.0,
+          15.0,
+          18.0,
+          21.0,
+          24.0,
+          27.0
+        ]
+      }
+    ],
+    "ta": [
+      0.0,
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      0.9,
+      1.0
+    ],
+    "lc": [
+      0.34,
+      0.37,
+      0.4,
+      0.43,
+      0.46,
+      0.475,
+      0.49,
+      0.505,
+      0.52
+    ],
+    "over_threshold": [
+      2.5,
+      4.0,
+      5.8
+    ],
+    "lead_s": 0.15,
+    "vowel_s": 0.7,
+    "read_s": 0.25,
+    "least_db": -55.0,
+    "least_repeat": 0.8,
+    "cents": 25.0,
+    "repeat_db": [
+      20.0,
+      4.0
+    ],
+    "chest_contact": [
+      0.48,
+      0.1
+    ],
+    "head_contact_spread": 0.093,
+    "louder_db": [
+      8.5,
+      3.0
+    ],
+    "part_most": 3.0,
+    "silent_costs": 36.0,
+    "near": [
+      0.2,
+      0.04
+    ],
+    "near_st": 3.0,
+    "between_st": 0.75
+  },
+  "settings": [
+    "version=2.4",
+    "oversampling=1",
+    "acoustics=vocalwind",
+    "workers=1",
+    "mended=1",
+    "cores=1",
+    "tissue=1",
+    "masses=exact",
+    "tension=measured",
+    "section=measured",
+    "step=sample",
+    "breath=jet",
+    "pitchhold=1"
+  ],
+  "speakers": {
+    "JD2": {
+      "found": "2026-12-27",
+      "notes": [
+        {
+          "st": -6.0,
+          "register": 0.0,
+          "ta": 0.0,
+          "lc": 0.371875,
+          "opens_lc": 0.3625,
+          "sounds": [
+            true,
+            true,
+            false
+          ],
+          "told_cents": [
+            159.0,
+            -561.0,
+            -1624.0
+          ],
+          "level_db": [
+            -51.9,
+            -42.4,
+            -36.0
+          ],
+          "repeat_db": [
+            37.1,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.41,
+            0.38,
+            0.31
+          ]
+        },
+        {
+          "st": -5.25,
+          "register": 0.0,
+          "ta": 0.0,
+          "lc": 0.37,
+          "opens_lc": 0.37,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            254.0,
+            55.0,
+            -481.0
+          ],
+          "level_db": [
+            -54.5,
+            -41.6,
+            -36.0
+          ],
+          "repeat_db": [
+            32.9,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.44,
+            0.35,
+            0.37
+          ]
+        },
+        {
+          "st": -4.5,
+          "register": 0.0,
+          "ta": 0.0,
+          "lc": 0.385,
+          "opens_lc": 0.385,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            244.0,
+            29.0,
+            -199.0
+          ],
+          "level_db": [
+            -51.4,
+            -40.4,
+            -34.5
+          ],
+          "repeat_db": [
+            37.1,
+            40.0,
+            24.7
+          ],
+          "contact": [
+            0.4,
+            0.38,
+            0.36
+          ]
+        },
+        {
+          "st": -3.0,
+          "register": 0.0,
+          "ta": 0.0,
+          "lc": 0.41500000000000004,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            186.0,
+            6.0,
+            -200.0
+          ],
+          "level_db": [
+            -47.9,
+            -37.9,
+            -30.8
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.42,
+            0.39,
+            0.36
+          ]
+        },
+        {
+          "st": -2.25,
+          "register": 0.0,
+          "ta": 0.025,
+          "lc": 0.42250000000000004,
+          "opens_lc": 0.40750000000000003,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            395.0,
+            16.0,
+            -201.0
+          ],
+          "level_db": [
+            -46.0,
+            -36.8,
+            -30.2
+          ],
+          "repeat_db": [
+            29.6,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.44,
+            0.38,
+            0.36
+          ]
+        },
+        {
+          "st": -1.5,
+          "register": 0.0,
+          "ta": 0.05,
+          "lc": 0.41875,
+          "opens_lc": 0.40750000000000003,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            347.0,
+            -55.0,
+            -600.0
+          ],
+          "level_db": [
+            -45.5,
+            -37.0,
+            -30.5
+          ],
+          "repeat_db": [
+            16.7,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.43,
+            0.39,
+            0.36
+          ]
+        },
+        {
+          "st": 0.0,
+          "register": 0.0,
+          "ta": 0.07500000000000001,
+          "lc": 0.469375,
+          "opens_lc": 0.469375,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            164.0,
+            74.0,
+            307.0
+          ],
+          "level_db": [
+            -41.7,
+            -28.8,
+            -22.0
+          ],
+          "repeat_db": [
+            37.8,
+            11.2,
+            11.0
+          ],
+          "contact": [
+            0.38,
+            0.4,
+            0.31
+          ]
+        },
+        {
+          "st": 1.5,
+          "register": 0.0,
+          "ta": 0.1,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            1.0,
+            87.0,
+            145.0
+          ],
+          "level_db": [
+            -35.7,
+            -24.9,
+            -19.2
+          ],
+          "repeat_db": [
+            19.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.27,
+            0.3,
+            0.32
+          ]
+        },
+        {
+          "st": 3.0,
+          "register": 0.0,
+          "ta": 0.2,
+          "lc": 0.49,
+          "opens_lc": 0.49,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            191.0,
+            214.0,
+            244.0
+          ],
+          "level_db": [
+            -35.6,
+            -26.7,
+            -21.0
+          ],
+          "repeat_db": [
+            18.4,
+            17.8,
+            17.4
+          ],
+          "contact": [
+            0.36,
+            0.38,
+            0.39
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 0.0,
+          "ta": 0.35,
+          "lc": 0.49,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            140.0,
+            114.0,
+            143.0
+          ],
+          "level_db": [
+            -30.1,
+            -22.7,
+            -17.7
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.41,
+            0.42,
+            0.45
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 0.0,
+          "ta": 0.55,
+          "lc": 0.49,
+          "opens_lc": 0.49,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            194.0,
+            153.0,
+            172.0
+          ],
+          "level_db": [
+            -28.3,
+            -21.8,
+            -18.1
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.45,
+            0.45,
+            0.47
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 0.0,
+          "ta": 0.75,
+          "lc": 0.4825,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            252.0,
+            390.0,
+            392.0
+          ],
+          "level_db": [
+            -26.3,
+            -19.6,
+            -15.7
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.42,
+            0.41,
+            0.44
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 0.0,
+          "ta": 0.7,
+          "lc": 0.4825,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -15.0,
+            474.0,
+            464.0
+          ],
+          "level_db": [
+            -22.0,
+            -15.8,
+            -11.7
+          ],
+          "repeat_db": [
+            24.0,
+            38.4,
+            38.1
+          ],
+          "contact": [
+            0.45,
+            0.48,
+            0.49
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 0.0,
+          "ta": 0.6499999999999999,
+          "lc": 0.4825,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -34.0,
+            310.0,
+            243.0
+          ],
+          "level_db": [
+            -18.4,
+            -11.9,
+            -8.2
+          ],
+          "repeat_db": [
+            35.5,
+            33.3,
+            31.1
+          ],
+          "contact": [
+            0.24,
+            0.58,
+            0.62
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 1.0,
+          "ta": 0.2375,
+          "lc": 0.4375,
+          "opens_lc": 0.4375,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            571.0,
+            176.0,
+            -93.0
+          ],
+          "level_db": [
+            -40.1,
+            -24.7,
+            -17.3
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.4,
+            0.33,
+            0.34
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 1.0,
+          "ta": 0.4,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            169.0,
+            135.0,
+            138.0
+          ],
+          "level_db": [
+            -27.8,
+            -18.7,
+            -14.0
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            19.6
+          ],
+          "contact": [
+            0.35,
+            0.38,
+            0.39
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 1.0,
+          "ta": 0.7,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            355.0,
+            266.0,
+            236.0
+          ],
+          "level_db": [
+            -25.9,
+            -16.4,
+            -12.7
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.37,
+            0.4,
+            0.43
+          ]
+        },
+        {
+          "st": 13.5,
+          "register": 1.0,
+          "ta": 0.9,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            379.0,
+            317.0,
+            305.0
+          ],
+          "level_db": [
+            -24.2,
+            -16.2,
+            -12.5
+          ],
+          "repeat_db": [
+            38.5,
+            37.6,
+            36.7
+          ],
+          "contact": [
+            0.37,
+            0.4,
+            0.43
+          ]
+        },
+        {
+          "st": 14.25,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            402.0,
+            330.0,
+            311.0
+          ],
+          "level_db": [
+            -24.4,
+            -16.0,
+            -11.5
+          ],
+          "repeat_db": [
+            38.7,
+            37.9,
+            37.1
+          ],
+          "contact": [
+            0.36,
+            0.39,
+            0.43
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.4525,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            258.0,
+            13.0,
+            -97.0
+          ],
+          "level_db": [
+            -22.9,
+            -13.8,
+            -8.2
+          ],
+          "repeat_db": [
+            40.0,
+            23.6,
+            21.7
+          ],
+          "contact": [
+            0.39,
+            0.43,
+            0.48
+          ]
+        },
+        {
+          "st": 16.5,
+          "register": 1.0,
+          "ta": 0.975,
+          "lc": 0.4525,
+          "opens_lc": 0.4525,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            257.0,
+            113.0,
+            99.0
+          ],
+          "level_db": [
+            -19.9,
+            -11.4,
+            -6.4
+          ],
+          "repeat_db": [
+            40.0,
+            39.2,
+            37.1
+          ],
+          "contact": [
+            0.34,
+            0.41,
+            0.52
+          ]
+        },
+        {
+          "st": 17.25,
+          "register": 1.0,
+          "ta": 0.9874999999999999,
+          "lc": 0.4525,
+          "opens_lc": 0.44875,
+          "sounds": [
+            true,
+            true,
+            false
+          ],
+          "told_cents": [
+            293.0,
+            161.0,
+            140.0
+          ],
+          "level_db": [
+            -20.1,
+            -11.5,
+            -7.4
+          ],
+          "repeat_db": [
+            33.5,
+            27.8,
+            4.6
+          ],
+          "contact": [
+            0.27,
+            0.2,
+            0.47
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 1.0,
+          "ta": 0.9125,
+          "lc": 0.46,
+          "opens_lc": 0.4525,
+          "sounds": [
+            true,
+            true,
+            false
+          ],
+          "told_cents": [
+            293.0,
+            71.0,
+            78.0
+          ],
+          "level_db": [
+            -19.6,
+            -12.3,
+            -42.4
+          ],
+          "repeat_db": [
+            35.4,
+            34.3,
+            -7.7
+          ],
+          "contact": [
+            0.24,
+            0.19,
+            0.41
+          ]
+        },
+        {
+          "st": 18.75,
+          "register": 1.0,
+          "ta": 0.7,
+          "lc": 0.4525,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            484.0,
+            -14.0,
+            -514.0
+          ],
+          "level_db": [
+            -24.6,
+            -16.0,
+            -11.0
+          ],
+          "repeat_db": [
+            31.8,
+            24.5,
+            26.9
+          ],
+          "contact": [
+            0.46,
+            0.29,
+            0.24
+          ]
+        },
+        {
+          "st": 19.5,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.44875,
+          "opens_lc": 0.44875,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            203.0,
+            -113.0
+          ],
+          "level_db": [
+            -28.3,
+            -15.6,
+            -10.4
+          ],
+          "repeat_db": [
+            27.1,
+            32.1,
+            33.0
+          ],
+          "contact": [
+            0.53,
+            0.31,
+            0.25
+          ]
+        },
+        {
+          "st": 20.25,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.44875,
+          "opens_lc": 0.44875,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            130.0,
+            -199.0
+          ],
+          "level_db": [
+            -26.1,
+            -15.2,
+            -10.8
+          ],
+          "repeat_db": [
+            28.3,
+            36.1,
+            34.9
+          ],
+          "contact": [
+            0.52,
+            0.29,
+            0.25
+          ]
+        },
+        {
+          "st": 21.0,
+          "register": 1.0,
+          "ta": 0.8375000000000001,
+          "lc": 0.439375,
+          "opens_lc": 0.43374999999999997,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1441.0,
+            242.0,
+            -222.0
+          ],
+          "level_db": [
+            -25.2,
+            -15.6,
+            -11.0
+          ],
+          "repeat_db": [
+            27.1,
+            34.7,
+            35.5
+          ],
+          "contact": [
+            0.51,
+            0.32,
+            0.27
+          ]
+        },
+        {
+          "st": 21.75,
+          "register": 1.0,
+          "ta": 0.8625000000000002,
+          "lc": 0.43374999999999997,
+          "opens_lc": 0.43187499999999995,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1500.0,
+            300.0,
+            -178.0
+          ],
+          "level_db": [
+            -24.1,
+            -15.8,
+            -10.7
+          ],
+          "repeat_db": [
+            25.7,
+            33.1,
+            34.8
+          ],
+          "contact": [
+            0.5,
+            0.33,
+            0.28
+          ]
+        },
+        {
+          "st": 22.5,
+          "register": 1.0,
+          "ta": 0.8750000000000001,
+          "lc": 0.431875,
+          "opens_lc": 0.431875,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1470.0,
+            271.0,
+            -185.0
+          ],
+          "level_db": [
+            -21.5,
+            -15.1,
+            -10.1
+          ],
+          "repeat_db": [
+            27.4,
+            33.6,
+            34.9
+          ],
+          "contact": [
+            0.5,
+            0.34,
+            0.28
+          ]
+        },
+        {
+          "st": 23.25,
+          "register": 1.0,
+          "ta": 0.8875000000000001,
+          "lc": 0.43374999999999997,
+          "opens_lc": 0.43187499999999995,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1741.0,
+            541.0,
+            -103.0
+          ],
+          "level_db": [
+            -18.9,
+            -14.2,
+            -9.5
+          ],
+          "repeat_db": [
+            30.1,
+            30.4,
+            31.3
+          ],
+          "contact": [
+            0.5,
+            0.34,
+            0.29
+          ]
+        },
+        {
+          "st": 24.0,
+          "register": 1.0,
+          "ta": 0.89375,
+          "lc": 0.44125000000000003,
+          "opens_lc": 0.4375,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1639.0,
+            439.0,
+            -184.0
+          ],
+          "level_db": [
+            -19.6,
+            -13.3,
+            -7.3
+          ],
+          "repeat_db": [
+            30.4,
+            34.6,
+            32.6
+          ],
+          "contact": [
+            0.44,
+            0.33,
+            0.28
+          ]
+        },
+        {
+          "st": 24.75,
+          "register": 1.0,
+          "ta": 0.9125,
+          "lc": 0.44125000000000003,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1706.0,
+            506.0,
+            -234.0
+          ],
+          "level_db": [
+            -18.9,
+            -9.6,
+            -4.9
+          ],
+          "repeat_db": [
+            32.8,
+            32.5,
+            21.3
+          ],
+          "contact": [
+            0.4,
+            0.31,
+            0.29
+          ]
+        },
+        {
+          "st": 25.5,
+          "register": 1.0,
+          "ta": 0.7937500000000001,
+          "lc": 0.428125,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1503.0,
+            303.0,
+            -154.0
+          ],
+          "level_db": [
+            -18.2,
+            -8.3,
+            -2.8
+          ],
+          "repeat_db": [
+            24.9,
+            20.1,
+            29.0
+          ],
+          "contact": [
+            0.53,
+            0.34,
+            0.29
+          ]
+        },
+        {
+          "st": 26.25,
+          "register": 1.0,
+          "ta": 0.7937500000000001,
+          "lc": 0.42812500000000003,
+          "opens_lc": 0.4225,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1413.0,
+            213.0,
+            -188.0
+          ],
+          "level_db": [
+            -18.5,
+            -6.6,
+            -1.7
+          ],
+          "repeat_db": [
+            26.3,
+            30.8,
+            31.7
+          ],
+          "contact": [
+            0.51,
+            0.35,
+            0.3
+          ]
+        },
+        {
+          "st": 27.0,
+          "register": 1.0,
+          "ta": 0.7875000000000001,
+          "lc": 0.42812500000000003,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1567.0,
+            367.0,
+            -263.0
+          ],
+          "level_db": [
+            -17.5,
+            -5.4,
+            -0.6
+          ],
+          "repeat_db": [
+            26.7,
+            30.7,
+            31.8
+          ],
+          "contact": [
+            0.5,
+            0.36,
+            0.31
+          ]
+        }
+      ]
+    },
+    "M01": {
+      "found": "2026-12-27",
+      "notes": [
+        {
+          "st": -3.0,
+          "register": 0.0,
+          "ta": 0.0,
+          "lc": 0.4,
+          "opens_lc": 0.4,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            197.0,
+            2.0,
+            -246.0
+          ],
+          "level_db": [
+            -46.6,
+            -35.9,
+            -29.9
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.45,
+            0.4,
+            0.35
+          ]
+        },
+        {
+          "st": -1.5,
+          "register": 0.0,
+          "ta": 0.025,
+          "lc": 0.41500000000000004,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            331.0,
+            224.0,
+            -17.0
+          ],
+          "level_db": [
+            -44.4,
+            -34.0,
+            -26.6
+          ],
+          "repeat_db": [
+            16.4,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.44,
+            0.4,
+            0.24
+          ]
+        },
+        {
+          "st": -0.75,
+          "register": 0.0,
+          "ta": 0.05,
+          "lc": 0.4375,
+          "opens_lc": 0.4375,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            265.0,
+            246.0,
+            190.0
+          ],
+          "level_db": [
+            -41.5,
+            -32.7,
+            -22.6
+          ],
+          "repeat_db": [
+            14.0,
+            25.6,
+            15.1
+          ],
+          "contact": [
+            0.39,
+            0.37,
+            0.37
+          ]
+        },
+        {
+          "st": 0.0,
+          "register": 0.0,
+          "ta": 0.1,
+          "lc": 0.488125,
+          "opens_lc": 0.4871875,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            -1225.0,
+            -49.0,
+            400.0
+          ],
+          "level_db": [
+            -47.6,
+            -34.8,
+            -21.8
+          ],
+          "repeat_db": [
+            8.2,
+            40.0,
+            16.9
+          ],
+          "contact": [
+            0.39,
+            0.47,
+            0.34
+          ]
+        },
+        {
+          "st": 0.75,
+          "register": 0.0,
+          "ta": 0.1,
+          "lc": 0.4825,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            75.0,
+            40.0,
+            170.0
+          ],
+          "level_db": [
+            -36.7,
+            -26.8,
+            -20.8
+          ],
+          "repeat_db": [
+            14.5,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.4,
+            0.45,
+            0.33
+          ]
+        },
+        {
+          "st": 1.5,
+          "register": 0.0,
+          "ta": 0.1,
+          "lc": 0.4675,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            14.0,
+            -26.0,
+            99.0
+          ],
+          "level_db": [
+            -35.5,
+            -23.9,
+            -17.0
+          ],
+          "repeat_db": [
+            15.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.38,
+            0.28,
+            0.29
+          ]
+        },
+        {
+          "st": 3.0,
+          "register": 0.0,
+          "ta": 0.2,
+          "lc": 0.49,
+          "opens_lc": 0.49,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            196.0,
+            184.0,
+            347.0
+          ],
+          "level_db": [
+            -39.8,
+            -26.8,
+            -20.3
+          ],
+          "repeat_db": [
+            17.1,
+            39.7,
+            38.5
+          ],
+          "contact": [
+            0.49,
+            0.38,
+            0.4
+          ]
+        },
+        {
+          "st": 3.75,
+          "register": 0.0,
+          "ta": 0.2,
+          "lc": 0.475,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            129.0,
+            154.0,
+            163.0
+          ],
+          "level_db": [
+            -32.5,
+            -23.1,
+            -18.1
+          ],
+          "repeat_db": [
+            15.5,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.44,
+            0.32,
+            0.34
+          ]
+        },
+        {
+          "st": 4.5,
+          "register": 0.0,
+          "ta": 0.25,
+          "lc": 0.4825,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            67.0,
+            200.0,
+            206.0
+          ],
+          "level_db": [
+            -31.5,
+            -21.9,
+            -15.6
+          ],
+          "repeat_db": [
+            39.7,
+            37.3,
+            36.1
+          ],
+          "contact": [
+            0.31,
+            0.38,
+            0.4
+          ]
+        },
+        {
+          "st": 5.25,
+          "register": 0.0,
+          "ta": 0.3,
+          "lc": 0.49,
+          "opens_lc": 0.4825,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            190.0,
+            258.0,
+            241.0
+          ],
+          "level_db": [
+            -31.5,
+            -20.0,
+            -14.8
+          ],
+          "repeat_db": [
+            20.0,
+            37.5,
+            36.3
+          ],
+          "contact": [
+            0.48,
+            0.41,
+            0.43
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 0.0,
+          "ta": 0.4,
+          "lc": 0.49,
+          "opens_lc": 0.4825,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            279.0,
+            230.0,
+            233.0
+          ],
+          "level_db": [
+            -27.7,
+            -19.1,
+            -14.5
+          ],
+          "repeat_db": [
+            20.7,
+            27.7,
+            22.5
+          ],
+          "contact": [
+            0.41,
+            0.44,
+            0.45
+          ]
+        },
+        {
+          "st": 7.5,
+          "register": 0.0,
+          "ta": 0.5,
+          "lc": 0.49,
+          "opens_lc": 0.49,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            154.0,
+            92.0,
+            125.0
+          ],
+          "level_db": [
+            -31.1,
+            -21.6,
+            -16.6
+          ],
+          "repeat_db": [
+            38.4,
+            33.9,
+            20.3
+          ],
+          "contact": [
+            0.44,
+            0.46,
+            0.46
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 0.0,
+          "ta": 0.55,
+          "lc": 0.4825,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            180.0,
+            182.0,
+            176.0
+          ],
+          "level_db": [
+            -25.6,
+            -18.3,
+            -14.8
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.35,
+            0.42,
+            0.44
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 0.0,
+          "ta": 0.75,
+          "lc": 0.4825,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            258.0,
+            440.0,
+            411.0
+          ],
+          "level_db": [
+            -24.2,
+            -17.3,
+            -13.1
+          ],
+          "repeat_db": [
+            40.0,
+            33.7,
+            40.0
+          ],
+          "contact": [
+            0.4,
+            0.4,
+            0.43
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 0.0,
+          "ta": 0.8,
+          "lc": 0.4825,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            11.0,
+            480.0,
+            425.0
+          ],
+          "level_db": [
+            -21.8,
+            -15.3,
+            -10.7
+          ],
+          "repeat_db": [
+            31.5,
+            40.0,
+            39.8
+          ],
+          "contact": [
+            0.44,
+            0.43,
+            0.46
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 0.0,
+          "ta": 0.8,
+          "lc": 0.4825,
+          "opens_lc": 0.4825,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -32.0,
+            479.0,
+            336.0
+          ],
+          "level_db": [
+            -14.1,
+            -8.4,
+            -4.8
+          ],
+          "repeat_db": [
+            34.7,
+            33.2,
+            31.9
+          ],
+          "contact": [
+            0.45,
+            0.52,
+            0.57
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 1.0,
+          "ta": 0.15625000000000003,
+          "lc": 0.443125,
+          "opens_lc": 0.443125,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            172.0,
+            -207.0,
+            -169.0
+          ],
+          "level_db": [
+            -36.2,
+            -24.4,
+            -17.2
+          ],
+          "repeat_db": [
+            15.9,
+            40.0,
+            8.1
+          ],
+          "contact": [
+            0.32,
+            0.3,
+            0.3
+          ]
+        },
+        {
+          "st": 7.5,
+          "register": 1.0,
+          "ta": 0.3,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            182.0,
+            -107.0,
+            58.0
+          ],
+          "level_db": [
+            -28.7,
+            -17.7,
+            -12.7
+          ],
+          "repeat_db": [
+            40.0,
+            18.0,
+            11.1
+          ],
+          "contact": [
+            0.34,
+            0.34,
+            0.34
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 1.0,
+          "ta": 0.4,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            199.0,
+            91.0,
+            87.0
+          ],
+          "level_db": [
+            -26.4,
+            -16.3,
+            -11.4
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.34,
+            0.37,
+            0.37
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 1.0,
+          "ta": 0.75,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            233.0,
+            158.0,
+            125.0
+          ],
+          "level_db": [
+            -19.4,
+            -10.6,
+            -6.9
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.35,
+            0.39,
+            0.41
+          ]
+        },
+        {
+          "st": 13.5,
+          "register": 1.0,
+          "ta": 0.9,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            388.0,
+            287.0,
+            243.0
+          ],
+          "level_db": [
+            -23.3,
+            -14.5,
+            -10.6
+          ],
+          "repeat_db": [
+            38.7,
+            38.2,
+            37.3
+          ],
+          "contact": [
+            0.37,
+            0.36,
+            0.4
+          ]
+        },
+        {
+          "st": 14.25,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            418.0,
+            317.0,
+            262.0
+          ],
+          "level_db": [
+            -23.6,
+            -15.0,
+            -10.5
+          ],
+          "repeat_db": [
+            38.6,
+            38.3,
+            36.6
+          ],
+          "contact": [
+            0.37,
+            0.34,
+            0.39
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 1.0,
+          "ta": 0.75,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            256.0,
+            -23.0,
+            -132.0
+          ],
+          "level_db": [
+            -20.6,
+            -11.9,
+            -6.6
+          ],
+          "repeat_db": [
+            40.0,
+            26.3,
+            32.9
+          ],
+          "contact": [
+            0.39,
+            0.4,
+            0.45
+          ]
+        },
+        {
+          "st": 16.5,
+          "register": 1.0,
+          "ta": 0.95,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            249.0,
+            87.0,
+            20.0
+          ],
+          "level_db": [
+            -16.5,
+            -7.4,
+            -2.3
+          ],
+          "repeat_db": [
+            40.0,
+            38.4,
+            24.5
+          ],
+          "contact": [
+            0.35,
+            0.33,
+            0.45
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 1.0,
+          "ta": 0.7,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            394.0,
+            91.0,
+            -430.0
+          ],
+          "level_db": [
+            -20.2,
+            -11.7,
+            -6.5
+          ],
+          "repeat_db": [
+            33.4,
+            34.6,
+            18.7
+          ],
+          "contact": [
+            0.43,
+            0.31,
+            0.23
+          ]
+        },
+        {
+          "st": 21.0,
+          "register": 1.0,
+          "ta": 0.8875000000000001,
+          "lc": 0.42625,
+          "opens_lc": 0.37,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1583.0,
+            386.0,
+            -118.0
+          ],
+          "level_db": [
+            -22.7,
+            -12.6,
+            -7.6
+          ],
+          "repeat_db": [
+            22.6,
+            33.3,
+            35.1
+          ],
+          "contact": [
+            0.52,
+            0.35,
+            0.27
+          ]
+        },
+        {
+          "st": 21.75,
+          "register": 1.0,
+          "ta": 0.91875,
+          "lc": 0.424375,
+          "opens_lc": 0.37,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            533.0,
+            533.0,
+            -11.0
+          ],
+          "level_db": [
+            -19.1,
+            -12.2,
+            -7.7
+          ],
+          "repeat_db": [
+            27.0,
+            33.1,
+            35.6
+          ],
+          "contact": [
+            0.49,
+            0.35,
+            0.27
+          ]
+        },
+        {
+          "st": 22.5,
+          "register": 1.0,
+          "ta": 0.9312499999999999,
+          "lc": 0.424375,
+          "opens_lc": 0.37,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1713.0,
+            513.0,
+            -40.0
+          ],
+          "level_db": [
+            -16.5,
+            -12.3,
+            -7.8
+          ],
+          "repeat_db": [
+            24.6,
+            34.5,
+            36.2
+          ],
+          "contact": [
+            0.48,
+            0.35,
+            0.28
+          ]
+        },
+        {
+          "st": 24.0,
+          "register": 1.0,
+          "ta": 0.86875,
+          "lc": 0.43187499999999995,
+          "opens_lc": 0.43,
+          "sounds": [
+            false,
+            true,
+            false
+          ],
+          "told_cents": [
+            1687.0,
+            510.0,
+            -47.0
+          ],
+          "level_db": [
+            -16.6,
+            -12.3,
+            -24.2
+          ],
+          "repeat_db": [
+            28.8,
+            34.6,
+            -2.6
+          ],
+          "contact": [
+            0.46,
+            0.33,
+            0.5
+          ]
+        },
+        {
+          "st": 24.75,
+          "register": 1.0,
+          "ta": 0.84375,
+          "lc": 0.43374999999999997,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            false
+          ],
+          "told_cents": [
+            1422.0,
+            203.0,
+            -36.0
+          ],
+          "level_db": [
+            -17.7,
+            -8.8,
+            -22.8
+          ],
+          "repeat_db": [
+            29.1,
+            31.5,
+            1.8
+          ],
+          "contact": [
+            0.43,
+            0.32,
+            0.47
+          ]
+        },
+        {
+          "st": 25.5,
+          "register": 1.0,
+          "ta": 0.8250000000000001,
+          "lc": 0.42625,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            false
+          ],
+          "told_cents": [
+            1475.0,
+            287.0,
+            93.0
+          ],
+          "level_db": [
+            -15.8,
+            -6.0,
+            -20.8
+          ],
+          "repeat_db": [
+            28.4,
+            32.0,
+            3.5
+          ],
+          "contact": [
+            0.48,
+            0.34,
+            0.46
+          ]
+        },
+        {
+          "st": 27.0,
+          "register": 1.0,
+          "ta": 0.7937500000000001,
+          "lc": 0.41687500000000005,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            1643.0,
+            440.0,
+            -238.0
+          ],
+          "level_db": [
+            -14.6,
+            -2.0,
+            2.5
+          ],
+          "repeat_db": [
+            26.2,
+            32.2,
+            31.1
+          ],
+          "contact": [
+            0.5,
+            0.36,
+            0.31
+          ]
+        }
+      ]
+    },
+    "W02": {
+      "found": "2026-12-27",
+      "notes": [
+        {
+          "st": -9.0,
+          "register": 0.0,
+          "ta": 0.018750000000000003,
+          "lc": 0.37375,
+          "opens_lc": 0.37375,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            502.0,
+            408.0,
+            128.0
+          ],
+          "level_db": [
+            -61.9,
+            -42.3,
+            -34.2
+          ],
+          "repeat_db": [
+            12.9,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.44,
+            0.43,
+            0.39
+          ]
+        },
+        {
+          "st": -8.25,
+          "register": 0.0,
+          "ta": 0.037500000000000006,
+          "lc": 0.38125,
+          "opens_lc": 0.38125,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            435.0,
+            409.0,
+            41.0
+          ],
+          "level_db": [
+            -52.6,
+            -41.2,
+            -33.5
+          ],
+          "repeat_db": [
+            15.3,
+            22.1,
+            40.0
+          ],
+          "contact": [
+            0.42,
+            0.43,
+            0.39
+          ]
+        },
+        {
+          "st": -7.5,
+          "register": 0.0,
+          "ta": 0.05,
+          "lc": 0.385,
+          "opens_lc": 0.385,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            364.0,
+            333.0,
+            205.0
+          ],
+          "level_db": [
+            -52.9,
+            -40.7,
+            -32.7
+          ],
+          "repeat_db": [
+            20.2,
+            16.8,
+            40.0
+          ],
+          "contact": [
+            0.42,
+            0.42,
+            0.4
+          ]
+        },
+        {
+          "st": -6.75,
+          "register": 0.0,
+          "ta": 0.0625,
+          "lc": 0.40375000000000005,
+          "opens_lc": 0.40375000000000005,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            279.0,
+            289.0,
+            -327.0
+          ],
+          "level_db": [
+            -49.7,
+            -39.0,
+            -31.5
+          ],
+          "repeat_db": [
+            18.0,
+            16.5,
+            40.0
+          ],
+          "contact": [
+            0.44,
+            0.4,
+            0.27
+          ]
+        },
+        {
+          "st": -6.0,
+          "register": 0.0,
+          "ta": 0.018750000000000003,
+          "lc": 0.39625,
+          "opens_lc": 0.37,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            419.0,
+            415.0,
+            -85.0
+          ],
+          "level_db": [
+            -71.3,
+            -46.8,
+            -33.5
+          ],
+          "repeat_db": [
+            -5.4,
+            38.1,
+            22.6
+          ],
+          "contact": [
+            0.62,
+            0.42,
+            0.33
+          ]
+        },
+        {
+          "st": -5.25,
+          "register": 0.0,
+          "ta": 0.0125,
+          "lc": 0.40375,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            371.0,
+            375.0,
+            3.0
+          ],
+          "level_db": [
+            -71.9,
+            -47.5,
+            -32.9
+          ],
+          "repeat_db": [
+            -5.5,
+            37.3,
+            27.6
+          ],
+          "contact": [
+            0.61,
+            0.4,
+            0.32
+          ]
+        },
+        {
+          "st": -4.5,
+          "register": 0.0,
+          "ta": 0.1,
+          "lc": 0.41500000000000004,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            275.0,
+            93.0,
+            -89.0
+          ],
+          "level_db": [
+            -51.1,
+            -35.2,
+            -25.4
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            19.4
+          ],
+          "contact": [
+            0.34,
+            0.3,
+            0.3
+          ]
+        },
+        {
+          "st": -3.0,
+          "register": 0.0,
+          "ta": 0.15000000000000002,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            149.0,
+            165.0,
+            221.0
+          ],
+          "level_db": [
+            -43.2,
+            -28.1,
+            -20.1
+          ],
+          "repeat_db": [
+            40.0,
+            39.8,
+            26.1
+          ],
+          "contact": [
+            0.31,
+            0.32,
+            0.33
+          ]
+        },
+        {
+          "st": 0.0,
+          "register": 0.0,
+          "ta": 0.25,
+          "lc": 0.4675,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -24.0,
+            163.0,
+            278.0
+          ],
+          "level_db": [
+            -35.3,
+            -24.6,
+            -19.5
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.36,
+            0.36,
+            0.4
+          ]
+        },
+        {
+          "st": 3.0,
+          "register": 0.0,
+          "ta": 0.55,
+          "lc": 0.4825,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            68.0,
+            222.0,
+            178.0
+          ],
+          "level_db": [
+            -39.0,
+            -27.6,
+            -21.4
+          ],
+          "repeat_db": [
+            25.4,
+            35.2,
+            33.7
+          ],
+          "contact": [
+            0.39,
+            0.43,
+            0.47
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 0.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.4825,
+          "opens_lc": 0.4825,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            13.0,
+            370.0,
+            402.0
+          ],
+          "level_db": [
+            -31.9,
+            -25.9,
+            -21.3
+          ],
+          "repeat_db": [
+            39.2,
+            37.9,
+            34.2
+          ],
+          "contact": [
+            0.49,
+            0.4,
+            0.45
+          ]
+        },
+        {
+          "st": 6.75,
+          "register": 0.0,
+          "ta": 0.95,
+          "lc": 0.4825,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            17.0,
+            383.0,
+            433.0
+          ],
+          "level_db": [
+            -29.0,
+            -23.7,
+            -19.5
+          ],
+          "repeat_db": [
+            39.3,
+            37.6,
+            31.0
+          ],
+          "contact": [
+            0.49,
+            0.39,
+            0.45
+          ]
+        },
+        {
+          "st": 7.5,
+          "register": 0.0,
+          "ta": 0.95,
+          "lc": 0.4825,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            76.0,
+            513.0,
+            592.0
+          ],
+          "level_db": [
+            -26.1,
+            -21.5,
+            -16.6
+          ],
+          "repeat_db": [
+            26.2,
+            32.2,
+            30.6
+          ],
+          "contact": [
+            0.47,
+            0.43,
+            0.46
+          ]
+        },
+        {
+          "st": 8.25,
+          "register": 0.0,
+          "ta": 0.975,
+          "lc": 0.488125,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            125.0,
+            0.0,
+            492.0
+          ],
+          "level_db": [
+            -28.2,
+            -20.7,
+            -15.9
+          ],
+          "repeat_db": [
+            9.4,
+            32.5,
+            30.3
+          ],
+          "contact": [
+            0.49,
+            0.61,
+            0.41
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 0.0,
+          "ta": 0.8,
+          "lc": 0.475,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -195.0,
+            291.0
+          ],
+          "level_db": [
+            -29.6,
+            -19.4,
+            -14.8
+          ],
+          "repeat_db": [
+            39.9,
+            18.3,
+            35.5
+          ],
+          "contact": [
+            0.33,
+            0.5,
+            0.55
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 0.0,
+          "ta": 0.8,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -180.0,
+            124.0
+          ],
+          "level_db": [
+            -32.9,
+            -24.7,
+            -20.0
+          ],
+          "repeat_db": [
+            40.0,
+            38.9,
+            28.7
+          ],
+          "contact": [
+            0.35,
+            0.39,
+            0.42
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 0.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            186.0,
+            68.0
+          ],
+          "level_db": [
+            -37.0,
+            -19.8,
+            -15.4
+          ],
+          "repeat_db": [
+            26.7,
+            36.2,
+            35.6
+          ],
+          "contact": [
+            0.31,
+            0.32,
+            0.41
+          ]
+        },
+        {
+          "st": 15.75,
+          "register": 0.0,
+          "ta": 0.83125,
+          "lc": 0.47781250000000003,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -5.0,
+            -68.0
+          ],
+          "level_db": [
+            -30.3,
+            -16.1,
+            -10.9
+          ],
+          "repeat_db": [
+            40.0,
+            27.3,
+            11.2
+          ],
+          "contact": [
+            0.33,
+            0.34,
+            0.25
+          ]
+        },
+        {
+          "st": 16.5,
+          "register": 0.0,
+          "ta": 0.8125000000000001,
+          "lc": 0.476875,
+          "opens_lc": 0.476875,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -91.0,
+            -130.0
+          ],
+          "level_db": [
+            -30.9,
+            -16.1,
+            -11.0
+          ],
+          "repeat_db": [
+            33.1,
+            40.0,
+            14.1
+          ],
+          "contact": [
+            0.31,
+            0.29,
+            0.29
+          ]
+        },
+        {
+          "st": 17.25,
+          "register": 0.0,
+          "ta": 0.7812500000000001,
+          "lc": 0.47593749999999996,
+          "opens_lc": 0.47593749999999996,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            14.0,
+            -65.0
+          ],
+          "level_db": [
+            -29.4,
+            -18.2,
+            -13.9
+          ],
+          "repeat_db": [
+            40.0,
+            30.6,
+            24.1
+          ],
+          "contact": [
+            0.3,
+            0.28,
+            0.3
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 0.0,
+          "ta": 0.6437499999999999,
+          "lc": 0.47593749999999996,
+          "opens_lc": 0.47593749999999996,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            44.0,
+            -53.0
+          ],
+          "level_db": [
+            -33.8,
+            -18.6,
+            -15.9
+          ],
+          "repeat_db": [
+            21.0,
+            40.0,
+            30.4
+          ],
+          "contact": [
+            0.3,
+            0.26,
+            0.38
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 1.0,
+          "ta": 0.75,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            227.0,
+            210.0,
+            268.0
+          ],
+          "level_db": [
+            -28.4,
+            -18.1,
+            -13.5
+          ],
+          "repeat_db": [
+            40.0,
+            39.1,
+            37.8
+          ],
+          "contact": [
+            0.34,
+            0.38,
+            0.42
+          ]
+        },
+        {
+          "st": 6.75,
+          "register": 1.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            223.0,
+            191.0,
+            241.0
+          ],
+          "level_db": [
+            -28.2,
+            -17.7,
+            -12.2
+          ],
+          "repeat_db": [
+            40.0,
+            39.4,
+            37.7
+          ],
+          "contact": [
+            0.32,
+            0.38,
+            0.43
+          ]
+        },
+        {
+          "st": 7.5,
+          "register": 1.0,
+          "ta": 0.9,
+          "lc": 0.46,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            196.0,
+            288.0,
+            -69.0
+          ],
+          "level_db": [
+            -28.6,
+            -17.4,
+            -12.4
+          ],
+          "repeat_db": [
+            36.1,
+            34.2,
+            32.7
+          ],
+          "contact": [
+            0.28,
+            0.37,
+            0.44
+          ]
+        },
+        {
+          "st": 8.25,
+          "register": 1.0,
+          "ta": 0.7,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            151.0,
+            -74.0,
+            -211.0
+          ],
+          "level_db": [
+            -30.1,
+            -17.8,
+            -12.2
+          ],
+          "repeat_db": [
+            35.7,
+            29.6,
+            19.0
+          ],
+          "contact": [
+            0.38,
+            0.21,
+            0.41
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            161.0,
+            -45.0,
+            -176.0
+          ],
+          "level_db": [
+            -29.1,
+            -17.8,
+            -12.5
+          ],
+          "repeat_db": [
+            40.0,
+            39.8,
+            39.1
+          ],
+          "contact": [
+            0.38,
+            0.23,
+            0.2
+          ]
+        },
+        {
+          "st": 10.5,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.46,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            229.0,
+            -21.0,
+            -200.0
+          ],
+          "level_db": [
+            -33.7,
+            -21.5,
+            -16.6
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            34.2
+          ],
+          "contact": [
+            0.41,
+            0.24,
+            0.24
+          ]
+        },
+        {
+          "st": 11.25,
+          "register": 1.0,
+          "ta": 0.6499999999999999,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            77.0,
+            -179.0
+          ],
+          "level_db": [
+            -39.3,
+            -24.5,
+            -18.1
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.39,
+            0.32,
+            0.25
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 1.0,
+          "ta": 0.7,
+          "lc": 0.4675,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            125.0,
+            -224.0,
+            -510.0
+          ],
+          "level_db": [
+            -35.5,
+            -23.5,
+            -18.0
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            17.0
+          ],
+          "contact": [
+            0.34,
+            0.25,
+            0.23
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 1.0,
+          "ta": 0.95,
+          "lc": 0.4675,
+          "opens_lc": 0.37,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            176.0,
+            -291.0,
+            -573.0
+          ],
+          "level_db": [
+            -26.3,
+            -16.0,
+            -11.6
+          ],
+          "repeat_db": [
+            36.1,
+            35.4,
+            34.8
+          ],
+          "contact": [
+            0.35,
+            0.26,
+            0.26
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -36.0,
+            -448.0
+          ],
+          "level_db": [
+            -28.8,
+            -13.9,
+            -9.2
+          ],
+          "repeat_db": [
+            30.6,
+            39.3,
+            39.1
+          ],
+          "contact": [
+            0.43,
+            0.3,
+            0.25
+          ]
+        },
+        {
+          "st": 19.5,
+          "register": 1.0,
+          "ta": 0.775,
+          "lc": 0.46375,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -182.0,
+            -571.0
+          ],
+          "level_db": [
+            -18.5,
+            -10.1,
+            -5.7
+          ],
+          "repeat_db": [
+            31.9,
+            31.8,
+            31.0
+          ],
+          "contact": [
+            0.39,
+            0.31,
+            0.21
+          ]
+        },
+        {
+          "st": 21.0,
+          "register": 1.0,
+          "ta": 0.6499999999999999,
+          "lc": 0.4675,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -370.0,
+            -535.0
+          ],
+          "level_db": [
+            -16.8,
+            -9.2,
+            -4.9
+          ],
+          "repeat_db": [
+            37.9,
+            38.1,
+            36.8
+          ],
+          "contact": [
+            0.4,
+            0.34,
+            0.23
+          ]
+        },
+        {
+          "st": 22.5,
+          "register": 1.0,
+          "ta": 0.55,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -244.0,
+            -475.0
+          ],
+          "level_db": [
+            -19.3,
+            -9.2,
+            -4.7
+          ],
+          "repeat_db": [
+            27.3,
+            28.2,
+            28.0
+          ],
+          "contact": [
+            0.42,
+            0.36,
+            0.31
+          ]
+        },
+        {
+          "st": 24.0,
+          "register": 1.0,
+          "ta": 0.45,
+          "lc": 0.4525,
+          "opens_lc": 0.4525,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -138.0,
+            -476.0
+          ],
+          "level_db": [
+            -20.1,
+            -8.0,
+            -3.4
+          ],
+          "repeat_db": [
+            26.2,
+            27.8,
+            27.9
+          ],
+          "contact": [
+            0.29,
+            0.35,
+            0.33
+          ]
+        },
+        {
+          "st": 24.75,
+          "register": 1.0,
+          "ta": 0.40625,
+          "lc": 0.431875,
+          "opens_lc": 0.431875,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            -51.0
+          ],
+          "level_db": [
+            -29.7,
+            -8.1,
+            0.0
+          ],
+          "repeat_db": [
+            9.4,
+            30.9,
+            6.5
+          ],
+          "contact": [
+            0.48,
+            0.31,
+            0.35
+          ]
+        },
+        {
+          "st": 25.5,
+          "register": 1.0,
+          "ta": 0.35624999999999996,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            300.0,
+            -123.0
+          ],
+          "level_db": [
+            -31.2,
+            -4.5,
+            3.2
+          ],
+          "repeat_db": [
+            8.8,
+            6.5,
+            14.3
+          ],
+          "contact": [
+            0.46,
+            0.37,
+            0.26
+          ]
+        },
+        {
+          "st": 26.25,
+          "register": 1.0,
+          "ta": 0.3875,
+          "lc": 0.42625,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            -457.0
+          ],
+          "level_db": [
+            -33.2,
+            -2.2,
+            4.4
+          ],
+          "repeat_db": [
+            -3.6,
+            34.6,
+            14.1
+          ],
+          "contact": [
+            0.49,
+            0.31,
+            0.26
+          ]
+        },
+        {
+          "st": 27.0,
+          "register": 1.0,
+          "ta": 0.4375,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            -43.0,
+            -43.0,
+            -587.0
+          ],
+          "level_db": [
+            -20.5,
+            0.8,
+            5.2
+          ],
+          "repeat_db": [
+            17.3,
+            33.2,
+            33.6
+          ],
+          "contact": [
+            0.22,
+            0.3,
+            0.3
+          ]
+        }
+      ]
+    },
+    "boy-11": {
+      "found": "2026-12-27",
+      "notes": [
+        {
+          "st": -9.0,
+          "register": 0.0,
+          "ta": 0.0,
+          "lc": 0.385,
+          "opens_lc": 0.385,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            389.0,
+            138.0
+          ],
+          "level_db": [
+            -63.9,
+            -50.5,
+            -41.1
+          ],
+          "repeat_db": [
+            -4.7,
+            33.9,
+            38.9
+          ],
+          "contact": [
+            0.57,
+            0.41,
+            0.36
+          ]
+        },
+        {
+          "st": -6.0,
+          "register": 0.0,
+          "ta": 0.05,
+          "lc": 0.385,
+          "opens_lc": 0.385,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            542.0,
+            345.0
+          ],
+          "level_db": [
+            -57.7,
+            -51.3,
+            -40.1
+          ],
+          "repeat_db": [
+            15.7,
+            20.3,
+            38.1
+          ],
+          "contact": [
+            0.43,
+            0.44,
+            0.33
+          ]
+        },
+        {
+          "st": -3.0,
+          "register": 0.0,
+          "ta": 0.15000000000000002,
+          "lc": 0.4675,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            84.0,
+            140.0,
+            149.0
+          ],
+          "level_db": [
+            -46.1,
+            -31.8,
+            -24.3
+          ],
+          "repeat_db": [
+            40.0,
+            9.7,
+            13.5
+          ],
+          "contact": [
+            0.34,
+            0.33,
+            0.34
+          ]
+        },
+        {
+          "st": 0.0,
+          "register": 0.0,
+          "ta": 0.3,
+          "lc": 0.4675,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            92.0,
+            83.0,
+            131.0
+          ],
+          "level_db": [
+            -40.0,
+            -27.9,
+            -22.0
+          ],
+          "repeat_db": [
+            19.2,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.36,
+            0.38,
+            0.38
+          ]
+        },
+        {
+          "st": 3.0,
+          "register": 0.0,
+          "ta": 0.5,
+          "lc": 0.4825,
+          "opens_lc": 0.4825,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            38.0,
+            191.0,
+            291.0
+          ],
+          "level_db": [
+            -40.4,
+            -32.2,
+            -26.3
+          ],
+          "repeat_db": [
+            38.7,
+            37.8,
+            37.0
+          ],
+          "contact": [
+            0.4,
+            0.41,
+            0.4
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 0.0,
+          "ta": 0.75,
+          "lc": 0.49,
+          "opens_lc": 0.49,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            228.0,
+            316.0,
+            345.0
+          ],
+          "level_db": [
+            -41.5,
+            -31.4,
+            -25.9
+          ],
+          "repeat_db": [
+            29.0,
+            17.8,
+            40.0
+          ],
+          "contact": [
+            0.4,
+            0.45,
+            0.46
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 0.0,
+          "ta": 0.8,
+          "lc": 0.475,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -54.0,
+            -3.0
+          ],
+          "level_db": [
+            -36.9,
+            -23.4,
+            -17.3
+          ],
+          "repeat_db": [
+            38.3,
+            24.6,
+            20.3
+          ],
+          "contact": [
+            0.34,
+            0.37,
+            0.54
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 0.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.4825,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -32.0,
+            55.0
+          ],
+          "level_db": [
+            -38.4,
+            -26.8,
+            -20.9
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            38.5
+          ],
+          "contact": [
+            0.34,
+            0.41,
+            0.42
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 0.0,
+          "ta": 0.7,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            95.0
+          ],
+          "level_db": [
+            -48.1,
+            -26.5,
+            -21.1
+          ],
+          "repeat_db": [
+            37.4,
+            38.4,
+            38.4
+          ],
+          "contact": [
+            0.52,
+            0.28,
+            0.3
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 0.0,
+          "ta": 0.6499999999999999,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            48.0
+          ],
+          "level_db": [
+            -56.0,
+            -18.1,
+            -13.9
+          ],
+          "repeat_db": [
+            -5.6,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.56,
+            0.26,
+            0.25
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.445,
+          "opens_lc": 0.4,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            228.0,
+            200.0,
+            224.0
+          ],
+          "level_db": [
+            -33.6,
+            -22.4,
+            -17.0
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.33,
+            0.37,
+            0.4
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 1.0,
+          "ta": 0.75,
+          "lc": 0.4675,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -11.0,
+            -47.0
+          ],
+          "level_db": [
+            -35.3,
+            -22.1,
+            -16.5
+          ],
+          "repeat_db": [
+            37.9,
+            37.3,
+            19.4
+          ],
+          "contact": [
+            0.37,
+            0.24,
+            0.2
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 1.0,
+          "ta": 0.75,
+          "lc": 0.475,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -65.0,
+            -117.0
+          ],
+          "level_db": [
+            -37.7,
+            -24.5,
+            -19.3
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            29.8
+          ],
+          "contact": [
+            0.35,
+            0.27,
+            0.23
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 1.0,
+          "ta": 0.9,
+          "lc": 0.4825,
+          "opens_lc": 0.4825,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -184.0,
+            -213.0
+          ],
+          "level_db": [
+            -32.7,
+            -22.9,
+            -17.8
+          ],
+          "repeat_db": [
+            39.4,
+            38.0,
+            35.2
+          ],
+          "contact": [
+            0.28,
+            0.28,
+            0.35
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 1.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -121.0,
+            -298.0
+          ],
+          "level_db": [
+            -28.1,
+            -18.2,
+            -14.2
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.32,
+            0.26,
+            0.24
+          ]
+        },
+        {
+          "st": 21.0,
+          "register": 1.0,
+          "ta": 0.6499999999999999,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -68.0,
+            -143.0
+          ],
+          "level_db": [
+            -23.5,
+            -12.3,
+            -8.2
+          ],
+          "repeat_db": [
+            29.7,
+            35.0,
+            34.2
+          ],
+          "contact": [
+            0.28,
+            0.28,
+            0.26
+          ]
+        },
+        {
+          "st": 24.0,
+          "register": 1.0,
+          "ta": 0.4,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -207.0,
+            -198.0
+          ],
+          "level_db": [
+            -16.6,
+            -9.8,
+            -6.4
+          ],
+          "repeat_db": [
+            40.0,
+            35.7,
+            21.5
+          ],
+          "contact": [
+            0.31,
+            0.35,
+            0.35
+          ]
+        },
+        {
+          "st": 27.0,
+          "register": 1.0,
+          "ta": 0.3,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -202.0,
+            -223.0,
+            -211.0
+          ],
+          "level_db": [
+            -9.5,
+            -4.6,
+            -1.1
+          ],
+          "repeat_db": [
+            24.7,
+            23.3,
+            18.6
+          ],
+          "contact": [
+            0.35,
+            0.38,
+            0.4
+          ]
+        }
+      ]
+    },
+    "boy-5": {
+      "found": "2026-12-27",
+      "notes": [
+        {
+          "st": -3.0,
+          "register": 0.0,
+          "ta": 0.05,
+          "lc": 0.41500000000000004,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            345.0,
+            325.0
+          ],
+          "level_db": [
+            -78.6,
+            -42.8,
+            -32.6
+          ],
+          "repeat_db": [
+            1.9,
+            32.2,
+            29.5
+          ],
+          "contact": [
+            0.5,
+            0.33,
+            0.31
+          ]
+        },
+        {
+          "st": 0.0,
+          "register": 0.0,
+          "ta": 0.1,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            50.0,
+            37.0
+          ],
+          "level_db": [
+            -86.1,
+            -36.0,
+            -24.8
+          ],
+          "repeat_db": [
+            -1.3,
+            17.5,
+            36.1
+          ],
+          "contact": [
+            0.51,
+            0.33,
+            0.32
+          ]
+        },
+        {
+          "st": 3.0,
+          "register": 0.0,
+          "ta": 0.2,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            63.0,
+            47.0,
+            83.0
+          ],
+          "level_db": [
+            -49.6,
+            -29.6,
+            -22.8
+          ],
+          "repeat_db": [
+            19.5,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.35,
+            0.36,
+            0.38
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 0.0,
+          "ta": 0.4,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            55.0,
+            96.0,
+            209.0
+          ],
+          "level_db": [
+            -41.8,
+            -31.2,
+            -24.7
+          ],
+          "repeat_db": [
+            38.6,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.4,
+            0.39,
+            0.41
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 0.0,
+          "ta": 0.75,
+          "lc": 0.4825,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -37.0,
+            106.0,
+            268.0
+          ],
+          "level_db": [
+            -37.6,
+            -30.2,
+            -24.7
+          ],
+          "repeat_db": [
+            37.2,
+            37.0,
+            36.2
+          ],
+          "contact": [
+            0.42,
+            0.44,
+            0.45
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 0.0,
+          "ta": 0.95,
+          "lc": 0.49,
+          "opens_lc": 0.49,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            260.0,
+            416.0,
+            570.0
+          ],
+          "level_db": [
+            -34.5,
+            -24.6,
+            -18.2
+          ],
+          "repeat_db": [
+            36.2,
+            34.7,
+            33.9
+          ],
+          "contact": [
+            0.47,
+            0.37,
+            0.42
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 0.0,
+          "ta": 1.0,
+          "lc": 0.475,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -43.0,
+            73.0
+          ],
+          "level_db": [
+            -33.2,
+            -22.4,
+            -16.7
+          ],
+          "repeat_db": [
+            29.5,
+            27.9,
+            27.2
+          ],
+          "contact": [
+            0.36,
+            0.38,
+            0.37
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 0.0,
+          "ta": 1.0,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            5.0,
+            46.0
+          ],
+          "level_db": [
+            -33.6,
+            -17.9,
+            -11.4
+          ],
+          "repeat_db": [
+            29.3,
+            27.5,
+            26.4
+          ],
+          "contact": [
+            0.33,
+            0.4,
+            0.43
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 1.0,
+          "ta": 0.35,
+          "lc": 0.41500000000000004,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -503.0,
+            -138.0,
+            227.0
+          ],
+          "level_db": [
+            -39.5,
+            -25.9,
+            -19.1
+          ],
+          "repeat_db": [
+            36.9,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.37,
+            0.39,
+            0.38
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 1.0,
+          "ta": 0.6,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            197.0,
+            190.0,
+            229.0
+          ],
+          "level_db": [
+            -31.5,
+            -19.2,
+            -14.3
+          ],
+          "repeat_db": [
+            38.5,
+            36.8,
+            35.7
+          ],
+          "contact": [
+            0.34,
+            0.36,
+            0.39
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.445,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            142.0,
+            156.0,
+            217.0
+          ],
+          "level_db": [
+            -24.5,
+            -15.7,
+            -12.0
+          ],
+          "repeat_db": [
+            37.5,
+            36.8,
+            36.1
+          ],
+          "contact": [
+            0.33,
+            0.31,
+            0.3
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 1.0,
+          "ta": 0.9,
+          "lc": 0.46,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            20.0,
+            -8.0
+          ],
+          "level_db": [
+            -33.1,
+            -20.9,
+            -15.9
+          ],
+          "repeat_db": [
+            30.1,
+            29.1,
+            26.0
+          ],
+          "contact": [
+            0.35,
+            0.27,
+            0.27
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -136.0,
+            -172.0
+          ],
+          "level_db": [
+            -30.1,
+            -18.9,
+            -13.3
+          ],
+          "repeat_db": [
+            29.1,
+            24.9,
+            25.6
+          ],
+          "contact": [
+            0.29,
+            0.23,
+            0.24
+          ]
+        },
+        {
+          "st": 21.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -82.0,
+            -247.0
+          ],
+          "level_db": [
+            -24.4,
+            -13.8,
+            -9.9
+          ],
+          "repeat_db": [
+            28.7,
+            28.1,
+            27.2
+          ],
+          "contact": [
+            0.34,
+            0.25,
+            0.25
+          ]
+        },
+        {
+          "st": 24.0,
+          "register": 1.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -10.0,
+            -64.0
+          ],
+          "level_db": [
+            -16.4,
+            -6.8,
+            -2.1
+          ],
+          "repeat_db": [
+            37.4,
+            34.7,
+            33.6
+          ],
+          "contact": [
+            0.29,
+            0.29,
+            0.29
+          ]
+        },
+        {
+          "st": 27.0,
+          "register": 1.0,
+          "ta": 0.6499999999999999,
+          "lc": 0.445,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -71.0,
+            -167.0
+          ],
+          "level_db": [
+            -11.9,
+            -3.4,
+            1.2
+          ],
+          "repeat_db": [
+            28.2,
+            28.1,
+            26.3
+          ],
+          "contact": [
+            0.32,
+            0.32,
+            0.37
+          ]
+        }
+      ]
+    },
+    "boy-8": {
+      "found": "2026-12-27",
+      "notes": [
+        {
+          "st": -9.0,
+          "register": 0.0,
+          "ta": 0.0,
+          "lc": 0.37,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            53.0,
+            -74.0
+          ],
+          "level_db": [
+            -66.4,
+            -46.7,
+            -38.7
+          ],
+          "repeat_db": [
+            -1.8,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.51,
+            0.36,
+            0.35
+          ]
+        },
+        {
+          "st": -6.0,
+          "register": 0.0,
+          "ta": 0.05,
+          "lc": 0.37,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            431.0,
+            405.0,
+            -209.0
+          ],
+          "level_db": [
+            -57.3,
+            -45.1,
+            -37.1
+          ],
+          "repeat_db": [
+            18.2,
+            17.2,
+            40.0
+          ],
+          "contact": [
+            0.39,
+            0.42,
+            0.4
+          ]
+        },
+        {
+          "st": -3.0,
+          "register": 0.0,
+          "ta": 0.1,
+          "lc": 0.355,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            143.0,
+            399.0,
+            231.0
+          ],
+          "level_db": [
+            -58.1,
+            -47.6,
+            -35.4
+          ],
+          "repeat_db": [
+            20.3,
+            34.0,
+            40.0
+          ],
+          "contact": [
+            0.46,
+            0.44,
+            0.34
+          ]
+        },
+        {
+          "st": 0.0,
+          "register": 0.0,
+          "ta": 0.2,
+          "lc": 0.37,
+          "opens_lc": 0.355,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            321.0,
+            50.0
+          ],
+          "level_db": [
+            -54.2,
+            -43.1,
+            -29.9
+          ],
+          "repeat_db": [
+            25.2,
+            36.2,
+            40.0
+          ],
+          "contact": [
+            0.46,
+            0.41,
+            0.32
+          ]
+        },
+        {
+          "st": 3.0,
+          "register": 0.0,
+          "ta": 0.3,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            41.0,
+            73.0,
+            130.0
+          ],
+          "level_db": [
+            -38.4,
+            -27.8,
+            -23.2
+          ],
+          "repeat_db": [
+            30.6,
+            35.7,
+            35.1
+          ],
+          "contact": [
+            0.36,
+            0.38,
+            0.41
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 0.0,
+          "ta": 0.6,
+          "lc": 0.4825,
+          "opens_lc": 0.4825,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -17.0,
+            171.0,
+            234.0
+          ],
+          "level_db": [
+            -38.9,
+            -30.3,
+            -24.3
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.41,
+            0.4,
+            0.44
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 0.0,
+          "ta": 0.8,
+          "lc": 0.4825,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            152.0,
+            34.0,
+            392.0
+          ],
+          "level_db": [
+            -30.6,
+            -24.4,
+            -19.4
+          ],
+          "repeat_db": [
+            19.6,
+            32.1,
+            30.3
+          ],
+          "contact": [
+            0.43,
+            0.46,
+            0.43
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 0.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.4825,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -18.0,
+            96.0
+          ],
+          "level_db": [
+            -37.5,
+            -25.6,
+            -19.4
+          ],
+          "repeat_db": [
+            21.9,
+            28.4,
+            27.7
+          ],
+          "contact": [
+            0.36,
+            0.4,
+            0.4
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 0.0,
+          "ta": 0.95,
+          "lc": 0.475,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -5.0,
+            35.0
+          ],
+          "level_db": [
+            -36.0,
+            -24.3,
+            -18.8
+          ],
+          "repeat_db": [
+            36.7,
+            35.3,
+            34.0
+          ],
+          "contact": [
+            0.34,
+            0.36,
+            0.35
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 0.0,
+          "ta": 0.7,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            3.0
+          ],
+          "level_db": [
+            -42.6,
+            -20.5,
+            -15.5
+          ],
+          "repeat_db": [
+            40.0,
+            29.0,
+            28.6
+          ],
+          "contact": [
+            0.4,
+            0.28,
+            0.3
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 1.0,
+          "ta": 0.5,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            237.0,
+            224.0,
+            224.0
+          ],
+          "level_db": [
+            -36.4,
+            -25.1,
+            -20.6
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            27.9
+          ],
+          "contact": [
+            0.34,
+            0.37,
+            0.41
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 1.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.445,
+          "opens_lc": 0.4,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            245.0,
+            234.0,
+            252.0
+          ],
+          "level_db": [
+            -30.8,
+            -20.3,
+            -15.6
+          ],
+          "repeat_db": [
+            34.0,
+            32.7,
+            31.6
+          ],
+          "contact": [
+            0.34,
+            0.38,
+            0.42
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            39.0,
+            -7.0
+          ],
+          "level_db": [
+            -36.2,
+            -22.7,
+            -17.8
+          ],
+          "repeat_db": [
+            32.8,
+            32.2,
+            22.2
+          ],
+          "contact": [
+            0.4,
+            0.26,
+            0.25
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.475,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -38.0,
+            -49.0
+          ],
+          "level_db": [
+            -31.4,
+            -21.9,
+            -17.1
+          ],
+          "repeat_db": [
+            36.2,
+            34.1,
+            21.4
+          ],
+          "contact": [
+            0.3,
+            0.31,
+            0.38
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -142.0,
+            -223.0
+          ],
+          "level_db": [
+            -26.4,
+            -17.6,
+            -13.6
+          ],
+          "repeat_db": [
+            29.0,
+            27.8,
+            25.5
+          ],
+          "contact": [
+            0.28,
+            0.24,
+            0.22
+          ]
+        },
+        {
+          "st": 21.0,
+          "register": 1.0,
+          "ta": 0.75,
+          "lc": 0.4675,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -110.0,
+            -252.0
+          ],
+          "level_db": [
+            -21.5,
+            -12.1,
+            -8.1
+          ],
+          "repeat_db": [
+            31.0,
+            30.8,
+            30.1
+          ],
+          "contact": [
+            0.4,
+            0.25,
+            0.25
+          ]
+        },
+        {
+          "st": 24.0,
+          "register": 1.0,
+          "ta": 0.6499999999999999,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -10.0,
+            -89.0
+          ],
+          "level_db": [
+            -19.7,
+            -9.7,
+            -4.5
+          ],
+          "repeat_db": [
+            29.2,
+            30.3,
+            28.1
+          ],
+          "contact": [
+            0.29,
+            0.29,
+            0.33
+          ]
+        },
+        {
+          "st": 27.0,
+          "register": 1.0,
+          "ta": 0.55,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -130.0,
+            -172.0
+          ],
+          "level_db": [
+            -11.5,
+            -4.2,
+            -0.2
+          ],
+          "repeat_db": [
+            32.7,
+            31.8,
+            30.1
+          ],
+          "contact": [
+            0.33,
+            0.33,
+            0.35
+          ]
+        }
+      ]
+    },
+    "girl-11": {
+      "found": "2026-12-27",
+      "notes": [
+        {
+          "st": -9.0,
+          "register": 0.0,
+          "ta": 0.0,
+          "lc": 0.37,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            29.0,
+            -109.0
+          ],
+          "level_db": [
+            -71.6,
+            -44.2,
+            -36.3
+          ],
+          "repeat_db": [
+            4.7,
+            40.0,
+            25.3
+          ],
+          "contact": [
+            0.49,
+            0.36,
+            0.35
+          ]
+        },
+        {
+          "st": -6.0,
+          "register": 0.0,
+          "ta": 0.05,
+          "lc": 0.4,
+          "opens_lc": 0.4,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            368.0,
+            347.0,
+            -534.0
+          ],
+          "level_db": [
+            -54.7,
+            -40.2,
+            -34.0
+          ],
+          "repeat_db": [
+            17.4,
+            28.6,
+            40.0
+          ],
+          "contact": [
+            0.39,
+            0.38,
+            0.36
+          ]
+        },
+        {
+          "st": -3.0,
+          "register": 0.0,
+          "ta": 0.1,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            103.0,
+            47.0,
+            28.0
+          ],
+          "level_db": [
+            -50.0,
+            -35.7,
+            -25.1
+          ],
+          "repeat_db": [
+            18.7,
+            16.9,
+            16.8
+          ],
+          "contact": [
+            0.34,
+            0.33,
+            0.31
+          ]
+        },
+        {
+          "st": 0.0,
+          "register": 0.0,
+          "ta": 0.2,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            85.0,
+            57.0,
+            63.0
+          ],
+          "level_db": [
+            -43.6,
+            -27.5,
+            -19.9
+          ],
+          "repeat_db": [
+            19.6,
+            20.2,
+            40.0
+          ],
+          "contact": [
+            0.36,
+            0.34,
+            0.37
+          ]
+        },
+        {
+          "st": 3.0,
+          "register": 0.0,
+          "ta": 0.4,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            71.0,
+            104.0,
+            181.0
+          ],
+          "level_db": [
+            -40.9,
+            -29.6,
+            -23.4
+          ],
+          "repeat_db": [
+            27.3,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.45,
+            0.37,
+            0.4
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 0.0,
+          "ta": 0.6499999999999999,
+          "lc": 0.4825,
+          "opens_lc": 0.4825,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            7.0,
+            145.0,
+            288.0
+          ],
+          "level_db": [
+            -34.7,
+            -27.9,
+            -23.1
+          ],
+          "repeat_db": [
+            37.9,
+            37.3,
+            36.7
+          ],
+          "contact": [
+            0.52,
+            0.44,
+            0.44
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 0.0,
+          "ta": 1.0,
+          "lc": 0.445,
+          "opens_lc": 0.37,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            13.0,
+            39.0,
+            71.0
+          ],
+          "level_db": [
+            -27.5,
+            -20.5,
+            -17.3
+          ],
+          "repeat_db": [
+            39.4,
+            38.9,
+            21.9
+          ],
+          "contact": [
+            0.33,
+            0.37,
+            0.38
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 0.0,
+          "ta": 0.9,
+          "lc": 0.475,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -75.0,
+            22.0
+          ],
+          "level_db": [
+            -36.5,
+            -26.6,
+            -21.0
+          ],
+          "repeat_db": [
+            34.9,
+            28.4,
+            31.1
+          ],
+          "contact": [
+            0.35,
+            0.41,
+            0.43
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 0.0,
+          "ta": 1.0,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -46.0,
+            296.0
+          ],
+          "level_db": [
+            -30.0,
+            -18.8,
+            -13.4
+          ],
+          "repeat_db": [
+            31.7,
+            30.2,
+            34.1
+          ],
+          "contact": [
+            0.34,
+            0.4,
+            0.43
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 0.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.4675,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            16.0
+          ],
+          "level_db": [
+            -36.2,
+            -19.1,
+            -14.5
+          ],
+          "repeat_db": [
+            40.0,
+            30.5,
+            30.9
+          ],
+          "contact": [
+            0.3,
+            0.28,
+            0.26
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 1.0,
+          "ta": 0.6,
+          "lc": 0.41500000000000004,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            240.0,
+            168.0,
+            170.0
+          ],
+          "level_db": [
+            -31.6,
+            -20.0,
+            -14.3
+          ],
+          "repeat_db": [
+            40.0,
+            38.8,
+            37.4
+          ],
+          "contact": [
+            0.35,
+            0.36,
+            0.39
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.445,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            87.0,
+            104.0,
+            160.0
+          ],
+          "level_db": [
+            -26.6,
+            -18.5,
+            -14.6
+          ],
+          "repeat_db": [
+            39.4,
+            38.4,
+            37.5
+          ],
+          "contact": [
+            0.33,
+            0.32,
+            0.29
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.46,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -20.0,
+            -69.0
+          ],
+          "level_db": [
+            -35.4,
+            -23.9,
+            -19.7
+          ],
+          "repeat_db": [
+            34.7,
+            34.0,
+            29.9
+          ],
+          "contact": [
+            0.35,
+            0.27,
+            0.26
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            10.0,
+            -93.0
+          ],
+          "level_db": [
+            -29.7,
+            -15.7,
+            -11.1
+          ],
+          "repeat_db": [
+            31.1,
+            30.3,
+            24.6
+          ],
+          "contact": [
+            0.38,
+            0.29,
+            0.3
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -60.0,
+            -233.0
+          ],
+          "level_db": [
+            -26.5,
+            -13.7,
+            -9.7
+          ],
+          "repeat_db": [
+            27.7,
+            29.9,
+            29.5
+          ],
+          "contact": [
+            0.34,
+            0.25,
+            0.25
+          ]
+        },
+        {
+          "st": 21.0,
+          "register": 1.0,
+          "ta": 0.8500000000000001,
+          "lc": 0.4675,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -109.0,
+            -152.0
+          ],
+          "level_db": [
+            -18.8,
+            -10.9,
+            -6.4
+          ],
+          "repeat_db": [
+            39.4,
+            39.0,
+            38.8
+          ],
+          "contact": [
+            0.37,
+            0.3,
+            0.33
+          ]
+        },
+        {
+          "st": 24.0,
+          "register": 1.0,
+          "ta": 0.6499999999999999,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            423.0,
+            -62.0
+          ],
+          "level_db": [
+            -22.9,
+            -10.9,
+            -6.0
+          ],
+          "repeat_db": [
+            24.0,
+            33.5,
+            33.3
+          ],
+          "contact": [
+            0.23,
+            0.29,
+            0.29
+          ]
+        },
+        {
+          "st": 27.0,
+          "register": 1.0,
+          "ta": 0.55,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -154.0,
+            -200.0
+          ],
+          "level_db": [
+            -7.1,
+            0.5,
+            3.7
+          ],
+          "repeat_db": [
+            25.2,
+            29.2,
+            27.6
+          ],
+          "contact": [
+            0.32,
+            0.33,
+            0.33
+          ]
+        }
+      ]
+    },
+    "girl-5": {
+      "found": "2026-12-27",
+      "notes": [
+        {
+          "st": 0.0,
+          "register": 0.0,
+          "ta": 0.05,
+          "lc": 0.355,
+          "opens_lc": 0.355,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            209.0
+          ],
+          "level_db": [
+            -72.1,
+            -49.4,
+            -32.7
+          ],
+          "repeat_db": [
+            22.9,
+            22.4,
+            11.5
+          ],
+          "contact": [
+            0.46,
+            0.36,
+            0.32
+          ]
+        },
+        {
+          "st": 3.0,
+          "register": 0.0,
+          "ta": 0.15000000000000002,
+          "lc": 0.41500000000000004,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            192.0,
+            187.0
+          ],
+          "level_db": [
+            -51.5,
+            -31.8,
+            -23.9
+          ],
+          "repeat_db": [
+            40.0,
+            29.4,
+            14.2
+          ],
+          "contact": [
+            0.31,
+            0.36,
+            0.35
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 0.0,
+          "ta": 0.3,
+          "lc": 0.4,
+          "opens_lc": 0.4,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            100.0,
+            98.0,
+            97.0
+          ],
+          "level_db": [
+            -36.6,
+            -23.1,
+            -18.2
+          ],
+          "repeat_db": [
+            40.0,
+            37.7,
+            40.0
+          ],
+          "contact": [
+            0.31,
+            0.36,
+            0.38
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 0.0,
+          "ta": 0.5,
+          "lc": 0.445,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -33.0,
+            49.0,
+            141.0
+          ],
+          "level_db": [
+            -25.6,
+            -19.8,
+            -17.3
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.43,
+            0.44,
+            0.39
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 0.0,
+          "ta": 0.9,
+          "lc": 0.475,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -74.0,
+            59.0,
+            212.0
+          ],
+          "level_db": [
+            -34.5,
+            -26.8,
+            -23.3
+          ],
+          "repeat_db": [
+            29.6,
+            30.1,
+            29.2
+          ],
+          "contact": [
+            0.49,
+            0.35,
+            0.39
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 0.0,
+          "ta": 1.0,
+          "lc": 0.4675,
+          "opens_lc": 0.4,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -39.0,
+            -25.0
+          ],
+          "level_db": [
+            -26.8,
+            -17.8,
+            -12.4
+          ],
+          "repeat_db": [
+            20.8,
+            20.2,
+            28.4
+          ],
+          "contact": [
+            0.37,
+            0.42,
+            0.43
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 0.0,
+          "ta": 1.0,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -71.0,
+            21.0
+          ],
+          "level_db": [
+            -29.8,
+            -21.0,
+            -15.8
+          ],
+          "repeat_db": [
+            40.0,
+            26.0,
+            30.4
+          ],
+          "contact": [
+            0.35,
+            0.34,
+            0.39
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 1.0,
+          "ta": 0.25,
+          "lc": 0.34,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            162.0,
+            0.0,
+            553.0
+          ],
+          "level_db": [
+            -45.6,
+            -48.3,
+            -25.9
+          ],
+          "repeat_db": [
+            24.6,
+            32.9,
+            40.0
+          ],
+          "contact": [
+            0.42,
+            0.42,
+            0.32
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 1.0,
+          "ta": 0.45,
+          "lc": 0.4,
+          "opens_lc": 0.4,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            266.0,
+            290.0,
+            272.0
+          ],
+          "level_db": [
+            -32.0,
+            -21.7,
+            -14.5
+          ],
+          "repeat_db": [
+            27.4,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.37,
+            0.33,
+            0.37
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.4,
+          "opens_lc": 0.4,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            210.0,
+            154.0,
+            172.0
+          ],
+          "level_db": [
+            -27.0,
+            -18.0,
+            -14.2
+          ],
+          "repeat_db": [
+            31.9,
+            31.5,
+            31.1
+          ],
+          "contact": [
+            0.35,
+            0.33,
+            0.35
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.43,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -21.0,
+            -11.0
+          ],
+          "level_db": [
+            -23.3,
+            -14.1,
+            -9.5
+          ],
+          "repeat_db": [
+            31.7,
+            27.8,
+            15.2
+          ],
+          "contact": [
+            0.34,
+            0.35,
+            0.37
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 1.0,
+          "ta": 1.0,
+          "lc": 0.41500000000000004,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            308.0,
+            185.0
+          ],
+          "level_db": [
+            -36.6,
+            -20.0,
+            -13.2
+          ],
+          "repeat_db": [
+            36.7,
+            40.0,
+            39.6
+          ],
+          "contact": [
+            0.44,
+            0.26,
+            0.23
+          ]
+        },
+        {
+          "st": 21.0,
+          "register": 1.0,
+          "ta": 0.75,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            165.0,
+            -82.0
+          ],
+          "level_db": [
+            -34.5,
+            -11.3,
+            -6.0
+          ],
+          "repeat_db": [
+            22.8,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.44,
+            0.35,
+            0.27
+          ]
+        },
+        {
+          "st": 24.0,
+          "register": 1.0,
+          "ta": 0.75,
+          "lc": 0.43,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            8.0,
+            -75.0
+          ],
+          "level_db": [
+            -20.8,
+            -10.5,
+            -5.1
+          ],
+          "repeat_db": [
+            31.6,
+            31.1,
+            32.1
+          ],
+          "contact": [
+            0.39,
+            0.32,
+            0.3
+          ]
+        },
+        {
+          "st": 27.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.37,
+          "opens_lc": 0.37,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            71.0
+          ],
+          "level_db": [
+            -22.8,
+            -6.8,
+            1.5
+          ],
+          "repeat_db": [
+            19.5,
+            27.6,
+            23.4
+          ],
+          "contact": [
+            0.53,
+            0.3,
+            0.3
+          ]
+        }
+      ]
+    },
+    "girl-8": {
+      "found": "2026-12-27",
+      "notes": [
+        {
+          "st": -9.0,
+          "register": 0.0,
+          "ta": 0.0,
+          "lc": 0.34,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            45.0,
+            -45.0
+          ],
+          "level_db": [
+            -71.6,
+            -45.9,
+            -38.1
+          ],
+          "repeat_db": [
+            -4.5,
+            40.0,
+            21.5
+          ],
+          "contact": [
+            0.52,
+            0.35,
+            0.34
+          ]
+        },
+        {
+          "st": -6.0,
+          "register": 0.0,
+          "ta": 0.05,
+          "lc": 0.34,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            false
+          ],
+          "told_cents": [
+            0.0,
+            462.0,
+            -1176.0
+          ],
+          "level_db": [
+            -60.1,
+            -42.7,
+            -36.4
+          ],
+          "repeat_db": [
+            18.2,
+            24.4,
+            40.0
+          ],
+          "contact": [
+            0.44,
+            0.42,
+            0.4
+          ]
+        },
+        {
+          "st": -3.0,
+          "register": 0.0,
+          "ta": 0.1,
+          "lc": 0.34,
+          "opens_lc": 0.34,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            296.0,
+            43.0
+          ],
+          "level_db": [
+            -57.0,
+            -42.9,
+            -33.1
+          ],
+          "repeat_db": [
+            23.1,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.43,
+            0.38,
+            0.3
+          ]
+        },
+        {
+          "st": 0.0,
+          "register": 0.0,
+          "ta": 0.15000000000000002,
+          "lc": 0.41500000000000004,
+          "opens_lc": 0.41500000000000004,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            187.0,
+            178.0
+          ],
+          "level_db": [
+            -53.6,
+            -33.7,
+            -23.4
+          ],
+          "repeat_db": [
+            24.5,
+            27.4,
+            20.9
+          ],
+          "contact": [
+            0.35,
+            0.3,
+            0.34
+          ]
+        },
+        {
+          "st": 3.0,
+          "register": 0.0,
+          "ta": 0.3,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            80.0,
+            82.0,
+            101.0
+          ],
+          "level_db": [
+            -40.3,
+            -26.3,
+            -21.9
+          ],
+          "repeat_db": [
+            21.8,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.38,
+            0.37,
+            0.39
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 0.0,
+          "ta": 0.5,
+          "lc": 0.4675,
+          "opens_lc": 0.4675,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -19.0,
+            55.0,
+            38.0
+          ],
+          "level_db": [
+            -31.9,
+            -25.6,
+            -22.3
+          ],
+          "repeat_db": [
+            35.7,
+            35.0,
+            34.3
+          ],
+          "contact": [
+            0.41,
+            0.39,
+            0.42
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 0.0,
+          "ta": 0.9,
+          "lc": 0.475,
+          "opens_lc": 0.475,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            -72.0,
+            46.0,
+            256.0
+          ],
+          "level_db": [
+            -30.3,
+            -23.9,
+            -22.1
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.46,
+            0.33,
+            0.38
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 0.0,
+          "ta": 0.95,
+          "lc": 0.4675,
+          "opens_lc": 0.37,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -71.0,
+            -21.0
+          ],
+          "level_db": [
+            -34.8,
+            -24.0,
+            -18.7
+          ],
+          "repeat_db": [
+            26.7,
+            28.0,
+            29.1
+          ],
+          "contact": [
+            0.36,
+            0.4,
+            0.41
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 0.0,
+          "ta": 1.0,
+          "lc": 0.4675,
+          "opens_lc": 0.34,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -72.0,
+            -30.0
+          ],
+          "level_db": [
+            -28.4,
+            -15.1,
+            -9.8
+          ],
+          "repeat_db": [
+            30.3,
+            28.1,
+            27.3
+          ],
+          "contact": [
+            0.32,
+            0.4,
+            0.44
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 0.0,
+          "ta": 0.8,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            39.0
+          ],
+          "level_db": [
+            -40.4,
+            -21.0,
+            -15.2
+          ],
+          "repeat_db": [
+            40.0,
+            35.7,
+            35.8
+          ],
+          "contact": [
+            0.44,
+            0.27,
+            0.27
+          ]
+        },
+        {
+          "st": 6.0,
+          "register": 1.0,
+          "ta": 0.5,
+          "lc": 0.37,
+          "opens_lc": 0.37,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            205.0,
+            157.0
+          ],
+          "level_db": [
+            -34.8,
+            -21.2,
+            -14.0
+          ],
+          "repeat_db": [
+            24.4,
+            37.0,
+            35.7
+          ],
+          "contact": [
+            0.37,
+            0.32,
+            0.35
+          ]
+        },
+        {
+          "st": 9.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            208.0,
+            179.0,
+            198.0
+          ],
+          "level_db": [
+            -29.8,
+            -20.1,
+            -15.4
+          ],
+          "repeat_db": [
+            40.0,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.31,
+            0.32,
+            0.33
+          ]
+        },
+        {
+          "st": 12.0,
+          "register": 1.0,
+          "ta": 0.95,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            60.0,
+            26.0
+          ],
+          "level_db": [
+            -35.1,
+            -21.4,
+            -16.9
+          ],
+          "repeat_db": [
+            31.8,
+            25.8,
+            9.7
+          ],
+          "contact": [
+            0.38,
+            0.32,
+            0.33
+          ]
+        },
+        {
+          "st": 15.0,
+          "register": 1.0,
+          "ta": 0.9,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -49.0,
+            -113.0
+          ],
+          "level_db": [
+            -31.1,
+            -15.8,
+            -11.2
+          ],
+          "repeat_db": [
+            30.3,
+            28.8,
+            27.8
+          ],
+          "contact": [
+            0.32,
+            0.24,
+            0.23
+          ]
+        },
+        {
+          "st": 18.0,
+          "register": 1.0,
+          "ta": 0.8,
+          "lc": 0.46,
+          "opens_lc": 0.46,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -133.0,
+            -338.0
+          ],
+          "level_db": [
+            -27.6,
+            -16.0,
+            -11.2
+          ],
+          "repeat_db": [
+            37.4,
+            19.6,
+            35.1
+          ],
+          "contact": [
+            0.32,
+            0.24,
+            0.24
+          ]
+        },
+        {
+          "st": 21.0,
+          "register": 1.0,
+          "ta": 0.55,
+          "lc": 0.43,
+          "opens_lc": 0.37,
+          "sounds": [
+            false,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "level_db": [
+            -47.3,
+            -14.7,
+            -7.7
+          ],
+          "repeat_db": [
+            2.2,
+            40.0,
+            40.0
+          ],
+          "contact": [
+            0.49,
+            0.42,
+            0.37
+          ]
+        },
+        {
+          "st": 24.0,
+          "register": 1.0,
+          "ta": 0.45,
+          "lc": 0.445,
+          "opens_lc": 0.445,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -43.0,
+            -48.0
+          ],
+          "level_db": [
+            -20.9,
+            -9.9,
+            -10.6
+          ],
+          "repeat_db": [
+            28.7,
+            29.9,
+            13.0
+          ],
+          "contact": [
+            0.3,
+            0.3,
+            0.2
+          ]
+        },
+        {
+          "st": 27.0,
+          "register": 1.0,
+          "ta": 0.45,
+          "lc": 0.43,
+          "opens_lc": 0.43,
+          "sounds": [
+            true,
+            true,
+            true
+          ],
+          "told_cents": [
+            0.0,
+            -72.0,
+            -153.0
+          ],
+          "level_db": [
+            -9.9,
+            -0.7,
+            3.0
+          ],
+          "repeat_db": [
+            24.4,
+            26.9,
+            26.0
+          ],
+          "contact": [
+            0.32,
+            0.3,
+            0.3
+          ]
+        }
+      ]
+    }
+  }
+}

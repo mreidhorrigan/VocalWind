@@ -26,7 +26,7 @@ use std::sync::OnceLock;
 /// The first resonances a vowel is tuned by.
 const FORMANTS: usize = 3;
 /// Cents in an octave.
-const OCTAVE_CENTS: f64 = 1200.0;
+pub(crate) const OCTAVE_CENTS: f64 = 1200.0;
 
 /// voices/measured-children.json: what was measured of children's voices.
 #[derive(Debug, Deserialize)]
@@ -305,8 +305,7 @@ pub fn lay_airways(tract: &mut VocalTract, reference: &VocalTract, years: f64, m
     let ratio = |measures: &[usize]| measures.iter().map(|&k| now[k]).sum::<f64>() / measures.iter().map(|&k| grown[k]).sum::<f64>();
     let (larynx, width) = (ratio(&[LARYNX_LENGTH]), ratio(&[LARYNX_WIDTH]));
     let (a, o) = (&mut tract.anatomy, &reference.anatomy);
-    a.piriform_fossa_length_cm = o.piriform_fossa_length_cm * larynx;
-    a.piriform_fossa_volume_cm3 = o.piriform_fossa_volume_cm3 * larynx * width * width;
+    a.fossae = o.fossae.scaled(larynx, width);
     a.nasal_cavity_length_cm = o.nasal_cavity_length_cm * ratio(&[HARD_PALATE_LENGTH, SOFT_PALATE_LENGTH]);
     a.subglottal_cavity_length_cm = o.subglottal_cavity_length_cm * ratio(&[HARD_PALATE_LENGTH, SOFT_PALATE_LENGTH, PHARYNX_LENGTH, LARYNX_LENGTH]);
 }
@@ -726,7 +725,8 @@ mod tests {
         assert_eq!(folds.rest_length_cm, m.folds.membranous_cm(true, 8.5));
         assert!((folds.rest_f0_hz - (251.5 + 259.1) / 2.0).abs() < 1e-9, "{folds:?}");
         let (a, o) = (&boy.tract.anatomy, &own.tract.anatomy);
-        for (now, was, what) in [(a.piriform_fossa_length_cm, o.piriform_fossa_length_cm, "fossa"), (a.piriform_fossa_volume_cm3, o.piriform_fossa_volume_cm3, "fossa's volume"), (a.nasal_cavity_length_cm, o.nasal_cavity_length_cm, "nose"), (a.subglottal_cavity_length_cm, o.subglottal_cavity_length_cm, "trachea")] {
+        let (his, fossa) = (a.fossae.pockets()[0], o.fossae.pockets()[0]);
+        for (now, was, what) in [(his.length_cm, fossa.length_cm, "fossa"), (his.volume_cm3, fossa.volume_cm3, "fossa's volume"), (a.nasal_cavity_length_cm, o.nasal_cavity_length_cm, "nose"), (a.subglottal_cavity_length_cm, o.subglottal_cavity_length_cm, "trachea")] {
             assert!(now < 0.95 * was && now > 0.2 * was, "his {what}: {now} of the man's {was}");
         }
         let modal = |s: &Speaker| s.glottis.shape("modal").unwrap().to_vec();
@@ -734,7 +734,7 @@ mod tests {
         let mut man = Speaker::read(&voices.file(&home, "JD2").unwrap()).unwrap();
         anatomy::asked("age,480,male").unwrap().unwrap().lay_on(&mut man);
         assert_eq!(folds_of(&man.glottis), folds_of(&own.glottis));
-        assert_eq!(man.tract.anatomy.piriform_fossa_length_cm, o.piriform_fossa_length_cm);
+        assert_eq!(man.tract.anatomy.fossae, o.fossae);
         let mut same = Speaker::read(&voices.file(&home, "JD2").unwrap()).unwrap();
         let measures: Vec<String> = anatomy::of(&boy.tract).iter().map(|x| x.to_string()).collect();
         anatomy::asked(&measures.join(",")).unwrap().unwrap().lay_on(&mut same);

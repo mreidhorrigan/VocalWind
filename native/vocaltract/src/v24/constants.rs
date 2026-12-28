@@ -1,5 +1,5 @@
 /*
-    VocalTractLab 2.4's constants (Constants.h, Constants.cpp) where they differ from 2.3's (crate::constants): its rate,
+    VocalTractLab 2.4's constants (Constants.h, Constants.cpp) beside the shared physical constants (crate::constants): its rate,
     48 kHz; its losses' law -- a section's resistance from a DC and an AC term of its area (REF_AREA_CM2, DC_R0, DC_EXPONENT,
     AC_R0, AC_EXPONENT at AC_FREQUENCY_HZ) and the pressure recovered past a widening; its walls' mass, damping and
     stiffness per unit area; and its two radiation characteristics' filters (a piston in a sphere, a head and torso), as

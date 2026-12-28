@@ -69,7 +69,7 @@ pub fn thread_id() -> u64 {
 pub fn prefer_performance_cores() {
     #[cfg(target_os = "macos")]
     {
-        extern "C" {
+        unsafe extern "C" {
             fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
         }
         const QOS_CLASS_USER_INTERACTIVE: u32 = 0x21;
@@ -89,7 +89,7 @@ pub fn prefer_performance_cores() {
 pub fn leave_the_performance_cores() {
     #[cfg(target_os = "macos")]
     {
-        extern "C" {
+        unsafe extern "C" {
             fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
         }
         const QOS_CLASS_UTILITY: u32 = 0x11;
@@ -106,7 +106,7 @@ mod mac {
         numer: u32,
         denom: u32,
     }
-    extern "C" {
+    unsafe extern "C" {
         fn proc_pidinfo(pid: i32, flavor: i32, arg: u64, buffer: *mut u8, size: i32) -> i32;
         fn pthread_threadid_np(thread: usize, id: *mut u64) -> i32;
         fn getpid() -> i32;

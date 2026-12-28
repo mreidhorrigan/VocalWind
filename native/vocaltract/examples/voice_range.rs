@@ -228,7 +228,7 @@ fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, how: &Sung, ind
     let mut held = voice.pull(((HELD_S - MEASURED_S) * RATE) as usize);
     voice.glottis24().expect("2.4's glottis").open_steps = (0, 0);
     if how.flow {
-        voice.passive24().expect("flow=1: VocalWind's acoustics").trace = musebots_vocaltract::v24::passive::Trace::flow();
+        voice.passive24().expect("flow=1: VocalWind's acoustics").trace = musebots_vocaltract::v24::passive::Trace::breath();
     }
     held.extend(voice.pull((MEASURED_S * RATE) as usize));
     if let Some(folder) = &how.onset {
@@ -242,8 +242,8 @@ fn sung(speaker: &Speaker, note: &Note, highest_hz: Option<f64>, how: &Sung, ind
         let bytes: Vec<u8> = tail.iter().flat_map(|v| (*v as f32).to_le_bytes()).collect();
         std::fs::write(format!("{folder}/{index}.f32"), bytes).expect("the note's sound");
         if how.flow {
-            let flow = voice.passive24().expect("VocalWind's acoustics").trace.take_flow();
-            let bytes: Vec<u8> = flow.iter().flat_map(|v| (*v as f32).to_le_bytes()).collect();
+            let breath = voice.passive24().expect("VocalWind's acoustics").trace.take_breath();
+            let bytes: Vec<u8> = breath.iter().flat_map(|b| (b.flow as f32).to_le_bytes()).collect();
             std::fs::write(format!("{folder}/{index}-flow.f32"), bytes).expect("the note's glottal flow");
         }
     }

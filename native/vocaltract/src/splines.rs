@@ -98,7 +98,7 @@ pub trait Curve3 {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LineStrip2D {
     p: Vec<P2>,
     pos: Vec<f64>,
@@ -395,7 +395,7 @@ impl LineStrip2D {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LineStrip3D {
     p: Vec<P3>,
     pos: Vec<f64>,

@@ -6,13 +6,13 @@
     glottis shut as vocalfork_transfer shuts it; the noise silent; the losses' law `losses` (fitted, the default; 2.4, zk,
     viscous, thermal). The resonances from the transfer's peaks on a 10-Hz grid to 12 kHz, each pole then found by the
     secant method (Network::resonance).
-      And the reduction's first stage (research/VOCALWIND_REDUCTION_PLAN.md, "Stages" 1): the network counted by its
-    parts, those whose walls move as the tract speaks apart from those that stand; each resonance as a step a sample
-    long has it (src/v24/passive/frequency/sample_step.rs), at one step a 48 kHz sample and at two, against the
-    continuous; and what such a step costs, and factoring again the nodes a moving tract moves, against the model's own steps over the same time.
+      And the reduction (research/VOCALWIND_REDUCTION_PLAN.md): the network counted by its parts, those whose walls move
+    as the tract speaks apart from those that stand; each resonance as a step a sample long has it
+    (src/v24/passive/sampled.rs), at one step a 48 kHz sample and at two, against the continuous; and what such a step
+    costs, the tract still, against the model's own steps over the same time.
       cargo run --release --example vocalfork_frequency -- <speaker.speaker> [vowel,vowel,...] [losses] */
 use musebots_vocaltract::counters::Counts;
-use musebots_vocaltract::v24::passive::frequency::{Complex, Counted, Sampled, Stepping};
+use musebots_vocaltract::v24::passive::frequency::{Complex, Counted, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tds::{TdsModel, TubeCoefficients};
@@ -70,8 +70,8 @@ fn main() {
         let each = responses.map(|c| c as f64 / grid.len() as f64);
         println!(
             "/{vowel}/: {unknowns} unknowns, banded {} (stepped {}); the network laid in {}, a continuous response {} ({:.0} us)",
-            band.0,
-            band.1,
+            band[0],
+            band[1],
             laying.map_or(format!("{:.1} ms", 1e3 * laying_s), |c| format!("{c} instructions")),
             each.map_or(String::new(), |c| format!("{c:.0} instructions")),
             1e6 * responses_s / grid.len() as f64
@@ -115,25 +115,19 @@ fn main() {
                 _ => println!("   (a peak at {} Hz: its pole not settled)", grid[i]),
             }
         }
-        let mut sampled = Sampled::new(network.clone(), 1.0 / 48000.0);
+        let mut sampled = model.clone();
+        sampled.set_rate(48000.0);
+        sampled.set_sampled(true);
         let (began, clock) = (Counts::now(), Instant::now());
         for s in 0..480 {
-            sampled.step(if s == 0 { 1.0 } else { 0.0 });
+            sampled.injected = if s == 0 { 0.048 } else { 0.0 };
+            sampled.proceed_time_step_with(&k);
         }
         let (stepping, stepping_s) = (counted(&began).map(|c| c as f64 / 480.0), clock.elapsed().as_secs_f64() / 480.0);
         println!(
-            "   a sample-long step on {} values: {} ({:.0} us)",
-            sampled.size(),
+            "   a sample-long step: {} ({:.0} us)",
             stepping.map_or(String::new(), |c| format!("{c:.0} instructions")),
             1e6 * stepping_s
-        );
-        let ((stand, move_), entries) = sampled.eliminated();
-        let began = Counts::now();
-        sampled.factor_moving();
-        let factoring = counted(&began);
-        println!(
-            "   its nodes: {stand} that stand, {move_} that move, {entries} entries in their factors; the moving ones factored again: {}",
-            factoring.map_or(String::new(), |c| format!("{c} instructions"))
         );
         let n = (0.25 * rate) as usize;
         let (began, clock) = (Counts::now(), Instant::now());

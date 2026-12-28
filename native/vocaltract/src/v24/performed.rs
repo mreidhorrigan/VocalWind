@@ -1,0 +1,139 @@
+/*!
+    A document performed on a speaker's voice (voice.rs), its folds and its breath laid by what its body answers
+    (parting.rs): the one way a reading is sounded, by the reader (vtl-say) and beside a recording of it (vtl-speech). */
+use super::constants::AUDIO_SAMPLING_RATE_HZ;
+use super::gestural::{Curves, GesturalScore, CURVE_SAMPLING_RATE};
+use super::glottis::{FREQUENCY, REGISTER, REST_F0};
+use super::passive::{Breath, Trace};
+use super::segments::Laid;
+use super::swings::{self, Swung};
+use super::tract::VocalTract;
+use super::voice::{self, Voice};
+use crate::blend::{self, Voices};
+use crate::gestural::{F0, LUNG_PRESSURE};
+use crate::measures::Segment;
+use crate::parting::{self, Returns};
+use crate::ssml::{Reading, Settings};
+use crate::{airstreams, f0_targets, fold_law, made, muscles};
+
+const MS_PER_S: f64 = 1000.0;
+
+/// An utterance as a voice performs it: where its score begins on its reading's time line (s), its sounds on the score's own, that score, what the rules laid of them on it, and its curves.
+pub struct Performed {
+    pub origin_s: f64,
+    pub sounds: Vec<Segment>,
+    pub score: GesturalScore,
+    pub laid: Laid,
+    pub curves: Curves,
+}
+
+impl Performed {
+    /// What the folds of each of its sounds did beside what they were to, by the record of its breath, `rate` of it a second.
+    pub fn swung(&self, breath: &[Breath], rate: f64) -> Result<Vec<Swung>, String> {
+        let hz = &self.curves.glottis[FREQUENCY];
+        let at = |s: f64| hz[((s * CURVE_SAMPLING_RATE as f64) as usize).min(hz.len() - 1)];
+        swings::swung(&self.sounds, &self.laid, breath, rate, at)
+    }
+}
+
+impl Voice {
+    /**
+        The speaker of `file` set up as `args` ask, to read as they ask: where the air moves its folds, on the section its
+        body's returns were read on where none is asked, its muscles as found for it (voices/voice-muscles.json) unless `muscles=`
+        says others or `none`, each pitch given its folds as they sound it, and those returns given the reading
+        (voices/voice-returns.json). */
+    pub fn reader(file: &str, args: &[String]) -> Result<(Voice, Settings), String> {
+        let args = parting::File::open()?.spoken_on(args)?;
+        let (mut voice, mut settings) = (Voice::asked(file, &args)?, Settings::asked(&args)?);
+        if voice.masses.on {
+            let body = Voices::read(&blend::voices_file())?.body(file, &voice.speaker.root)?;
+            let glottis = &mut voice.speaker.glottis;
+            let returns = Returns::of(&body, glottis.statics[REST_F0].x)?;
+            if voice::asked(&args, muscles::ASKED).is_none() {
+                muscles::File::open()?.lay_on(&body, glottis)?;
+            }
+            let map = returns.pitch_map();
+            if let Some(folds) = glottis.masses.as_mut().filter(|folds| folds.map.is_none()) {
+                folds.map = Some(map);
+            }
+            settings.returns = Some(returns);
+            settings.threshold_kpa = Some(fold_law::threshold_kpa()?);
+        }
+        Ok((voice, settings))
+    }
+
+    /**
+        A reading's utterances performed on `tract`, the speaker's, given whatever shapes its sounds ask for and it has not
+        (made.rs; what could not be made is warned of in the reading), its sounds leaning as the voice's table has them. Each score rings down for `tail_s` past its end, its
+        lungs letting go and its pitch played on; its folds take its notes' register, and stand apart as those are breathy (parting.rs `breathy_cm`); its lungs press as
+        loud as its vowels are to be, and as hard as its notes' pitches ask; its folds are parted and shut
+        by its body's returns; its airstreams move; and its manner is laid last, on the curves. */
+    pub fn perform(&self, reading: &mut Reading, settings: &Settings, tract: &mut VocalTract, tail_s: f64) -> Result<Vec<Performed>, String> {
+        let (pitches, glottis) = (self.pitches(), &self.speaker.glottis);
+        if let Some(table) = &settings.leans {
+            let lasts: Vec<f64> = reading.phones.iter().map(|p| p.duration_s).collect();
+            reading.lean(&table.leans(&reading.sounds(), &lasts));
+        }
+        let unmade = made::lay_for(tract, reading.phones.iter().map(|p| p.sampa.as_str()));
+        reading.warnings.extend(unmade);
+        let scores = reading.scores_v24(settings, tract, pitches)?;
+        let performed = |(origin_s, mut score, mut laid): (f64, GesturalScore, Laid)| -> Result<Performed, String> {
+            let fries = settings.manner.as_ref().map(|manner| reading.fries(origin_s, manner)).unwrap_or_default();
+            laid.creaky.extend(&fries);
+            score.seq[LUNG_PRESSURE].let_go(tail_s);
+            let (until, values) = (score.duration_s(), f0_targets::range(&score.seq[F0], pitches)?);
+            f0_targets::run_on(&mut score.seq[F0].gestures, until, values);
+            let mut curves = self.curves(tract, &score);
+            lay_register(reading, origin_s, &mut curves);
+            if let Some(returns) = &settings.returns {
+                let pressed = |s: f64| reading.pressed(settings, origin_s + s);
+                let at = |s: f64| returns.at(settings.pressure() * pressed(s) * laid.risen(s));
+                parting::press(&mut curves, &pressed);
+                if let Some(apart) = reading.apart() {
+                    parting::rest(&mut curves, &|s| apart(origin_s + s));
+                }
+                if !reading.notes.is_empty() {
+                    parting::rest(&mut curves, &|s| reading.breathy(MS_PER_S * (origin_s + s)) * at(s).breathy_cm());
+                }
+                parting::lay_folds(&laid, &at, &mut curves, glottis)?;
+            }
+            airstreams::lay(&laid.moved, &mut curves, tract);
+            if let Some(manner) = &settings.manner {
+                manner.lay_on_curves(&mut curves, &score.glottal_shape_weight("modal"), tract, glottis, &fries);
+            }
+            Ok(Performed { origin_s, sounds: reading.sounds_from(origin_s), score, laid, curves })
+        };
+        scores.into_iter().map(performed).collect()
+    }
+
+    /// A reading performed and sounded, `tail_s` of ringing down after it: its sound, and its report by `version`.
+    pub fn say(&self, reading: &mut Reading, settings: &Settings, tail_s: f64, version: &str) -> Result<(Vec<f64>, String), String> {
+        let began = std::time::Instant::now();
+        let mut tract = self.speaker.tract.clone();
+        let performed = self.perform(reading, settings, &mut tract, tail_s)?;
+        let read_s = began.elapsed().as_secs_f64();
+        let sounded: Vec<(f64, Vec<f64>)> = performed.iter().map(|p| (p.origin_s, self.sound(&tract, &p.score, &p.curves, Trace::default()).0)).collect();
+        let (rate, lead_s) = (f64::from(AUDIO_SAMPLING_RATE_HZ), reading.reach_s);
+        let sound = reading.mixed(&sounded, rate, lead_s)?;
+        let report = reading.report(version, rate, lead_s, &sounded, sound.len(), (read_s, began.elapsed().as_secs_f64()));
+        Ok((sound, report))
+    }
+}
+
+/// A reading's notes' register laid on its folds.
+fn lay_register(reading: &Reading, origin_s: f64, curves: &mut Curves) {
+    let at_ms = |i: usize| MS_PER_S * (origin_s + i as f64 / CURVE_SAMPLING_RATE as f64);
+    if !reading.notes.is_empty() {
+        curves.glottis[REGISTER].iter_mut().enumerate().for_each(|(i, x)| *x = reading.register(at_ms(i)));
+    }
+}
+
+/// A saying written in a folder by its name: its sound, 32-bit floats, and its report beside it, as `recorded::said` reads them.
+pub fn written(folder: &std::path::Path, name: &str, (sound, report): &(Vec<f64>, String)) -> Result<(), String> {
+    let put = |ends: &str, bytes: Vec<u8>| {
+        let path = folder.join(format!("{name}.{ends}"));
+        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    put("f32", sound.iter().flat_map(|x| (*x as f32).to_le_bytes()).collect())?;
+    put("json", report.clone().into_bytes())
+}

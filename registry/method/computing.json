@@ -1,0 +1,343 @@
+{
+ "schema": "musebots.registry-methods/2",
+ "about": "How every layer computes: the tolerances of its floating-point arithmetic, and the constants of its hashes and pseudo-random draws, each written once here and read where it is used.",
+ "layer": "computing",
+ "methods": {
+  "fit-scheduler": {
+   "about": "Resource limits and experiment selection for shared, unattended fits on the trunk Mac. Each solver owns its scientific settings.",
+   "home": "native/optimizer/src/main.rs",
+   "source": "ours",
+   "settings": {
+    "threads": {"value": 4, "unit": "1", "unitsInWords": "threads", "kind": "setting", "reason": "Maximum worker threads per fit on the ten-core trunk Mac, leaving room for the live engine and development."},
+    "memoryShare": {"value": 0.75, "unit": "share", "kind": "setting", "reason": "Keep the quarter of physical memory previously left to the system on the 32 GiB Mac. Share the remainder between fits on the current host. An automatic fit can borrow idle space. Swap does not enlarge this allowance."},
+    "grace": {"value": 600, "unit": "s", "kind": "setting", "reason": "A fit's tool ends its turn within the longest piece of its work, a minute or two on the winds. One going on this long after its minutes stands still and is stopped."},
+    "idLength": {"value": 80, "unit": "characters", "kind": "setting", "reason": "Keep labels and attempt directory names within a filesystem component including queue and trial suffixes."},
+    "wallDays": {"value": 31, "unit": "1", "unitsInWords": "days", "kind": "setting", "reason": "Cap the wall budget including waiting and pauses at the longest calendar month."},
+    "busy": {"value": 10, "unit": "s", "kind": "setting", "reason": "Wait through short concurrent SQLite transactions and permit several coordinator ticks before declaring a stale heartbeat."},
+    "tick": {"value": 2, "unit": "s", "kind": "setting", "reason": "Check readiness every few seconds for minute-to-hour scale jobs, without constant queue traffic."},
+    "sample": {"value": 300, "unit": "ms", "kind": "setting", "reason": "Sample process-group RSS and cancellation several times a second without polling per iteration."},
+    "reduction": {"value": 3, "unit": "1", "kind": "setting", "reason": "Initial ASHA reduction factor from the unattended optimization guide, section 4. Use only with measured intermediate rankings."},
+    "probeSteps": {"value": 1048576, "unit": "1", "unitsInWords": "sine evaluations", "kind": "setting", "reason": "Use a fixed block of one mebisample for the CPU probe so the same workload divides evenly across thread counts."},
+    "probeBlocks": {"value": 128, "unit": "1", "unitsInWords": "blocks", "kind": "setting", "reason": "Enough sine evaluations to time a CPU probe in seconds on the trunk Mac."}
+   }
+  },
+  "musical-wire": {
+   "about": "The shared musical core’s typed values and bounded data interface.",
+   "home": "public/shared/musical-core.js",
+   "source": "ours",
+   "settings": {
+    "abi": {"value": 22, "unit": "1", "kind": "setting", "reason": "Interface version for public/shared/musical-core.js and the compiled engine."},
+    "tags": {"value": {"nil": 0, "no": 1, "yes": 2, "number": 3, "string": 4, "big": 5, "rational": 6, "array": 7, "object": 8, "undefined": 9, "notPlain": 10, "irregular": 11, "repeated": 12, "notData": 13}, "unit": "1", "kind": "setting", "reason": "Stable byte codes preserving JavaScript values and refusals in ordered arguments and results."},
+    "writerBytes": {"value": 4096, "unit": "bytes", "kind": "setting", "reason": "Initial space for a normal call and the variable part after a cached profile."},
+    "jsonBytes": {"value": 65536, "unit": "bytes", "kind": "setting", "reason": "Initial reusable space for a planned JSON record."},
+    "decoderThreshold": {"value": 8, "unit": "characters", "kind": "setting", "reason": "Use the bulk decoder beyond this UTF-16 length. Short values avoid its setup."},
+    "writerDepth": {"value": 32, "unit": "levels", "kind": "setting", "reason": "Bound recursive inspection when passing exact data. Repeated or deeper objects carry the refusal code."},
+    "events": {"value": 4096, "unit": "events", "kind": "setting", "reason": "Maximum event array in a semantic request."},
+    "characters": {"value": 2048, "unit": "characters", "kind": "setting", "reason": "Maximum text length for bounded semantic data."},
+    "semanticDepth": {"value": 16, "unit": "levels", "kind": "setting", "reason": "Maximum nesting of semantic data examined by a planner."},
+    "recordCount": {"value": 1000000000, "unit": "1", "kind": "setting", "reason": "Exclusive limit for vector counts in the numeric host interface. The reader also checks the remaining input before allocating."},
+    "kindBits": {"value": 12, "unit": "bits", "kind": "setting", "reason": "Address width of the small per-thread interval cache."},
+    "indexDigits": {"value": 15, "unit": "digits", "kind": "setting", "reason": "Limit the scan of decimal index candidates when looking up an exact array member."}
+   }
+  },
+  "number-text": {
+   "about": "Numeric interchange for score and MIDI readers, display text and archived wind body digests.",
+   "home": "native/registry/src/number.rs",
+   "source": "ours",
+   "settings": {
+    "fixedDigits": {"value": 100, "unit": "digits", "kind": "setting", "reason": "Maximum fraction count of ECMAScript Number.prototype.toFixed."},
+    "reprSmall": {"value": 4, "unit": "digits", "kind": "setting", "reason": "Magnitude of the first fixed exponent in the archived wind table format."},
+    "reprLarge": {"value": 16, "unit": "digits", "kind": "setting", "reason": "First exponent written in scientific notation for large wind table values."},
+    "roundingBand": {"value": 8, "unit": "1", "kind": "setting", "reason": "Guard in machine epsilons for using the scaled-integer fast path near a decimal half."},
+    "objectScan": {"value": 16, "unit": "1", "kind": "setting", "reason": "Maximum key count to scan directly before building the duplicate-key index."},
+    "jsonDepth": {"value": 512, "unit": "1", "kind": "setting", "reason": "Nested JSON input limit shared by the compact core readers."}
+   }
+  },
+  "wave-codec": {
+   "about": "RIFF WAVE, RF64 and BW64 field conventions for the plug-in, render audit and browser.",
+   "home": "native/registry/src/wave.rs",
+   "source": "ours",
+   "settings": {
+    "pcm": {"value": 1, "unit": "1", "kind": "setting", "reason": "Microsoft mmreg.h WAVE_FORMAT_PCM."},
+    "floating": {"value": 3, "unit": "1", "kind": "setting", "reason": "Microsoft mmreg.h WAVE_FORMAT_IEEE_FLOAT."},
+    "extensible": {"value": 65534, "unit": "1", "kind": "setting", "reason": "Microsoft mmreg.h WAVE_FORMAT_EXTENSIBLE."},
+    "monoMask": {"value": 4, "unit": "1", "kind": "setting", "reason": "WAVEFORMATEXTENSIBLE speaker mask for front centre."},
+    "stereoMask": {"value": 3, "unit": "1", "kind": "setting", "reason": "WAVEFORMATEXTENSIBLE speaker mask for front left and right."},
+    "plainBytes": {"value": 16, "unit": "bytes", "kind": "setting", "reason": "RIFF WAVE PCM format body, including the container bit depth."},
+    "canonicalBytes": {"value": 44, "unit": "bytes", "kind": "setting", "reason": "A RIFF WAVE prefix with a plain format chunk and a data header."},
+    "blockSamples": {"value": 8192, "unit": "samples", "kind": "setting", "reason": "Reusable conversion tile. Keep the WebAssembly working set independent of file duration."}
+   }
+  },
+  "kaiser-fir": {
+   "about": "Reference low-pass filter, the Kaiser window and reproducible floating-point reductions used to make its taps.",
+   "home": "native/registry/src/window.rs",
+   "source": "SciPy resample_poly, Cephes i0 and NumPy pairwise_sum",
+   "settings": {
+    "halfTaps": {"value": 10, "unit": "1", "unitsInWords": "filter taps", "kind": "setting", "reason": "Half length per factor in the resample_poly low-pass design."},
+    "beta": {"value": 5, "unit": "1", "kind": "setting", "reason": "Window shape of the resample_poly reference filter."},
+    "i0Boundary": {"value": 8, "unit": "1", "kind": "setting", "reason": "Argument where the two Chebyshev expansions of the scaled modified Bessel function meet."},
+    "i0Small": {"value": [-4.4153416464793395e-18, 3.3307945188222384e-17, -2.431279846547955e-16, 1.715391285555133e-15, -1.1685332877993451e-14, 7.676185498604936e-14, -4.856446783111929e-13, 2.95505266312964e-12, -1.726826291441556e-11, 9.675809035373237e-11, -5.189795601635263e-10, 2.6598237246823866e-9, -1.300025009986248e-8, 6.046995022541919e-8, -2.670793853940612e-7, 0.0000011173875391201037, -0.0000044167383584587505, 0.000016448448070728896, -0.00005754195010082104, 0.00018850288509584165, -0.0005763755745385824, 0.0016394756169413357, -0.004324309995050576, 0.010546460394594998, -0.02373741480589947, 0.04930528423967071, -0.09490109704804764, 0.17162090152220877, -0.3046826723431984, 0.6767952744094761], "unit": "1", "kind": "setting", "reason": "Cephes i0 coefficients in evaluation order for arguments from zero to the boundary."},
+    "i0Large": {"value": [-7.233180487874754e-18, -4.830504485944182e-18, 4.46562142029676e-17, 3.461222867697461e-17, -2.8276239805165836e-16, -3.425485619677219e-16, 1.7725601330565263e-15, 3.8116806693526224e-15, -9.554846698828307e-15, -4.150569347287222e-14, 1.54008621752141e-14, 3.8527783827421426e-13, 7.180124451383666e-13, -1.7941785315068062e-12, -1.3215811840447713e-11, -3.1499165279632416e-11, 1.1889147107846439e-11, 4.94060238822497e-10, 3.3962320257083865e-9, 2.266668990498178e-8, 2.0489185894690638e-7, 0.0000028913705208347567, 0.00006889758346916825, 0.0033691164782556943, 0.8044904110141088], "unit": "1", "kind": "setting", "reason": "Cephes i0 coefficients in evaluation order for reciprocal arguments above the boundary."},
+    "sumBlock": {"value": 128, "unit": "1", "unitsInWords": "elements", "kind": "setting", "reason": "Largest leaf block in the pairwise sum used by the NumPy reference."}
+   }
+  },
+  "fourier": {
+   "about": "Working storage for the shared radix-two transforms. Planned transforms read an existing table.",
+   "home": "native/registry/src/fourier.rs",
+   "source": "ours",
+   "settings": {
+    "rotationBlock": {"value": 256, "unit": "coefficients", "kind": "setting", "reason": "Keep up to four KiB of double precision complex rotations together on the stack. This bounds temporary storage for an unplanned transform while processing adjacent bins in order. The count must be a power of two."}
+   }
+  },
+  "run-log": {
+   "about": "How much of a recorded experiment log the terminal shows. The saved log stays complete.",
+   "home": "native/musebots/src/log.rs",
+   "source": "ours",
+   "settings": {
+    "few": {"value": 3, "unit": "1", "unitsInWords": "lines", "kind": "setting", "reason": "Show every record of a kind up to this count before switching to a summary."},
+    "line": {"value": 400, "unit": "1", "unitsInWords": "characters", "kind": "setting", "reason": "Truncate diagnostic lines after this many characters in the ordinary view."},
+    "first": {"value": 3, "unit": "1", "unitsInWords": "lines", "kind": "setting", "reason": "Keep the beginning of an unstructured log visible."},
+    "last": {"value": 5, "unit": "1", "unitsInWords": "lines", "kind": "setting", "reason": "Keep the last messages of an unstructured log visible."},
+    "failures": {"value": 30, "unit": "1", "unitsInWords": "lines", "kind": "setting", "reason": "Limit repeated errors in the ordinary view."},
+    "brief": {"value": 200, "unit": "1", "unitsInWords": "characters", "kind": "setting", "reason": "Limit each summary to a readable line of terminal output."},
+    "briefFailures": {"value": 5, "unit": "1", "unitsInWords": "lines", "kind": "setting", "reason": "Show a few distinct failures when receiving a run."}
+   }
+  },
+  "arithmetic": {
+   "about": "The tolerances of the code's floating-point arithmetic: how near two computed quantities are taken to be the same, how far short of a bound one is taken to reach it, and the least a divisor, a weight or a logarithm's argument is let fall to. Three, as the modules chose them; each module reads the one it chose (public/shared/tolerances.js).",
+   "home": "public/shared/tolerances.js",
+   "settings": {
+    "agmSteps": {"value": 64, "unit": "1", "unitsInWords": "iterations", "kind": "setting", "reason": "Limit arithmetic–geometric mean iterations when computing elliptic aperture conductance in the registered f-hole equation."},
+    "agmTolerance": {"value": 1e-15, "unit": "1", "kind": "setting", "reason": "Relative difference between successive means at which the aperture calculation has converged."},
+    "epsilon": {"value": 1e-9, "unit": "$compared", "unitsInWords": "the compared quantity's own", "kind": "setting", "reason": "ours: the tolerance of times in seconds or beats, pitches in semitones and shares computed in double precision, the one most modules chose: far above the rounding their sums gather (double precision rounds at 2^-52, 2.2e-16, of a value, a term at a time) and far below any difference heard or written (a microsecond; a thousandth of a cent is 1e-5 semitones)."},
+    "fineEpsilon": {"value": 1e-12, "unit": "$compared", "unitsInWords": "the compared quantity's own", "kind": "setting", "reason": "ours: finer, as the modules comparing quantities near one reached in few operations chose it -- a share, a ratio, a continued fraction's remainder, a uniform draw kept from zero before its logarithm."},
+    "coarseEpsilon": {"value": 0.000001, "unit": "$compared", "unitsInWords": "the compared quantity's own", "kind": "setting", "reason": "ours: coarser, as the modules comparing values that have passed through single precision (Web Audio's parameters round at 2^-23, 1.2e-7, of a value) or through many steps (a pitch's cents over a tuning, a tick's seconds) chose it, or keeping an amplitude or a weight from zero (-120 dB)."},
+    "logFloor": {"value": 1e-30, "unit": "share", "kind": "setting", "reason": "ours: a quantity a logarithm is taken of -- a power or an amplitude, a share of full scale's -- kept from zero, at least so much (a power 300 dB down, under any signal's)"},
+    "continuedFractionTermsMost": {"value": 64, "unit": "terms", "kind": "setting", "reason": "ours, a guard: a double's continued fraction followed 64 terms at most -- its remainder vanishes sooner (a double has some 40 at most); the exact elongation's and the transcript's rationals alike"}
+   }
+  },
+  "bounded-exact-limits": {
+   "about": "The most shared/bounded-exact.js takes, its data and its work (its own words: RUB-002's arithmetic contract (research/rubato-replanning/arithmetic.py), for its kernels in production: exact).",
+   "home": "public/shared/bounded-exact.js",
+   "settings": {
+    "exactLimits": {"value": {"inputBits": 256, "workBits": 8192, "work": 100000, "maxWork": 500000}, "unit": "1", "unitsInWords": "a count", "kind": "setting", "reason": "ours (measured by none): the most shared/bounded-exact.js takes -- its lists' entries, its texts' characters, its nesting's depth, its search's nodes and work, its exact numbers' bits, each as its key names it"},
+    "spellingChars": {"value": {"input": 160, "derived": 6000}, "unit": "characters", "unitsInWords": "input, an input's spelling; derived, a derived value's read back, a certificate's", "kind": "setting", "reason": "ours (measured by none): an exact rational's spelling at most so many characters -- every exact planner's alike (Astra's contracts)"},
+    "exponentMost": {"value": 256, "unit": "1", "unitsInWords": "a power of ten", "kind": "setting", "reason": "ours (measured by none): a decimal spelling's exponent at most so large, either way -- every exact planner's alike"},
+    "floatBits": {"value": 1000, "unit": "bits", "kind": "setting", "reason": "ours: a float near an exact value keeps so many of its terms' leading bits before they are divided, under a double's 1024-bit range"},
+    "charsPerCharge": {"value": 64, "unit": "characters", "kind": "setting", "reason": "ours (measured by none): a text's or a canonical encoding's work charged one unit, and one more for each so many of its characters -- every exact planner's charge alike (Astra's contracts)"}
+   }
+  },
+  "random-source": {
+   "about": "The pseudo-random draws' constants (public/random-source.js): mulberry32's step, and the seed where none is given.",
+   "home": "public/random-source.js",
+   "settings": {
+    "normalRadiusFloor": {"value": 1e-12, "unit": "share", "kind": "setting", "reason": "Smallest first uniform draw passed to the logarithm in both registered Box–Muller equations, including a draw of zero."},
+    "xorshift64Shifts": {"value": {"a": 13, "b": 7, "c": 17}, "unit": "bits", "kind": "setting", "reason": "The left, right and left shifts of the 64-bit generator used in the wind and snare models (Marsaglia, Xorshift RNGs, 2003)."},
+    "xoshiro256Shifts": {"value": {"a": 23, "b": 17, "c": 45}, "unit": "bits", "kind": "setting", "reason": "Output rotation, transition shift and final rotation in Blackman and Vigna’s xoshiro256++ reference implementation."},
+    "xorshift64Offset": {"value": [20529293, 3418323524], "unit": "1", "kind": "setting", "reason": "The snare generator offsets its seed by Marsaglia’s example state 88172645463325252, stored as exact high and low words."},
+    "mulberryShifts": {"value": {"a": 15, "b": 7, "c": 14}, "unit": "bits", "kind": "setting", "reason": "Tommy Ettinger's mulberry32 (2017). Right shifts in order, shared by the reverb, composer and browser."},
+    "mulberryOdd": {"value": 61, "unit": "1", "kind": "setting", "reason": "Bit mask in the second multiplier of Ettinger's mulberry32."},
+    "splitmixWords": {"value": {"step": [2654435769, 2135587861], "first": [3210233709, 484763065], "second": [2496678331, 321982955]}, "unit": "1", "kind": "setting", "reason": "The increment and multipliers of Vigna's splitmix64 (Steele, Lea and Flood, 2014, doi:10.1145/2660193.2660195). High and low words preserve every bit through JSON."},
+    "splitmixShifts": {"value": {"a": 30, "b": 27, "c": 31}, "unit": "bits", "kind": "setting", "reason": "Right shifts of the splitmix64 mixer in the same order as its two multipliers and final fold."},
+    "defaultSeed": {"value": 20260916, "unit": "1", "unitsInWords": "a seed", "kind": "setting", "reason": "ours: the seed where none is given: a render's, a room's before its session, the voice's own program's (the owner: a default seed may be fixed)"},
+    "mulberryStep": {"value": 1831565813, "unit": "1", "unitsInWords": "1 (an odd 32-bit integer)", "kind": "setting", "reason": "mulberry32's step (Tommy Ettinger's public-domain generator): the fixed odd constant its state advances by each draw -- the algorithm's own"},
+    "seedSpread": {"value": 7919, "unit": "1", "unitsInWords": "a factor or a step a seed is spread by", "kind": "setting", "reason": "ours: the thousandth prime -- a piece's seed multiplied by it (polyphony-plan.js pieceRandom), so that neighbouring seeds' pieces share no draws; a pool's numeric seed stepped by it for each cycle of a return longer than its source (plex_clodbot.js), so that a cycle's seeds differ from every pool's own and every other cycle's"}
+   }
+  },
+  "device-profile": {
+   "about": "A device's memory, estimated before a file is decoded (public/shared/device-profile.js).",
+   "home": "public/shared/device-profile.js",
+   "settings": {
+    "decodedPerByte": {"value": 2.25, "unit": "1", "unitsInWords": "a ratio", "kind": "setting", "reason": "ours: a file's decoded size, bytes of 32-bit floats, at most this many times its size on disk (a compressed bank's)"},
+    "tiers": {"value": {"phone": {"decodedMiB": 48, "voices": 48, "bankMiB": 128, "planningMs": 8}, "modest": {"decodedMiB": 128, "voices": 96, "bankMiB": 128, "planningMs": 30}, "desktop": {"decodedMiB": 512, "voices": null, "bankMiB": 128, "planningMs": null}}, "unit": {"*.decodedMiB": "MiB", "*.bankMiB": "MiB", "*.voices": "voices", "*.planningMs": "ms"}, "unitsInWords": "decodedMiB and bankMiB in MiB, voices a count, planningMs in ms; null uncapped", "kind": "setting", "reason": "authored: the budgets the module's header gives, ours until a phone is measured"},
+    "modestBelowGB": {"value": 8, "unit": "GB", "kind": "setting", "reason": "ours: a machine reporting less than 8 GB is modest (browsers round navigator.deviceMemory and cap it at 8)"}
+   }
+  },
+  "hash-share": {
+   "about": "A hash's share of one (public/shared/hash-mix.js): the top bits of its 32-bit word a draw keyed by a hash takes.",
+   "home": "public/shared/hash-mix.js",
+   "settings": {
+    "bits": {"value": 24, "unit": "bits", "kind": "setting", "reason": "ours: a hash's draw its word's top 24 bits over 2^24 -- multiplicative hashing's high bits, the well-mixed ones (D. E. Knuth 1998, The Art of Computer Programming 3, 6.4), as many as a float32's significand holds exactly (the draws line.js made so)"}
+   }
+  },
+  "rounding": {
+   "about": "The precisions a value is said, shown and settled at (public/shared/rounding.js): each a number of decimal places, a value multiplied by ten to their power, rounded and divided again. Display and messages, never a measurement's own precision.",
+   "home": "public/shared/rounding.js",
+   "settings": {
+    "printed": {"value": 12, "unit": "digits", "unitsInWords": "significant decimal digits", "kind": "setting", "reason": "Keep the precision of the earlier fit readers when rounding products of printed decimal measurements."},
+    "said": {"value": 3, "unit": "digits", "unitsInWords": "decimal places", "kind": "setting", "reason": "ours: a share, a ratio, a rate, a time in seconds (a millisecond) or a pitch in semitones said in a message, a report, a key or a mix's settings, to thousandths -- finer than a listener tells apart (a thousandth of a semitone is a tenth of a cent), its text short"},
+    "brief": {"value": 2, "unit": "digits", "unitsInWords": "decimal places", "kind": "setting", "reason": "ours: a report's values at a glance -- a level in dB (a fiftieth of the half to one dB a listener tells apart), a share, a span in seconds or beats -- and a mix's sends, depths, rates and releases, to hundredths"},
+    "coarse": {"value": 1, "unit": "digits", "unitsInWords": "decimal places", "kind": "setting", "reason": "ours: a value shown or set to tenths -- a tempo in BPM, a level in dB, a loudness target, a compressor's ratio, makeup or reduction, on a page, in a summary or in a mix's settings"},
+    "fine": {"value": 4, "unit": "digits", "unitsInWords": "decimal places", "kind": "setting", "reason": "ours: seconds said to ten-thousandths, a tenth of a millisecond -- under any onset a listener places (a few ms); a peak's amplitude, and a band's share of a part's estimated energy (casting/measure.js), to the same places"},
+    "settled": {"value": 6, "unit": "digits", "unitsInWords": "decimal places", "kind": "setting", "reason": "ours: a float settled to millionths before it is keyed or compared exactly -- a pitch class (a ten-thousandth of a cent), a time (a microsecond), a density -- far coarser than a double's rounding, far finer than anything heard"},
+    "settledFine": {"value": 9, "unit": "digits", "unitsInWords": "decimal places", "kind": "setting", "reason": "ours: a tempo settled to billionths of a beat a minute where it is derived from a measured interval, so that its rounding never moves a beat"}
+   }
+  },
+  "xorshift32": {
+   "about": "Marsaglia's xorshift generator, its 32-bit form (public/shared/xorshift.js): its triple's shifts and its word's bits, definitions.",
+   "home": "public/shared/xorshift.js",
+   "settings": {
+    "shifts": {"value": {"a": 13, "b": 17, "c": 5}, "unit": "bits", "unitsInWords": "a, b and c: a step shifts left by a, right by b, left by c", "kind": "setting", "reason": "definition: the triple of G. Marsaglia's 32-bit generator (2003, \"Xorshift RNGs\", Journal of Statistical Software 8(14), doi:10.18637/jss.v008.i14): x ^= x << 13, x ^= x >>> 17, x ^= x << 5, its period 2^32 - 1"},
+    "bits": {"value": 32, "unit": "bits", "kind": "setting", "reason": "definition: the generator's state, a 32-bit word: a state over its 2^32 values is a share of one, in [0, 1)"}
+   }
+  },
+  "sampling-policies": {
+   "about": "The sampling policies (public/shared/math-support/adapters/sampling/policies.js): what a draw, a distribution, a composition, a binary form, a grain count and an event budget take at most, and where a call names none.",
+   "home": "public/shared/math-support/adapters/sampling/policies.js",
+   "settings": {
+    "bitsMost": {"value": 2048, "unit": "bits", "kind": "setting", "reason": "ours (measured by none): a sampling integer at most so many bits"},
+    "distributionItems": {"value": 65536, "unit": "items", "kind": "setting", "reason": "ours (measured by none): a legacy choice's distribution at most so many values, and so many weights"},
+    "plansKept": {"value": 64, "unit": "plans", "kind": "setting", "reason": "ours (measured by none): a legacy choice's prepared plans kept at most so many, the oldest dropped first"},
+    "trialsMost": {"value": 4096, "unit": "trials", "kind": "setting", "reason": "ours (measured by none): a capped Bernoulli count's trials at most"},
+    "capMost": {"value": 128, "unit": "1", "unitsInWords": "a count", "kind": "setting", "reason": "ours (measured by none): a capped Bernoulli count's cap at most"},
+    "drawAttempts": {"value": 64, "unit": "attempts", "kind": "setting", "reason": "ours (measured by none): an exact rank's draw at most so many attempts where a call names none"},
+    "drawAttemptsMost": {"value": 1024, "unit": "attempts", "kind": "setting", "reason": "ours (measured by none): an exact rank's draw at most so many attempts, whatever a call names"},
+    "operationsUnasked": {"value": 100000, "unit": "operations", "kind": "setting", "reason": "ours (measured by none): a composition's or a binary form's count at most so many operations where a call names none"},
+    "operationsMost": {"value": 1000000, "unit": "operations", "kind": "setting", "reason": "ours (measured by none): a composition's or a binary form's count at most so many operations, whatever a call names"},
+    "compositionTotalMost": {"value": 4096, "unit": "1", "unitsInWords": "a count", "kind": "setting", "reason": "ours (measured by none): a composition's total, and each of its parts, at most"},
+    "partsMost": {"value": 64, "unit": "parts", "kind": "setting", "reason": "ours (measured by none): a composition's part sizes at most so many"},
+    "sectionsMost": {"value": 32, "unit": "sections", "kind": "setting", "reason": "ours (measured by none): a binary form's sections at most"},
+    "probabilitiesMost": {"value": 8, "unit": "voices", "kind": "setting", "reason": "ours (measured by none): a binary form's voices, a probability each, at most so many"},
+    "afterRest": {"value": 2, "unit": "1", "unitsInWords": "a divisor of the probability", "kind": "setting", "reason": "the source's (prepareBinaryForms' source): a voice that rested sounds in the next section with its probability divided by so much, halved"},
+    "grainsUnasked": {"value": 14, "unit": "grains", "kind": "setting", "reason": "ours (measured by none): a beat's grains at most so many where a call names none"},
+    "grainsMost": {"value": 1000000, "unit": "grains", "kind": "setting", "reason": "ours (measured by none): a beat's grains at most so many, whatever a call names"},
+    "eventsMost": {"value": 1000000, "unit": "events", "kind": "setting", "reason": "ours (measured by none): an ensemble's event budget, begun or reserved, at most so many events"}
+   }
+  },
+  "feedback-ring-interval": {
+   "about": "The feedback ring's research-only interval arithmetic (public/shared/math-support/adapters/solutions/feedback-ring-completeness/interval.js): how far above libm's square root it looks for a proved upper bound -- ours.",
+   "home": "public/shared/math-support/adapters/solutions/feedback-ring-completeness/interval.js",
+   "settings": {
+    "sqrtSteps": {"value": 4, "unit": "steps", "kind": "setting", "reason": "ours: IEEE 754 rounds the square root correctly, so its upper bound is a step or so above it; so many steps up, then the proved fallback"}
+   }
+  },
+  "feedback-ring-certificate": {
+   "about": "The feedback ring's research certificate (public/shared/math-support/adapters/solutions/feedback-ring-completeness/ring-certificate.js): the models it takes -- their sample rates, taps and filters, each bounded -- and its search's defaults and limits -- ours.",
+   "home": "public/shared/math-support/adapters/solutions/feedback-ring-completeness/ring-certificate.js",
+   "settings": {
+    "sampleRateHz": {"value": [8000, 96000], "unit": "Hz", "unitsInWords": "least and most", "kind": "setting", "reason": "ours: a model's sample rate from telephone speech's to a studio's"},
+    "roomMost": {"value": 16, "unit": "1", "kind": "setting", "reason": "ours: a model's room scaling its taps' delays at most so many times"},
+    "tapsMost": {"value": 256, "unit": "taps", "kind": "setting", "reason": "ours: a model's taps at most so many"},
+    "tapSamplesMost": {"value": 16777216, "unit": "samples", "kind": "setting", "reason": "ours: a tap's delay at most 2^24 samples, under six minutes at 48 kHz"},
+    "tapWeightMost": {"value": 1000000, "unit": "1", "kind": "setting", "reason": "ours: a tap's weight at most so much"},
+    "filtersMost": {"value": 8, "unit": "biquads", "kind": "setting", "reason": "ours: a model's normalized biquads at most so many"},
+    "coefficientMost": {"value": 1000000, "unit": "1", "kind": "setting", "reason": "ours: a biquad's coefficient within so much either side of zero"},
+    "frequencyToleranceHz": {"value": 3, "unit": "Hz", "kind": "setting", "reason": "ours: the search's frequency tolerance where none is asked, at most the highest rate's Nyquist frequency"},
+    "cells": {"value": {"unasked": 20000, "most": 1000000}, "unit": "cells", "unitsInWords": "unasked and most", "kind": "setting", "reason": "ours: the search's cells where none are asked, and at most"},
+    "depth": {"value": {"unasked": 40, "most": 60}, "unit": "levels", "unitsInWords": "unasked and most", "kind": "setting", "reason": "ours: the search's depth where none is asked, and at most"},
+    "cellHzLeast": {"value": 0.00001, "unit": "Hz", "kind": "setting", "reason": "ours: the search's narrowest cell where none is asked, at most the highest rate's Nyquist frequency"},
+    "timeLimitMs": {"value": {"unasked": 100, "most": 60000}, "unit": "ms", "unitsInWords": "unasked and most", "kind": "setting", "reason": "ours: the search's time where none is asked, and at most"}
+   }
+  },
+  "measurement-kernels": {
+   "about": "The measurement kernels (public/shared/math-support/adapters/audio/measurement-kernels.js): the budgets of an arrival gesture's points, a decay fit's stride and samples, and a decreasing crossing's reach and evaluations.",
+   "home": "public/shared/math-support/adapters/audio/measurement-kernels.js",
+   "settings": {
+    "gesturePoints": {"value": {"unasked": 1024, "least": 2, "most": 65536}, "unit": "points", "kind": "setting", "reason": "ours: an arrival gesture at most 1024 points where none is asked, at least its two ends and at most 65,536"},
+    "decay": {"value": {"strideMost": 65536, "samplesMost": 1048576}, "unit": "samples", "kind": "setting", "reason": "ours: a decay fit's stride at most 65,536 samples, its record at most 1,048,576 (about 22 s at 48 kHz)"},
+    "crossing": {"value": {"lastUnasked": 3600, "evaluationsUnasked": 128, "evaluationsLeast": 2, "evaluationsMost": 4096}, "unit": {"*": "evaluations", "lastUnasked": "1"}, "unitsInWords": "lastUnasked in the curve's argument, the evaluations counts", "kind": "setting", "reason": "ours: a crossing sought up to 3600 where no end is asked (an hour, where the argument is seconds), in 128 evaluations where none are asked, at least a bracket's two and at most 4096"}
+   }
+  },
+  "notation-assignment": {
+   "about": "The exact minimum-cost assignment (public/shared/math-support/notation/assignment.mjs): the rows and columns of a cost matrix it takes, where none are asked and at most.",
+   "home": "public/shared/math-support/notation/assignment.mjs",
+   "settings": {
+    "rows": {"value": {"unasked": 32, "most": 256}, "unit": "rows", "kind": "setting", "reason": "ours: a matrix's rows at most 32 where none are asked, 256 at all"},
+    "columns": {"value": {"unasked": 128, "most": 1024}, "unit": "columns", "kind": "setting", "reason": "ours: its columns at most 128 where none are asked, 1024 at all"}
+   }
+  },
+  "exact-rationals": {
+   "about": "The exact rationals of FMR-001's bounded hybrid witnesses (public/shared/math-support/adapters/solutions/FMR-001-bounded-hybrid-witnesses/exact.js): the sizes of the integers, ids and plain input it takes, and the work a budget allows.",
+   "home": "public/shared/math-support/adapters/solutions/FMR-001-bounded-hybrid-witnesses/exact.js",
+   "settings": {
+    "integerBits": {"value": 2048, "unit": "bits", "kind": "setting", "reason": "ours: an exact integer at most 2048 bits, a product of two at most twice that"},
+    "integerCharsMost": {"value": 620, "unit": "characters", "kind": "setting", "reason": "ours: an integer written as a string read only up to 620 characters (2048 bits are 617 decimal digits, and a sign), its bits counted after"},
+    "idCharsMost": {"value": 256, "unit": "characters", "kind": "setting", "reason": "ours: an id at most 256 characters"},
+    "distinctMost": {"value": 4096, "unit": "ids", "kind": "setting", "reason": "ours: a list of distinct ids at most 4096 long where no most is asked"},
+    "preflight": {"value": {"itemsMost": 32768, "depthMost": 20, "charactersMost": 262144, "arrayMost": 16384}, "unit": {"itemsMost": "items", "depthMost": "levels", "charactersMost": "characters", "arrayMost": "elements"}, "unitsInWords": "itemsMost values, depthMost levels, charactersMost characters, arrayMost elements", "kind": "setting", "reason": "ours: plain input at most 32,768 values, 20 levels deep, 262,144 characters in its strings and keys, and 16,384 elements an array"},
+    "budgetOperations": {"value": {"unasked": 100000, "most": 1000000}, "unit": "operations", "kind": "setting", "reason": "ours: a budget of 100,000 operations where none is asked, at most a million"},
+    "budgetMs": {"value": {"unasked": 100, "most": 60000}, "unit": "ms", "kind": "setting", "reason": "ours: a budget of 100 ms where no time is asked, at most a minute"}
+   }
+  },
+  "routing-envelope": {
+   "about": "The routing envelope's adoption of FMA-002's feedback certificate (public/shared/math-support/adapters/audio/routing-envelope.js): the sizes of the network and the filter chains it certifies, and the work it spends.",
+   "home": "public/shared/math-support/adapters/audio/routing-envelope.js",
+   "settings": {
+    "textCharsMost": {"value": 512, "unit": "characters", "kind": "setting", "reason": "ours: a node's, edge's or revision's id at most 512 characters"},
+    "nodesMost": {"value": 64, "unit": "nodes", "kind": "setting", "reason": "ours: a routing network certified at most 64 nodes"},
+    "statesMost": {"value": 16, "unit": "states", "kind": "setting", "reason": "ours: a transition's states at most 16"},
+    "edgesMost": {"value": 512, "unit": "edges", "kind": "setting", "reason": "ours: a state's edges, and their union over the transition, at most 512"},
+    "filtersMost": {"value": 8, "unit": "filters", "kind": "setting", "reason": "ours: a fixed chain certified at most 8 biquads"},
+    "prefixSteps": {"value": {"unasked": 32, "most": 256}, "unit": "steps", "kind": "setting", "reason": "ours: a filter bound's exact prefix 32 steps where none are asked, at most 256"},
+    "blockLength": {"value": {"unasked": 16, "most": 64}, "unit": "samples", "kind": "setting", "reason": "ours: its blocks 16 samples where none are asked, at most 64"},
+    "coefficientMost": {"value": 1000000, "unit": "1", "kind": "setting", "reason": "ours: a coefficient's size at most a million, beyond any stable filter's"}
+   }
+  },
+  "midi2-core": {
+   "about": "MIDI 2.0's core in WebAssembly (public/shared/midi2-core.js): how long a Flex Data text it puts back together may be.",
+   "home": "public/shared/midi2-core.js",
+   "settings": {
+    "textMostBytes": {"value": 65536, "unit": "bytes", "kind": "setting", "reason": "ours: a Flex Data text put back together from its packets at most 64 KiB"}
+   }
+  },
+  "ump-notes": {
+   "about": "The notes MIDI 2.0's core traces from UMP (public/shared/ump-notes.js): a live tracker's checkpoint's budget, and the notes a trace and a live tracker hold at once.",
+   "home": "public/shared/ump-notes.js",
+   "settings": {
+    "checkpointBudget": {"value": {"bytes": 8388608, "items": 1048576}, "unit": {"bytes": "bytes", "items": "items"}, "unitsInWords": "bytes; items", "kind": "setting", "reason": "ours: a live tracker's checkpoint read back within 8 MiB and a million items"},
+    "activeNotesMost": {"value": {"traced": 32768, "live": 2048}, "unit": "notes", "kind": "setting", "reason": "ours: the notes sounding at once a whole clip's trace holds, and a live tracker"}
+   }
+  },
+  "midi-performance-log": {
+   "about": "The MIDI performance log (public/shared/midi-performance-log.js): how much of a performance it keeps.",
+   "home": "public/shared/midi-performance-log.js",
+   "settings": {
+    "eventsMost": {"value": 20000, "unit": "events", "kind": "setting", "reason": "ours: a log keeps its latest 20,000 MIDI events"},
+    "notesMost": {"value": 5000, "unit": "notes", "kind": "setting", "reason": "ours: a log's report shows its latest 5,000 notes"},
+    "trimAtTimes": {"value": 2, "unit": "1", "kind": "setting", "reason": "ours: the notes kept are trimmed back to the latest notesMost once twice as many have gathered, in batches rather than at every note"}
+   }
+  },
+  "feedback-network-certificate": {
+   "about": "The feedback network's research certificate (public/shared/math-support/adapters/solutions/FMA-002-feedback-network-certificate/: certificate.js, filter-bound.js, exact.js): the networks and filters it takes, each bounded, and the steps it searches.",
+   "home": "public/shared/math-support/adapters/solutions/FMA-002-feedback-network-certificate/certificate.js",
+   "settings": {
+    "nodesMost": {"value": 256, "unit": "nodes", "kind": "setting", "reason": "ours, a guard: a network of 256 nodes at most, its gain matrix as many rows"},
+    "proposalIterations": {"value": {"unasked": 64, "most": 4096}, "unit": "iterations", "kind": "setting", "reason": "ours: a certificate's proposal refined 64 times where none is asked, 4096 at most"},
+    "stateDimensionMost": {"value": 16, "unit": "1", "kind": "setting", "reason": "ours, a guard: a filter's state of 16 dimensions at most"},
+    "prefixSteps": {"value": {"unasked": 32, "most": 4096}, "unit": "steps", "kind": "setting", "reason": "ours: a filter's gain bounded over its first 32 steps exactly where none is asked, 4096 at most"},
+    "blockLength": {"value": {"unasked": 16, "most": 1024}, "unit": "steps", "kind": "setting", "reason": "ours: the steps a block of the filter's state is raised by, 16 where none is asked, 1024 at most"}
+   }
+  },
+  "phase-ledger": {
+   "about": "A renderer's own observations of its phases and its renders (public/shared/math-support/adapters/cpu/phase-ledger.js): the records it keeps and a render's channels at most.",
+   "home": "public/shared/math-support/adapters/cpu/phase-ledger.js",
+   "settings": {
+    "recordsMost": {"value": 4096, "unit": "records", "kind": "setting", "reason": "ours, a guard: 4096 phases, and 4096 renders, recorded at most"},
+    "channelsMost": {"value": 64, "unit": "channels", "kind": "setting", "reason": "ours, a guard: a render of 64 channels at most"}
+   }
+  },
+  "content-hash": {
+   "about": "A recording's material's content hash (public/shared/acousmatic/material.js contentHash): its two 32-bit lanes, FNV-1a's and a second mixed from it.",
+   "home": "public/shared/acousmatic/material.js",
+   "settings": {
+    "laneShift": {"value": 7, "unit": "bits", "kind": "setting", "reason": "ours: the first lane's word, shifted right by so many bits, mixed into the second, so that the two lanes part (a shift not a byte's multiple carries each byte's bits across the other's)"}
+   }
+  },
+  "chart-markers": {
+   "about": "A published plot's markers and lines read off the figure itself, never by eye (native/registry/src/figure.rs): what makes a pixel ink, a line a line and a marker a ring or a cross.",
+   "home": "native/registry/src/figure.rs",
+   "settings": {
+    "white": {"value": 0.5, "unit": "share", "kind": "setting", "reason": "ours: a pixel ink where darker than half of white: a scan's ink a layer of one bit (Nederveen 1998's pages: a JBIG2 mask at 360 ppi), read alike at any share between its two levels", "unitsInWords": "a share of white"},
+    "line": {"value": 0.6, "unit": "share", "kind": "setting", "reason": "ours: a line of ink at least this share of the area across (or down): a panel's frame or its zero line, never a curve's straight stretch between two markers", "unitsInWords": "a share of the area's width or height"},
+    "tilt": {"value": 12, "unit": "px", "kind": "setting", "reason": "ours: the most a line searched for rises or falls across the area: a page scanned within some half a degree of square, at 360 ppi over a figure some 8 cm across", "unitsInWords": "pixels"},
+    "score": {"value": 0.8, "unit": "share", "kind": "setting", "reason": "ours: a marker's least score: a ring closed in this share of the directions it is read in, a cross's core inked over this share of it, a scan's speck or a gap in a stroke where a line leaves it allowed for (Nederveen 1998's rings, a pixel's gap where a curve leaves one)", "unitsInWords": "a share"},
+    "samples": {"value": 32, "unit": "points", "kind": "setting", "reason": "ours: a ring read at so many points around it, under a pixel apart on a marker of up to five pixels' radius", "unitsInWords": "points"},
+    "band": {"value": 1, "unit": "px", "kind": "setting", "reason": "ours: a ring closed round by ink found this far past its radius, for its drawing's rounding", "unitsInWords": "pixels"},
+    "core": {"value": 0.3, "unit": "share", "kind": "setting", "reason": "ours: a ring's hole at least this share of its radius on the mean of its directions: a ring drawn thick, its hole some 2 pixels across a radius of 5.5 (Nederveen 1998's tenor and alto), or thin, some 5 across 6.5 (his sopranos), never the chink of a pixel or two crossing lines and a cross's arms leave", "unitsInWords": "a share of the radius"},
+    "solid": {"value": 0.45, "unit": "share", "kind": "setting", "reason": "ours: a cross inked throughout within this share of its radius: at a few pixels a millimetre its arms run together into a solid core, where a curve's line, some two pixels wide, is never solid this far", "unitsInWords": "a share of the radius"},
+    "clear": {"value": 1.35, "unit": "share", "kind": "setting", "reason": "ours: a cross read for ink this share of its radius away above, below and either side of it, outside its arms", "unitsInWords": "a share of the radius"},
+    "thin": {"value": 3, "unit": "px", "kind": "setting", "reason": "ours: the most ink a line leaving a cross may lay across a probe there: a curve's stroke some two pixels wide, crossing it aslant; a frame's or a zero line's, four or more, is no cross's", "unitsInWords": "pixels"}
+   }
+  }
+ }
+}

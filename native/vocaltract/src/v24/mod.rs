@@ -9,12 +9,16 @@
     surfaces, splines -- with 2.4's two intersections added -- the filters, the XML).
       tract, tongue, sections -- the vocal tract's geometry, as 2.4 makes it
       exports                 -- that geometry written out: its cross-sections, its contour as text and drawn, its mesh
+      leaps                   -- VocalWind's own: where the air in that geometry leaps along a movement, and what makes it
       tube                    -- the branched tube, as 2.4 lays it
       constants, tds          -- 2.4's constants, and its tube's acoustics in the time domain at 48 kHz
       jet                     -- the glottis's breath noise by its jet's own laws, where asked in 2.4's rule's place
       lf_pulse                -- its glottal pulse by Liljencrants and Fant's model (LfPulse.cpp)
       voice_quality           -- its voice-quality estimator, Kane and Gobl's peak slope (VoiceQualityEstimator.cpp)
       section                 -- VocalWind's own: the folds' section as a continuum, and the two masses its modes lay
+      wedge                   -- VocalWind's own: that section as MRI measures it, and the motions it answers the air with
+      plate, face             -- VocalWind's own: the glottis's air along the folds' faces, on one straight plate and on
+                                 the measured section's
       pace                    -- VocalWind's own: the folds' length as their muscles move it
       two_mass                -- VocalTractLab's classical two-mass model (its backend's TwoMassModel.cpp), the
                                  triangular glottis's witness
@@ -24,19 +28,27 @@
       solve                   -- the tube's system each step, solved for its currents
       pipeline                -- the frames' part of each step made ahead on its own thread, the acoustics on another
       glottis, synth, speaker -- the Geometric glottis 2025, the synthesizer's radiation, 2.4's speaker files
+      voice                   -- a speaker's voice set up as asked, and a score sounded on it
+      performed               -- (feature espeak) a document performed on that voice
       gestural                -- its gestural score: its tiers, their targets and curves
       segments                -- its rules for making a score of phones and their F0 */
 pub mod anatomy;
 pub mod constants;
 pub mod ema;
 pub mod exports;
+pub mod face;
 pub mod gestural;
 pub mod glottis;
 pub mod jet;
+pub mod leaps;
+pub mod tissue;
 pub mod lf_pulse;
 pub mod masses;
 pub mod pace;
+pub mod flesh;
 pub mod passive;
+#[cfg(feature = "espeak")]
+pub mod performed;
 pub mod pipeline;
 pub mod plate;
 pub mod section;
@@ -45,6 +57,7 @@ pub mod segments;
 pub mod setup;
 pub mod solve;
 pub mod speaker;
+pub mod swings;
 pub mod synth;
 pub mod synth_frequency;
 pub mod tongue;
@@ -53,5 +66,8 @@ pub mod tl_model;
 pub mod tract;
 pub mod tube;
 pub mod two_mass;
+pub mod voice;
 pub mod voice_quality;
 pub mod vowel_lf;
+pub mod wedge;
+pub mod weighed;

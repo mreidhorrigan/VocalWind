@@ -150,7 +150,7 @@ fn main() {
                     mo.push(r.mouth);
                 }
             }
-            synth.stepper.finish(&tube, &g);
+            synth.stepper.finish();
         }
         let raw = |x: &[f64]| x.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
         std::fs::write(format!("{dir}/{vowel}-{label}-glottis.f64"), raw(&gl)).unwrap();

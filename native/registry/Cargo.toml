@@ -1,0 +1,52 @@
+# The registry read in Rust (registry/README.md; research/CONSOLIDATION_PLAN.md, 3): every value an instrument, its
+# player, the physics, a method or a test takes, each with where it came from, read as registry/registry.js reads it,
+# and every registered equation implemented once, so that what is compiled takes the registry's values and formulae and
+# holds none of its own. In place of registry/registry.py and registry/equations.py, archived (28 November 2026). The
+# graph of kinds is native/wind-types' Tree until it moves here. No feature of serde_json's that reorders a map: the files' order is kept
+# by this crate's own JSON (src/json.rs), as the makers' digests need serde_json's own.
+[package]
+name = "musebots_registry"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "musebots_registry"
+
+[[bin]]
+name = "musebots-registry"
+path = "src/bin/musebots-registry.rs"
+required-features = ["files"]
+
+[features]
+# The registry's files read: its reader, its JSON, the constants a crate's build takes and the equations by name -- every
+# build script's, the registry's own binary's and its test's. Without it, the pure equations alone (air, pitch), with no
+# dependency: an engine's (`default-features = false`), so that taking them adds nothing to its build, not even
+# serde_json's float_roundtrip, which would change how the engine reads its numbers.
+default = ["files"]
+number-text = ["dep:ryu-js"]
+files = ["number-text", "dep:serde", "dep:serde_json", "dep:musebots_wind_types"]
+# The typed layer (research/CODEBASE_RULES_PLAN.md, T2): quantities by dimension, the constants typed, the typed reader.
+typed = ["dep:typenum"]
+# The index and staleness by value (research/REGISTRY_PLAN.md, "The registry's structure", 3b and 4): SQLite, bundled.
+index = ["files", "dep:rusqlite", "dep:sha2"]
+# What the sessions' tools do with the registry (`musebots.sh registry`): its pages drawn, its files formatted, its records
+# filed, found and imported, the code that reads them scanned, a figure read. No build script takes it, so that an edit
+# to any of these compiles no engine again and makes no browser module stale.
+catalog = ["files", "typed", "dep:regex", "dep:sha2"]
+
+[dependencies]
+ryu-js = { version = "1.0.4", optional = true }
+serde = { version = "1", optional = true }
+serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
+musebots_wind_types = { path = "../wind-types", optional = true }
+typenum = { version = "1.20", optional = true }
+rusqlite = { version = "0.44", features = ["bundled"], optional = true }
+sha2 = { version = "0.10", optional = true }
+regex = { version = "1", optional = true }
+
+[build-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[profile.release]
+codegen-units = 1

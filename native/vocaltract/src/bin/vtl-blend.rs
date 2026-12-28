@@ -2,11 +2,13 @@
     A singer's body weighed from speakers (src/blend.rs, voices/speakers.json), for the tools that start a voice from a
     speaker file -- the Studio page's voice (live.mjs), vtl-stream, vtl-sing, vtl-say -- each answer one JSON line:
       vtl-blend list                              the speakers there are: each its id, what it is, its source and licence
-      vtl-blend write <out.speaker> JD2=0.3,W02=0.7 [language=en] [clarity=0]
+      vtl-blend write <out.speaker> JD2=0.3,W02=0.7 [language=en] [clarity=0] [performer=bdl]
                                                   the speakers weighed as asked (in proportion), as a speaker file; with a
                                                   language, its measured vowels made where measured speakers of it put them
                                                   (languages/vowel-places.json), spread apart by the clarity (0, as measured;
-                                                  src/blend.rs Sung), and the shapes made from the speakers' spaces said
+                                                  src/blend.rs Sung), and the shapes made from the speakers' spaces said;
+                                                  of a language with recorded speakers, the performer's sounds, else each
+                                                  speaker's nearest its size (src/resonances.rs), said too
       vtl-blend write ... singer=bass:0.31,0.77,0.4
                                                   with a chorister of a voice type drawn on the body (src/singers.rs, its
                                                   tract's, its folds' and its height's quantiles -- the height's, where
@@ -21,6 +23,7 @@
                                                   held within its type's measured span and said
     The synthesis home is MUSEBOTS_SYNTHESIS_HOME's, else the user's (blend::synthesis_home). */
 use musebots_vocaltract::blend::{self, Sung, Voices};
+use musebots_vocaltract::corpora::Performer;
 use musebots_vocaltract::singers;
 use musebots_vocaltract::v24::anatomy;
 use musebots_vocaltract::v24::glottis::{REST_F0, REST_LENGTH};
@@ -50,12 +53,13 @@ fn main() {
         ["write", out, asked, ref options @ ..] => {
             let weights = blend::weights(asked).unwrap_or_else(|e| fail(e));
             let option = |key: &str| options.iter().find_map(|a| a.strip_prefix(&format!("{key}=")));
-            if let Some(o) = options.iter().find(|a| !["language=", "clarity=", "singer="].iter().any(|k| a.starts_with(k))) {
-                fail(format!("{o}: not language=, clarity= or singer="));
+            if let Some(o) = options.iter().find(|a| !["language=", "clarity=", "performer=", "singer="].iter().any(|k| a.starts_with(k))) {
+                fail(format!("{o}: not language=, clarity=, performer= or singer="));
             }
             let sung = option("language").map(|language| Sung {
                 language: language.to_string(),
                 clarity: option("clarity").map(|c| c.parse().unwrap_or_else(|_| fail(format!("clarity={c}: not a number")))).unwrap_or(0.0),
+                performer: option("performer").map(|p| Performer::read(p).unwrap_or_else(|e| fail(e))).unwrap_or_default(),
             });
             let (mut text, made) = voices.blend_sung(&blend::synthesis_home(), asked, sung.as_ref()).unwrap_or_else(|e| fail(e));
             let body = Speaker::parse(&text).unwrap_or_else(|e| fail(format!("the blend does not read back: {e}")));
@@ -89,9 +93,9 @@ fn main() {
             std::fs::write(out, text).unwrap_or_else(|e| fail(format!("{out}: {e}")));
             let total: f64 = weights.iter().map(|(_, w)| w).sum();
             let weights: serde_json::Map<String, serde_json::Value> = weights.into_iter().map(|(id, w)| (id, json!(w / total))).collect();
-            let sung = sung.map(|g| json!({ "language": g.language, "clarity": g.clarity, "shapes": made.sung, "by_nearest": made.by_nearest }));
+            let sung = sung.map(|g| json!({ "language": g.language, "clarity": g.clarity, "shapes": made.sung, "by_nearest": made.by_nearest, "performers": made.performers.iter().map(|(id, p)| (id.clone(), json!(p.to_string()))).collect::<serde_json::Map<_, _>>(), "not_said": made.not_said }));
             println!("{}", json!({ "file": out, "weights": weights, "sung": sung, "made": made.lacking, "missed": made.missed, "singer": singer }));
         }
-        _ => fail("usage: vtl-blend list | write <out.speaker> <id=weight,...> [language=<tag>] [clarity=<0..>] [singer=<type>:<q1>,<q2>[,<q3>][:height=<cm>,tract=<mm>,folds=<mm>]]".into()),
+        _ => fail("usage: vtl-blend list | write <out.speaker> <id=weight,...> [language=<tag>] [clarity=<0..>] [performer=<name[:share],...>] [singer=<type>:<q1>,<q2>[,<q3>][:height=<cm>,tract=<mm>,folds=<mm>]]".into()),
     }
 }

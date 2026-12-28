@@ -25,8 +25,14 @@ use super::passive::{viscous_per_length, GlottisAir, GlottisStep};
 use super::plate::{Plate, PlateAir, Stored};
 use super::section::{Basis, Layer, Lumped, Modal, Own, Section, SECTION_DAMPING_RATIOS, SECTION_LEAST_THINNED, SECTION_STRAIN_STEP, SECTION_THINNED_STEP, SECTION_THINNING_ROUNDS};
 use super::tds::MIN_AREA_CM2;
+use super::wedge::WEDGE_SLANT;
 use crate::xml::Node;
 use std::sync::OnceLock;
+use musebots_registry::arithmetic::{PAIR, TRIPLE, TWO};
+
+mod folds;
+mod wedged;
+pub use folds::Folds;
 
 pub const REST_LENGTH: usize = 0;
 pub const REST_THICKNESS_1: usize = 1;
@@ -271,7 +277,11 @@ impl Geometry {
     None before their first step.
 
     `flutter`: With `paced`: the step's flutter, the pitch told with it over the note's: their masses over it and their
-    stiffnesses times it. */
+    stiffnesses times it.
+
+    `standing`: With the law's section as measured (MeasuredLaw::with_its_section_as_measured): every motion of theirs as
+    the last step left it (wedged::Standing); `now`, `before`, `moved` and `middle` are then their face's at the
+    two margins of their thickness. */
 #[derive(Clone, Debug)]
 pub struct Masses {
     pub statics: [f64; NUM_STATIC_PARAMS],
@@ -310,6 +320,7 @@ pub struct Masses {
     stood: Option<(f64, f64, f64)>,
     pace: Option<Pace>,
     flutter: f64,
+    standing: Option<Box<wedged::Standing>>,
 }
 
 /**
@@ -801,6 +812,18 @@ struct Loss {
     up: bool,
 }
 
+impl Loss {
+    /// Whether the loss is awake where the flow between the sections is `y`.
+    #[inline(always)]
+    fn awake(&self, y: f64) -> bool {
+        if self.up {
+            y + self.with > 0.0
+        } else {
+            y + self.with < 0.0
+        }
+    }
+}
+
 /**
     The glottis's edge's own step with the folds' walls moving (`Masses::step_exchange`): the flow y between the two
     sections at the step's middle, where
@@ -816,7 +839,7 @@ struct Loss {
 
     (the root in the piece: the nearer to it of the two) */
 fn middle_flow(lin: f64, losses: &[Loss], g: f64) -> f64 {
-    let awake = |l: &Loss, y: f64| if l.up { y + l.with > 0.0 } else { y + l.with < 0.0 };
+    let awake = Loss::awake;
     let f = |y: f64| lin * y + losses.iter().filter(|l| awake(l, y)).map(|l| l.c * (y + l.with) * (y + l.with).abs()).sum::<f64>() - g;
     let mut turns: Vec<f64> = losses.iter().map(|l| -l.with).collect();
     turns.sort_by(f64::total_cmp);
@@ -831,22 +854,44 @@ fn middle_flow(lin: f64, losses: &[Loss], g: f64) -> f64 {
     } else {
         0.0
     };
-    let (mut a, mut b, mut c) = (0.0, lin, -g);
-    for l in losses.iter().filter(|l| awake(l, within)) {
-        let way = if l.up { 1.0 } else { -1.0 };
-        (a, b, c) = (a + way * l.c, b + way * 2.0 * l.c * l.with, c + way * l.c * l.with * l.with);
-    }
-    if a == 0.0 {
-        return -c / b;
-    }
-    let disc = (b * b - 4.0 * a * c).max(0.0);
-    let q = -HALF * (b + b.signum() * disc.sqrt());
-    let roots = [q / a, if q != 0.0 { c / q } else { q / a }];
+    let roots = roots_near(lin, losses, g, within);
     let out = |r: f64| (low - r).max(r - high).max(0.0);
     if out(roots[0]) <= out(roots[1]) {
         roots[0]
     } else {
         roots[1]
+    }
+}
+
+/// The roots of that function's quadratic, of the losses awake at the flow `within`.
+#[inline(always)]
+fn roots_near(lin: f64, losses: &[Loss], g: f64, within: f64) -> [f64; PAIR] {
+    let (mut a, mut b, mut c) = (0.0, lin, -g);
+    for l in losses.iter().filter(|l| l.awake(within)) {
+        let way = if l.up { 1.0 } else { -1.0 };
+        (a, b, c) = (a + way * l.c, b + way * 2.0 * l.c * l.with, c + way * l.c * l.with * l.with);
+    }
+    if a == 0.0 {
+        return [-c / b; PAIR];
+    }
+    let disc = (b * b - 4.0 * a * c).max(0.0);
+    let q = -HALF * (b + b.signum() * disc.sqrt());
+    [q / a, if q != 0.0 { c / q } else { q / a }]
+}
+
+/**
+    `middle_flow`, looked for first where it was: where the same losses are awake at a root of the quadratic about the flow
+    `was`, that root is the function's own, which rises through nothing once. */
+#[inline(always)]
+fn middle_flow_from(was: f64, lin: f64, losses: &[Loss], g: f64) -> f64 {
+    let alike = |y: f64| losses.iter().all(|l| l.awake(y) == l.awake(was));
+    let [one, other] = roots_near(lin, losses, g, was);
+    if alike(one) {
+        one
+    } else if alike(other) {
+        other
+    } else {
+        middle_flow(lin, losses, g)
     }
 }
 
@@ -1062,6 +1107,9 @@ pub struct PitchMap {
     registers: Vec<(f64, Vec<MapRow>)>,
 }
 
+/// A pitch asked (Hz), and at each of its lung pressures (dPa, rising) the cents told.
+pub type PitchLine = (f64, Vec<(f64, f64)>);
+
 /**
     A pitch map's row: its pitch asked (octaves over a hertz), its line over the lung pressure -- each point a pressure
     (octaves over a dPa, rising) and its cents -- for the mean of its vowels, and each vowel's own line where it has one
@@ -1206,6 +1254,17 @@ impl PitchMap {
             map.registers.push((share, rows));
         }
         Ok(map)
+    }
+
+    /// Chest's rows alone, of no vowel's own: each pitch asked (Hz, rising), and at each of its lung pressures (dPa, rising) the cents told.
+    pub fn of(rows: Vec<PitchLine>) -> PitchMap {
+        PitchMap::by_register(vec![(MAP_CHEST, rows)])
+    }
+
+    /// Each register's rows so, the registers rising.
+    pub fn by_register(registers: Vec<(f64, Vec<PitchLine>)>) -> PitchMap {
+        let row = |(hz, line): PitchLine| MapRow { hz: hz.log2(), mean: line.into_iter().map(|(dpa, cents)| (dpa.log2(), cents)).collect(), own: Vec::new() };
+        PitchMap { vowels: Vec::new(), registers: registers.into_iter().map(|(share, rows)| (share, rows.into_iter().map(row).collect())).collect() }
     }
 
     /// How many pitches asked it has rows for, in all its registers.
@@ -1387,6 +1446,9 @@ pub struct PitchHold {
     reckoned on its own section (LAW_COVER_SECTION_CM2, by the folds' size). The cover's fibres' tension is that
     stress times this section, a force, whatever depth the paper's mucosa is given (`cover_with`).
 
+    `stiffness`, `force`: The folds' own tissue over the measured one (`Folds`; vocal-folds=): the cover's moduli and its
+    fibres' stress, and the thyroarytenoid's active stress; on the section as measured (`wedged`).
+
     `strung_to_wall`: The cover's fibres strung between the cartilages, where set (vtl-stream fibres=cartilages): each of its masses'
     string term (the paper's eq. 39) a spring of its own to the wall, where the paper's lumping lays it in the
     mass's spring to the body. A layer's fibres end at the thyroid and the arytenoid cartilages, not in the layer
@@ -1438,7 +1500,9 @@ pub struct PitchHold {
     in the place of the rules' three masses -- the body is then within the two modes, and `body` unset.
 
     `own_modes`: The folds carrying their section's own modes, every one of each family (`with_its_section_s_own_modes`,
-    `modal_at`), where set; else the two lumped ones, one a family. */
+    `modal_at`), where set; else the two lumped ones, one a family.
+
+    `wedged`: The folds on their section as MRI measures it, where set (`with_its_section_as_measured`). */
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeasuredLaw {
     pub rest_length: f64,
@@ -1454,6 +1518,8 @@ pub struct MeasuredLaw {
     pub mucosa: [f64; 5],
     pub cover_measured: bool,
     pub cover_section: f64,
+    pub stiffness: f64,
+    pub force: f64,
     pub strung_to_wall: bool,
     pub register_thinning: f64,
     pub muscles: Option<Muscles>,
@@ -1463,6 +1529,7 @@ pub struct MeasuredLaw {
     by_activity: Vec<Vec<Vec<(f64, f64)>>>,
     sectioned: Option<Sectioned>,
     own_modes: bool,
+    wedged: Option<wedged::Measured>,
 }
 
 /**
@@ -1519,6 +1586,11 @@ impl Muscles {
             rows.push((v[0].log2(), points));
         }
         Ok(Muscles { rows })
+    }
+
+    /// From each pitch asked (Hz, rising), its registers' two activities, the registers rising.
+    pub fn of(rows: Vec<(f64, Vec<(f64, [f64; PAIR])>)>) -> Muscles {
+        Muscles { rows: rows.into_iter().map(|(hz, points)| (hz.log2(), points)).collect() }
     }
 
     /// How many pitches asked it has rows for.
@@ -1749,31 +1821,33 @@ impl Cover {
 }
 
 impl MeasuredLaw {
+    /// The law for folds `size` times the rules' man's in length, their other measures as the rules have them at it (`Folds::of_size`).
+    pub fn for_size(size: f64) -> MeasuredLaw {
+        MeasuredLaw::of(Folds::of_size(size))
+    }
+
     /**
-        The law for folds `size` times the rules' man's in length (a chorister's masses' size, src/singers.rs): the
-        length by the size; the thickness and the two depths by the size to the power that takes the man's to the
-        woman's at her length over his -- a law in the folds' length read through the paper's two points, and said to
-        be a reading -- laid at the activities in configuration.
+        The law for a person's `folds`, laid at the activities in configuration.
 
         The paper's three masses: the cover on its body (`body`). */
-    pub fn for_size(size: f64) -> MeasuredLaw {
-        let womans = (LAW_WOMANS_REST_LENGTH_CM / LAW_REST_LENGTH_CM).ln();
-        let by_size = |[man, woman]: [f64; 2]| man * size.powf((woman / man).ln() / womans);
+    pub fn of(folds: Folds) -> MeasuredLaw {
         let [lower, upper, body] = LAW_BODY_DAMPING_RATIOS;
         let mut law = MeasuredLaw {
-            rest_length: LAW_REST_LENGTH_CM * size,
-            rest_thickness: by_size(LAW_REST_THICKNESS_CM),
-            mucosa_depth: by_size(LAW_MUCOSA_DEPTH_CM),
-            ligament_depth: by_size(LAW_LIGAMENT_DEPTH_CM),
+            rest_length: folds.length,
+            rest_thickness: folds.thickness,
+            mucosa_depth: folds.mucosa,
+            ligament_depth: folds.ligament,
             ta: LAW_TA_ACTIVITY,
             lc: Self::neutral_lc(),
             damping: [lower, upper],
-            muscle_depth: by_size(LAW_MUSCLE_DEPTH_CM),
+            muscle_depth: folds.muscle,
             body: true,
             body_damping: body,
             mucosa: LAW_MUCOSA,
             cover_measured: false,
-            cover_section: by_size(LAW_COVER_SECTION_CM2),
+            cover_section: folds.cover_section,
+            stiffness: folds.stiffness,
+            force: folds.force,
             strung_to_wall: false,
             register_thinning: 1.0,
             muscles: None,
@@ -1783,6 +1857,7 @@ impl MeasuredLaw {
             by_activity: Vec::new(),
             sectioned: None,
             own_modes: false,
+            wedged: None,
         };
         law.tabulate();
         law
@@ -1812,11 +1887,16 @@ impl MeasuredLaw {
         self
     }
 
+    /// How many times as long as the rules' man's folds are, that are `length_cm` long at rest.
+    pub fn size_of(length_cm: f64) -> f64 {
+        length_cm / LAW_REST_LENGTH_CM
+    }
+
     /**
         The same folds' cover on a body held still (vtl-stream tension=cover): the law as it was first built, its two
         masses' damping ratios that case's own (LAW_DAMPING_RATIOS). */
-    pub fn on_a_still_body(size: f64) -> MeasuredLaw {
-        let mut law = MeasuredLaw { body: false, damping: LAW_DAMPING_RATIOS, ..MeasuredLaw::for_size(size) };
+    pub fn on_a_still_body(folds: Folds) -> MeasuredLaw {
+        let mut law = MeasuredLaw { body: false, damping: LAW_DAMPING_RATIOS, ..MeasuredLaw::of(folds) };
         law.tabulate();
         law
     }
@@ -1860,10 +1940,11 @@ impl MeasuredLaw {
     pub fn lay_register_thinning(&mut self, chest: (f64, f64), head: (f64, f64)) {
         let rest = self.rest_thickness;
         let by_rule = |strain: f64| rest / (1.0 + LAW_THICKNESS_STRAIN * strain);
-        for _ in 0..if self.sectioned.is_some() { SECTION_THINNING_ROUNDS } else { 1 } {
+        let moves = self.sectioned.is_some() || self.is_wedged();
+        for _ in 0..if moves { SECTION_THINNING_ROUNDS } else { 1 } {
             let own = by_rule(self.at_register(head.0, 1.0).0) / by_rule(self.at_register(chest.0, 0.0).0);
             self.register_thinning = (head.1 / chest.1 / own).min(1.0);
-            if self.sectioned.is_some() {
+            if moves {
                 self.tabulate();
             }
         }
@@ -1885,6 +1966,7 @@ impl MeasuredLaw {
                 self.sectioned = Some(self.section_grid());
             }
         }
+        self.lay_measured_section();
         self.tables.clear();
         for k in 0..=LAW_REGISTER_STEPS {
             let register = k as f64 / LAW_REGISTER_STEPS as f64;
@@ -1944,6 +2026,9 @@ impl MeasuredLaw {
         thickness. */
     // (the cover's fibres strung between the cartilages: the mode the cover moves in, `cover_mode`)
     fn lowest_hz_with(&self, strain: f64, ta: f64, thinned: f64) -> f64 {
+        if self.is_wedged() {
+            return self.sounding_hz_with(strain, ta, thinned);
+        }
         if self.sectioned.is_some() {
             return self.lumped_at(strain, ta, thinned).sounding_hz();
         }
@@ -2154,6 +2239,7 @@ impl MeasuredLaw {
         if self.cover_measured {
             let (cover, ligament) = (DYN_CM2_PER_PA * LAW_COVER_TRANSVERSE_MODULUS_PA, DYN_CM2_PER_PA * LAW_LIGAMENT_TRANSVERSE_MODULUS_PA);
             let (deep, half) = (self.mucosa_depth, LAW_LIGAMENT_SHARE * self.ligament_depth);
+            let (cover, ligament) = (self.stiffness * cover, self.stiffness * ligament);
             ((deep + half) / (deep / cover + half / ligament), (cover * deep + ligament * half) / ((deep + half) * MODULUS_PER_SHEAR * (1.0 + LAW_COVER_TRANSVERSE_POISSON)))
         } else {
             let shear = DYN_CM2_PER_PA * LAW_COVER_SHEAR_PA;
@@ -2303,7 +2389,7 @@ impl MeasuredLaw {
         Where a share of the thickness kept lies among the grid's steps: the step at or over it, and how far toward
         the next (nothing at a step itself, so that folds keeping all their thickness read one table). */
     fn thin_place(&self, thinned: f64) -> (usize, f64) {
-        let last = self.sectioned.as_ref().map_or(0, |s| s.slices.len() - 1);
+        let last = self.wedge_slices().or(self.sectioned.as_ref().map(|s| s.slices.len())).map_or(0, |slices| slices - 1);
         let x = ((1.0 - thinned) / SECTION_THINNED_STEP).clamp(0.0, last as f64);
         let k = (x as usize).min(last.saturating_sub(1));
         if x >= last as f64 {
@@ -2408,7 +2494,12 @@ impl MeasuredLaw {
         the adduction rule (eq. 62) lays a man's upper margin the authors' own program's distance from the midline
         (LAW_REST_DISTANCE_CM), the same for every body. */
     pub fn neutral_lc() -> f64 {
-        (1.0 - LAW_REST_DISTANCE_CM / (LAW_ADDUCTION_GAP * LAW_REST_LENGTH_CM)) / LAW_ADDUCTION_GAIN
+        Self::adducted_to(LAW_REST_DISTANCE_CM)
+    }
+
+    /// The lateral cricoarytenoid's activity at which that rule lays a man's upper margin `distance` from the midline.
+    fn adducted_to(distance: f64) -> f64 {
+        (1.0 - distance / (LAW_ADDUCTION_GAP * LAW_REST_LENGTH_CM)) / LAW_ADDUCTION_GAIN
     }
 
     /**
@@ -2416,10 +2507,12 @@ impl MeasuredLaw {
         glottis's half-width at the vocal processes at the lower margin and at the upper (cm) -- the upper a quarter
         of the folds' rest length with the lateral cricoarytenoid at rest, nothing at half its activity and pressed
         beyond; the lower wider than it by 0.05 of the folds' thickness `thickness` (cm) with the thyroarytenoid
-        slack, alike at a third of its activity and narrower by 0.1 of the thickness at its whole. */
+        slack, alike at a third of its activity and narrower by 0.1 of the thickness at its whole; on the section as
+        measured, narrower by the bulge measured in living larynges (WEDGE_SLANT). */
     pub fn posture(&self, ta: f64, lc: f64, thickness: f64) -> [f64; 2] {
         let upper = LAW_ADDUCTION_GAP * self.rest_length * (1.0 - LAW_ADDUCTION_GAIN * lc);
-        [upper + thickness * (LAW_CONVERGENCE - LAW_CONVERGENCE_BY_TA * ta), upper]
+        let slant = if self.is_wedged() { WEDGE_SLANT } else { LAW_CONVERGENCE - LAW_CONVERGENCE_BY_TA * ta };
+        [upper + thickness * slant, upper]
     }
 
     /**
@@ -2476,6 +2569,7 @@ impl Masses {
             stood: None,
             pace: None,
             flutter: 1.0,
+            standing: None,
         }
     }
 
@@ -2768,6 +2862,7 @@ impl Masses {
         self.cushioned = [f64::NEG_INFINITY; 2];
         self.met = [0.0; 2];
         (self.stood, self.pace, self.flutter) = (None, None, 1.0);
+        self.standing = None;
         self.reader = CycleReader::default();
         if let Some(h) = self.hold.as_mut() {
             h.cents = 0.0;
@@ -2832,6 +2927,9 @@ impl Masses {
     /// The cords' length and the two masses' thickness at a tension (getLengthAndThickness).
     pub fn length_and_thickness(&self, q: f64) -> (f64, [f64; 2]) {
         if let Some(law) = &self.measured {
+            if law.is_wedged() {
+                return law.glottis_at(self.note_at(law, q).0, law.thinned_at_register(self.register));
+            }
             let cover = self.cover_at(law, q);
             return (cover.length, cover.thickness);
         }
@@ -3068,6 +3166,18 @@ impl Masses {
     }
 
     /**
+        A step begun as one body with the air: the pitch asked with the glottis's flutter on it (`flutter_percent`, or the
+        fixed one), and the tension it is told as; the folds' posture stood for the step (`stand`). */
+    fn fluttering(&mut self, dt: f64, f0: f64, flutter_percent: f64) -> [f64; PAIR] {
+        let t = self.steps as f64 * dt;
+        let flutter_percent = self.flutter_fixed.unwrap_or(flutter_percent);
+        let fluttered = f0 + (flutter_percent / FLUTTER_MEASURE) * (f0 / PERCENT) * FLUTTER_HZ.iter().map(|hz| (2.0 * PI * hz * t).sin()).sum::<f64>();
+        let told = self.tension(self.told(fluttered));
+        self.stand(dt, self.tension(self.told(f0)), told);
+        [fluttered, told]
+    }
+
+    /**
         One step as one body with the air (research/VOCALWIND_DEEPER_MODELS.md, 1.10, *The exchange made exact*; the
         owner's yes to its design, 20 November 2026: "Yes, proceed"): taken before the air's, from the air as it
         stands at the step's start (`air`: PassiveModel::begin_exchange), so that what the folds gain over it the air
@@ -3285,11 +3395,10 @@ impl Masses {
         its opening is convex along a triangle closing from the front, so that a twisted plate can be narrowest
         within, under both margins) */
     pub fn step_exchange(&mut self, dt: f64, f0: f64, flutter_percent: f64, rest: [f64; 2], chink_cm2: f64, air: &GlottisAir) -> Exchanged {
-        let t = self.steps as f64 * dt;
-        let flutter_percent = self.flutter_fixed.unwrap_or(flutter_percent);
-        let fluttered = f0 + (flutter_percent / FLUTTER_MEASURE) * (f0 / PERCENT) * FLUTTER_HZ.iter().map(|hz| (2.0 * PI * hz * t).sin()).sum::<f64>();
-        let told = self.tension(self.told(fluttered));
-        self.stand(dt, self.tension(self.told(f0)), told);
+        if self.measured.as_ref().is_some_and(MeasuredLaw::is_wedged) {
+            return self.step_measured(dt, f0, flutter_percent, rest, chink_cm2, air);
+        }
+        let [fluttered, told] = self.fluttering(dt, f0, flutter_percent);
         let (mass, spring, contact, coupling) = self.by_tension(told);
         let modal = self.modal_by_tension(told);
         let stiffens = spring;
@@ -3395,14 +3504,23 @@ impl Masses {
             let half = [MIDDLE_OF_A_STEP * whole[0], MIDDLE_OF_A_STEP * whole[1]];
             let v = [moved[0] / dt, moved[1] / dt];
             let g = laid.glottal(place);
-            let [below, above] = air.corrected(g.light);
             let transfer = g.transfer[0] * v[0] + g.transfer[1] * v[1];
             let mean_transfer = HALF * (transfer + transfer_was);
-            let (inertia, flow_was) = (2.0 / (g.light * dt), g.light * momentum);
-            let (drop, lost_all, jet_all, [centred, after], aired, touch, squeezed, area, cushion) = if let (Some(now), Some(was)) = (g.plate, kept.air.plate) {
+            let (held, flow_was) = (air.corrected(g.light), g.light * momentum);
+            let met = air.nodes.map(|nodes| {
+                let ends = laid.volumes(next);
+                nodes.meet(g.light, 0.0, momentum, [ends[0] - kept.ends[0][0] - transfer * dt, ends[1] - kept.ends[0][1] + transfer * dt], [0.0; TRIPLE])
+            });
+            let inertia = met.map_or(TWO / (g.light * dt), |met| met.inertia);
+            let driven = met.map_or(-(held[1] - held[0]) - inertia * (mean_transfer - flow_was), |met| met.drive - inertia * mean_transfer);
+            let [resists, pushes] = air.struck;
+            let (inertia, driven) = (inertia + resists, driven - pushes - resists * mean_transfer);
+            let left = |centred: f64| met.map_or((held, (TWO * centred - flow_was) / g.light), |met| (met.pressures(centred), momentum + met.gained(centred) / g.light));
+            let (drop, lost_all, jet_all, (pressures, [centred, after]), aired, touch, squeezed, area, cushion) = if let (Some(now), Some(was)) = (g.plate, kept.air.plate) {
                 let halves = [PlateHalf::of(&was, air.recovered, air.beside), PlateHalf::of(&now, air.recovered, air.beside)];
-                let edge = plate_edge(&halves, [half[0] / dt, half[1] / dt], inertia, -(above - below) - inertia * (mean_transfer - flow_was));
+                let edge = plate_edge(&halves, [half[0] / dt, half[1] / dt], inertia, driven);
                 let centred = edge.y + mean_transfer;
+                let ([below, above], after) = left(centred);
                 let walls = shared_each(|at| laid.volumes(at), before, next, whole);
                 let [moving, touch] = shared_each(
                     |at| {
@@ -3415,12 +3533,12 @@ impl Masses {
                 );
                 let cushion = [moving[0] + edge.react[0], moving[1] + edge.react[1]];
                 let aired = [below * walls[0][0] + above * walls[1][0] + cushion[0], below * walls[0][1] + above * walls[1][1] + cushion[1]];
-                (edge.drop, edge.lost, edge.jet, [centred, (2.0 * centred - flow_was) / g.light], aired, touch, edge.squeezed, [walls[0][0], walls[1][1]], cushion)
+                (edge.drop, edge.lost, edge.jet, ([below, above], [centred, after]), aired, touch, edge.squeezed, [walls[0][0], walls[1][1]], cushion)
             } else {
                 let sections: [f64; 2] = std::array::from_fn(|i| g.film[i] * laid.volume_between(i, |at| laid.section(i, at), x[i], next[i], moved[i]));
                 let halves = [(sections_was, lossy_was), (sections, lossy(g.narrow, thickness))].map(|(slope, (resist, c))| (slope, resist, c, [slope[0] * half[0] / dt, slope[1] * half[1] / dt]));
                 let mut losses = [Loss { c: 0.0, with: 0.0, up: true }; 8];
-                let (mut lin, mut drive) = (inertia, -(above - below) - inertia * (mean_transfer - flow_was));
+                let (mut lin, mut drive) = (inertia, driven);
                 for (h, (_, resist, c, rate)) in halves.iter().enumerate() {
                     losses[4 * h] = Loss { c: HALF * c[0], with: rate[0], up: false };
                     losses[4 * h + 1] = Loss { c: HALF * c[1], with: 0.0, up: true };
@@ -3447,7 +3565,7 @@ impl Masses {
                     steep = [steep[0] + HALF * slope[0] * slope[0] * (slopes[0] + A_QUARTER * slopes[1]), steep[1] + HALF * slope[1] * slope[1] * (slopes[4] + A_QUARTER * slopes[3])];
                 }
                 let centred = y + mean_transfer;
-                let after = (2.0 * centred - flow_was) / g.light;
+                let ([below, above], after) = left(centred);
                 let walls: [f64; 2] = std::array::from_fn(|i| laid.volume_between(i, |at| laid.walls(i, at), before[i], next[i], whole[i]));
                 let carried = |at: [f64; 2]| {
                     let g = laid.glottal(at);
@@ -3457,7 +3575,7 @@ impl Masses {
                 let touch: [f64; 2] = std::array::from_fn(|i| laid.contact_between(i, middle[i], place[i], half[i]));
                 let aired = [below * walls[0] + moving[0] + react[0], above * walls[1] + moving[1] + react[1]];
                 let squeezed = [HALF * (steep[0] - lower * lower / answering), HALF * lower * upper / answering, HALF * (steep[1] - upper * upper / answering)];
-                (drop, lost_all, jet_all, [centred, after], aired, touch, squeezed, walls, [moving[0] + react[0], moving[1] + react[1]])
+                (drop, lost_all, jet_all, ([below, above], [centred, after]), aired, touch, squeezed, walls, [moving[0] + react[0], moving[1] + react[1]])
             };
             let stiffened: [f64; 2] = std::array::from_fn(|i| laid.stiffened_between(i, middle[i], place[i]));
             let push = [aired[0] - BOTH_FOLDS * (touch[0] + stiffened[0]), aired[1] - BOTH_FOLDS * (touch[1] + stiffened[1])];
@@ -3483,7 +3601,7 @@ impl Masses {
             let scale = [a.abs() * moved[0].abs() + b.abs() * moved[1].abs() + e.abs(), b.abs() * moved[0].abs() + d.abs() * moved[1].abs() + f.abs()];
             let pressed = [aired[0] / area[0], aired[1] / area[1]];
             let cushioned = [cushion[0] / area[0], cushion[1] / area[1]];
-            (solved, Found { next, place, laid: g, pressures: [below, above], edge: [centred, after], drop, lost: lost_all, jet: jet_all, transfer, leftover, half, weight: [m[0] + dt * joined_modes[0], m[2] + dt * joined_modes[2]], work, scale, pressed, cushioned })
+            (solved, Found { next, place, laid: g, pressures, edge: [centred, after], drop, lost: lost_all, jet: jet_all, transfer, leftover, half, weight: [m[0] + dt * joined_modes[0], m[2] + dt * joined_modes[2]], work, scale, pressed, cushioned })
         };
         let settle = |from: [f64; 2], spent: u32| -> ([f64; 2], Found, u32) {
             let (mut moved, mut rounds, mut reach) = (from, spent + 1, f64::INFINITY);
@@ -3726,7 +3844,7 @@ mod tests {
         owner reads it, 21 November 2026: 54 to 691 Hz. Taken as -0.35 until then it reached from 110 Hz.) */
     #[test]
     fn the_law_from_measured_larynges_bounds_the_folds() {
-        let law = MeasuredLaw::on_a_still_body(1.0);
+        let law = MeasuredLaw::on_a_still_body(Folds::of_size(1.0));
         assert!((MeasuredLaw::neutral_lc() - 0.4875).abs() < 1e-12 && law.lc == MeasuredLaw::neutral_lc(), "laid at {}", law.lc);
         let rest = law.posture(law.ta, law.lc, law.rest_thickness);
         assert!((rest[1] - LAW_REST_DISTANCE_CM).abs() < 1e-12 && (rest[0] - 0.01375).abs() < 1e-12, "his folds rest {rest:?} cm from the midline");
@@ -3745,7 +3863,7 @@ mod tests {
             assert!((back / hz - 1.0).abs() < 1e-3, "{hz} Hz read back as {back}");
         }
         assert_eq!(law.strain_for(10.0), least, "held at its least strain under its reach");
-        let woman = MeasuredLaw::on_a_still_body(1.0 / 1.6);
+        let woman = MeasuredLaw::on_a_still_body(Folds::of_size(1.0 / 1.6));
         assert!((woman.rest_length - 1.0).abs() < 1e-12 && (woman.rest_thickness - 0.20).abs() < 1e-12 && (woman.mucosa_depth - 0.15).abs() < 1e-12 && (woman.ligament_depth - 0.15).abs() < 1e-12);
         assert!(woman.reach().0 > low, "her folds begin higher: {} Hz", woman.reach().0);
         let hers = woman.posture(woman.ta, woman.lc, woman.rest_thickness)[1];
@@ -4450,7 +4568,7 @@ mod tests {
     fn the_masses_take_the_law() {
         let mut m = Masses::default();
         let own = m.length_and_thickness(m.tension(400.0)).0;
-        m.measured = Some(MeasuredLaw::on_a_still_body(1.0));
+        m.measured = Some(MeasuredLaw::on_a_still_body(Folds::of_size(1.0)));
         let (length, thickness) = m.length_and_thickness(m.tension(400.0));
         assert!(length < own && length < 1.6 * 1.45, "at 400 Hz the cords {length} cm, 2.4's {own}");
         let q = m.tension(400.0);

@@ -1,13 +1,19 @@
 /*
     The vocal tract reads SSML aloud (src/ssml.rs): eSpeak NG's phones and timing, VocalTractLab's rules for their
-    gestures, the document's pitches and volumes. The settings SSML leaves to the reader asked for as key=value, none with
-    a default: version -- 2.3 (its speaker JD3, 44.1 kHz) or 2.4 (JD2, M01 or W02, 48 kHz) --, oversampling -- 2.4's
+    gestures, the document's pitches and volumes. Or it performs a part (src/part.rs): notes, each with its syllable, as
+    MIDI 2.0's core reads them out of a clip, in JSON -- said in their rhythm, sung on their pitches as far as they are
+    pitched, their lyrics in language= where they name none; and part=FILE writes a text's own rhythm as such a part, in
+    the language= named. The settings SSML leaves to the reader asked for as key=value, none with
+    a default: version -- 2.4 (JD2, M01 or W02, 48 kHz) --, oversampling -- 2.4's
     steps a sample (1 as 2.4 is, with its 12 kHz low-pass; 2 or more without it: docs/VOCAL_TRACT.md, "What the high band
-    holds"; 1 for 2.3) -- and, where asked, solver=envelope|tree (2.4's each step solved in its own order, as where none
+    holds") -- and, where asked, solver=envelope|tree (2.4's each step solved in its own order, as where none
     is asked, or the tube's) --, base_hz, pitch_levels and volume_levels (five each, x-low to x-high and x-soft to x-loud, in
-    semitones and decibels), f0_tau, intonation (espeak for eSpeak NG's own over the document's pitches, none for the
-    document's alone), tail (how long (s) each utterance's score runs on past its end, its lungs letting go, so it rings
-    down, not cut off), workers (the threads its geometry is made on, ahead of its acoustics: src/live.rs), mended (1 for
+    semitones and decibels), f0_tau, intonation (whose pitch and loudness its vowels have over the document's: speakers
+    for its language's recorded ones', src/accents.rs, where they are measured, else eSpeak NG's; espeak for eSpeak NG's
+    pitch alone, none for the document's alone), timing (whose timing its sounds have: its language's recorded speakers', src/timing.rs, where they
+    are measured and none is asked; timing=espeak for eSpeak NG's lengths), performer (which of those speakers it is, one by name or some
+    with their shares, bdl:1,rms:3: src/corpora.rs `Performer`; all of them alike where none is asked), tail (how long (s) each utterance's score runs
+    on past its end, its lungs letting go, so it rings down, not cut off), workers (the threads its geometry is made on, ahead of its acoustics: src/live.rs), mended (1 for
     VocalTractLab's bugs mended, 0 for its own: "Found in reading"; 2.4's noise's speed is held under sound's either
     way); acoustics=vocalwind for the passive core in place of 2.4's network with its fitted wall-loss law (VocalWind
     4.0, step 1 of 4), or acoustics=vocalfork for the same core with 2.4's loss laws (VocalFork 3.0:
@@ -20,312 +26,179 @@
     later one's at FILE.N: passive::Trace, native/vocaltract/clicks.mjs). 2.4's body and larynx as vtl-stream takes
     them, each refused as it refuses them (src/v24/setup.rs): its anatomy (anatomy=none, age,MONTHS,male|female, the
     thirteen measures, or singer,...), fossa=, ventricle=, epilarynx=, subglottal=, airways=, the folds moved by the air
-    (masses=, tension=, covertissue=, closure=, fibres=, muscles=, margin=, film=, inertia=, pitchhold=, pitchmap=) and
+    (masses=, tension=, section=, covertissue=, closure=, fibres=, muscles=, margin=, film=, inertia=, pitchhold=, pitchmap=;
+    their section where none is asked the one the body's returns were read on, voices/voice-returns.json) and
     lower-tract=; its sung folds (sungfolds=) or fold law (foldlaw=), contact= and
-    jitter=. A setting given again holds over the one before it. Writes 32-bit float samples, raw, at the version's
-    rate; prints what it read as JSON: its rate, each phone, each mark, where each utterance begins, what was
+    jitter=. Folds the air moves are parted for each voiceless sound, and their breath led, by the body's own returns
+    (src/parting.rs, voices/voice-returns.json). The habits of measured actors (actors=03:1,10:3, state=anger:0.5,
+    way=breathy:0.4, reader=JD2:plain) supply a manner, a base_hz and a tail, the last two overridden where stated.
+    Reader names the measured baseline for the habits. The body and its physics are still asked for separately.
+    A setting given again holds over the one before it. Writes 32-bit float samples, raw, at the version's
+    rate; says what its acoustics' thread cost, in instructions a sample, and, built with the feature `tally`, by the
+    step's pieces (src/tally.rs); prints what it read as JSON: its rate, each phone, each mark, where each utterance begins, what was
     substituted -- times on the output's line, eSpeak's own plus the silence each score begins with.
-      vtl-say JD3.speaker text.ssml out.f32 version=2.3 oversampling=1 base_hz=110 pitch_levels=-6,-3,0,3,6 \
-              volume_levels=-12,-6,0,6,12 f0_tau=0.03 intonation=espeak tail=0.4 workers=2 mended=1
-      vtl-say JD2.speaker text.ssml out.f32 version=2.4 oversampling=2 ... */
-use musebots_vocaltract::f0_targets;
-use musebots_vocaltract::gestural::{Gesture, GestureSequence, CURVE_SAMPLING_RATE, DEFAULT_TIME_CONSTANT_S, F0, LUNG_PRESSURE, NUM_CHUNK_SAMPLES};
-use musebots_vocaltract::live;
-use musebots_vocaltract::manner::Manner;
-use musebots_vocaltract::ssml::{self, Settings, RULES_REACH_S};
-use musebots_vocaltract::v24::setup;
+      vtl-say JD2.speaker text.ssml out.f32 version=2.4 oversampling=1 base_hz=110 pitch_levels=-6,-3,0,3,6 \
+              volume_levels=-12,-6,0,6,12 f0_tau=0.03 intonation=espeak tail=0.4 workers=2 mended=1 */
+use musebots_vocaltract::counters::Counts;
+use musebots_vocaltract::part::Part;
+use musebots_vocaltract::ssml::{self, Reading, Settings};
+use musebots_vocaltract::tally;
+use musebots_vocaltract::v24::constants::AUDIO_SAMPLING_RATE_HZ;
+use musebots_vocaltract::v24::gestural::NUM_CHUNK_SAMPLES;
+use musebots_vocaltract::v24::leaps;
+use musebots_vocaltract::v24::passive::Trace;
+use musebots_vocaltract::v24::swings;
+use musebots_vocaltract::v24::tract::NUM_PARAMS;
+use musebots_vocaltract::v24::voice::{asked, number, Voice};
 use std::time::Instant;
 
-fn json(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o += "\\\"",
-            '\\' => o += "\\\\",
-            c if (c as u32) < 0x20 => o += &format!("\\u{:04x}", c as u32),
-            c => o.push(c),
-        }
+/// Each utterance's sound, from where its score begins on eSpeak's time line (s).
+type Sounded = Vec<(f64, Vec<f64>)>;
+
+fn fail(e: impl std::fmt::Display) -> ! {
+    eprintln!("vtl-say: {e}");
+    std::process::exit(1)
+}
+
+/// A setting refused before anything is read.
+fn refuse(e: impl std::fmt::Display) -> ! {
+    eprintln!("vtl-say: {e}");
+    std::process::exit(2)
+}
+
+/// The document read: a part of notes performed where it is one, in the language= named where its lyrics name none, else SSML in its manner; and the part it makes written, where part= asks.
+fn read(document: &str, args: &[String], settings: &Settings) -> Result<Reading, String> {
+    let performed = document.trim_start().starts_with('{');
+    let mut reading = if performed { Part::from_json(document)?.perform(asked(args, "language"), settings)? } else { ssml::read(document, settings)? };
+    if let Some(manner) = settings.manner.as_ref().filter(|_| !performed) {
+        reading.retime(manner);
     }
-    o + "\""
+    if let Some(file) = asked(args, "part") {
+        let language = asked(args, "language").ok_or("part= writes a part in the language= named")?;
+        std::fs::write(file, Part::of(&reading, language, settings).json()).map_err(|e| format!("part={file}: {e}"))?;
+    }
+    Ok(reading)
 }
 
-/**
-    The tail: the score run on, its lungs' last target -- none: they let go -- held for it, every curve still approaching
-    its last target. (Its last frame held instead kept a voice that ends voiced vibrating on the pressure left in it,
-    some 11 dPa, for good: a floor at -98 dBFS after "Ja, sehr schön!".) */
-fn run_on(lungs: &mut GestureSequence, tail: f64) {
-    let tau_s = lungs.gestures.last().map(|g| g.tau_s).unwrap_or(DEFAULT_TIME_CONSTANT_S);
-    lungs.gestures.push(Gesture { duration_s: tail, d_val: 0.0, slope: 0.0, s_val: String::new(), tau_s, neutral: false });
-}
+/*
+    (trace=FILE: the first utterance's record there, each later one's at FILE.N, N its place in the reading: each traced
+    from its first step to its last.)
 
-/**
-    And its pitch through the tail: the F0 tier's last target, played on at its slope to the score's end `until`, kept
-    within the pitches the voice has (f0_targets::run_on: the line to their edge, and the edge from there). */
-fn run_on_pitch(f0: &mut GestureSequence, until: f64, pitches: (f64, f64)) -> Result<(), String> {
-    let values = f0_targets::range(f0, pitches)?;
-    f0_targets::run_on(&mut f0.gestures, until, values);
-    Ok(())
+    (score=FILE, for diagnosis: the score as the rules and the manner left it, in 2.4's own form -- a later score of the
+    same reading written over an earlier, a reading spoken whole having one.)
+
+    (leaps=FILE, for diagnosis: every slice of the tract whose air leaps as its utterances move it, and what in the tract's
+    laying does it: v24::leaps; a sentence takes minutes.)
+
+    (folds=FILE, for diagnosis: every sound whose folds swing where they are to stand, or stand where they are to swing, with
+    how far apart they stood and the pressure across them: v24::swings. In trace='s place, on one core.)
+
+    (account=1: the energy's account said at the score's end, erg -- what the breath gave, what the losses took, what the
+    walls' and folds' motion gave: v24::passive::EnergyAccount.) */
+/// 2.4's speaker's reading performed and sounded (v24::voice), what its acoustics cost and what its energy's account says told; and how long it took to read (s).
+fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[String], began: Instant) -> Result<(Sounded, f64), String> {
+    if let Some((model, _)) = &voice.core {
+        eprintln!("vtl-say: {} at {} steps a sample", model.named(), voice.steps());
+    }
+    let mut tract = voice.speaker.tract.clone();
+    let performed = tally::whole(tally::Piece::Planning, || voice.perform(reading, settings, &mut tract, number(args, "tail")?))?;
+    let read_s = began.elapsed().as_secs_f64();
+    let mut sounded = Vec::new();
+    let mut folds = String::new();
+    for (n, said) in performed.into_iter().enumerate() {
+        if let Some(file) = asked(args, "score") {
+            std::fs::write(file, said.score.to_xml()).map_err(|e| format!("score={file}: {e}"))?;
+        }
+        if let Some(file) = asked(args, "leaps") {
+            let postures: Vec<[f64; NUM_PARAMS]> = said.score.frames_of(&said.curves).iter().map(|(tract, _)| std::array::from_fn(|k| tract[k])).collect();
+            let told = leaps::told(&mut tract.clone(), &postures, said.origin_s, NUM_CHUNK_SAMPLES as f64 / AUDIO_SAMPLING_RATE_HZ as f64);
+            let file = if n == 0 { file.to_string() } else { format!("{file}.{n}") };
+            std::fs::write(&file, told).map_err(|e| format!("leaps={file}: {e}"))?;
+        }
+        let mut trace = match (n, asked(args, "trace")) {
+            (_, Some(_)) if asked(args, "folds").is_some() => return Err("trace= and folds=: one record at a time".into()),
+            (0, Some(file)) => Trace::file(file),
+            (n, Some(file)) => Trace::file(&format!("{file}.{n}")),
+            (_, None) if asked(args, "folds").is_some() => Trace::breath(),
+            (_, None) => Trace::default(),
+        };
+        let openings = asked(args, "openings");
+        if openings.is_some() {
+            if asked(args, "trace").is_none() {
+                return Err("openings= also needs trace=".into());
+            }
+            trace.follow_openings();
+        }
+        let from = Counts::now();
+        let (audio, mut synth) = tally::whole(tally::Piece::Sound, || voice.sound(&tract, &said.score, &said.curves, trace));
+        if let Some(path) = openings {
+            let path = if n == 0 { path.to_string() } else { format!("{path}.{n}") };
+            synth.passive.as_ref().ok_or("openings= needs VocalWind acoustics")?.trace.write_openings(&path)?;
+        }
+        if let (Some(_), Some(passive)) = (asked(args, "folds"), synth.passive.as_mut()) {
+            let did = said.swung(&passive.trace.take_breath(), f64::from(AUDIO_SAMPLING_RATE_HZ) * voice.steps() as f64)?;
+            folds.push_str(&swings::told(&said.sounds, &did, said.origin_s));
+        }
+        let cost = Counts::now().zip(from).map(|(now, from)| now.since(&from));
+        if let Some(a) = synth.passive.as_ref().and_then(|p| p.account.as_ref()) {
+            eprintln!(
+                "vtl-say: the energy's account (erg): now {:.4e}, its peak {:.4e}; the lungs gave {:.4e}, the losses took {:.4e}, the walls and folds gave {:.4e} by the air they displaced and {:.4e} by the masses they changed; the folds hold {:.4e}, their damping took {:.4e}, the muscles gave {:.4e}, the air gave the folds {:.4e}; the walls at their strength's limit hold {:.4e}, at the most {:.4e}; the air cut off beside contacts holds {:.4e}, at the most {:.4e}; the identity's worst residual a step {:.2e} of the peak",
+                a.energy, a.peak, a.lungs, a.losses, a.volumes, a.geometry, a.folds, a.folds_lost, a.muscles, a.exchanged, a.held, a.held_most, a.cut, a.cut_most, a.worst_residual / a.peak
+            );
+        }
+        if voice.core.is_some() {
+            let n = synth.cores();
+            eprintln!("vtl-say: the passive core's acoustics on {n} core{}", if n == 1 { "" } else { "s" });
+            if let Some(cost) = cost {
+                eprintln!("vtl-say: its thread: {}", cost.report(audio.len() as f64, "sample", None));
+            }
+            let pieces = tally::json();
+            if pieces != "null" {
+                eprintln!("vtl-say: counted {pieces}");
+            }
+            if n > 1 {
+                let (helped, all) = synth.helped();
+                eprintln!("vtl-say: its main thread stepped {helped} of its other parts' {all} stages");
+            }
+        }
+        sounded.push((said.origin_s, audio));
+    }
+    if let Some(file) = asked(args, "folds") {
+        std::fs::write(file, folds).map_err(|e| format!("folds={file}: {e}"))?;
+    }
+    Ok((sounded, read_s))
 }
 
 /*
     (cores= asked: its acoustics on so many performance cores, and the threads it starts with them, as the live
-    engine's -- one core's time then a performance core's, as its crew's is.)
-
-    (A setting given again holds over the one before it, as the acoustics' switches and vtl-stream's do: a
-    trial's over a tool's own.)
-
-    (2.4's each step's system solved in its own order, as 2.4 solves it, or the tube's own, solver=tree: the same
-    equations, as accurate -- research/VOCAL_TRACT_REALTIME_PLAN.md, 1.)
-
-    (The manner it is spoken in, where one is asked: manner=KEY:VALUE,... -- src/manner.rs.)
-
-    (A manner's lengths: each phone's, before any rule sees them.)
-
-    Each utterance's audio and where its score begins on eSpeak's line; the version's rate and the silence each of its
-    scores begins with.
-
-    (The folds moved by the air, where asked, each setting checked against the others: src/v24/setup.rs Masses.)
-
-    (2.4's larynx, folds and lower tract refused, as vtl-stream refuses them.)
-
-    (the pitches its voice has, its glottis's pitch control's range: the reader asks none beyond them)
-
-    (Its body and its larynx as asked, laid as every program lays them: its anatomy (anatomy=none,
-    age,MONTHS,male|female, the thirteen measures or a singer's), fossa, ventricle, epilarynx, subglottal
-    system and airways, the folds moved by the air and its lower tract; its sung folds or fold law, their
-    contact and their jitter -- src/v24/setup.rs.)
-
-    (acoustics=vocalwind or vocalfork: the passive core's acoustics and its glottis's band-limited jitter, at
-    the steps its physics asks or more, its loss law as the name asks, built as every program builds it:
-    src/v24/passive.rs, setup::vocalwind; else 2.4's network)
-
-    (the pitches its voice has: its glottis's pitch control's range, without its ceiling where the passive
-    core plays it; the reader asks none beyond them)
-
-    (trace=FILE: the first score's record there, each later one's at FILE.N, N its place in the reading)
-
-    (score=FILE, for diagnosis: the score as the rules and the manner left it, in 2.4's own form
-    -- a later score of the same reading written over an earlier, a reading spoken whole having one.)
-
-    (Its curves given the fold law, where asked, as far as its glottis is in the modal shape, as the
-    live voice gives a phrase's.)
-
-    (A manner's folds and its tract's setting, after the law.)
-
-    (trace=FILE: a copy keeps none, so the first score's model is handed it, and each later
-    score's a record of its own -- each traced from its first step to its last.)
-
-    (The bringing back to 48 kHz delays it a little: that much is dropped from its start.)
-
-    (account=1: the energy's account said at the score's end, erg -- what the breath gave, what the
-    losses took, what the walls' and folds' motion gave: v24::passive::EnergyAccount.)
-
-    The document's volumes, the gain moving over each frame of 2.5 ms. */
+    engine's -- one core's time then a performance core's, as its crew's is.) */
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if asked(&args, "tail").is_none() {
+        if let Some(reading) = musebots_vocaltract::speaking::requested(&args).unwrap_or_else(|e| refuse(e)) {
+            args.push(format!("tail={}", reading.tail_s));
+        }
+    }
     if args.iter().any(|a| a.starts_with("cores=")) {
         musebots_vocaltract::counters::prefer_performance_cores();
     }
-    let get = |k: &str| -> String {
-        args.iter().rev().find_map(|a| a.strip_prefix(&format!("{k}=")).map(str::to_string)).unwrap_or_else(|| {
-            eprintln!("vtl-say: {k}= is asked for (none is assumed)");
-            std::process::exit(2)
-        })
-    };
-    let num = |k: &str| -> f64 { get(k).parse().unwrap_or_else(|_| panic!("{k}: not a number")) };
-    let solver = match args.iter().rev().find_map(|a| a.strip_prefix("solver=")) {
-        None | Some("envelope") => musebots_vocaltract::v24::tds::Solver::Envelope,
-        Some("tree") => musebots_vocaltract::v24::tds::Solver::Tree,
-        Some(x) => {
-            eprintln!("vtl-say: solver={x}: envelope (2.4's order) or tree (the tube's own)");
-            std::process::exit(2)
-        }
-    };
-    let five = |k: &str| -> [f64; 5] {
-        let v: Vec<f64> = get(k).split(',').map(|x| x.trim().parse().unwrap_or_else(|_| panic!("{k}: not numbers"))).collect();
-        v.try_into().unwrap_or_else(|_| panic!("{k}: five values"))
-    };
-    let settings = Settings {
-        base_hz: num("base_hz"),
-        pitch_levels_st: five("pitch_levels"),
-        volume_levels_db: five("volume_levels"),
-        f0_tau_s: num("f0_tau"),
-        intonation: match get("intonation").as_str() {
-            "espeak" => true,
-            "none" => false,
-            x => panic!("intonation={x}: espeak or none"),
-        },
-        manner: Manner::asked(&args).unwrap_or_else(|e| {
-            eprintln!("vtl-say: {e}");
-            std::process::exit(2)
-        }),
-    };
-    let version = get("version");
-    let oversampling = num("oversampling") as usize;
-    let workers = num("workers") as usize;
-    let tail = num("tail");
-    let mended = num("mended") != 0.0;
-    let doc = std::fs::read_to_string(&args[1]).expect("the document");
-    let t0 = Instant::now();
-    let mut reading = ssml::read(&doc, &settings).unwrap_or_else(|e| {
-        eprintln!("vtl-say: {e}");
-        std::process::exit(1)
-    });
-    if let Some(manner) = &settings.manner {
-        reading.retime(manner);
-    }
-    let fail = |e: String| -> ! {
-        eprintln!("vtl-say: {e}");
-        std::process::exit(1)
-    };
-    let folds = setup::masses_asked(&args).unwrap_or_else(|e| fail(e));
-    let (rate, lead, utterances, read_s): (f64, f64, Vec<(f64, Vec<f64>)>, f64) = match version.as_str() {
-        "2.3" => {
-            use musebots_vocaltract::speaker::Speaker;
-            use musebots_vocaltract::synth::Synthesizer;
-            use musebots_vocaltract::tds::TdsModel;
-            use musebots_vocaltract::tract::VocalTract;
-            if oversampling != 1 {
-                fail("oversampling: 2.3 is stepped at its own rate alone (oversampling=1)".into());
-            }
-            if settings.manner.is_some() {
-                fail("manner= is laid on 2.4's scores (version=2.4)".into());
-            }
-            setup::refused_on_2_3(&args, &folds).and_then(|_| setup::larynx_asked(&args, false)?.refused_on_2_3()).unwrap_or_else(|e| fail(e));
-            let mut speaker = Speaker::read(&args[0]).unwrap_or_else(|e| panic!("{e}"));
-            let mut tract = VocalTract::from_xml(speaker.root.child("vocal_tract_model").expect("a vocal tract")).unwrap_or_else(|e| panic!("{e}"));
-            tract.mended = mended;
-            speaker.glottis.mended = mended;
-            let pitch = &speaker.glottis.control[musebots_vocaltract::glottis::FREQUENCY];
-            let pitches = (pitch.min, pitch.max);
-            let scores = reading.scores(&settings, &mut tract, pitches).unwrap_or_else(|e| fail(e));
-            let read_s = t0.elapsed().as_secs_f64();
-            let neutral: Vec<f64> = speaker.glottis.control.iter().map(|p| p.neutral).collect();
-            let made = scores
-                .into_iter()
-                .map(|(origin, mut score)| {
-                    run_on(&mut score.seq[LUNG_PRESSURE], tail);
-                    let until = score.duration_s();
-                    run_on_pitch(&mut score.seq[F0], until, pitches).unwrap_or_else(|e| fail(e));
-                    let frames = score.frames(&tract, &speaker.glottis.shapes, &neutral);
-                    let mut synth = Synthesizer::new(speaker.glottis.clone(), TdsModel::new());
-                    (origin, live::render(&tract, &mut synth, &frames, NUM_CHUNK_SAMPLES, workers, 8))
-                })
-                .collect();
-            (44100.0, RULES_REACH_S, made, read_s)
-        }
+    let version = asked(&args, "version").unwrap_or_else(|| refuse("version= is asked for (none is assumed)"));
+    let document = std::fs::read_to_string(&args[1]).unwrap_or_else(|e| fail(format!("{}: {e}", args[1])));
+    let began = Instant::now();
+    let (rate, lead_s, reading, (utterances, read_s)) = match version {
         "2.4" => {
-            use musebots_vocaltract::v24::speaker::Speaker;
-            use musebots_vocaltract::v24::synth::Synthesizer;
-            use musebots_vocaltract::v24::tds::TdsModel;
-            let mut speaker = Speaker::read(&args[0]).unwrap_or_else(|e| panic!("{e}"));
-            speaker.tract.mended = mended;
-            speaker.glottis.mended = mended;
-            setup::lay_body(&mut speaker, &args, &folds, &args[0]).unwrap_or_else(|e| fail(e));
-            let larynx = setup::larynx_asked(&args, folds.on).unwrap_or_else(|e| fail(e));
-            let mut tract = speaker.tract.clone();
-            let switches = musebots_vocaltract::v24::passive::PassiveModel::acoustics(&args);
-            let mut fork = switches.as_ref().map(|switches| setup::vocalwind(&speaker.tract, &speaker.glottis, TdsModel::new().options, switches));
-            if let Some((model, needed)) = fork.as_ref() {
-                eprintln!("vtl-say: {} at {} steps a sample", model.named(), (*needed).max(oversampling));
-            }
-            let pitches = musebots_vocaltract::v24::synth::pitches(&speaker.glottis, fork.is_some());
-            let scores = reading.scores_v24(&settings, &mut tract, pitches).unwrap_or_else(|e| fail(e));
-            let read_s = t0.elapsed().as_secs_f64();
-            let traced = args.iter().rev().find_map(|a| a.strip_prefix("trace=")).map(str::to_string);
-            let made = scores
-                .into_iter()
-                .enumerate()
-                .map(|(n, (origin, mut score, laid))| {
-                    run_on(&mut score.seq[LUNG_PRESSURE], tail);
-                    let until = score.duration_s();
-                    run_on_pitch(&mut score.seq[F0], until, pitches).unwrap_or_else(|e| fail(e));
-                    if let Some(file) = args.iter().rev().find_map(|a| a.strip_prefix("score=")) {
-                        std::fs::write(file, score.to_xml()).unwrap_or_else(|e| fail(format!("score={file}: {e}")));
-                    }
-                    let mut curves = score.curves(&tract, &speaker.glottis);
-                    larynx.lay_on_score(&mut curves, &score, &speaker.glottis);
-                    if let Some(manner) = &settings.manner {
-                        manner.lay_on_curves(&mut curves, &score.glottal_shape_weight("modal"), &tract, &speaker.glottis, &reading.fries(origin, manner), &manner.partings(&laid, &speaker.glottis));
-                    }
-                    let frames = score.frames_of(&curves);
-                    let mut synth = Synthesizer::new(speaker.glottis.clone(), TdsModel::new());
-                    if let Some((model, needed)) = fork.as_mut() {
-                        let mut own = model.clone();
-                        own.trace = match (n, traced.as_deref()) {
-                            (0, _) | (_, None) => std::mem::take(&mut model.trace),
-                            (_, Some(file)) => musebots_vocaltract::v24::passive::Trace::file(&format!("{file}.{n}")),
-                        };
-                        synth.use_vocalfork(own);
-                        synth.set_oversampling((*needed).max(oversampling));
-                    } else {
-                        synth.set_oversampling(oversampling.max(1));
-                    }
-                    synth.tds.options.solver = solver;
-                    larynx.give(&mut synth);
-                    let late = synth.latency_samples().round() as usize;
-                    let audio = live::render_v24_jittered(&tract, &mut synth, &frames, workers, 8, larynx.jitter);
-                    if let Some(a) = synth.passive.as_ref().and_then(|p| p.account.as_ref()) {
-                        eprintln!(
-                            "vtl-say: the energy's account (erg): now {:.4e}, its peak {:.4e}; the lungs gave {:.4e}, the losses took {:.4e}, the walls and folds gave {:.4e} by the air they displaced and {:.4e} by the masses they changed; the folds hold {:.4e}, their damping took {:.4e}, the muscles gave {:.4e}, the air gave the folds {:.4e}; the walls at their strength's limit hold {:.4e}, at the most {:.4e}; the air cut off beside contacts holds {:.4e}, at the most {:.4e}; the identity's worst residual a step {:.2e} of the peak",
-                            a.energy, a.peak, a.lungs, a.losses, a.volumes, a.geometry, a.folds, a.folds_lost, a.muscles, a.exchanged, a.held, a.held_most, a.cut, a.cut_most, a.worst_residual / a.peak
-                        );
-                    }
-                    if fork.is_some() {
-                        let n = synth.cores();
-                        eprintln!("vtl-say: the passive core's acoustics on {n} core{}", if n == 1 { "" } else { "s" });
-                        if n > 1 {
-                            let (helped, all) = synth.helped();
-                            eprintln!("vtl-say: its main thread stepped {helped} of its other parts' {all} stages");
-                        }
-                    }
-                    (origin, audio[late.min(audio.len())..].to_vec())
-                })
-                .collect();
-            (48000.0, reading.reach_s, made, read_s)
+            Settings::asked(&args).unwrap_or_else(|e| refuse(e));
+            let (voice, settings) = tally::whole(tally::Piece::Speaker, || Voice::reader(&args[0], &args)).unwrap_or_else(|e| fail(e));
+            let mut reading = tally::whole(tally::Piece::Reading, || read(&document, &args, &settings)).unwrap_or_else(|e| fail(e));
+            let sounded = sounded(&voice, &mut reading, &settings, &args, began).unwrap_or_else(|e| fail(e));
+            (f64::from(AUDIO_SAMPLING_RATE_HZ), reading.reach_s, reading, sounded)
         }
-        x => fail(format!("version={x}: 2.3 or 2.4")),
+        x => refuse(format!("version={x}: expected 2.4")),
     };
-    let mut out: Vec<f64> = Vec::new();
-    for (origin, audio) in &utterances {
-        let at = ((origin + lead) * rate).round().max(0.0) as usize;
-        if out.len() < at + audio.len() {
-            out.resize(at + audio.len(), 0.0);
-        }
-        for (k, x) in audio.iter().enumerate() {
-            out[at + k] += x;
-        }
-    }
-    let frame = (rate / CURVE_SAMPLING_RATE as f64) as usize;
-    let gain = |n: usize| -> f64 { reading.gain_at(((n as f64 / rate) - lead) * 1000.0).unwrap_or_else(|e| panic!("{e}")) };
-    let frames = out.len().div_ceil(frame);
-    let g: Vec<f64> = (0..=frames).map(|k| gain(k * frame)).collect();
-    for (n, x) in out.iter_mut().enumerate() {
-        let (k, r) = (n / frame, (n % frame) as f64 / frame as f64);
-        *x *= g[k] + (g[k + 1] - g[k]) * r;
-    }
-    let wall = t0.elapsed().as_secs_f64();
-    std::fs::write(&args[2], out.iter().flat_map(|x| (*x as f32).to_le_bytes()).collect::<Vec<u8>>()).expect("write");
-    let phones: Vec<String> = reading
-        .phones
-        .iter()
-        .map(|p| format!("{{\"sampa\":{},\"ipa\":{},\"start\":{:.4},\"duration\":{:.4},\"stress\":{}}}", json(&p.sampa), json(&p.ipa), p.start_s + lead, p.duration_s, p.stress))
-        .collect();
-    let marks: Vec<String> = reading.marks.iter().map(|(n, t)| format!("{{\"name\":{},\"time\":{:.4}}}", json(n), t + lead)).collect();
-    let intonation: Vec<String> = reading.intonation.iter().map(|(ms, st)| format!("[{:.4},{st:.3}]", ms / 1000.0 + lead)).collect();
-    let starts: Vec<String> = utterances.iter().map(|(t, _)| format!("{:.4}", t + lead)).collect();
-    let mut warnings = reading.warnings.clone();
-    warnings.sort();
-    warnings.dedup();
-    let warnings: Vec<String> = warnings.iter().map(|w| json(w)).collect();
-    println!(
-        "{{\"version\":{},\"rate\":{rate},\"seconds\":{:.4},\"read_s\":{read_s:.3},\"wall_s\":{wall:.3},\"utterances\":[{}],\"marks\":[{}],\"warnings\":[{}],\"intonation\":[{}],\"phones\":[{}]}}",
-        json(&version),
-        out.len() as f64 / rate,
-        starts.join(","),
-        marks.join(","),
-        warnings.join(","),
-        intonation.join(","),
-        phones.join(",")
-    );
+    let out = reading.mixed(&utterances, rate, lead_s).unwrap_or_else(|e| fail(e));
+    let wall_s = began.elapsed().as_secs_f64();
+    #[cfg(feature = "tally")]
+    eprintln!("vtl-say: {} f64 samples, local comparison {:016x}", out.len(), tally::sample_bits(&out));
+    std::fs::write(&args[2], out.iter().flat_map(|x| (*x as f32).to_le_bytes()).collect::<Vec<u8>>()).unwrap_or_else(|e| fail(format!("{}: {e}", args[2])));
+    println!("{}", reading.report(version, rate, lead_s, &utterances, out.len(), (read_s, wall_s)));
 }

@@ -26,8 +26,16 @@
     M1's table and r of M2's, the amplitude in dB, the glottis laying M2's contact, thickness and lag on them
     (Glottis2025::sung). A speaker with none sings M1's table in either register. */
 
+use crate::parting::along;
+use crate::constants::WRITTEN;
+use crate::v24::constants::AMBIENT_DENSITY_CGS;
 use crate::v24::glottis::{SecondMechanism, SoftEnd, SungFolds, M2_LAW_POINTS, CHINK_AREA, FREQUENCY, LOWER_END_X, PHASE_LAG, PRESSURE, PULSE_SHAPE, REGISTER, RELATIVE_AMPLITUDE, UPPER_END_X};
 use serde_json::Value;
+use musebots_registry::arithmetic::{FOUR, PAIR};
+use musebots_registry::units::{DB_AMPLITUDE, DECADE, DPA_PER_CM_H2O};
+use std::f64::consts::PI;
+
+include!(concat!(env!("OUT_DIR"), "/registry-level.rs"));
 
 /// The controls the law gives, in the glottis's order: relative amplitude, phase lag, pulse shape.
 pub const CONTROLS: [usize; 3] = [RELATIVE_AMPLITUDE, PHASE_LAG, PULSE_SHAPE];
@@ -37,6 +45,7 @@ const LEAST_DB: f64 = -40.0;
 /**
     A pitch's fitted points: their pressures over threshold (logs) and each one's controls (the amplitude in dB; the
     fourth the chink, the sung folds' alone). */
+#[derive(Clone)]
 struct Pitch {
     midi: f64,
     over: Vec<f64>,
@@ -46,6 +55,7 @@ struct Pitch {
 /**
     A speaker's table and its threshold's law; the sung folds' rest gap, contact softness and open quotient's k2, and
     their second mechanism's table (`m2`; empty: M1's in either register). */
+#[derive(Clone)]
 struct Table {
     pitches: Vec<Pitch>,
     m2: Vec<Pitch>,
@@ -69,8 +79,18 @@ struct Sung {
 }
 
 /// The law for a body: its speakers' tables and their weights (summing to 1).
+#[derive(Clone)]
 pub struct FoldLaw {
     speakers: Vec<(String, f64, Table)>,
+}
+
+/// The phonation threshold's two constants (kPa): voices/measured-singing.json `threshold.kpa`, Titze & Sundberg 1992's eq. (37).
+pub fn threshold_kpa() -> Result<[f64; PAIR], String> {
+    kpa_of(&voices_file("measured-singing.json")?["threshold"])
+}
+
+fn kpa_of(threshold: &Value) -> Result<[f64; PAIR], String> {
+    numbers(&threshold["kpa"]).and_then(|k| k.try_into().ok()).ok_or_else(|| "voices/measured-singing.json: threshold.kpa, two numbers".to_string())
 }
 
 /**
@@ -113,6 +133,52 @@ pub fn second_mechanism(voice: &str) -> Result<SecondMechanism, String> {
     };
     let (chest, head) = measured_thickness()?;
     Ok(SecondMechanism::measured(&points, chest, head))
+}
+
+/**
+    How loud untrained men or women are (voices/measured-singing.json): their level `cm` before their mouths at a lung
+    pressure, their pitch making no difference (`loudness`), and the loudest they get at a pitch, with its spread among them
+    (`sulter1995`). */
+#[derive(Clone, Debug)]
+pub struct Loudness {
+    cm: f64,
+    dpa: f64,
+    db: f64,
+    doubled_db: f64,
+    loudest_at: Vec<f64>,
+    loudest_db: Vec<f64>,
+    spread_db: Vec<f64>,
+}
+
+impl Loudness {
+    /// Their level at a pitch (Hz) and a lung pressure (dPa), and its spread (dB): what that pressure gives, no louder than they get at that pitch.
+    pub fn at(&self, hz: f64, dpa: f64) -> (f64, f64) {
+        let there = |row: &[f64]| along(&self.loudest_at, row, hz.log2());
+        ((self.db + self.doubled_db * (dpa / self.dpa).log2()).min(there(&self.loudest_db)), there(&self.spread_db))
+    }
+
+    /// What a meter there reads of a voice's sound `level_db` re full scale (dB SPL): a point source's pressure, its flow growing by the sound over WRITTEN.
+    pub fn metered_db(&self, level_db: f64) -> f64 {
+        let dpa = AMBIENT_DENSITY_CGS / (FOUR * PI * self.cm * WRITTEN);
+        level_db + DB_AMPLITUDE * (dpa / (DECADE * HEARING_PA)).log10()
+    }
+}
+
+/// How loud untrained speakers are, `voice` men or women.
+pub fn loudness(voice: &str) -> Result<Loudness, String> {
+    let measured = voices_file("measured-singing.json")?;
+    let (law, loudest) = (&measured["loudness"], &measured["sulter1995"]["groups"][format!("{voice} untrained")]);
+    let number = |of: &Value, name: &str| of[name].as_f64().filter(|x| *x > 0.0).ok_or_else(|| format!("voices/measured-singing.json: loudness, {name} for {voice}"));
+    let row = |name: &str| numbers(&loudest[name]).filter(|row| !row.is_empty() && numbers(&loudest["hz"]).is_some_and(|hz| hz.len() == row.len())).ok_or_else(|| format!("voices/measured-singing.json: sulter1995, {name} of {voice} untrained, one a pitch"));
+    Ok(Loudness {
+        cm: number(law, "cm")?,
+        dpa: DPA_PER_CM_H2O * number(law, "cm_h2o")?,
+        db: number(&law[voice], "db")?,
+        doubled_db: number(&law[voice], "doubled_db")?,
+        loudest_at: row("hz")?.into_iter().map(f64::log2).collect(),
+        loudest_db: row("max")?,
+        spread_db: row("max_sd")?,
+    })
 }
 
 fn voices_file(name: &str) -> Result<Value, String> {
@@ -245,7 +311,7 @@ impl FoldLaw {
         let sung = law["openQuotient"].is_object();
         let measured = voices_file("measured-singing.json")?;
         let threshold = &measured["threshold"];
-        let kpa = numbers(&threshold["kpa"]).filter(|k| k.len() == 2).ok_or("voices/measured-singing.json: threshold.kpa, two numbers")?;
+        let kpa = kpa_of(threshold)?;
         let softest = softest_of(threshold)?;
         let mut speakers = Vec::new();
         for part in weights.split(',').filter(|p| !p.is_empty()) {
@@ -564,5 +630,18 @@ mod tests {
         let (f, p) = (hz(50.0), 8000.0);
         let (x, y, z) = (body.speakers[0].2.at(f, p, 1.0), body.speakers[1].2.at(f, p, 0.0), body.at_register(f, p, 1.0));
         assert!((0..4).all(|k| (z[k] - 0.5 * (x[k] + y[k])).abs() < 1e-12) && body.speakers[1].2.at(f, p, 1.0) == y);
+    }
+
+    /// People are as loud as measured at the pressure it was measured at, louder by so much for each doubling of it, and nowhere louder than they get at a pitch; and a meter reads a flow growing by a litre a second in a millisecond 30 cm off as 3 Pa, 103.6 dB.
+    #[test]
+    fn people_are_as_loud_as_measured() {
+        let men = loudness("men").unwrap();
+        let cm = |cm: f64| cm * DPA_PER_CM_H2O;
+        assert_eq!(men.at(200.0, cm(10.0)).0, 80.0);
+        assert!((men.at(200.0, cm(20.0)).0 - 89.3).abs() < 1e-9 && (men.at(200.0, cm(5.0)).0 - 70.7).abs() < 1e-9);
+        assert_eq!(men.at(107.1, cm(20.0)), (77.2, 6.71));
+        assert_eq!(men.at(50.0, cm(10.0)), (59.2, 10.15));
+        assert!((men.metered_db(0.0) - 103.6).abs() < 0.05, "{}", men.metered_db(0.0));
+        assert_eq!(loudness("women").unwrap().at(440.0, cm(10.0)).0, 78.1);
     }
 }

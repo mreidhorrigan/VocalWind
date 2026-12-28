@@ -7,14 +7,16 @@
 
 use super::anatomy::{self, NUM_ANATOMY_PARAMS};
 use super::gestural::{Curves, GesturalScore};
-use super::glottis::{Glottis2025, SoftEnd, SungFolds, LOWER_END_X, UPPER_END_X};
-use super::masses::{MeasuredLaw, Muscles, PitchHold, PitchMap, OWN_STATICS, REST_LENGTH};
+use super::glottis::{Glottis2025, SoftEnd, SungFolds, LOWER_END_X, REST_F0, REST_LENGTH as FOLDS_LENGTH, UPPER_END_X};
+use super::masses::{Folds, MeasuredLaw, Muscles, PitchHold, PitchMap, OWN_STATICS, REST_LENGTH};
 use super::passive::PassiveModel;
 use super::speaker::Speaker;
 use super::synth::Synthesizer;
 use super::tds::Options;
 use super::tract::VocalTract;
-use super::tube::Airways;
+use super::tube::{Airways, Fossae};
+#[cfg(test)]
+use super::tube::Pocket;
 use crate::fold_law::FoldLaw;
 
 /// The value last given for `key` (with its `=`).
@@ -97,6 +99,10 @@ fn last<'a>(args: &'a [String], key: &str) -> Option<&'a str> {
     (MeasuredLaw::with_its_section_s_own_modes; 1.6, *The folds as their section's own modes*), where they are
     lumped from their section (`sectioned`); `modes=lumped`, the two lumped modes, one a family.
 
+    `wedged`: `section=measured`: in that rectangle's place the folds' section as MRI measures it, the air on every face of
+    it and every motion that answers the air (MeasuredLaw::with_its_section_as_measured; src/v24/wedge.rs,
+    src/v24/face.rs; 1.6, *The fold's own section*); `section=block` the rectangle.
+
     `muscles`: `muscles=`: each note's thyroarytenoid and lateral cricoarytenoid activities by the pitch asked and the
     register, found for the body on the engine (v24::masses::Muscles; 1.6, *Each note's muscles*), with
     tension=measured: the law reads its strain at the first and lays the folds' rest by both (the paper's eqs. 62
@@ -128,6 +134,7 @@ pub struct Masses {
     pub strung_to_wall: bool,
     pub sectioned: bool,
     pub own_modes: bool,
+    pub wedged: bool,
     pub muscles: Option<Muscles>,
     pub margin_radiates: bool,
     pub paced: bool,
@@ -224,8 +231,13 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
         Some("own") if sectioned => true,
         Some(other) => return Err(format!("modes={other}: own or lumped, where the folds are lumped from their section (masses=exact tension=measured)")),
     };
+    let wedged = match last(args, "section=") {
+        None | Some("block") => false,
+        Some("measured") if sectioned && plate && !own_modes => true,
+        Some(other) => return Err(format!("section={other}: measured or block, where the folds are laid from their section (masses=exact tension=measured) on the wave law's plate, their modes the section's own")),
+    };
     let muscles = match last(args, "muscles=") {
-        None => None,
+        None | Some("none") => None,
         Some(_) if !on_body => return Err("muscles= is the law from measured larynges' (tension=measured)".to_string()),
         Some(text) => Some(Muscles::parse(text).map_err(|e| format!("muscles: {e}"))?),
     };
@@ -248,18 +260,7 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
     if exact && (PassiveModel::acoustics(args).is_none() || last(args, "velocity=") == Some("0")) {
         return Err("masses=exact steps the folds and the air as one body on the passive core (acoustics=vocalwind or vocalfork), its glottis's velocity held (not velocity=0)".to_string());
     }
-    Ok(Masses { on, centred, exact, classical, wave, escape, plate, held, pitch_map, law, cover_measured, paper_contact, strung_to_wall, sectioned, own_modes, muscles, margin_radiates, paced })
-}
-
-/// What 2.3's voice cannot take, refused: the masses, 2.4's triangular glottis, and the lower tract, laid on 2.4's larynx.
-pub fn refused_on_2_3(args: &[String], masses: &Masses) -> Result<(), String> {
-    if masses.on {
-        return Err("masses=1 and masses=centred are 2.4's triangular glottis (version=2.4)".to_string());
-    }
-    if args.iter().any(|a| a.starts_with("lower-tract=")) {
-        return Err("lower-tract= is laid on 2.4's larynx (version=2.4)".to_string());
-    }
-    Ok(())
+    Ok(Masses { on, centred, exact, classical, wave, escape, plate, held, pitch_map, law, cover_measured, paper_contact, strung_to_wall, sectioned, own_modes, wedged, muscles, margin_radiates, paced })
 }
 
 /// The anatomy's measures as the speaker's file has them and as laid (v24::anatomy::ANATOMY_PARAMS).
@@ -269,14 +270,14 @@ pub struct Laid {
 }
 
 /**
-    A speaker's body laid as `args` ask, in this order: the piriform fossa (`fossa=LENGTH_CM,VOLUME_CM3`), the laryngeal
+    A speaker's body laid as `args` ask, in this order: the piriform fossae (`fossa=`, tube.rs `Fossae::asked`), the laryngeal
     ventricle (`ventricle=VOLUME_CM3`), the epilarynx widened (`epilarynx=FACTOR`), the subglottal system's length
     (`subglottal=LENGTH_CM`), the airways below the glottis (`airways=duct|men|women`), its anatomy (`anatomy=`), the
-    folds moved by the air (`masses`, on the "Triangular glottis" of its file, `file`) and the lower tract
-    (`lower-tract=TYPE`). Its mended flags are the caller's, set before. */
+    folds moved by the air (`masses`, on the "Triangular glottis" of its file, `file`; `vocal-folds=`, src/v24/masses/folds.rs
+    `Folds::asked`: a person's own measures, its rest pitch then theirs) and the lower tract (`lower-tract=TYPE`). Its mended flags are the caller's, set before. */
 /*
-    (The piriform fossa laid as asked, in place of the speaker file's: a body's measured one, voices/speakers.json
-    `fossa`, weighed by its blend; sing-score.mjs --fossa measured.)
+    (The piriform fossae laid as measured, the two, in place of the speaker file's one: voices/speakers.json `fossae`,
+    weighed by its blend; sing-score.mjs --fossa measured.)
 
     (The laryngeal ventricle, where asked: 2.4's larynx has none. A body's fitted one, voices/speakers.json
     `ventricle`, weighed by its blend; sing-score.mjs --ventricle fitted.)
@@ -302,23 +303,25 @@ pub struct Laid {
     chorister's thirteen, unheld by 2.4's ranges: src/v24/anatomy.rs, src/singers.rs. An age lays its folds with its
     tract: their length and rest pitch as children's were measured.)
 
-    (The masses after the anatomy: an age's or a singer's tract, the folds the file's -- a singer's own, given its
-    size where vtl-blend wrote its file, src/singers.rs masses_statics.)
+    (The masses after the anatomy: an age's or a singer's tract. Under the law from measured larynges the folds are of
+    the body's own length at rest, a speaker's, a singer's and an age's alike (its glottis's `rest_length`), every other
+    static of theirs by that size (src/singers.rs masses_statics): a file's own masses are one man's in all three of
+    2.4's speakers, and are kept only where 2.4's law lays them.)
 
     (the modal shape's rest, which the law's own posture stands in the place of where the law lays the folds)
 
     (The lower tract laid as the voice type's was fitted: the larynx tube widened to its exit as singers' is, each
     shape's larynx height, tongue root and (a vowel's) tongue body moved as the type's fitted vowels nearest it were
     (src/lower_tract.rs lay, voices/lower-tract.json); on the anatomy, as the fit was made. 2.4's larynx narrowing to
-    its exit where none is asked.) */
+    its exit where none is asked.)
+
+    (each hiss's passage as people's flow and pressure give it, where the folds are moved by the air: src/hisses.rs) */
 pub fn lay_body(speaker: &mut Speaker, args: &[String], masses: &Masses, file: &str) -> Result<Laid, String> {
     if let Some(asked) = last(args, "fossa=") {
-        let v: Vec<f64> = asked.split(',').filter_map(|x| x.parse().ok()).filter(|x: &f64| *x > 0.0).collect();
-        if v.len() != 2 {
-            return Err("fossa=LENGTH_CM,VOLUME_CM3".to_string());
+        speaker.tract.anatomy.fossae = Fossae::asked(asked)?;
+        if matches!(speaker.tract.anatomy.fossae, Fossae::Two(_)) && PassiveModel::acoustics(args).is_none() {
+            return Err("the piriform fossae as two pockets are laid on the passive core (acoustics=vocalwind or vocalfork)".to_string());
         }
-        speaker.tract.anatomy.piriform_fossa_length_cm = v[0];
-        speaker.tract.anatomy.piriform_fossa_volume_cm3 = v[1];
     }
     if let Some(asked) = last(args, "ventricle=") {
         match asked.parse::<f64>() {
@@ -371,7 +374,16 @@ pub fn lay_body(speaker: &mut Speaker, args: &[String], masses: &Masses, file: &
             speaker.glottis.attach_classical(super::two_mass::TwoMass::default());
         }
         let modal_rest = speaker.glottis.shape("modal").map(|shape| [shape[LOWER_END_X], shape[UPPER_END_X]]);
+        let own = MeasuredLaw::size_of(speaker.glottis.statics[FOLDS_LENGTH].x);
+        let folds = last(args, "vocal-folds=").map(|asked| Folds::asked(asked, speaker.glottis.statics[FOLDS_LENGTH].x)).transpose()?;
+        if folds.is_some() && !masses.wedged {
+            return Err("vocal-folds= are a person's on the section as measured (tension=measured section=measured)".to_string());
+        }
+        let size = folds.map_or(own, |folds| MeasuredLaw::size_of(folds.length));
         if let Some(m) = speaker.glottis.masses.as_mut() {
+            if masses.law.is_some() {
+                m.statics = crate::singers::bodies().masses_statics(&OWN_STATICS, size);
+            }
             m.modal_rest = modal_rest.unwrap_or([0.0; 2]);
             m.centred = masses.centred;
             m.exact = masses.exact;
@@ -380,19 +392,35 @@ pub fn lay_body(speaker: &mut Speaker, args: &[String], masses: &Masses, file: &
             m.plate = masses.plate;
             m.hold = masses.held.then(PitchHold::default);
             m.map = masses.pitch_map.clone();
-            lay_law(m, masses)?;
+            lay_law(m, masses, folds.unwrap_or(Folds::of_size(m.statics[REST_LENGTH] / OWN_STATICS[REST_LENGTH])))?;
+        }
+        if let Some(folds) = folds {
+            speaker.glottis.statics[FOLDS_LENGTH].x = folds.length;
+            speaker.glottis.statics[REST_F0].x *= speaks_over(folds, Folds::of_size(own), speaker.glottis.statics[REST_F0].x);
         }
     }
     if let Some(asked) = last(args, "lower-tract=") {
         let laid = crate::lower_tract::laid(asked).map_err(|e| format!("lower-tract={asked}: {e}"))?;
         crate::lower_tract::lay(&mut speaker.tract, &laid).map_err(|e| format!("lower-tract={asked}: {e}"))?;
     }
+    if masses.on {
+        crate::hisses::lay_passages(&mut speaker.tract).map_err(|e| format!("{file}: {e}"))?;
+    }
     Ok(Laid { own, now })
 }
 
 /**
-    The law from measured larynges laid on folds moved by the air as `masses` asks it (`tension=`), for their size,
-    which their statics carry in the cords' length: its experiments' numbers, the cover as measured, its fibres, its
+    How many times as high as a body's `own` folds others sound at one strain, that at which its own sound its rest pitch
+    `hz`: so many times is that body's rest pitch with them. */
+fn speaks_over(folds: Folds, own: Folds, hz: f64) -> f64 {
+    let [folds, own] = [folds, own].map(|folds| MeasuredLaw::of(folds).with_its_section_as_measured());
+    let strain = own.strain_for(hz);
+    folds.lowest_hz_at(strain) / own.lowest_hz_at(strain)
+}
+
+/**
+    The law from measured larynges laid on folds moved by the air as `masses` asks it (`tension=`), for a person's
+    `folds`, or a body's by their length (`Folds::of_size`): its experiments' numbers, the cover as measured, its fibres, its
     contact, its upper margin, each note's muscles and the register's own thinning -- as every program lays it, and
     the stability sweep beside them (examples/v24_stability_sweep.rs TENSION=). Nothing where no law is asked. */
 /*
@@ -412,20 +440,21 @@ pub fn lay_body(speaker: &mut Speaker, args: &[String], masses: &Masses, file: &
 
     (the register's own thinning, from the measured fold's thickness in chest and in head voice: the
     folds' at a register of 1, none where no note leaves chest) */
-pub fn lay_law(m: &mut super::masses::Masses, masses: &Masses) -> Result<(), String> {
+pub fn lay_law(m: &mut super::masses::Masses, masses: &Masses, folds: Folds) -> Result<(), String> {
     m.paper_contact = masses.paper_contact;
     let Some((on_body, numbers)) = &masses.law else {
         return Ok(());
     };
-    let size = m.statics[REST_LENGTH] / OWN_STATICS[REST_LENGTH];
-    let mut law = if *on_body { MeasuredLaw::for_size(size) } else { MeasuredLaw::on_a_still_body(size) };
+    let mut law = if *on_body { MeasuredLaw::of(folds) } else { MeasuredLaw::on_a_still_body(folds) };
     if masses.cover_measured {
         law = law.with_the_cover_as_measured();
     }
     if masses.strung_to_wall {
         law = law.strung_between_the_cartilages();
     }
-    if masses.sectioned {
+    if masses.wedged {
+        law = law.with_its_section_as_measured();
+    } else if masses.sectioned {
         law = law.lumped_from_its_section();
     }
     if masses.own_modes {
@@ -466,14 +495,16 @@ pub fn lay_law(m: &mut super::masses::Masses, masses: &Masses) -> Result<(), Str
     folds moved by the air displacing the air they move through unless folds= is asked -- the other half of the work its
     pressures do on them; with it their sound is no further from recorded singers' (research/VOCALWIND_DEEPER_MODELS.md,
     1.10, *The exchange*). A glottis laid by a formula does not, its corners hard. -> (the model, the steps a sample its
-    physics asks) */
+    physics asks: one where its network is solved a sample at a time, step=sample) */
 pub fn vocalwind(tract: &VocalTract, glottis: &Glottis2025, mut options: Options, switches: &[String]) -> (PassiveModel, usize) {
     PassiveModel::layout_switches(&mut options, switches);
-    let (mut model, needed) = PassiveModel::for_speaker(tract, glottis, options);
+    let all = last(switches, "step=") != Some("sample");
+    let (mut model, needed) = PassiveModel::for_postures(tract, glottis, options, all);
     model.take_switches(switches);
     if (glottis.masses.is_some() || glottis.classical.is_some()) && !switches.iter().any(|s| s.starts_with("folds=")) {
         model.folds_displace = true;
     }
+    let needed = if model.is_sampled() { 1 } else { needed };
     (model, needed)
 }
 
@@ -491,6 +522,7 @@ pub fn vocalwind(tract: &VocalTract, glottis: &Glottis2025, mut options: Options
 
     `fold_law`: The table making the modal shape's controls at each moment's pitch and pressure: the sung folds', else the fold
     law's. */
+#[derive(Clone)]
 pub struct Larynx {
     pub sung: Option<(f64, SungFolds)>,
     pub fold_law: Option<FoldLaw>,
@@ -535,20 +567,6 @@ pub fn larynx_asked(args: &[String], masses: bool) -> Result<Larynx, String> {
 }
 
 impl Larynx {
-    /// What 2.3's glottis has none of, refused: the sung folds, their contact and the jitter's share.
-    pub fn refused_on_2_3(&self) -> Result<(), String> {
-        if self.sung.is_some() {
-            return Err("sungfolds= is the 2.4 glottis's".to_string());
-        }
-        if self.contact.is_some() {
-            return Err("contact= is the 2.4 glottis's, a length in cm".to_string());
-        }
-        if self.jitter.is_some() {
-            return Err("jitter= is the 2.4 glottis's, a percent a hertz".to_string());
-        }
-        Ok(())
-    }
-
     /**
         Its contact and its sung folds given a synthesizer's glottis, as the live voice gives its own
         (LiveVoice::take_larynx): the sung folds' first, a contact asked after them. */
@@ -590,7 +608,7 @@ impl Larynx {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::v24::glottis::{CHINK_AREA, FREQUENCY, LOWER_END_X, PRESSURE, UPPER_END_X};
+    use crate::v24::glottis::{CHINK_AREA, FREQUENCY, PRESSURE};
 
     fn args(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_string).collect()
@@ -604,6 +622,46 @@ mod tests {
             return None;
         }
         Some((Speaker::read(&file).unwrap_or_else(|e| panic!("{e}")), file))
+    }
+
+    /// The last step request wins. Starting on the neutral tube alone gives the same samples as a full search.
+    #[test]
+    fn sampled_setup_keeps_the_neutral_network() {
+        use crate::v24::synth::Synthesizer;
+        use crate::v24::tds::TdsModel;
+        use crate::v24::tube::Tube;
+
+        let Some((mut speaker, _)) = jd2() else { return };
+        speaker.tract.mended = true;
+        let options = TdsModel::new().options;
+        let (mut scanned, steps) = vocalwind(&speaker.tract, &speaker.glottis, options, &args("step=sample step=leapfrog"));
+        assert!(steps > 1 && !scanned.is_sampled());
+        scanned.take_switches(&args("step=sample"));
+        let (sampled, needed) = vocalwind(&speaker.tract, &speaker.glottis, options, &args("step=leapfrog step=sample"));
+        assert!(sampled.is_sampled());
+        assert_eq!(needed, 1);
+        assert_eq!(sampled.rate_hz, scanned.rate_hz);
+        let mut controls: Vec<_> = speaker.glottis.control.iter().map(|p| p.neutral).collect();
+        controls[PRESSURE] = 8_000.0;
+        let mut tube = Tube::new();
+        let posture = speaker.tract.shape("a").unwrap();
+        speaker.tract.calculate(&posture);
+        tube.set_from_tract(&speaker.tract.tube());
+        let sound = |model, steps| {
+            let mut synth = Synthesizer::new(speaker.glottis.clone(), TdsModel::new());
+            synth.use_vocalfork(model);
+            synth.set_oversampling(steps);
+            let mut samples = vec![0.0; crate::stream::FRAME * 8];
+            synth.add_tube(&controls, &tube, &mut []);
+            for frame in samples.chunks_exact_mut(crate::stream::FRAME) {
+                synth.add_tube(&controls, &tube, frame);
+            }
+            assert!(samples.iter().all(|x| x.is_finite()) && samples.iter().any(|x| *x != 0.0));
+            samples.into_iter().map(f64::to_bits).collect::<Vec<_>>()
+        };
+        for over in [1, 2] {
+            assert_eq!(sound(sampled.clone(), over), sound(scanned.clone(), over));
+        }
     }
 
     /*
@@ -688,8 +746,6 @@ mod tests {
             let e = masses_asked(&args(asked)).err().unwrap_or_else(|| panic!("{asked}: taken"));
             assert!(e.contains(refused), "{asked}: {e}");
         }
-        assert!(refused_on_2_3(&args("lower-tract=tenor"), &none).unwrap_err().contains("2.4's larynx"));
-        assert!(refused_on_2_3(&[], &exact).unwrap_err().contains("triangular glottis"));
     }
 
     #[test]
@@ -698,7 +754,6 @@ mod tests {
         let sung = larynx_asked(&args("foldlaw=JD2:1 sungfolds=JD2:1 contact=0.02 jitter=0.0196"), false).unwrap();
         assert!(sung.sung.is_some() && sung.fold_law.is_some(), "the sung folds' law, over the fold law");
         assert_eq!((sung.contact, sung.jitter), (Some(0.02), Some(0.0196)));
-        assert_eq!(sung.refused_on_2_3().unwrap_err(), "sungfolds= is the 2.4 glottis's");
         for (asked, refused) in [("contact=-1", "a length in cm"), ("contact=soft", "contact=CM"), ("jitter=-1", "a percent a hertz"), ("jitter=x", "PERCENT_PER_HZ")] {
             assert!(larynx_asked(&args(asked), false).err().unwrap().contains(refused), "{asked}");
         }
@@ -711,7 +766,7 @@ mod tests {
         let laid = lay_body(&mut sp, &asked, &masses_asked(&asked).unwrap(), &file).unwrap();
         assert_eq!(laid.own, laid.now, "no anatomy asked: the speaker's own");
         let a = &sp.tract.anatomy;
-        assert_eq!((a.piriform_fossa_length_cm, a.piriform_fossa_volume_cm3, a.ventricle_cm3, a.subglottal_cavity_length_cm), (2.1, 1.7, 0.4, 16.0));
+        assert_eq!((a.fossae, a.ventricle_cm3, a.subglottal_cavity_length_cm), (Fossae::Horn(Pocket { length_cm: 2.1, volume_cm3: 1.7 }), 0.4, 16.0));
         assert!(sp.glottis.masses.is_none());
         let refused = |text: &str| {
             let (mut sp, file) = jd2().unwrap();
@@ -721,6 +776,11 @@ mod tests {
         assert!(refused("airways=men").contains("on the passive core"));
         assert!(refused("acoustics=vocalwind airways=women subglottal=16").contains("their own length"));
         assert!(refused("fossa=2").contains("fossa=LENGTH_CM,VOLUME_CM3"));
+        assert!(refused("fossa=2.1,1.2,1.9,0.9").contains("two pockets are laid on the passive core"));
+        let (mut two, file) = jd2().unwrap();
+        let asked = args("acoustics=vocalwind fossa=2.1,1.2,1.9,0.9");
+        lay_body(&mut two, &asked, &masses_asked(&asked).unwrap(), &file).unwrap();
+        assert_eq!(two.tract.anatomy.fossae.pockets().len(), 2);
         let (mut sp, file) = jd2().unwrap();
         let asked = args("masses=centred pitchhold=1");
         lay_body(&mut sp, &asked, &masses_asked(&asked).unwrap(), &file).unwrap();

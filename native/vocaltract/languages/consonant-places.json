@@ -1,0 +1,41 @@
+{
+ "about": "Where a language's speakers hold the consonants their tongue's tip makes, as measured of them holding each: `from_lips_cm`, along the tract from the lips' end to where a closure begins, or to the least of a hiss's passage, and `tract_cm`, the tract's length. A body made to say the language holds each of its own shapes of them (src/made.rs `hold`), as a share of its own tract's length, where it is if that is among those measured, and else where the nearest of them does; the consonants a language has no measurement of stay the speaker's. A German speaker's closures before an open and a spread vowel stand on the teeth's back, 1.3 and 1.0 cm in, where an American's are on the ridge; his [s] stands at the fore edge of the Americans', and where in theirs it is held, and what the mouth is in front of it, is found by how it is to sound (voices/hiss-shapes.json); his [ʃ] stands among theirs. Every one of the Americans has the front of the tongue between the teeth in [θ] and [ð] (`between_teeth`), which his mouth, as it was made, has no way to: there the tip's middle is laid under the front of the upper incisors' edge. `story-1996`: B. H. Story, I. R. Titze & E. A. Hoffman 1996, \"Vocal tract area functions from magnetic resonance imaging\", JASA 100(1), 537-554, doi:10.1121/1.415960, Table III, one American man, sections 0.396825 cm long (its [t] is given for [d] too). `narayanan-1995`: S. S. Narayanan, A. A. Alwan & K. Haker 1995, \"An articulatory study of fricative consonants using magnetic resonance imaging\", JASA 98(3), 1325-1347, doi:10.1121/1.413469, Tables I and V, four Americans.",
+ "languages": {
+  "en": {
+   "tt-alveolar-closure": {"degree": "closure", "measured": [
+    {"sound": "t", "source": "story-1996", "from_lips_cm": 1.98, "tract_cm": 17.46},
+    {"sound": "n", "source": "story-1996", "from_lips_cm": 1.59, "tract_cm": 17.46}
+   ]},
+   "tt-alveolar-fricative": {"degree": "hiss", "measured": [
+    {"sound": "s", "source": "narayanan-1995", "from_lips_cm": 1.97, "tract_cm": 16.64},
+    {"sound": "s", "source": "narayanan-1995", "from_lips_cm": 1.4, "tract_cm": 15.85},
+    {"sound": "s", "source": "narayanan-1995", "from_lips_cm": 1.96, "tract_cm": 17.55},
+    {"sound": "s", "source": "narayanan-1995", "from_lips_cm": 2.54, "tract_cm": 17.83},
+    {"sound": "z", "source": "narayanan-1995", "from_lips_cm": 1.97, "tract_cm": 16.45},
+    {"sound": "z", "source": "narayanan-1995", "from_lips_cm": 1.75, "tract_cm": 15.61},
+    {"sound": "z", "source": "narayanan-1995", "from_lips_cm": 2.0, "tract_cm": 17.21},
+    {"sound": "z", "source": "narayanan-1995", "from_lips_cm": 2.22, "tract_cm": 17.22}
+   ]},
+   "tt-dental-fricative": {"degree": "hiss", "between_teeth": true, "measured": [
+    {"sound": "T", "source": "narayanan-1995", "from_lips_cm": 0.95, "tract_cm": 17.11},
+    {"sound": "T", "source": "narayanan-1995", "from_lips_cm": 0.89, "tract_cm": 15.7},
+    {"sound": "T", "source": "narayanan-1995", "from_lips_cm": 1.01, "tract_cm": 17.71},
+    {"sound": "T", "source": "narayanan-1995", "from_lips_cm": 1.51, "tract_cm": 17.39},
+    {"sound": "D", "source": "narayanan-1995", "from_lips_cm": 0.91, "tract_cm": 16.91},
+    {"sound": "D", "source": "narayanan-1995", "from_lips_cm": 1.01, "tract_cm": 15.4},
+    {"sound": "D", "source": "narayanan-1995", "from_lips_cm": 0.89, "tract_cm": 17.73},
+    {"sound": "D", "source": "narayanan-1995", "from_lips_cm": 1.5, "tract_cm": 17.67}
+   ]},
+   "tt-postalveolar-fricative": {"degree": "hiss", "measured": [
+    {"sound": "S", "source": "narayanan-1995", "from_lips_cm": 2.6, "tract_cm": 17.01},
+    {"sound": "S", "source": "narayanan-1995", "from_lips_cm": 2.08, "tract_cm": 15.94},
+    {"sound": "S", "source": "narayanan-1995", "from_lips_cm": 2.78, "tract_cm": 17.78},
+    {"sound": "S", "source": "narayanan-1995", "from_lips_cm": 3.37, "tract_cm": 17.6},
+    {"sound": "Z", "source": "narayanan-1995", "from_lips_cm": 2.62, "tract_cm": 16.42},
+    {"sound": "Z", "source": "narayanan-1995", "from_lips_cm": 2.24, "tract_cm": 15.95},
+    {"sound": "Z", "source": "narayanan-1995", "from_lips_cm": 2.34, "tract_cm": 17.28},
+    {"sound": "Z", "source": "narayanan-1995", "from_lips_cm": 3.24, "tract_cm": 17.52}
+   ]}
+  }
+ }
+}

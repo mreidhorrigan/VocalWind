@@ -1,29 +1,45 @@
 {
-  "about": "IPA into the phones VocalTractLab's speakers have shapes for (its German SAMPA: JD3, 2.4's JD2, M01, W02), read by src/phones.rs for the reader (ssml.rs) and the live voice (vtl-stream's sing). The marks in `dropped` (stress, (non)syllabic, ties) are taken out first; a phone with one of the `vowel_letters` is a syllable's nucleus to the reader's intonation; a phone is then looked up in its language's `own`, then among the phones every language shares (languages/phones.json, each phone's `ipa`), then in its language's `nearest`, then in the shared `nearest`. `own`: a language's phone of a sound where it is not the shared one. `nearest`: the nearest of the speaker's for a sound it has no phone of, or for a phone learned from another language (languages/phones.json, source speech2vocaltract) where the speaker has no shape of it (designed: the speakers' shapes are German's), said in the warnings. A sound in neither is a pause, said too.",
+  "about": "IPA into the phones VocalTractLab's speakers have shapes for (its German SAMPA: JD3, 2.4's JD2, M01, W02), read by src/phones.rs for the reader (ssml.rs) and the live voice (vtl-stream's sing). The marks in `dropped` (stress, (non)syllabic, ties) are taken out first, but the `ties` where a phone is written with one; a letter written small after another, or the mark of a breathy voice on a plosive, is the sound that one is let go into (`released`), where the mark makes no phone of its own (languages/phones.json `marks`); a sound of any language's read from its text between two sounds with a voice is said as another (`between_voices`: an [h] as [ɦ], as the recorded speakers' are), and one written by hand as it is written; a phone with one of the `vowel_letters` is a syllable's nucleus to the reader's intonation; a phone is then looked up in its language's `own`, then among the phones every language shares (languages/phones.json, each phone's `ipa`), then in its language's `nearest`, then in the shared `nearest`. `own`: a language's phone of a sound where it is not the shared one. `nearest`: the nearest of the speaker's for a sound it has no phone of, or for a phone learned from another language (languages/phones.json, source speech2vocaltract) where the speaker has no shape of it (designed: the speakers' shapes are German's), said in the warnings. A sound in neither is a pause, said too.",
   "dropped": ["\u02c8", "\u02cc", "\u0329", "\u032f", "\u0361", "\u035c"],
+  "ties": ["\u0361", "\u035c"],
+  "released": {"\u02b0": "h", "\u02b1": "h\\", "\u02b7": "w", "\u02b2": "i_^", "\u02e0": "M\\", "\u02e4": "?\\", "\u207f": "n", "\u02e1": "l", "\u02de": "r\\", "\u0324": "h\\"},
+  "between_voices": {"h": "h\\"},
   "vowel_letters": "aeiouyɑɐɒæɔəɘɚɛɜɞɤɨɪʉʊʌʏøœɶɯɵ",
   "nearest": {
+    "t̼": "t_d", "d̼": "d_d", "n̼": "n_d",
     "ɑ": "a", "ɑː": "a:", "ɔɪ": "OY", "ɜ": "6", "ɚ": "6", "ɝ": "6", "ɜː": "9", "ʌ": "a", "ɯ": "u", "æ": "E",
     "ɒ": "O", "ɔː": "O", "eɪ": "e:", "oʊ": "o:", "əʊ": "o:", "ɪə": "I6", "ɪɹ": "I6", "ʊə": "U6",
     "ʊɹ": "U6", "eə": "E6", "ɛə": "E6", "ɛɹ": "E6", "eɹ": "E6", "ɑːɹ": "a:6", "ɑɹ": "a:6", "aɹ": "a:6",
-    "ɔːɹ": "o:6", "ɔɹ": "o:6", "oːɹ": "o:6", "oɹ": "o:6", "ɜːɹ": "6", "χ": "x", "ɫ": "l", "ɾ": "d",
-    "ɹ": "R", "w": "u"
+    "ɔːɹ": "o:6", "ɔɹ": "o:6", "oːɹ": "o:6", "oɹ": "o:6", "ɜːɹ": "6", "ɫ": "l", "ɾ": "d",
+    "ɹ": "R", "w": "u",
+    "ɨ": "@", "ʉ": "y", "ʉu": "u:", "ɘ": "@", "ɵ": "9", "ɤ": "o", "ɞ": "9", "ɶ": "9", "ɰ": "g", "ɥ": "y", "t̪": "t", "d̪": "d", "ʈ": "t", "ɖ": "d", "c": "k",
+    "ɟ": "g", "q": "k", "ɢ": "g", "ʡ": "?", "k͡p": "p", "ɡ͡b": "b", "ɱ": "m", "n̪": "n", "p̪": "p", "b̪": "b", "ɹ̝": "R", "ɳ": "n", "ɲ": "n", "ɴ": "N", "ŋ͡m": "m", "ʙ": "b", "r": "r",
+    "ʀ": "R", "ⱱ": "v", "ɽ": "d", "ɺ": "l", "ɸ": "f", "β": "v", "ʂ": "S", "ʐ": "Z", "ɕ": "S", "ʑ": "Z", "ʝ": "j", "x": "x", "ɣ": "R", "ħ": "x",
+    "ʕ": "R", "ʜ": "x", "ʢ": "R", "ɬ": "S", "ɮ": "Z", "ɦ": "h", "ɧ": "S", "ʍ": "f", "ʋ": "v", "ɻ": "R", "l̪": "l", "ɭ": "l", "ʎ": "l", "ʟ": "l",
+    "dz": "z", "tɕ": "tS", "dʑ": "dZ", "ʈʂ": "tS", "ɖʐ": "dZ", "tɬ": "tS", "dɮ": "dZ", "ɓ": "b", "ɗ": "d", "ᶑ": "d", "ʄ": "g", "ɠ": "g", "ʛ": "g", "ʘ": "p",
+    "ǀ": "t", "ǃ": "t", "ǂ": "t", "ǁ": "t"
   },
   "languages": {
     "de": {
       "about": "German (eSpeak NG's de): it writes its long /a:/ as [ɑ ɑː], a final -er as [ɜ] and /r/ as a tap [ɾ]; elsewhere a tap is a short /d/ and [ɑ] the nearest /a/.",
       "own": {
-        "ɑ": "a", "ɑː": "a:", "ɜ": "6", "ɾ": "r"
+        "ɑ": "a", "ɑː": "a:", "ɜ": "6", "ɾ": "r", "x": "x", "r": "r", "ʀ": "R", "j": "j"
       }
     },
     "en": {
-      "about": "English (eSpeak NG's en-us and en): its phones as the speech2vocaltract corpus's authors made them where theirs are the speaker's (languages/speech2vocaltract.json, english's authors_ipa: [ɹ ɾ] as /r/, [ɚ] /@/, a diphthong or an r-coloured vowel two phones sharing its time); where their engine made a pause ([ᵻ], [ɑː ɔː ɜː], [æ]), the nearest of the speaker's. Their table had no /h/: kept here.",
+      "about": "English (eSpeak NG's en-us and en), on a body made to say it (src/blend.rs: its vowels where American speakers put them, languages/vowel-places.json). Its long [ɑː ɔː ɜː] the body's own /A O 3`/, a vowel's length being its speakers' (languages/lengths.json) and no phone's; [j], [ɹ], the tap [ɾ] and the diphthongs every language's (languages/phones.json); an r-coloured vowel two phones, the vowel and [ɹ]. On a body with no shape of [ɝ ɑ æ ʌ], their nearest. `after`: its [uː] begins far forward right after a consonant of the tongue's tip and [j] and goes back through its length: in the recordings of four Americans its second resonance falls there from 2,000 Hz to 1,250 (bdl), 1,750 to 1,340, 2,220 to 1,580 and 2,310 to 1,780, where after a lip's consonant or [w] it begins at 1,000, 1,200, 1,490 and 1,740; the two are two sounds to all that is measured of them.",
       "own": {
-        "eɪ": "e I", "oʊ": "o U", "ɔɪ": "O I", "əl": "@ l", "iə": "i @", "aɪə": "aI @"
+        "əl": "@ l", "iə": "i @", "aɪə": "aI @", "ɑː": "A", "ɔː": "O", "ɜː": "3`", "ɑːɹ": "A r\\", "ɔːɹ": "O r\\", "oːɹ": "o r\\",
+        "ɛɹ": "E r\\", "ʊɹ": "U r\\", "ɪɹ": "I r\\", "aɪɚ": "aI 3`"
       },
       "nearest": {
-        "ɹ": "r", "ɾ": "r", "ɚ": "@", "ᵻ": "I", "ɑːɹ": "a: r", "ɔːɹ": "O r", "oːɹ": "o: r", "ɛɹ": "E r", "ʊɹ": "U r",
-        "ɪɹ": "I r", "aɪɚ": "aI @", "ɑ̃": "a"
+        "ɚ": "@", "ᵻ": "I", "ɑ̃": "a"
+      },
+      "after": {
+        "u:": [
+          {"these": ["t", "d", "4", "n", "s", "z", "S", "Z", "tS", "dZ", "T", "D"], "said": "}u"},
+          {"these": ["i_^"], "before": ["t", "d", "4", "n", "s", "z", "S", "Z", "tS", "dZ", "T", "D"], "said": "}u"}
+        ]
       }
     },
     "pt": {

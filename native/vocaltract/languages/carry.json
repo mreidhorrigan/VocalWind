@@ -9,12 +9,41 @@
  "lambda": [1e-3, 1e8],
  "ridge": 1e-12,
  "tune": {
-  "about": "A carried shape's first `formants` resonances brought, on the 2.4 engine itself, to those of the measured area function laid on the same tube (the owner, 15 November 2026, of the design: \"Yes, proceed\"), by least squares over its free parameters (its velum's opening held), `steps` at most, each derivative a difference of `difference_share` of its parameter's range. Each parameter's move from the carried shape weighs as a miss in cents, its whole range `cents_per_range`, so that the shape stays the one the measurement made. A shape whose least area where the tongue, lower incisors or lower lip bound the tract is under `least_area_share` of the measured area function's least is refused: narrower than the measurement, it would close the tract to a fricative's channel. Kept for a speaker only where each resonance lands within `kept_within_cents` of its goal.",
+  "about": "A carried shape's first `formants` resonances brought, on the 2.4 engine itself, to those of the measured area function laid on the same tube (the owner, 15 November 2026, of the design: \"Yes, proceed\"), by least squares over its free parameters (its velum's opening held), `steps` at most, each derivative a difference of `difference_share` of its parameter's range. Each parameter's move from the carried shape weighs as a miss in cents, its whole range `cents_per_range`, so that the shape stays the one the measurement made. A shape whose least area where the tongue, lower incisors or lower lip bound the tract is under `least_area_share` of the measured area function's least is refused: narrower than the measurement, it would close the tract to a fricative's channel. Kept for a speaker only where each resonance lands within `kept_within_cents` of its goal. A step that lessens the misses' sum of squares by less than `settled_share` of it is the last.",
   "formants": 3,
   "cents_per_range": 100,
   "least_area_share": 0.5,
   "kept_within_cents": 120,
   "steps": 40,
-  "difference_share": 0.001
+  "difference_share": 0.001,
+  "settled_share": 1e-9
+ },
+ "said": {
+  "about": "A shape of a language's body brought to the three resonances its speakers' voices are heading for in its sound (languages/resonances.json; src/vowel_space.rs Sounded::said), on VocalWind's own network (src/still.rs), by the least squares of `tune`, each parameter's move from the speaker's own shape of it weighed, its whole range as a miss of `cents_per_range` (at 100 JD2's English [i\u02d0] had its tongue's body 2.7 cm behind where the speaker was scanned holding it, at 400 0.1 cm), and no narrower than `least_area_share` of the narrowest of its speaker's vowels and of where it began (a design's: a glide is narrower than the high vowel it is kin to, and voice begins again against JD2's at 0.2 cm2 as soon as in an open vowel, at 0.15 only as it opens). Tuned once for each of `difference_shares`, from where the last left it, its derivatives differences of so much of a parameter's range: the tract's geometry has leaps -- a thousandth of the jaw's range about the measured [\u025d] moves its second resonance 47 Hz -- which a narrow difference takes for a slope, and the narrow ones end what the wide begin. Each at most `steps` steps, its last the first to lessen the misses' sum of squares by less than `settled_share` of it. So firm a hold leaves short of its goal a shape far from the speaker's own (JD2's dark [l] by 111 cents at its first resonance, his [\u025b] before it by 67): one further than `again_cents` from it is then aimed as far past the goal as it was left short, added up from time to time, at most `aimed_past` times and only while each leaves no more than `past_worth` of the last miss, so that what comes there is the shape nearest the speaker's own that does (the method of multipliers), and one that cannot stays where the hold leaves it. On a hold made looser instead, [w]'s tongue went 1.9 cm forward at its tip for 14 cents. A sound still further than `again_cents` from its goal is begun again from the shapes of the `again_from` sounds nearest it that were not, and the nearest of all kept.",
+  "least_area_share": 0.8,
+  "cents_per_range": 400,
+  "steps": 60,
+  "difference_shares": [0.03, 0.01, 0.001],
+  "settled_share": 0.001,
+  "aimed_past": 8,
+  "past_worth": 0.8,
+  "again_cents": 5,
+  "again_from": 3
+ },
+ "weights": {
+  "about": "How much a body's shapes count against one another as its tract goes between them (src/weights.rs), each read against the shapes `against`, a speaker's own over the whole of the vowels: the share of the way between two at which the resonances have gone half of theirs is sought by `halvings` halvings and a line between the last two; none for two less than `apart_cents` apart (over three resonances, the root of their squares' sum), whose half way says little; none nearer an end than `least_share`. On JD2 saying English, 309 pairs of its sounds are half way 0.13 of the way off even, 0.046 off their weights', those weights found from all of the pairs, and 0.049 found from six sounds against the rest. The crate's own.",
+  "against": ["i", "E", "a", "O", "u", "@"],
+  "halvings": 3,
+  "apart_cents": 300,
+  "least_share": 0.02
+ },
+ "poles": {
+  "about": "How a still tract's resonances are found on VocalWind's own network in frequency (src/still.rs): the peaks of the lips' flow from from_hz to to_hz every step_hz, its pole sought from each as if it were width_hz wide; a tube a little moved read from the poles of the one before, while none has gone further than followed_cents from where the grid had it; two found within apart_cents of each other are one. The crate's own: a grid as coarse as half a vowel's narrowest resonance, which the pole's own search then places exactly.",
+  "from_hz": 120,
+  "to_hz": 5000,
+  "step_hz": 30,
+  "width_hz": 60,
+  "followed_cents": 30,
+  "apart_cents": 5
  }
 }

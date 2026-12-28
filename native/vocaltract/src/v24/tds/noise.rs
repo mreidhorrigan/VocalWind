@@ -68,15 +68,30 @@ impl PerRate {
     }
 }
 
-/** PassiveModel's ordinary constriction law. */
-pub(super) fn jet_level(mut gain: f64, velocity: f64, area: f64) -> f64 {
+/// The mouth's constriction fades as its area reaches the limit for keeping a jet.
+pub(super) fn taper(mut gain: f64, area: f64) -> f64 {
     if area >= MAX_CONSTRICTION_AREA {
         return 0.;
     }
     if area >= TAPER_START_AREA {
         gain *= 1.0 - (area - TAPER_START_AREA) / (MAX_CONSTRICTION_AREA - TAPER_START_AREA);
     }
-    gain * velocity * velocity * velocity * area.sqrt()
+    gain
+}
+
+#[test]
+fn a_strike_fades_before_its_constriction_goes() {
+    let gain = -17.22;
+    assert_eq!(taper(gain, TAPER_START_AREA), gain);
+    assert_eq!(taper(gain, MAX_CONSTRICTION_AREA), 0.0);
+    assert_eq!(taper(gain, MAX_CONSTRICTION_AREA + f64::EPSILON), 0.0);
+    let near = taper(gain, 0.999960709);
+    assert!(near < 0.0 && near.abs() < 0.01);
+}
+
+/** PassiveModel's ordinary constriction law. */
+pub(super) fn jet_level(gain: f64, velocity: f64, area: f64) -> f64 {
+    taper(gain, area) * velocity * velocity * velocity * area.sqrt()
 }
 
 /**

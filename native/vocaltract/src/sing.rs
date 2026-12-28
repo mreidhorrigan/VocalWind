@@ -2,24 +2,21 @@
     The vocal tract sung (the owner, 11 November 2026: "We want to get this modeled vocal tract to sing"): notes -- each
     its start and end, its pitch as a floating-point MIDI number (a microtone exactly: the geometric glottis drives its
     phase at F0, so a note sounds the frequency it is given), its vowel (one of the speaker's shapes) and its lung
-    pressure -- made into VocalTractLab's frames (110 samples apart at 2.3's 44.1 kHz, 120 at 2.4's 48): the tract's 19 parameters moving toward each vowel,
+    pressure -- made into VocalTractLab's frames (120 samples apart at 48 kHz): the tract's 19 parameters moving toward each vowel,
     the glottis's 11 with F0 and pressure moving through the notes. The articulators approach their targets as a
     critically damped third-order system (three first-order lags in cascade, the form of VocalTractLab's own target
     approximation); its time constant, the onsets' and releases' ramps, the portamento between legato notes and any vibrato
     are the caller's: none is written here. What the caller passes is designed, not measured, unless it says otherwise. */
 use crate::gestural::Shapes;
-use crate::glottis::{FREQUENCY, PRESSURE};
-use crate::tract::{VocalTract, NUM_PARAMS};
-
-pub const FRAME: usize = 110;
-pub const RATE: f64 = 44100.0;
+use crate::v24::glottis::{FREQUENCY, PRESSURE};
+use crate::v24::tract::NUM_PARAMS;
 
 /**
     `pitch`: Pitch as a MIDI number, any real value (69 = 440 Hz).
 
-    `vowel`: The vowel: a shape of the speaker's (JD3: a e i o u E: 2 y I E O U 9 Y @ 6 ...).
+    `vowel`: The vowel: a shape of the speaker's (a e i o u E: 2 y I E O U 9 Y @ 6 ...).
 
-    `pressure_dpa`: Lung pressure while it is held (dPa; JD3's modal voice is about 8000). */
+    `pressure_dpa`: Lung pressure while it is held (dPa; dPa). */
 #[derive(Clone, Debug)]
 pub struct SungNote {
     pub start: f64,
@@ -58,17 +55,8 @@ fn hz(midi: f64) -> f64 {
     440.0 * 2f64.powf((midi - 69.0) / 12.0)
 }
 
-/**
-    The frames (tract parameters, glottis parameters) that sing `notes`, from 0 s to the last note's end and `tail_s`
-    after; 110 samples apart (2.3's). */
-pub fn frames(tract: &VocalTract, glottis_shapes: &[(String, Vec<f64>)], notes: &[SungNote], s: &Singing, tail_s: f64) -> Result<Vec<(Vec<f64>, Vec<f64>)>, String> {
-    frames_every(tract, glottis_shapes, notes, s, tail_s, FRAME as f64 / RATE)
-}
-
-/**
-    The same for either version's tract (their parameters in the same order; F0 and pressure the first two of either's
-    glottis), `frame_s` apart (2.4's 120 samples at 48 kHz: 2.5 ms). */
 /*
+    One tract and glottis frame every `frame_s` seconds.
     The note sounding or to come at time t.
 
     The tract: toward the vowel of the note sounding, or of the next during a rest (anticipated).

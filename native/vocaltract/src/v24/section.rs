@@ -64,7 +64,7 @@ const HALF_SINE_SQUARE: f64 = 0.5;
 const PRESSED_OVER_SHEAR: f64 = 4.0;
 
 /// The Legendre polynomials P_0 to P_order at `x`, with their first and second derivatives.
-fn legendre(order: usize, x: f64) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+pub(super) fn legendre(order: usize, x: f64) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let (mut p, mut d1, mut d2) = (vec![0.0; order + 1], vec![0.0; order + 1], vec![0.0; order + 1]);
     p[0] = 1.0;
     if order >= 1 {
@@ -80,7 +80,7 @@ fn legendre(order: usize, x: f64) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
 }
 
 /// Gauss-Legendre's rule on [-1, 1] with `n` points: its nodes and weights.
-fn gauss(n: usize) -> Vec<(f64, f64)> {
+pub(super) fn gauss(n: usize) -> Vec<(f64, f64)> {
     (0..n)
         .map(|i| {
             let mut x = (PI * (i as f64 + TRICOMI_SHIFT) / (n as f64 + HALF)).cos();
@@ -477,97 +477,104 @@ impl Family {
     }
 
     /**
-        The family's own modes on its coordinate of the face, rising in frequency: K u = lambda M u in the mass's
-        Cholesky coordinates (M = L L^T; L^-1 K L^-T, symmetric) by Jacobi's rotations, each sweep turning every
-        pair to nothing until what is left off the diagonal is SECTION_MODES_SETTLED of what is on it. A mode's
-        share is the square of what the face reads of its vector (the vectors of unit mass); its damping ratio its
-        tissues' -- the whole fold's `ratio`, or a layer's own -- each on its share of the vector's strain energy,
-        what the fibres' stress stores lost by none (`damping`'s rule, on the mode itself: no bandwidth). */
-    // (the stiffness in the coordinates L^T u, a column at a time, then made even: rounding's)
+        The family's own modes on its coordinate of the face, rising in frequency (`own_motions`). A mode's share is
+        the square of what the face reads of its vector (the vectors of unit mass); its damping ratio its tissues' --
+        the whole fold's `ratio`, or a layer's own -- each on its share of the vector's strain energy, what the
+        fibres' stress stores lost by none (`damping`'s rule, on the mode itself: no bandwidth). */
     fn own(&self, ratio: f64) -> Vec<Own> {
         let n = self.n;
-        let mut l = vec![0.0; n * n];
-        for i in 0..n {
-            for j in 0..=i {
-                let s = self.mass[i * n + j] - (0..j).map(|k| l[i * n + k] * l[j * n + k]).sum::<f64>();
-                l[i * n + j] = if i == j { s.max(0.0).sqrt() } else { s / l[j * n + j] };
-            }
-        }
-        let lower = |b: &[f64]| {
-            let mut y = vec![0.0; n];
-            for i in 0..n {
-                y[i] = (b[i] - (0..i).map(|k| l[i * n + k] * y[k]).sum::<f64>()) / l[i * n + i];
-            }
-            y
-        };
-        let upper = |b: &[f64]| {
-            let mut y = vec![0.0; n];
-            for i in (0..n).rev() {
-                y[i] = (b[i] - (i + 1..n).map(|k| l[k * n + i] * y[k]).sum::<f64>()) / l[i * n + i];
-            }
-            y
-        };
         let times = |matrix: &[f64], u: &[f64]| -> Vec<f64> { (0..n).map(|p| (0..n).map(|q| matrix[p * n + q] * u[q]).sum::<f64>()).collect() };
         let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
-        let mut a = vec![0.0; n * n];
-        for q in 0..n {
-            let mut unit = vec![0.0; n];
-            unit[q] = 1.0;
-            let column = lower(&times(&self.stiff, &upper(&unit)));
-            for p in 0..n {
-                a[p * n + q] = column[p];
-            }
-        }
-        for p in 0..n {
-            for q in 0..p {
-                let mean = HALF * (a[p * n + q] + a[q * n + p]);
-                (a[p * n + q], a[q * n + p]) = (mean, mean);
-            }
-        }
-        let mut v = vec![0.0; n * n];
-        for k in 0..n {
-            v[k * n + k] = 1.0;
-        }
-        for _ in 0..SECTION_MODES_SWEEPS {
-            let (mut off, mut on) = (0.0, 0.0);
-            for p in 0..n {
-                on += a[p * n + p].abs();
-                off += (p + 1..n).map(|q| a[p * n + q].abs()).sum::<f64>();
-            }
-            if off <= SECTION_MODES_SETTLED * on {
-                break;
-            }
-            for p in 0..n {
-                for q in p + 1..n {
-                    if a[p * n + q] == 0.0 {
-                        continue;
-                    }
-                    let theta = HALF * (a[q * n + q] - a[p * n + p]) / a[p * n + q];
-                    let t = theta.signum() / (theta.abs() + (theta * theta + 1.0).sqrt());
-                    let c = 1.0 / (t * t + 1.0).sqrt();
-                    let s = t * c;
-                    for k in 0..n {
-                        (a[k * n + p], a[k * n + q]) = (c * a[k * n + p] - s * a[k * n + q], s * a[k * n + p] + c * a[k * n + q]);
-                        (v[k * n + p], v[k * n + q]) = (c * v[k * n + p] - s * v[k * n + q], s * v[k * n + p] + c * v[k * n + q]);
-                    }
-                    for k in 0..n {
-                        (a[p * n + k], a[q * n + k]) = (c * a[p * n + k] - s * a[q * n + k], s * a[p * n + k] + c * a[q * n + k]);
-                    }
-                }
-            }
-        }
-        let mut modes: Vec<Own> = (0..n)
-            .map(|j| {
-                let u = upper(&(0..n).map(|k| v[k * n + j]).collect::<Vec<f64>>());
+        let mut modes: Vec<Own> = own_motions(n, &self.mass, &self.stiff)
+            .into_iter()
+            .map(|(square, u)| {
                 let read = dot(&self.face, &u);
                 let whole = dot(&u, &times(&self.stiff, &u));
                 let damping = if whole > 0.0 { self.lossy.iter().map(|(own, part)| own.unwrap_or(ratio) * dot(&u, &times(part, &u)) / whole).sum::<f64>() } else { ratio };
-                Own { share: read * read, square: a[j * n + j], damping }
+                Own { share: read * read, square, damping }
             })
             .collect();
         modes.sort_by(|x, y| x.square.total_cmp(&y.square));
         modes
     }
+}
+
+/**
+    The motions of `n` coordinates of mass `mass` and stiffness `stiff` (each n by n, symmetric) each at one square
+    frequency, none in order: K u = lambda M u in the mass's Cholesky coordinates (M = L L^T; L^-1 K L^-T, symmetric)
+    by Jacobi's rotations, each sweep turning every pair to nothing until what is left off the diagonal is
+    SECTION_MODES_SETTLED of what is on it. Each with its vector, of unit mass. */
+pub(super) fn own_motions(n: usize, mass: &[f64], stiff: &[f64]) -> Vec<(f64, Vec<f64>)> {
+    let mut l = vec![0.0; n * n];
+    for i in 0..n {
+        for j in 0..=i {
+            let s = mass[i * n + j] - (0..j).map(|k| l[i * n + k] * l[j * n + k]).sum::<f64>();
+            l[i * n + j] = if i == j { s.max(0.0).sqrt() } else { s / l[j * n + j] };
+        }
+    }
+    let lower = |b: &[f64]| {
+        let mut y = vec![0.0; n];
+        for i in 0..n {
+            y[i] = (b[i] - (0..i).map(|k| l[i * n + k] * y[k]).sum::<f64>()) / l[i * n + i];
+        }
+        y
+    };
+    let upper = |b: &[f64]| {
+        let mut y = vec![0.0; n];
+        for i in (0..n).rev() {
+            y[i] = (b[i] - (i + 1..n).map(|k| l[k * n + i] * y[k]).sum::<f64>()) / l[i * n + i];
+        }
+        y
+    };
+    let times = |matrix: &[f64], u: &[f64]| -> Vec<f64> { (0..n).map(|p| (0..n).map(|q| matrix[p * n + q] * u[q]).sum::<f64>()).collect() };
+    let mut a = vec![0.0; n * n];
+    for q in 0..n {
+        let mut unit = vec![0.0; n];
+        unit[q] = 1.0;
+        let column = lower(&times(stiff, &upper(&unit)));
+        for p in 0..n {
+            a[p * n + q] = column[p];
+        }
+    }
+    for p in 0..n {
+        for q in 0..p {
+            let mean = HALF * (a[p * n + q] + a[q * n + p]);
+            (a[p * n + q], a[q * n + p]) = (mean, mean);
+        }
+    }
+    let mut v = vec![0.0; n * n];
+    for k in 0..n {
+        v[k * n + k] = 1.0;
+    }
+    for _ in 0..SECTION_MODES_SWEEPS {
+        let (mut off, mut on) = (0.0, 0.0);
+        for p in 0..n {
+            on += a[p * n + p].abs();
+            off += (p + 1..n).map(|q| a[p * n + q].abs()).sum::<f64>();
+        }
+        if off <= SECTION_MODES_SETTLED * on {
+            break;
+        }
+        for p in 0..n {
+            for q in p + 1..n {
+                if a[p * n + q] == 0.0 {
+                    continue;
+                }
+                let theta = HALF * (a[q * n + q] - a[p * n + p]) / a[p * n + q];
+                let t = theta.signum() / (theta.abs() + (theta * theta + 1.0).sqrt());
+                let c = 1.0 / (t * t + 1.0).sqrt();
+                let s = t * c;
+                for k in 0..n {
+                    (a[k * n + p], a[k * n + q]) = (c * a[k * n + p] - s * a[k * n + q], s * a[k * n + p] + c * a[k * n + q]);
+                    (v[k * n + p], v[k * n + q]) = (c * v[k * n + p] - s * v[k * n + q], s * v[k * n + p] + c * v[k * n + q]);
+                }
+                for k in 0..n {
+                    (a[p * n + k], a[q * n + k]) = (c * a[p * n + k] - s * a[q * n + k], s * a[p * n + k] + c * a[q * n + k]);
+                }
+            }
+        }
+    }
+    (0..n).map(|j| (a[j * n + j], upper(&(0..n).map(|k| v[k * n + j]).collect::<Vec<f64>>()))).collect()
 }
 
 /**

@@ -13,34 +13,50 @@
     "separation of sounds within a language (e.g., on the vowel chart) is important for intelligibility"). */
 use crate::carry;
 use crate::inventory::{self, language_file, Kind};
-use crate::tract::{LD, LP, NUM_PARAMS, VO, VS};
-use crate::v24::tract::VocalTract;
+use crate::marks;
+use crate::segments::vowel_shape_on;
+use crate::still::Still;
+use crate::v24::tract::{LD, LP, NUM_PARAMS, TRX, VO, VS};
+use crate::v24::tract::{TractTube, VocalTract};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
+use musebots_registry::arithmetic::{PAIR, TRIPLE, TWO};
+use musebots_registry::units::CENTS_PER_OCTAVE;
 
 /**
     A vowel's place on the chart: its row, close (0) to open; its column, front (0) to back (2); its rounding,
-    unrounded (0) to rounded (1); its rhoticity, none (0) to r-coloured (1). */
-#[derive(Clone, Copy, Debug, PartialEq)]
+    unrounded (0) to rounded (1); its rhoticity, none (0) to r-coloured (1); its tongue's root, retracted (-1) to
+    advanced (1) from where the vowel has it (0).
+
+    `primary`: The rounding its row and column sound with on the chart: a place read off a sound, its own; a letter's, where
+    its tongue is, that of the primary vowels there (Space::of_tongue). */
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Place {
     pub row: f64,
     pub column: f64,
     pub rounding: f64,
     pub rhotic: f64,
+    pub root: f64,
+    pub primary: f64,
 }
 
 impl Place {
-    /// A place on the chart, not r-coloured.
+    /// A sound's place on the chart, not r-coloured, its root its own.
     pub fn new(row: f64, column: f64, rounding: f64) -> Place {
-        Place { row, column, rounding, rhotic: 0.0 }
+        Place { row, column, rounding, primary: rounding, ..Place::default() }
+    }
+
+    /// Where it is on the chart and how rounded, with neither rhoticity nor a root of its own.
+    fn plain(self) -> Place {
+        Place { rhotic: 0.0, root: 0.0, ..self }
     }
 }
 
 /// `Toward`: Toward a place by a share of the way: the central column (`central`) or a vowel's row and column.
 #[derive(Clone, Debug)]
 enum Mark {
-    Shift { row: f64, column: f64, rounding: f64, rhotic: f64 },
+    Shift(Place),
     Toward { to: Option<Place>, share: f64 },
 }
 
@@ -74,17 +90,22 @@ impl Chart {
 
     `moved`: A shape at another place than its phone's IPA's.
 
+    `primary`: The rounding of the primary vowels along the rows, the front ones' and the back ones' (`primary.rows`).
+
     `by_sound`: Whether the anchors are placed by their sound (place_by_sound), and the corners that fix the map.
 
     `rhotic`: The shape r-colouring is measured from (`anchors.rhotic.shape`).
 
     `extension_steps`: The even shares of a vertex's push tried, beyond a speaker's own vowels (`anchors.extension.steps`).
 
+    `root_cm`: How far a tongue's root advanced or retracted stands from where its vowel has it (`root`).
+
     `hearing`: How a vowel made from a speaker's space is brought to sound where its map puts it (`heard`, Sounded::heard). */
 #[derive(Debug)]
 pub struct Space {
     chart: Chart,
     vowels: BTreeMap<char, Place>,
+    primary: Vec<(f64, [f64; PAIR])>,
     marks: BTreeMap<char, Mark>,
     precomposed: BTreeMap<char, String>,
     ignored: Vec<char>,
@@ -94,6 +115,7 @@ pub struct Space {
     corners: Vec<Place>,
     rhotic: Option<String>,
     extension_steps: usize,
+    root_cm: f64,
     hearing: Hearing,
 }
 
@@ -201,6 +223,15 @@ impl Space {
         for (k, v) in fields(&doc, "vowels")? {
             vowels.insert(one_char(k, "the vowel")?, place_of(v, k)?);
         }
+        let mut primary = Vec::new();
+        for row in doc.pointer("/primary/rows").and_then(Value::as_array).ok_or("vowel space: no `primary.rows`")? {
+            let vowel = |k: usize| row.get(k).and_then(Value::as_str).and_then(|letter| vowels.get(&one_char(letter, "a primary vowel").ok()?));
+            let (Some(front), Some(back)) = (vowel(0), vowel(1)) else { return Err(format!("vowel space: {row}: a row's primary vowels are its front one and its back one")) };
+            primary.push((front.row, [front.rounding, back.rounding]));
+        }
+        if primary.is_empty() {
+            return Err("vowel space: no primary vowels".into());
+        }
         let mut marks = BTreeMap::new();
         for (k, v) in fields(&doc, "diacritics")? {
             let get = |f: &str| v.get(f).and_then(Value::as_f64).unwrap_or(0.0);
@@ -210,7 +241,7 @@ impl Space {
                     let to = *vowels.get(&one_char(letter, "a diacritic's `toward`")?).ok_or_else(|| format!("vowel space: [{k}] toward [{letter}], no vowel"))?;
                     Mark::Toward { to: Some(to), share: get("share") }
                 }
-                None => Mark::Shift { row: get("row"), column: get("column"), rounding: get("rounding"), rhotic: get("rhotic") },
+                None => Mark::Shift(Place { row: get("row"), column: get("column"), rounding: get("rounding"), rhotic: get("rhotic"), root: get("root"), ..Place::default() }),
             };
             marks.insert(one_char(k, "the diacritic")?, mark);
         }
@@ -261,6 +292,7 @@ impl Space {
         let mut space = Space {
             chart,
             vowels,
+            primary,
             marks,
             precomposed,
             ignored,
@@ -270,6 +302,7 @@ impl Space {
             corners: Vec::new(),
             rhotic,
             extension_steps,
+            root_cm: num(&["root", "cm"])?,
             hearing,
         };
         for c in corners {
@@ -298,22 +331,20 @@ impl Space {
         let measured = places().language(language);
         let (p, by_measure) = self.place_with(ipa, |c| measured.and_then(|m| m.place(c, clarity)))?;
         Ok(match by_measure {
-            true => Place { rounding: p.rounding.clamp(0.0, 1.0), rhotic: p.rhotic.clamp(0.0, 1.0), ..p },
+            true => Place { rounding: p.rounding.clamp(0.0, 1.0), rhotic: p.rhotic.clamp(0.0, 1.0), root: p.root.clamp(-1.0, 1.0), ..p },
             false => self.bounded(p),
         })
     }
 
+    /// What is written in IPA, each letter that one character holds with its mark written out as the two.
+    pub fn written_out(&self, ipa: &str) -> String {
+        ipa.chars().map(|c| self.precomposed.get(&c).cloned().unwrap_or(c.to_string())).collect()
+    }
+
     /// A vowel's place, and whether its letter's came from `letter`.
     fn place_with(&self, ipa: &str, letter: impl Fn(char) -> Option<Place>) -> Result<(Place, bool), String> {
-        let mut chars = Vec::new();
-        for c in ipa.chars() {
-            match self.precomposed.get(&c) {
-                Some(parts) => chars.extend(parts.chars()),
-                None => chars.push(c),
-            }
-        }
         let (mut place, mut given): (Option<Place>, bool) = (None, false);
-        for c in chars {
+        for c in self.written_out(ipa).chars() {
             if let Some(p) = self.vowels.get(&c) {
                 if place.is_some() {
                     return Err(format!("[{ipa}]: more than one vowel"));
@@ -324,11 +355,12 @@ impl Space {
             } else if let Some(m) = self.marks.get(&c) {
                 let p = place.as_mut().ok_or_else(|| format!("[{ipa}]: a mark before its vowel"))?;
                 match m {
-                    Mark::Shift { row, column, rounding, rhotic } => {
-                        p.row += row;
-                        p.column += column;
-                        p.rounding += rounding;
-                        p.rhotic += rhotic;
+                    Mark::Shift(by) => {
+                        p.row += by.row;
+                        p.column += by.column;
+                        p.rounding += by.rounding;
+                        p.rhotic += by.rhotic;
+                        p.root += by.root;
                     }
                     Mark::Toward { to: None, share } => p.column += share * (1.0 - p.column),
                     Mark::Toward { to: Some(to), share } => {
@@ -340,7 +372,17 @@ impl Space {
                 return Err(format!("[{ipa}]: [{c}] (U+{:04X}) is neither a vowel nor a mark the vowel space knows", c as u32));
             }
         }
-        Ok((place.ok_or_else(|| format!("[{ipa}]: no vowel"))?, given))
+        let place = place.ok_or_else(|| format!("[{ipa}]: no vowel"))?;
+        Ok((if given { place } else { self.of_tongue(place) }, given))
+    }
+
+    /**
+        A place on the chart as where a tongue is, whatever its lips do: the chart's sounds are those of its primary vowels,
+        rounded at the back but where they are open, and a vowel said with other lips there sounds as the change of its lips has
+        it (SpeakerSpace::heard). Between those rows and edges, by how far it is from each. */
+    pub fn of_tongue(&self, p: Place) -> Place {
+        let [front, back] = along(&self.primary, p.row);
+        Place { primary: front + p.column.clamp(0.0, TWO) / TWO * (back - front), ..p }
     }
 
     /// The IPA's vowel letters, each at its place.
@@ -353,9 +395,9 @@ impl Space {
         self.chart.open_row
     }
 
-    /// A place kept on the chart: its row, column, rounding and rhoticity each within its range.
+    /// A place kept on the chart: its row, column, rounding, rhoticity and root each within its range.
     pub fn bounded(&self, p: Place) -> Place {
-        Place { row: p.row.clamp(0.0, self.chart.open_row), column: p.column.clamp(0.0, 2.0), rounding: p.rounding.clamp(0.0, 1.0), rhotic: p.rhotic.clamp(0.0, 1.0) }
+        Place { row: p.row.clamp(0.0, self.chart.open_row), column: p.column.clamp(0.0, 2.0), rounding: p.rounding.clamp(0.0, 1.0), rhotic: p.rhotic.clamp(0.0, 1.0), root: p.root.clamp(-1.0, 1.0), ..p }
     }
 
     /// Where a place is drawn on the chart: across from the front edge, down from the close row.
@@ -455,7 +497,7 @@ impl Space {
     pub fn rhotic_place(&self, map: Option<&SoundMap>, sound: (f64, f64)) -> Result<Place, String> {
         let name = self.rhotic.as_deref().ok_or("the vowel space has no rhotic shape")?;
         let ipa = inventory::phone(name).and_then(|p| p.ipa.first()).ok_or_else(|| format!("the vowel space: the rhotic shape {name} is no phone's"))?;
-        let own = Place { rhotic: 0.0, ..self.place(ipa)? };
+        let own = self.place(ipa)?.plain();
         Ok(match (self.by_sound, map) {
             (true, Some(m)) => m.place(sound, own.rounding),
             _ => own,
@@ -513,7 +555,7 @@ impl Space {
             let params = sp.points.iter().find(|p| near(p.0)).map(|p| p.1).expect("a hull vertex is one of the space's points");
             let rounds: Vec<f64> = anchors.iter().filter(|a| near(self.chart.xy(a.place))).map(|a| a.place.rounding).collect();
             let rounding = rounds.iter().sum::<f64>() / rounds.len().max(1) as f64;
-            let from = sp.at(Place { rhotic: 0.0, ..self.chart.place(centre, rounding) });
+            let from = sp.at(self.chart.place(centre, rounding));
             let (dx, dy) = (v.0 - centre.0, v.1 - centre.1);
             let mut pushed = (v, params);
             for k in (1..=self.extension_steps).rev() {
@@ -535,7 +577,13 @@ impl Space {
         sp.ring = Some(Ring { centre, vertices: sp.hull.clone(), inner, outer });
     }
 
-    /// Places weighed (in proportion): their row and column as drawn on the chart, their rounding and rhoticity.
+    /// A place moved from another as drawn on the chart, `by` times as far from it as it was.
+    pub fn spread(&self, at: Place, from: Place, by: f64) -> Place {
+        let ((x, y), (cx, cy)) = (self.chart.xy(at), self.chart.xy(from));
+        Place { rhotic: at.rhotic, root: at.root, primary: at.primary, ..self.chart.place((cx + by * (x - cx), cy + by * (y - cy)), at.rounding) }
+    }
+
+    /// Places weighed (in proportion): their row and column as drawn on the chart, their roundings, rhoticity and root.
     pub fn mean_place(&self, places: &[(Place, f64)]) -> Option<Place> {
         let total: f64 = places.iter().map(|(_, w)| w).sum();
         if places.is_empty() || total <= 0.0 {
@@ -543,7 +591,7 @@ impl Space {
         }
         let mean = |f: &dyn Fn(&Place) -> f64| places.iter().map(|(p, w)| f(p) * w).sum::<f64>() / total;
         let at = self.chart.place((mean(&|p| self.chart.xy(*p).0), mean(&|p| self.chart.xy(*p).1)), mean(&|p| p.rounding));
-        Some(Place { rhotic: mean(&|p| p.rhotic), ..at })
+        Some(Place { rhotic: mean(&|p| p.rhotic), root: mean(&|p| p.root), primary: mean(&|p| p.primary), ..at })
     }
 }
 
@@ -560,11 +608,11 @@ pub enum Said {
 
 pub fn said_with(ipa: &str, language: &str, clarity: f64, has: impl Fn(&str) -> bool) -> Result<Said, String> {
     let own = match crate::phones::phones_in(ipa, language) {
-        Some((found, false)) if found.len() == 1 => inventory::phone(found[0]).filter(|p| p.kind == Kind::Vowel).and_then(|p| p.vowel_shape()).filter(|s| has(s)),
+        Some((found, false)) if found.len() == 1 && inventory::phone(found[0]).is_some_and(|p| p.kind == Kind::Vowel) => crate::segments::own_shape_on(found[0], &has),
         _ => None,
     };
     match own {
-        Some(shape) => Ok(Said::Own(shape.to_string())),
+        Some(shape) => Ok(Said::Own(shape)),
         None => space().place_in(ipa, language, clarity).map(Said::At),
     }
 }
@@ -580,39 +628,146 @@ pub struct Sounded {
 }
 
 /**
-    A vowel made from a speaker's space and brought to sound at its place (Sounded::heard): its shape, the place the
-    space was read at to make it, its first two resonances' distance (cents) from those the speaker's map puts at the
-    place as first read and as brought, the times it was sounded in reading the space, and the least-squares steps that
-    moved its shape's own parameters where reading the space did not bring it there (none where it did). */
+    A sound made on a speaker (Sounded::heard, Sounded::said): its shape, the place the space was read at to make it, its
+    first resonances' distance (cents) from those asked -- two at a place, those a measured sound has -- as begun and as
+    brought, the times it was sounded in reading the space, and the least-squares steps that moved its shape's own
+    parameters where reading the space did not bring it there (none where it did); the speaker's own shape it was begun
+    from, and what it weighs against another made of the same: how far past carry.json's `again_cents` its furthest miss
+    is, then its moves from that one (carry::Tuned). */
 #[derive(Clone, Debug)]
 pub struct Heard {
     pub shape: [f64; NUM_PARAMS],
     pub read: Place,
-    pub before: [f64; 2],
-    pub after: [f64; 2],
+    pub before: Vec<f64>,
+    pub after: Vec<f64>,
     pub soundings: usize,
     pub tuned: usize,
+    pub own: [f64; NUM_PARAMS],
+    pub weighs: [f64; PAIR],
 }
 
 impl Sounded {
+    /**
+        The speaker's shape of a marked vowel or glide (marks.rs), by its name: its letter's own brought to sound as far from
+        where that sounds as the marks have it on the chart; then its lips, its root and its r-colouring moved as they have
+        them, which on the chart are no place. */
+    pub fn marked(&self, tract: &mut VocalTract, name: &str) -> Result<[f64; NUM_PARAMS], String> {
+        let missing = || format!("{name}: no vowel its letter is said to");
+        let letter = marks::letter(name);
+        let vowel = inventory::phone(letter).filter(|p| p.kind == Kind::Vowel).or_else(|| inventory::phone(inventory::phone(letter)?.vowel_shape()?)).ok_or_else(missing)?;
+        let own = vowel_shape_on(letter, |shape| tract.shape(shape).is_some()).and_then(|shape| tract.shape(&shape)).ok_or_else(missing)?;
+        let ipa = vowel.ipa.first().ok_or_else(missing)?;
+        let stands = self.placed(sound(tract, &own)?, space().place(ipa)?.rounding)?;
+        let (moved, _) = space().place_with(&format!("{ipa}{}", marks::written(name)), |_| Some(stands))?;
+        let moved = Place { rounding: moved.rounding.clamp(0.0, 1.0), ..moved };
+        let there = Place { rounding: stands.rounding, ..moved }.plain();
+        let from = if there == stands { own } else { self.heard(tract, there)?.shape };
+        let (plain, whole) = (self.space.at(there), self.space.at(moved));
+        Ok(std::array::from_fn(|k| (from[k] + whole[k] - plain[k]).clamp(tract.param[k].min, tract.param[k].max)))
+    }
+
     /**
         The speaker's shape at a place, brought to sound there (SpeakerSpace::heard); where the space has no map (its
         anchors not placed by their sound), the shape read at the place. */
     pub fn heard(&self, tract: &mut VocalTract, place: Place) -> Result<Heard, String> {
         match &self.map {
             Some(map) => self.space.heard(map, tract, place),
-            None => Ok(Heard { shape: self.space.at(place), read: place, before: [0.0; 2], after: [0.0; 2], soundings: 0, tuned: 0 }),
+            None => Ok(Heard { shape: self.space.at(place), read: place, before: Vec::new(), after: Vec::new(), soundings: 0, tuned: 0, own: self.space.at(place), weighs: [0.0; PAIR] }),
         }
     }
+
+    /**
+        The speaker's shape of a sound measured at its first resonances (Hz; resonances.rs), on VocalWind's own network: a
+        vowel's read off the space where its first two put it, or a shape of the speaker's own, then moved within its
+        bounds (carry::tune_read), its slopes taken over wide moves first and narrower ones after (languages/carry.json
+        `said`), each from where the last left it. Three resonances leave its fourteen other parameters free, so that a tongue
+        drawn back can sound as a scanned [i] does: its moves are weighed from the speaker's own shape throughout, and of
+        those that sound there the one nearest it is taken. Where that weighing leaves it short, it is aimed past the sound
+        by as much, time after time, for as long as that brings it nearer (`aimed_past`, `past_worth`). As begun where no
+        move brings it nearer. */
+    pub fn said(&self, tract: &mut VocalTract, still: &mut Still, goal: &[f64], begin: &Begin) -> Result<Heard, String> {
+        still.forget();
+        let start = match (begin.shape, &self.map) {
+            (Some(shape), _) => Heard { shape, read: Place::new(0.0, 0.0, 0.0), before: Vec::new(), after: Vec::new(), soundings: 0, tuned: 0, own: begin.own.unwrap_or(shape), weighs: [0.0; PAIR] },
+            (None, Some(map)) => self.space.heard_read(map, tract, map.place((goal[0], goal[1]), begin.rounding), &mut |tube| still.resonances(tube, 2))?,
+            (None, None) => return Err("the vowel space: no map from a sound to its place".into()),
+        };
+        let said = &carry::settings().said;
+        let narrowest: Vec<[f64; TRIPLE]> = self.space.points.iter().map(|p| &p.1).chain([&start.shape]).map(|p| least_areas(tract, p)).collect();
+        let floor = std::array::from_fn(|k| said.least_area_share * narrowest.iter().map(|a| a[k]).fold(f64::INFINITY, f64::min));
+        let bounds: Vec<(f64, f64)> = begin.bounds.iter().zip(&start.shape).map(|(&(lo, hi), &x)| (lo.min(x), hi.max(x))).collect();
+        let mut tuned = |shape: &[f64; NUM_PARAMS], goal: &[f64], steps: usize, difference_share: f64| {
+            still.forget();
+            let t = carry::Tuning { formants: goal.len(), steps, difference_share, cents_per_range: said.cents_per_range, ..carry::settings().tune.clone() };
+            let t = carry::Tuning { settled_share: said.settled_share, ..t };
+            carry::tune_read(tract, shape, &start.own, goal, floor, &t, &mut |tube| still.resonances(tube, goal.len()), &begin.held, None, &bounds)
+        };
+        let missed = |t: &carry::Tuned| t.cents.iter().map(|c| c * c).sum::<f64>();
+        let past = |t: &carry::Tuned| t.cents.iter().fold(0.0, |most: f64, c| most.max(c.abs() - said.again_cents));
+        let mut best = tuned(&start.shape, goal, 0, 0.0)?;
+        let (before, mut steps, mut aimed) = (best.cents.clone(), start.tuned, goal.to_vec());
+        for time in 0..=said.aimed_past {
+            let mut now = tuned(&best.params, &aimed, 0, 0.0)?;
+            for &share in &said.difference_shares {
+                let brought = tuned(&now.params, &aimed, said.steps, share)?;
+                steps += brought.steps;
+                if brought.weighs < now.weighs {
+                    now = brought;
+                }
+            }
+            let now = tuned(&now.params, goal, 0, 0.0)?;
+            if time > 0 && missed(&now) > said.past_worth.powi(2) * missed(&best) {
+                break;
+            }
+            best = now;
+            if past(&best) == 0.0 {
+                break;
+            }
+            aimed.iter_mut().zip(&best.cents).for_each(|(hz, cents)| *hz *= (-cents / CENTS_PER_OCTAVE).exp2());
+        }
+        let weighs = [past(&best), best.weighs - missed(&best)];
+        Ok(Heard { shape: best.params, before, after: best.cents, tuned: steps, weighs, ..start })
+    }
+
+    /// Where two resonances (Hz) lie on the chart by the speaker's map; an error where its vowels are not placed by their sound.
+    pub fn placed(&self, sound: (f64, f64), rounding: f64) -> Result<Place, String> {
+        Ok(self.map.as_ref().ok_or("the vowel space: no map from a sound to its place")?.place(sound, rounding))
+    }
+}
+
+/**
+    What a measured sound's shape is begun from, and how far it may be moved (Sounded::said).
+
+    `shape`: A shape the speaker has; none, the space's where the sound's first two resonances put it.
+
+    `own`: The speaker's own shape of it, which its moves are weighed from; none, `shape`.
+
+    `rounding`: The lips' on the space.
+
+    `held`: The parameters not moved.
+
+    `bounds`: What each other parameter is kept within, or where it begins. */
+#[derive(Clone, Debug)]
+pub struct Begin {
+    pub shape: Option<[f64; NUM_PARAMS]>,
+    pub own: Option<[f64; NUM_PARAMS]>,
+    pub rounding: f64,
+    pub held: Vec<usize>,
+    pub bounds: Vec<(f64, f64)>,
 }
 
 /**
     A shape's least closable area on a speaker's engine (carry::least_closable_area), its parameters held within their
     ranges. */
 fn least_area(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> f64 {
+    least_areas(tract, shape).into_iter().fold(f64::INFINITY, f64::min)
+}
+
+/// The same by what bounds it (carry::least_closable_areas).
+fn least_areas(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> [f64; TRIPLE] {
     let v: [f64; NUM_PARAMS] = std::array::from_fn(|k| shape[k].clamp(tract.param[k].min, tract.param[k].max));
     tract.calculate(&v);
-    carry::least_closable_area(&tract.tube())
+    carry::least_closable_areas(&tract.tube())
 }
 
 /**
@@ -620,9 +775,14 @@ fn least_area(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> f64 {
     `top_hz`: moving smoothly with the shape, as bringing a made vowel to its place steps by them), its parameters held
     within their ranges. */
 pub fn sound(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> Result<(f64, f64), String> {
+    sound_read(tract, shape, &mut |tube| carry::resonances_fine(tube, carry::settings().top_hz))
+}
+
+/// The same, a tube's resonances (Hz) as `read` finds them.
+fn sound_read(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS], read: &mut dyn FnMut(&TractTube) -> Vec<f64>) -> Result<(f64, f64), String> {
     let v: [f64; NUM_PARAMS] = std::array::from_fn(|k| shape[k].clamp(tract.param[k].min, tract.param[k].max));
     tract.calculate(&v);
-    match carry::resonances_fine(&tract.tube(), carry::settings().top_hz)[..] {
+    match read(&tract.tube())[..] {
         [f1, f2, ..] => Ok((f1, f2)),
         _ => Err("the vowel space: a shape with fewer than two resonances".into()),
     }
@@ -747,6 +907,11 @@ impl Places {
         self.most_spread
     }
 
+    /// How far a clarity does, between none and the most (`LanguageVowels::place`).
+    pub fn spread(&self, clarity: f64) -> f64 {
+        (1.0 + clarity.clamp(0.0, self.most) * (self.most_spread.powi(2) - 1.0) / self.most).sqrt()
+    }
+
     /// The most clarity a language's vowels are spread by: the most measured increase over clear speech's.
     pub fn most_clarity(&self) -> f64 {
         self.most
@@ -791,6 +956,8 @@ fn is_lip(k: usize) -> bool {
 
     `ring`: The space beyond the speaker's own vowels, where it is extended (Space::extend).
 
+    `root_cm`: How far a tongue's root advanced or retracted stands from where the space has it.
+
     `hearing`: How a vowel made from it is brought to sound at its place (`heard`). */
 #[derive(Clone, Debug)]
 pub struct SpeakerSpace {
@@ -801,6 +968,7 @@ pub struct SpeakerSpace {
     lips: [Vec<(f64, [f64; 2])>; 2],
     rhotic: Option<[f64; NUM_PARAMS]>,
     ring: Option<Ring>,
+    root_cm: f64,
     hearing: Hearing,
 }
 
@@ -1015,6 +1183,7 @@ impl SpeakerSpace {
             lips: [Vec::new(), Vec::new()],
             rhotic: None,
             ring: None,
+            root_cm: space.root_cm,
             hearing: space.hearing,
         };
         let key = |x: f64| (x * 1e6).round() as i64;
@@ -1045,7 +1214,7 @@ impl SpeakerSpace {
     /// R-colouring measured: the speaker's rhotic shape, and its place uncoloured (Space::rhotic_place).
     pub fn colour(&mut self, shape: [f64; NUM_PARAMS], uncoloured: Place) {
         self.rhotic = None;
-        let plain = self.at(Place { rhotic: 0.0, ..uncoloured });
+        let plain = self.at(uncoloured.plain());
         self.rhotic = Some(std::array::from_fn(|k| shape[k] - plain[k]));
     }
 
@@ -1095,12 +1264,13 @@ impl SpeakerSpace {
 
     /**
         The lips along the rows at a place's row, unrounded and rounded weighed by its rounding, with a push added; its
-        rhoticity's share of the r-colouring. */
+        tongue's root moved; its rhoticity's share of the r-colouring. */
     fn lips_and_colour(&self, out: &mut [f64; NUM_PARAMS], place: Place, push: [f64; 2]) {
         let (u, r) = (along(&self.lips[0], place.row), along(&self.lips[1], place.row));
         let f = place.rounding.clamp(0.0, 1.0);
         out[LP] = u[0] + f * (r[0] - u[0]) + push[0];
         out[LD] = u[1] + f * (r[1] - u[1]) + push[1];
+        out[TRX] += place.root * self.root_cm;
         if let Some(d) = &self.rhotic {
             let r = place.rhotic.clamp(0.0, 1.0);
             for (o, d) in out.iter_mut().zip(d) {
@@ -1121,17 +1291,22 @@ impl SpeakerSpace {
         rounding's) by the least squares that tune a carried shape (carry::tune: each parameter's move from the shape
         read weighs as a miss, `heard.cents_per_range` its whole range's, so that of the shapes that sound there it
         takes the nearest; a shape narrower than languages/carry.json's share of the speaker's narrowest vowel refused,
-        as closing the tract), stopping once within `heard.cents`, kept where it sounds nearer. Brought there uncoloured, its
-        rhoticity's r-colouring added after. */
-    // (Each parameter within what the space's own vowels span, its lips and velum held: carry::reasonable_bounds.)
+        as closing the tract), stopping once within `heard.cents`, kept where it sounds nearer. Brought there uncoloured,
+        with its root its own and with the lips the place sounds with (`Place::primary`); what its rhoticity and its root move
+        added after, and its lips then turned to its own rounding: an [ɯ] is an [u] said with an [i]'s lips, and sounds as it does. */
     pub fn heard(&self, map: &SoundMap, tract: &mut VocalTract, place: Place) -> Result<Heard, String> {
+        self.heard_read(map, tract, place, &mut |tube| carry::resonances_fine(tube, carry::settings().top_hz))
+    }
+
+    /// The same, a tube's resonances (Hz) as `read` finds them: on 2.4's engine (`heard`), or on VocalWind's network (still.rs).
+    pub fn heard_read(&self, map: &SoundMap, tract: &mut VocalTract, place: Place, read: &mut dyn FnMut(&TractTube) -> Vec<f64>) -> Result<Heard, String> {
         let chart = self.chart;
-        let plain = Place { rhotic: 0.0, ..place };
+        let plain = Place { rounding: place.primary, ..place.plain() };
         let (t1, t2) = map.sound(plain);
         let mut soundings = 0;
         let mut off = |tract: &mut VocalTract, q: (f64, f64)| -> Result<[f64; 2], String> {
             soundings += 1;
-            let (f1, f2) = sound(tract, &self.at(chart.place(q, plain.rounding)))?;
+            let (f1, f2) = sound_read(tract, &self.at(chart.place(q, plain.rounding)), read)?;
             Ok([1200.0 * (f1 / t1).log2(), 1200.0 * (f2 / t2).log2()])
         };
         let h = self.hearing;
@@ -1169,16 +1344,17 @@ impl SpeakerSpace {
             let Some((to, heard)) = nearer else { break };
             (q, r) = (to, heard);
         }
-        let read = Place { rhotic: place.rhotic, ..chart.place(q, plain.rounding) };
-        let mut shape = self.at(read);
+        let at = Place { rhotic: place.rhotic, root: place.root, ..chart.place(q, plain.rounding) };
+        let own = self.at(at);
+        let mut shape = own;
         let mut tuned = 0;
         if r[0].abs().max(r[1].abs()) > h.cents {
-            let start = self.at(Place { rhotic: 0.0, ..read });
+            let start = self.at(at.plain());
             let t = carry::Tuning { formants: 2, steps: h.tune_steps, cents_per_range: h.cents_per_range, ..carry::settings().tune.clone() };
             let narrowest = self.points.iter().map(|p| least_area(tract, &p.1)).fold(f64::INFINITY, f64::min);
             let anchors: Vec<([f64; NUM_PARAMS], Option<f64>)> = self.points.iter().map(|p| (p.1, None)).collect();
             let bounds = carry::reasonable_bounds(&carry::whole_ranges(tract), &anchors, None, &start);
-            if let Ok(d) = carry::tune(tract, &start, &[t1, t2], t.least_area_share * narrowest, &t, carry::settings().top_hz, &[LP, LD, VS, VO], Some(h.cents), &bounds) {
+            if let Ok(d) = carry::tune_read(tract, &start, &start, &[t1, t2], [t.least_area_share * narrowest; TRIPLE], &t, read, &[LP, LD, VS, VO], Some(h.cents), &bounds) {
                 if d.cents[0].hypot(d.cents[1]) < size(r) {
                     for k in 0..NUM_PARAMS {
                         shape[k] += d.params[k] - start[k];
@@ -1187,7 +1363,13 @@ impl SpeakerSpace {
                 }
             }
         }
-        Ok(Heard { shape, read, before, after: r, soundings, tuned })
+        let weighs = [0.0, r[0].powi(2) + r[1].powi(2)];
+        let read = Place { rounding: place.rounding, ..at };
+        let lips = self.at(read);
+        for k in [LP, LD] {
+            shape[k] += lips[k] - own[k];
+        }
+        Ok(Heard { shape, read, before: before.to_vec(), after: r.to_vec(), soundings, tuned, own, weighs })
     }
 
     /**
@@ -1230,15 +1412,18 @@ mod tests {
     fn places_from_ipa() {
         let s = space();
         let p = |x: &str| s.place(x).unwrap();
+        let at = |row: f64, column: f64, rounding: f64| s.of_tongue(Place::new(row, column, rounding));
         assert_eq!(p("i"), Place::new(0.0, 0.0, 0.0));
-        assert_eq!(p("ɒː"), Place::new(6.0, 2.0, 1.0));
+        assert_eq!(p("u"), Place::new(0.0, 2.0, 1.0));
+        assert_eq!(p("ɒː"), at(6.0, 2.0, 1.0));
+        assert_eq!([p("ɯ"), p("u"), p("ɤ"), p("ʌ"), p("ɑ"), p("ɒ"), p("y"), p("ɨ"), p("ʉ")].map(|p| p.primary), [1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.5]);
         assert_eq!(p("ˈɛ"), p("ɛ"));
-        assert_eq!(p("e̞"), Place::new(2.5, 0.0, 0.0));
-        assert_eq!(p("ɯ̟"), Place::new(0.0, 1.5, 0.0));
+        assert_eq!(p("e̞"), at(2.5, 0.0, 0.0));
+        assert_eq!(p("ɯ̟"), at(0.0, 1.5, 0.0));
         assert_eq!(p("ä"), p("ä"));
         assert_eq!(p("ä"), Place::new(6.0, 1.0, 0.0));
-        assert_eq!(p("o̽"), Place::new(2.5, 1.5, 1.0));
-        assert_eq!(p("ɔ̜"), Place::new(4.0, 2.0, 0.5));
+        assert_eq!(p("o̽"), at(2.5, 1.5, 1.0));
+        assert_eq!(p("ɔ̜"), at(4.0, 2.0, 0.5));
         assert_eq!(p("ə˞"), Place { rhotic: 1.0, ..p("ə") });
         assert_eq!(p("ɚ"), p("ə˞"));
         assert_eq!(p("ɝ"), Place { rhotic: 1.0, ..p("ɜ") });
@@ -1334,9 +1519,10 @@ mod tests {
         assert_eq!(said_with("æ", "en", 0.0, |n| n == "{"), Ok(Said::Own("{".into())));
         assert_eq!(said_with("æ", "en", 1.0, |_| false), Ok(Said::At(s.place_in("æ", "en", 1.0).unwrap())));
         assert_eq!(said_with("ˈiː", "", 0.0, |n| n == "i"), Ok(Said::Own("i".into())));
-        assert_eq!(said_with("ɨ", "en", 0.0, |_| true), Ok(Said::At(s.place("ɨ").unwrap())));
+        assert_eq!(said_with("ɨ", "en", 0.0, |n| n == "1"), Ok(Said::Own("1".into())));
+        assert_eq!(said_with("ɨ", "en", 0.0, |_| false), Ok(Said::At(s.place("ɨ").unwrap())));
         assert!(said_with("aɪ", "en", 0.0, |_| true).is_err() && said_with("k", "", 0.0, |_| true).is_err());
-        assert_eq!(s.bounded(Place { row: 9.0, column: -1.0, rounding: 2.0, rhotic: -1.0 }), Place::new(6.0, 0.0, 1.0));
+        assert_eq!(s.bounded(Place { rhotic: -1.0, root: 2.0, primary: 1.0, ..Place::new(9.0, -1.0, 2.0) }), Place { root: 1.0, ..Place::new(6.0, 0.0, 1.0) });
     }
 
     fn anchor(s: &Space, ipa: &str, v: f64) -> Anchor {
@@ -1408,7 +1594,7 @@ mod tests {
         let mut sp = plain.clone();
         let n = sp.hull.len() as f64;
         let centre = (sp.hull.iter().map(|v| v.0).sum::<f64>() / n, sp.hull.iter().map(|v| v.1).sum::<f64>() / n);
-        let from = plain.at(Place { rhotic: 0.0, ..s.chart.place(centre, 0.0) });
+        let from = plain.at(s.chart.place(centre, 0.0));
         let u = s.chart.xy(s.place("u").unwrap());
         let (mut inner, mut outer) = (Vec::new(), Vec::new());
         for &v in &sp.hull {

@@ -1,5 +1,10 @@
 {
- "about": "The constants the tract's acoustics take -- air's, the walls', the losses' and the static ducts' sizes -- each with where it comes from: measured (air; the walls' tissue; printed replicas' bandwidths and flows) or chosen near what was measured, and by whom (the owner, 16 November 2026: \"Document the sources of tract measurements and place those measurements in config files as constants, similar to our approach to measurements of woodwind instruments\"). build.rs writes each `rust` name as a Rust constant with its `value` exactly as written here, into the module each group names (`modules`: src/constants.rs, src/v24/constants.rs, src/tube.rs, src/v24/tube.rs): so a change here is a change to the sound, and the values are VocalTractLab's own, to which the port is held sample by sample (docs/VOCAL_TRACT.md). The living tracts the engine is held to are in voices/measured-tracts.json; the radiation's categories in acoustics/radiation.json.",
+ "about": "The constants the tract's acoustics take -- air's, the walls', the losses' and the static ducts' sizes -- each with where it comes from: measured (air; the walls' tissue; printed replicas' bandwidths and flows) or chosen near what was measured, and by whom (the owner, 16 November 2026: \"Document the sources of tract measurements and place those measurements in config files as constants, similar to our approach to measurements of woodwind instruments\"). build.rs writes each `rust` name as a Rust constant with its `value` exactly as written here, into the module each group names (`modules`: src/constants.rs, src/v24/constants.rs, src/v24/tube.rs): so a change here is a change to the sound, and the values are VocalTractLab's own, to which the port is held sample by sample (docs/VOCAL_TRACT.md). The living tracts the engine is held to are in voices/measured-tracts.json; the radiation's categories in acoustics/radiation.json.",
+ "outputScale": {
+  "modules": ["constants"],
+  "about": "Pressure at the lips to sample amplitude. VocalTractLab Synthesizer.cpp, the scale shared by the pressure filter and the level meter.",
+  "written": {"rust": "WRITTEN", "value": 1e-7, "unit": "sample amplitude per dPa"}
+ },
  "air": {
   "modules": ["constants"],
   "about": "Air as VocalTractLab takes it (its Constants.h: \"Physical constants according to Flanagan (1965)\": J. L. Flanagan 1965, Speech Analysis, Synthesis and Perception, Springer), CGS units; 2.3's port, 2.4's network and the passive core alike.",
@@ -86,13 +91,6 @@
   "damping": {"rust": "SINUS_WALL_DAMPING_PER_UNIT_AREA_CGS", "value": 6500.0, "unit": "dyn s/cm^3"},
   "stiffness": {"rust": "SINUS_WALL_STIFFNESS_PER_UNIT_AREA_CGS", "value": 50000.0, "unit": "dyn/cm^3", "about": "Designed: their wall has no spring, and the network's wall node needs one; 2.4's ducts' stiffness, whose reactance above 100 Hz is at most 80 dyn s/cm^3 against the wall's 6500 of resistance."}
  },
- "walls23": {
-  "modules": ["tube"],
-  "about": "VocalTractLab 2.3's walls (its Tube.cpp, the port's src/tube.rs): \"I gave the wall a higher resistance than proposed in the literature. With a lower resistance, F1 increases very strongly (making it hard to get, e.g., a good /u/). The wall stiffness mainly controls how long a voicebar lasts in the closure phase of a plosive. It has little effect on the F1 damping.\" (P. Birkholz, its comment).",
-  "mass": {"rust": "STANDARD_WALL_MASS_CGS", "value": 2.4, "unit": "g/cm^2"},
-  "resistance": {"rust": "STANDARD_WALL_RESISTANCE_CGS", "value": 5000.0, "unit": "dyn s/cm^3"},
-  "stiffness": {"rust": "STANDARD_WALL_STIFFNESS_CGS", "value": 100000.0, "unit": "dyn/cm^3"}
- },
  "losses": {
   "modules": ["v24-constants"],
   "about": "The viscous resistance per unit length, the larger of two power laws of a section's area A (P. Birkholz & P. Häsner 2026, \"Viscous and kinetic losses in transmission-line models of the vocal tract\", IEEE Access, doi:10.1109/ACCESS.2026.3728208, Eq. 14: R' = max{Rac (Aref/A)^alpha sqrt(fac), Rflow (Aref/A)^beta}), and the pressure a narrowing's jet recovers past it. The acoustic term fitted by grid search to sixteen 3D-printed vowel resonators' measured bandwidths (hard walls, the glottis closed): the least error, 4.75 Hz on average, with fac the frequency itself, the law the passive core's fitted law keeps (src/v24/passive.rs fitted_scale); 2250 Hz the best single frequency, as 2.4's time-domain network takes it (14.5 Hz). The flow term L. P. Fulcher, R. C. Scherer & T. Powell's (2013, \"Viscous effects in a static physical model of the uniform glottis\", JASA 134(2), 1253-1260), held fixed; the recovery coefficients fitted to five printed glottises' pressure-flow relations. All seven their Table 2's row 4, the values they recommend, and VocalTractLab 2.4's Constants.h.",
@@ -110,21 +108,24 @@
   "about": "The parameters a fit may move (src/fitting.rs, vtl-fit fit), each with its feasible range and that range's source: a fit reads its bounds here and nowhere else, and one that ends at a bound is a finding, reported, never adopted (research/MODEL_REFACTOR_PLAN.md, \"The method\", 1; research/VOCALWIND_FITS.md). None is a constant above: each acts through a switch whose default is the engine as it was.",
   "surfaces": {"range": [1.0, 2.0], "switch": "surfaces", "source": "The viscous boundary layer's impedance from the law as it is -- the fitted law as Birkholz & Häsner 2026 fitted it to printed tubes of circular section, or Zwikker and Kosten's smooth wall (1: a real tract's surfaces lose no less) -- to twice it: printed tracts from MRI measure 1.12 to 1.67 times the printed tubes' bandwidths by kilohertz band (Birkholz, Blandin & Kürbis 2023, Table I), and Fant 1972 took twice a smooth wall's surface loss for living tracts (S_A = 2, \"adopted for all calculations\"). A bound from those spans, not a measurement of the factor."},
   "breathMixing": {"range": [0.003, 1.0], "switch": "breath", "source": "The mixing noise's size (breath.mixing). In the open a jet's sound holds some ten thousandths of its own power times the cube of its Mach number (Lighthill 1952, doi:10.1098/rspa.1952.0060), a factor of a hundredth to a tenth on the pressure here; in a tube barely wider than itself it can hold more, and no more than its own power times the cube of its Mach number whole, a factor near 1 (the sound's power over the jet's is 6 mixing^2 (U/c)^3 A/A_above, the spectrum some three natural-log bands wide)."},
-  "breathWall": {"range": [0.0003, 0.1], "switch": "breath", "source": "The walls' force's noise's size (breath.wall), a share of the jet's dynamic pressure rho U^2 that is unsteady: unmeasured in the papers' text (Zhang et al. 2004's figures have it; an in-duct constriction's unsteady drag as a share of its steady one is in Nelson & Morfey 1981 and Karekull et al. 2014 and 2015, wanted: research/SOURCES_TO_FETCH.md). From almost none, a laminar jet's, to a tenth, which would be a pressure drop unsteady by a fifth of itself."},
+  "breathWall": {"range": [0.0003, 0.01], "switch": "breath", "source": "The walls' force's noise's size (breath.wall), a share of the jet's dynamic pressure rho U^2 that is unsteady: 0.0027 through the divergent slit measured at 9 cm H2O, one and a half to three times that at 30 cm H2O (Zhang et al. 2004, doi:10.1121/1.1779331, their figure 9; research/VOCALWIND_BREATH.md, 15). From almost none, a laminar jet's, to four times the measured."},
   "breathMixingStrouhal": {"range": [0.9, 2.5], "switch": "breath", "source": "Where the mixing noise's 1/f turns to 1/f^3: the measured source function turns between Strouhal numbers of 0.9 and 2.5 on the duct's width (Zhang, Mongeau & Frankel 2002, doi:10.1121/1.1492817)."},
   "breathMixingStrouhalFrom": {"range": [0.05, 0.6], "switch": "breath", "source": "From where the mixing noise falls as 1/f: the measured source function is told from Strouhal numbers of about a tenth (the same paper's figures' range); nothing is measured under it."},
-  "breathWallStrouhal": {"range": [0.2, 0.5], "switch": "breath", "source": "The walls' noise's band's place on the glottis's hydraulic diameter: about the divergent orifice's tones at Strouhal numbers of 0.23 and 0.46 (Zhang et al. 2004, doi:10.1121/1.1779331)."},
+  "breathWallStrouhal": {"range": [0.3, 1.0], "switch": "breath", "source": "The walls' noise's band's place on the glottis's hydraulic diameter: 0.6 nearest the divergent slit's measured noise, 0.3 and 1.0 within 1.6 dB of it, root mean square (Zhang et al. 2004, doi:10.1121/1.1779331, their figure 9)."},
   "breathRiseMs": {"range": [0.05, 1.0], "switch": "breath", "source": "The turbulence's time to be established, ms: unmeasured as a time; it must be short against a driven larynx's 5 to 50 ms cycles and long enough to lessen the opening's burst as the cycle shortens (Zhang & Mongeau 2006, doi:10.1121/1.2195268)."},
   "breathFallMs": {"range": [0.1, 3.0], "switch": "breath", "source": "The turbulence's time to die away, ms: unmeasured as a time; from a few of the jet's own widths over its speed to a third of a low voice's cycle (the same paper: structures of one cycle not wholly gone at the next)."}
  },
  "breath": {
   "modules": ["v24-jet"],
-  "about": "The glottis's breath noise by its jet's own laws (src/v24/jet.rs; research/VOCALWIND_BREATH.md), asked of the acoustics with breath=jet where 2.4's speech rule (a gain on v^3 a^0.5, a 1 kHz low-pass, a 3 ms rise) is the default. The laws' forms are measured ones: Z. Zhang, L. Mongeau & S. H. Frankel 2002, \"Broadband sound generation by confined turbulent jets\", JASA 112(2), 677-689, doi:10.1121/1.1492817 (the sound's power as U^6 A^2 under the duct's first cross mode; its source's spectrum by the Strouhal number f D / U on the duct's width D, falling as its third power under 0.9 and its fifth over 2.5, radiated as a quadrupole in a duct, the square of f D / c: a sound pressure spectrum falling as 1/f, then 1/f^3); Z. Zhang, L. Mongeau, S. H. Frankel, S. Thomson & J. B. Park 2004, \"Sound generation by steady flow through glottis-shaped orifices\", JASA 116(3), 1720-1728, doi:10.1121/1.1779331 (straight and convergent glottis shapes as the round orifice; a divergent one's flow separating unsteadily within it, the walls' force on it a dipole whose spectrum peaks at a Strouhal number on the orifice's hydraulic diameter -- twice a slit's width -- rising as its square below and falling as its inverse square above; its tones at 0.23 and 0.46); Z. Zhang & L. G. Mongeau 2006, \"Broadband sound generation by confined pulsating jets in a mechanical model of the human larynx\", JASA 119(6), 3995-4005, doi:10.1121/1.2195268 (a pulsating jet's noise as a steady one's while its turbulence is established; two bursts a cycle; the high frequencies made as the orifice closes; the opening's burst less as the cycle shortens, its turbulence wanting time). Their sizes are in the papers' figures alone, not their text: each size here is ours until fitted to recorded singers' breath (voices/measured-cycles.json), and is said so.",
+  "about": "The glottis's breath noise by its jet's own laws (src/v24/jet.rs; research/VOCALWIND_BREATH.md), asked of the acoustics with breath=jet where 2.4's speech rule (a gain on v^3 a^0.5, a 1 kHz low-pass, a 3 ms rise) is the default. The laws' forms are measured ones: Z. Zhang, L. Mongeau & S. H. Frankel 2002, \"Broadband sound generation by confined turbulent jets\", JASA 112(2), 677-689, doi:10.1121/1.1492817 (the sound's power as U^6 A^2 under the duct's first cross mode; its source's spectrum by the Strouhal number f D / U on the duct's width D, falling as its third power under 0.9 and its fifth over 2.5, radiated as a quadrupole in a duct, the square of f D / c: a sound pressure spectrum falling as 1/f, then 1/f^3); Z. Zhang, L. Mongeau, S. H. Frankel, S. Thomson & J. B. Park 2004, \"Sound generation by steady flow through glottis-shaped orifices\", JASA 116(3), 1720-1728, doi:10.1121/1.1779331 (straight and convergent glottis shapes as the round orifice; a divergent one's flow separating unsteadily within it, the walls' force on it a dipole whose spectrum peaks at a Strouhal number on the orifice's hydraulic diameter -- twice a slit's width -- rising as its square below and falling as its inverse square above; its tones at 0.23 and 0.46); Z. Zhang & L. G. Mongeau 2006, \"Broadband sound generation by confined pulsating jets in a mechanical model of the human larynx\", JASA 119(6), 3995-4005, doi:10.1121/1.2195268 (a pulsating jet's noise as a steady one's while its turbulence is established; two bursts a cycle; the high frequencies made as the orifice closes; the opening's burst less as the cycle shortens, its turbulence wanting time). Their sizes are in the papers' figures alone, not their text: the walls' noise's are read off them (wall, wallStrouhal); the mixing noise's is ours until fitted, a voice's jet striking the folds and walls above it where theirs met none, and is said so.",
   "mixing": {"rust": "JET_MIXING", "value": 0.1, "unit": "a factor on rho U^3 A / (c A_above), the mixing noise's pressure a natural-log band of frequency", "about": "ours until fitted. 0.03 at first, of the order the sound of jets in the open has (its power some ten thousandths of the jet's, times the cube of its Mach number: M. J. Lighthill 1952, \"On sound generated aerodynamically. I. General theory\", Proc. R. Soc. A 211, 564-587, doi:10.1098/rspa.1952.0060); on a glottis that closes (the sung folds, their contact hard) twenty recorded singers' breath from 1 to 5 kHz asks 0.1 to 0.3 (research/VOCALWIND_BREATH.md)"},
-  "wall": {"rust": "JET_WALL", "value": 0.01, "unit": "a factor on rho U^2 (A / A_above)^wallShare, the walls' force's noise's rms pressure while the glottis widens upward", "about": "ours until fitted: a hundredth of the jet's dynamic pressure unsteady gives a closing glottis's breath the recorded men's swell (12.8 dB through the cycle, most at 0.94 of it; theirs 11.2 at 0.94) and their top octave's level within 3 dB (research/VOCALWIND_BREATH.md)"},
+  "wall": {"rust": "JET_WALL", "value": 0.0027, "unit": "a factor on rho U^2 (A / A_above)^wallShare, the walls' force's noise's rms pressure within the glottis while it widens upward, of a slit wallSlit times as long as wide", "about": "Fitted to a measurement on 23 December 2026: with wallStrouhal, the size by which a divergent glottis-shaped slit in a tube without echoes sounds nearest the lowest curve of Zhang et al. 2004's figure 9 (9 cm H2O, a Reynolds number of 7,700 on twice the slit's width; speech's are some 2,000 to 5,000), 3.9 dB root mean square at twenty frequencies (measuredHz, measuredDb), the plain jet's noise by the papers' own law beside it; found again by src/v24/jet.rs's test the_walls_noise_is_the_one_measured. In the same tube at 30 cm H2O the measured noise is 4 to 10 dB over this law from 3 to 12 kHz (the paper: a leap at over 10 cm H2O). Until then 0.01, ours, laid across the tube above the folds: 13 to 22 dB over the measured noise at 9 cm H2O from 1 to 6 kHz had it been within the slit (research/VOCALWIND_BREATH.md, 15)"},
   "mixingStrouhal": {"rust": "JET_MIXING_STROUHAL", "value": 1.5, "unit": "f D / U at the mixing noise's corner", "about": "between the 0.9 and the 2.5 the measured source function turns between (Zhang, Mongeau & Frankel 2002)"},
   "mixingStrouhalFrom": {"rust": "JET_MIXING_STROUHAL_FROM", "value": 0.15, "unit": "f D / U from which the mixing noise's spectrum falls as 1/f; level below", "about": "the measured source function is told from about a tenth (Zhang, Mongeau & Frankel 2002, their figures' range); under it nothing is measured, and the spectrum is taken level: ours until fitted"},
-  "wallStrouhal": {"rust": "JET_WALL_STROUHAL", "value": 0.3, "unit": "f d / U at the wall noise's peak, d the glottis's hydraulic diameter", "about": "between the divergent orifice's tones at 0.23 and 0.46 (Zhang et al. 2004); its broadband peak's place is in their figure alone: ours until fitted"},
+  "wallStrouhal": {"rust": "JET_WALL_STROUHAL", "value": 0.6, "unit": "f d / U at the wall noise's peak, d the glottis's hydraulic diameter", "about": "found with wall, from the same measured curve: 0.45 to 0.8 lie within half a decibel of its nearest (3.9 dB root mean square), 0.3 and 1.0 within 1.6. 0.3 until 23 December 2026, between the same orifice's tones at 0.23 and 0.46"},
+  "wallSlit": {"rust": "JET_WALL_SLIT", "value": 10.0, "unit": "the slit's length over its width", "about": "the measured slit's: 15 by 1.5 mm (Zhang et al. 2004, their figure 2). A slit's eddies stand apart from one another along it some widths each, so that the mean of what they push it by falls as the square root of its length over its width: designed from that, the papers' slits being all of one length and one width"},
+  "measuredHz": {"rust": "JET_MEASURED_HZ", "values": [500.0, 1000.0, 1500.0, 2000.0, 2500.0, 3000.0, 3500.0, 4000.0, 4500.0, 5000.0, 5500.0, 6000.0, 8500.0, 9000.0, 9500.0, 10000.0, 10500.0, 11000.0, 11500.0, 12000.0], "unit": "Hz", "about": "where measuredDb is read: none from 6.5 to 8 kHz, where the tubes' first cross modes set in (6.8 and 7.6 kHz)"},
+  "measuredDb": {"rust": "JET_MEASURED_DB", "values": [56.5, 55.0, 53.8, 54.3, 52.7, 53.1, 51.9, 53.9, 54.6, 53.7, 57.0, 56.7, 59.7, 61.9, 51.6, 49.9, 48.5, 46.6, 41.7, 43.2], "unit": "dB re 20 uPa in 16 Hz, 14 cm down a tube 2.25 cm square without echoes", "about": "Zhang et al. 2004, their figure 9's lowest curve (air at 9 cm H2O through the divergent slit), read by a program off the printed figure: at each frequency the median over 200 Hz of the lowest dark point, its axes' own marks the scale (80 and 40 dB, 0 to 12 kHz); its decibels are levels in 16 Hz, as their first paper's dimensionless law and its figures show together (research/VOCALWIND_BREATH.md, 15)"},
   "wallQuality": {"rust": "JET_WALL_QUALITY", "value": 0.7071, "unit": "the wall noise's band's quality", "about": "a second-order band, rising as the square of the frequency below its peak and falling as its inverse square above (Zhang et al. 2004), as wide as such a band is without a peak of its own: ours"},
   "widening": {"rust": "JET_WIDENING", "value": 0.2, "unit": "the exit's area over the least opening's, less one, at which the wall noise is whole", "about": "from none where the glottis's exit is no wider than its narrowest to whole where its exit stands a fifth wider (of two even sections, its upper over its lower; of the folds' plate, its upper margin over its narrowest height, which may lie within it): ours until fitted"},
   "wallShare": {"rust": "JET_WALL_SHARE", "value": 0, "unit": "the power of the jet's share of the tube above it, A / A_above, in the wall noise's pressure", "about": "0, the law since 19 November 2026: the glottis's own pressure drop unsteady, rho U^2 whatever stands above it, as where the flow parts from the walls within a widening glottis (Zhang et al. 2004: through a divergent orifice the walls' force is the source, and stronger than the mixing's) -- the folds' drag's broadband part (M. J. McPhail, E. T. Campo & M. H. Krane 2019, \"Aeroacoustic source characterization in a physical model of phonation\", JASA 146(2), 1230-1238, doi:10.1121/1.5122787: the folds' drag the sound's source). 1, the first law built: the pressure the jet recovers as it joins the tube again, rho U^2 A / A_above, unsteady; on a glottis that closes it dies as the folds close, ten times its size adding 4 dB to the top octave and most a quarter of a cycle before the closing, where singers' breath is most at it. A choice of law, each tried on the engine against recorded singers (research/VOCALWIND_BREATH.md)"},
@@ -181,6 +182,14 @@
   "settleCycles": {"rust": "PITCH_HOLD_SETTLE_CYCLES", "value": 2.0, "unit": "cycles", "about": "the cycles read at a voice's start whose pitch the hold does not take, the folds' swing still growing. Ours"},
   "lostCycles": {"rust": "PITCH_HOLD_LOST_CYCLES", "value": 4.0, "unit": "cycles of the pitch asked", "about": "how long without a cycle read before the reader begins again and the hold lets go of what it found: the voice stopped (a rest, a voiceless consonant), its next note begun from the pitch the law and the map give. Ours"},
   "mostCents": {"rust": "PITCH_HOLD_MOST_CENTS", "value": 1200.0, "unit": "cents", "about": "the furthest the hold moves the pitch told from the pitch asked: an octave, where folds that cannot reach a pitch on a vowel would otherwise be wound ever further. Ours"}
+ },
+ "sampleStep": {
+  "modules": ["v24-constants"],
+  "about": "A step a sample long (step=sample; src/v24/passive/sampled.rs): how often its tract is laid (src/v24/synth.rs, Stepper::standing; research/VOCALWIND_REDUCTION_PLAN.md, design 9).",
+  "shapesEvery": {"rust": "SHAPES_EVERY", "value": 2, "type": "usize", "unit": "frames of 2.5 ms", "about": "one frame's shape is laid in so many, those between lie between the two about them (src/live.rs GeometryPool): its walls follow nothing faster than 60 Hz (muscles, src/v24/flesh.rs). On 'It was steel, a fisher trap.' (JD2) at 2 no third octave to 13 kHz moves by over 0.05 dB from every frame's own shape, nor any 5 ms of the louder by over 0.4 dB nineteen times in twenty; at 3 by 0.09 and 1.1. The loudest of four pauses are within 1 dB of the same at 2, 4 at 3, never louder. Ours"},
+  "laidMost": {"rust": "LAID_MOST", "value": 4, "type": "usize", "unit": "samples", "about": "the most samples a tube stands for. What the step is solved with then goes in stairs at 12 kHz, and what is heard of them lies there. Against a tract laid every sample, on a spoken sentence with its noise silent (JD2, 'It was steel, a fisher trap.'): at 4 no third octave to 10 kHz moves by over 0.07 dB, 12.7 kHz by 0.12; at 6 the band at 8 kHz rises 0.7 dB, at 8 the band at 6.3 kHz 0.8 to 2.8. With each passage led in every step to where it is laid next, against the full model ('Sun. Pass the zoo.', the same body): at 4 within 0.3 dB in every third octave to 8 kHz, at 8 the band at 6.3 kHz is 6 dB over, at 16 5 to 6: what goes there in straight pieces bends where they join, at the layings' own rate. Ours"},
+  "linedShare": {"rust": "LINED_SHARE", "value": 0.04, "unit": "of a passage's area, its length or its wall's surface", "about": "how far a passage may go from what its losses' rates were laid for before they are laid again; their sizes go with it step by step (src/v24/passive/sampled/led.rs). On 'Sun. Pass the zoo.' (JD2, its noise silent) no third octave to 16 kHz moves by over 0.03 dB from this to 0.000001. Ours"},
+  "laidShare": {"rust": "LAID_SHARE", "value": 0.04, "unit": "of a passage's area", "about": "the most of itself a passage, with the air a contact cuts off beside it, may change by from one tube to the next: a passage that shuts or opens is laid every sample. At 4 samples a tube at most, the sentence's third octaves to 10 kHz move by 0.06 dB at 0.02, 0.07 at 0.04 and 0.12 at 0.08. Ours"}
  },
  "foldsExchange": {
   "modules": ["v24-masses"],
@@ -280,6 +289,36 @@
   "thinnedStep": {"rust": "SECTION_THINNED_STEP", "value": 0.125, "unit": "of the folds' thickness", "about": "the step of that grid along the share of their thickness the folds keep (the register's own thinning, MeasuredLaw::thinned_at_register), from all of it down; along the thyroarytenoid's activity its steps are `foldsLaw` `muscleSteps`. Ours"},
   "thinningRounds": {"rust": "SECTION_THINNING_ROUNDS", "value": 3, "type": "usize", "unit": "rounds", "about": "how many times the register's own thinning is laid from the measured fold's thickness in chest and in head voice (MeasuredLaw::lay_register_thinning): the section's frequency moves as the folds thin, so the head's strain is read on tables made with the thinning itself; three leave it within a part in a thousand (src/v24/masses.rs's test). Ours"},
   "leastThinned": {"rust": "SECTION_LEAST_THINNED", "value": 0.125, "unit": "of the folds' thickness", "about": "the least share of their thickness the grid is tabled at, held below: a measured soprano's folds keep 0.42 of theirs from chest to head voice, their strain's own thinning with it (voices/measured-singing.json `register.thickness`). Ours"}
+ },
+ "foldsWedge": {
+  "modules": ["v24-wedge"],
+  "about": "A fold's section across its fibres as MRI measures it, and its own motions there with the air on every face of it (src/v24/wedge.rs, src/v24/face.rs, src/v24/masses/wedged.rs; research/VOCALWIND_DEEPER_MODELS.md 1.6, *The fold's own section*), in the place of `foldsSection`'s rectangle. y runs toward the midline and z up, both from the thyroarytenoid's medial edge. What the muscles do to it, its fibres' stresses, its loss and its density are `foldsLaw`'s and `foldsSection`'s; a woman's and a child's section is a man's, narrowed as the law's depths and thicknesses go with the folds' length, for want of a measured one.",
+  "lateral": {"rust": "WEDGE_LATERAL_CM", "values": [-0.63, 0.31], "unit": "cm: y, z", "about": "the muscle's lateral and upper corner in the coronal section midway along the folds: two men's excised larynges in MRI at 1/10 mm, (-0.56, 0.21) and (-0.70, 0.41), their mean (L. Wu & Z. Zhang 2016, A parametric vocal fold model based on magnetic resonance imaging, J. Acoust. Soc. Am. 140(2), EL159-EL165, doi:10.1121/1.4959599, its table; its appendix's parabolas are the outline between the corners). The fold is held along the straight line from here to `inferior` and where the cover ends, as in that paper"},
+  "inferior": {"rust": "WEDGE_INFERIOR_CM", "values": [-0.315, -0.85], "unit": "cm: y, z", "about": "the muscle's lower corner in the same section: (-0.32, -0.85) and (-0.31, -0.84), their mean. Same source"},
+  "coverAbove": {"rust": "WEDGE_COVER_ABOVE_CM", "value": 0.065, "unit": "cm", "about": "the cover's thickness over the muscle and at its medial edge: 0.6 and 0.7 mm, their mean. Same source"},
+  "coverUnder": {"rust": "WEDGE_COVER_UNDER_CM", "value": 0.12, "unit": "cm", "about": "the cover's thickness at its lower end: 1.1 and 1.3 mm, their mean; between, as the paper's outer parabola has it. Same source. The lateral half of it is taken as the ligament's and the medial half as the mucosa's, a split nobody has measured on this section (`foldsLaw` `ligamentShare`)"},
+  "muscleModulus": {"rust": "WEDGE_MUSCLE_MODULUS_PA", "value": 2000.0, "unit": "Pa", "about": "the thyroarytenoid's modulus across its fibres, the cover taken off: 2.0 kPa, 1.3 to 2.7 over human larynges, by a small flat indenter (D. K. Chhetri, Z. Zhang & J. Neubauer 2011, Measurement of Young's modulus of vocal folds by indentation, J. Voice 25(1), 1-7, doi:10.1016/j.jvoice.2009.09.005); its shear modulus is this over 2 (1 + `foldsLaw` `coverMeasuredTransversePoisson`). The muscle slack: how it stiffens across its fibres as it tenses is unmeasured (research/RESEARCH_BACKLOG.md)"},
+  "coverModuli": {"rust": "WEDGE_COVER_MODULI_PA", "values": [2900.0, 4800.0, 7500.0], "unit": "Pa: over the fold, on its medial face, under it", "about": "the cover's modulus across its fibres by place, the muscle taken off: 2.9 kPa (2.7 to 3.2) over the fold, 4.8 (3.9 to 5.7) on its medial face and 7.5 (7 to 7.9) under it. Same source as `muscleModulus`. Straight between the places along the height: the first from the cover's thickness over the edge up, the second down the medial face, the third from the face's lower end down"},
+  "restDistance": {"rust": "WEDGE_REST_DISTANCE_CM", "value": 0.02, "unit": "cm", "about": "the folds' upper margin's distance from the midline at the vocal processes where no note's muscles are laid, as `foldsLaw` `restDistance` is on the lumped folds: 0.4 mm between the vocal processes. Five excised larynges gave the most sound with 0 to 0.27 mm there and the most for the least of their folds' collision with 0.6, all but flat between, at 150 Hz and 1.0 to 1.6 kPa (D. A. Berry, K. Verdolini, D. W. Montequin, M. M. Hess, R. W. Chan & I. R. Titze 2001, A quantitative output-cost ratio in voice production, J. Speech Lang. Hear. Res. 44(1), 29-37, doi:10.1044/1092-4388(2001/003)). On the engine a man's [a] at 8,000 dPa falls there at 290 to 310 L/s2 and sounds 77 to 80 dB at 15 cm; farther apart its closing softens, nearer it starts late"},
+  "slant": {"rust": "WEDGE_SLANT", "value": -0.03, "unit": "of the folds' thickness", "about": "how much farther from the midline than the upper margin the lower one rests: nearer it, by 0.1 mm on a man's folds. A dog's folds in the living larynx, their medial faces' own points followed as its nerves were stimulated by grades: the thyroarytenoid's least grades bulge the face under its middle toward the midline before the rest follows, the lateral cricoarytenoid's leave it narrowing upward a little, both together stand it straight up and thicker (A. M. Vahabzadeh-Hagh, Z. Zhang & D. K. Chhetri 2017, Quantitative evaluation of the in vivo vocal fold medial surface shape, J. Voice 31(4), 513.e15-513.e23, doi:10.1016/j.jvoice.2016.12.004). In the place of the rules' own convergence (`foldsLaw` `convergence`, 'one of the weaker ones' by its authors), with which a slack fold on this section does not start. How far it bulges by the activity is read off no figure yet: ours, within the straight face and the bulge they show"},
+  "faceHeights": {"rust": "WEDGE_FACE_HEIGHTS", "values": [2.0, 1.0, 0.5, 0.0], "unit": "of the folds' thickness, under the upper margin", "about": "the heights at which the air reads the face, straight between them, from where the air comes in: with these four the folds start, swing and are fed as with the whole outline; with a straight face over their thickness they do not start at any breath a person has, and with three heights they start late or not. Ours, from a simulation of the section by finite elements"},
+  "junction": {"rust": "WEDGE_JUNCTION", "value": 2, "type": "usize", "unit": "of those heights, counted from none", "about": "the height the glottis's two sections meet at, half way up the folds' thickness: the flow is held there and what the walls displace either side of it is added. What the air does to the folds does not depend on it but by the share of a plug each section's displaced air is. Ours"},
+  "orders": {"rust": "WEDGE_ORDER", "value": 8, "type": "usize", "unit": "the highest Legendre order each way", "about": "the stream function's highest order across the section and up it: with 8 every motion's frequency is within 1 % of a finite element mesh's, with 6 within 3 %. Ours"},
+  "pointsAlong": {"rust": "WEDGE_POINTS_ALONG", "value": 14, "type": "usize", "unit": "points", "about": "Gauss-Legendre's points along each stretch of the outline (the upper face; the medial and lower face in three, cut where the tissue changes). Ours"},
+  "pointsMuscle": {"rust": "WEDGE_POINTS_MUSCLE", "value": 12, "type": "usize", "unit": "points", "about": "and across the muscle, from the held line to the cover. Ours"},
+  "pointsCover": {"rust": "WEDGE_POINTS_COVER", "value": 4, "type": "usize", "unit": "points", "about": "and across each half of the cover. Ours"},
+  "motions": {"rust": "WEDGE_MOTIONS", "value": 40, "type": "usize", "unit": "motions", "about": "how many motions the fold keeps, combinations of the stream function's terms that no posture changes: those of its answers to the air's pushes, over a voice's frequencies and the folds' postures, that carry most of them (a proper orthogonal decomposition's first). With 40 those answers are within 17 % of the whole basis's at every posture tried from 60 Hz to 1 kHz and within 4 % on average, within 2 % at 60 to 100 Hz; with 24 they are up to 40 % off. Ours"},
+  "coarsePoints": {"rust": "WEDGE_COARSE_POINTS", "value": 4, "type": "usize", "unit": "points", "about": "where a step is a sample long (step=sample), Gauss-Legendre's points on each sub-piece of the face, in the place of `foldsPlate` `gaussPoints`. Against that rule over swings 0.1 to 1.8 mm wide about a chink of 0.0062 cm2 or more: the passages' inertance within 4e-6, the slopes within 5e-4 and the jets' losses within 1.1e-3; where the folds shut to nothing, within 1.1 % and 2.3 % (src/v24/face.rs, read_by_fewer_points_it_is_the_face). Ours"},
+  "coarseStood": {"rust": "WEDGE_COARSE_STOOD", "value": 1, "type": "usize", "unit": "sub-pieces", "about": "and into how many sub-pieces a piece whose opening changes along it is cut to find where the folds stand, in the place of `foldsPlate` `gradedPieces`. Ours"},
+  "coarseLaid": {"rust": "WEDGE_COARSE_LAID", "value": 2, "type": "usize", "unit": "sub-pieces", "about": "and to lay the losses and the slopes, where its opening's measure widens along it by `coarseWidens` squared or more; else it is read whole. Ours"},
+  "coarseWidens": {"rust": "WEDGE_COARSE_WIDENS", "value": 1.5, "unit": "the square root of the ratio of a part's two ends' openings (or, a triangle open behind, of what stands apart there)", "about": "over which a part is cut in two to lay the losses and the slopes. Up to it the most that `coarsePoints` says its rule is off is what it is with every part cut in two; at 1.7 the viscous resistance's, 8e-5, is three times that (src/v24/face.rs, read_by_fewer_points_it_is_the_face). Ours"},
+  "turned": {"rust": "WEDGE_TURNED", "value": 0.0001, "unit": "radians", "about": "where the folds are stepped on their own motions (step=sample; src/v24/wedge/own.rs), the turn of one of them into another under which the pair is left as it stands when their posture changes, the stiffness between the two left out. A spoken vowel stands so within 0.01 cents of itself on the motions the section keeps; with 0.0003 it is 0.3 cents off, with 0.001 0.5, with 0.01 1.6 and half a decibel. Ours"},
+  "split": {"rust": "WEDGE_SPLIT", "value": 1e-6, "unit": "of the two motions' square frequencies", "about": "and the change of either's square frequency under which it is: a thousandth of a cent. Ours"},
+  "turns": {"rust": "WEDGE_TURNS", "value": 30, "type": "usize", "unit": "sweeps", "about": "the most sweeps of those turns a posture is laid with; one laid from the last takes one or two, the first some seven (counted where turns under 0.001 were left). Ours"},
+  "heldFor": {"rust": "WEDGE_HELD_FOR_S", "value": 0.0025, "unit": "s", "about": "how long their posture's own motions serve before they are laid again, where it has changed: as long as a frame of the curves the muscles are led by. Between, the masses and stiffnesses follow the pitch the posture sounds at, as they follow the flutter. Ours"},
+  "answeredHz": {"rust": "WEDGE_ANSWERED_HZ", "values": [0.0, 100.0, 200.0, 350.0, 600.0, 1000.0], "unit": "Hz", "about": "the frequencies those answers are taken at. Ours"},
+  "answeredAt": {"rust": "WEDGE_ANSWERED_AT", "values": [0.0, 0.1, 1.0, -0.12, 0.0, 1.0, -0.12, 0.5, 1.0, 0.2, 0.05, 1.0, 0.2, 0.4, 1.0, 0.45, 0.1, 1.0, 0.45, 0.4, 1.0, 0.0, 0.1, 0.7, 0.3, 0.1, 0.7, 0.4, 0.4, 0.7], "unit": "strain, thyroarytenoid activity, share of the thickness kept: three a posture", "about": "the postures they are taken at: at rest, shortened and stretched, the muscle slack and tensed, and thinned as in falsetto. Ours"},
+  "soundsOver": {"rust": "WEDGE_SOUNDS_OVER", "value": 0.96, "unit": "of the frequency of the fold's slow answer to an even push on its medial face", "about": "the pitch the folds sound at, over the frequency of the shape a slow even push on their medial face gives them, as the engine sounds a man's [a] at 8,000 dPa, his folds closing in from half a millimetre apart: told 80, 90, 100, 115, 130, 150, 175, 200 and 250 Hz they sound 92, 98, 107, 117, 128, 148, 164, 206 and 252, within 3 % of the pitch told but at 175, 6 % low, and under 115, 7 to 15 % high. It says which strain a pitch is told by; what the folds then sing is the air's and theirs. Ours"}
  },
  "twoMass": {
   "modules": ["v24-two-mass"],
@@ -413,7 +452,7 @@
   "contourPointSpacingSamples": {"rust": "CONTOUR_POINT_SPACING_SAMPLES", "value": 2.0, "unit": "profile samples", "about": "createUniqueContour's points along a contour: between two of its samples farther apart than this many samples' width, points are added evenly, one for each such width the distance holds"}
  },
  "anatomy": {
-  "modules": ["tube", "v24-tube"],
+  "modules": ["v24-tube"],
   "about": "The static ducts' sizes where nothing else gives them: the trachea's length, the nose's (which scales its area function), the piriform fossa's length and volume (VocalTractLab 2.4's Tube.h, as 2.3's Tube.cpp; their sources not stated there).",
   "subglottal": {"rust": "DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM", "value": 23.0, "unit": "cm"},
   "nasal": {"rust": "DEFAULT_NASAL_CAVITY_LENGTH_CM", "value": 11.4, "unit": "cm"},
@@ -429,11 +468,12 @@
   "slice": {"rust": "NOSE_SLICE_CM", "value": 0.57, "unit": "cm"},
   "portSections": {"rust": "VELIC_PORT_SECTIONS", "type": "usize", "value": 4, "unit": "sections"}
  },
- "tube23": {
-  "modules": ["tube"],
-  "about": "VocalTractLab 2.3's tube's own (Tube.cpp; src/tube.rs): its sinuses' walls' resistance and its glottis's sections before they are laid.",
-  "sinusWallResistance": {"rust": "SINUS_WALL_RESISTANCE_CGS", "value": 6500.0, "unit": "dyn s/cm^5: a sinus's wall's resistance"},
-  "glottisStart": {"rust": "GLOTTIS_START", "values": [0.1, 0.3], "unit": "the glottis's sections' area (cm^2) and length (cm) before they are laid"}
+ "nasalWalls": {
+  "modules": ["v24-tube"],
+  "about": "The nose's three portions from the soft palate forward -- behind its division, the turbinates', and in front of them -- as magnetic resonance images of four people give their means: J. Dang, K. Honda & H. Suzuki 1994, \"Morphological and acoustical analysis of the nasal and the paranasal cavities\", JASA 96(4), 2088-2100, doi:10.1121/1.410150, as their ATR report TR-H-0030 (1993), Table I, gives them (research-downloads/voice/dang-honda-nasal-tract/TR-H-0030): their lengths, volumes and walls' surfaces. VocalWind gives each section of its nose its portion's wall against the equal-area circle's (src/v24/tube.rs `nose_walls`: 1.16, 3.65, 2.08), and its air the losses along that much wall (src/v24/passive.rs `wall_of`). 2.4's nose has areas alone.",
+  "lengths": {"rust": "NOSE_PORTION_LENGTH_CM", "values": [3.9, 4.4, 3.4], "unit": "cm"},
+  "volumes": {"rust": "NOSE_PORTION_VOLUME_CM3", "values": [7.8, 10.7, 4.6], "unit": "cm^3"},
+  "surfaces": {"rust": "NOSE_PORTION_SURFACE_CM2", "values": [22.6, 88.7, 29.2], "unit": "cm^2"}
  },
  "fits": {
   "modules": ["fitting"],
@@ -498,7 +538,7 @@
   "boxTolerance": {"rust": "BOX_TOLERANCE", "value": 0.01, "unit": "cm: how far beyond a segment's box a point still lies in it"}
  },
  "tongue": {
-  "modules": ["tongue", "v24-tongue"],
+  "modules": ["v24-tongue"],
   "about": "VocalTractLab's tongue, 2.3's and 2.4's alike (VocalTract.cpp calcTongue and what it calls; src/tongue.rs, src/v24/tongue.rs): its sides' raising and bracing from their parameters (TS1-3), and the clearance its body's and tip's circles keep from the blade.",
   "sideRaised": {"rust": "TONGUE_SIDE_RAISED", "values": [1.0, 0.3], "unit": "a side's most elevation (cm), and the parameter at which it is reached"},
   "sideBraced": {"rust": "TONGUE_SIDE_BRACED", "values": [0.2, 0.2, 0.15], "unit": "a braced side: the parameter above which it keeps a channel open, over how much of it, and the channel's most area (cm^2)"},
@@ -509,26 +549,53 @@
   "about": "VocalTractLab 2.4's tongue's own (src/v24/tongue.rs): its sides lowered down to half a centimetre at half 2.3's rate, their channel from -0.2 to 0.2 cm^2, and the upper gums' front beyond the lower teeth.",
   "sideLowered": {"rust": "TONGUE_SIDE_LOWERED", "values": [-0.5, -0.15], "unit": "a side's least elevation (cm), and the parameter at which it is reached"},
   "sideChannel": {"rust": "TONGUE_SIDE_CHANNEL", "values": [-0.2, -0.2, 0.20], "unit": "a lowered side: the parameter below which it opens a channel, over how much of it, and the channel's most area (cm^2)"},
-  "gumsBeyondTeeth": {"rust": "GUMS_BEYOND_TEETH_CM", "value": 0.1, "unit": "cm: the upper gums' front at least so far beyond the lower teeth"}
+  "gumsBeyondTeeth": {"rust": "GUMS_BEYOND_TEETH_CM", "value": 0.1, "unit": "cm: the upper gums' front at least so far beyond the lower teeth"},
+  "beyondTheMouth": {"rust": "BEYOND_THE_MOUTH_CM", "value": 10.0, "unit": "cm: how far a border of the tongue's goes on past its last point, further than any tongue"}
  },
- "tongue23": {
-  "modules": ["tongue"],
-  "about": "VocalTractLab 2.3's tongue's own (src/tongue.rs): its sides lowered down to a centimetre, their channel from -0.05 to 0.25 cm^2, its width from the palate's depth, and its ribs' least widths.",
-  "sideLowered": {"rust": "TONGUE_SIDE_LOWERED", "values": [-1.0, -0.3], "unit": "a side's least elevation (cm), and the parameter at which it is reached"},
-  "sideChannel": {"rust": "TONGUE_SIDE_CHANNEL", "values": [-0.05, -0.2, 0.25], "unit": "a lowered side: the parameter below which it opens a channel, over how much of it, and the channel's most area (cm^2)"},
-  "width": {"rust": "TONGUE_WIDTH", "values": [4.6, 1.75], "unit": "the palate's depth over the first makes the width's factor, the second of which is the tongue's half width (cm)"},
-  "ribFallback": {"rust": "RIB_FALLBACK_CM", "value": 0.1, "unit": "cm: a rib's side where its profile meets none"},
-  "ribRootWidth": {"rust": "RIB_ROOT_WIDTH", "values": [1.0, 0.3], "unit": "a rib's least width at the root and its growth over the first five ribs (of the width's factor)"},
-  "ribWidth": {"rust": "RIB_WIDTH", "value": 1.3, "unit": "a rib's least width (of the width's factor)"},
-  "ribTipNarrowing": {"rust": "RIB_TIP_NARROWING", "value": 0.5, "unit": "its narrowing over the last ten ribs toward the tip"},
-  "belowPalate": {"rust": "TONGUE_BELOW_PALATE_CM", "value": 0.05, "unit": "cm: the tongue held so far below the palate"}
+ "tongueYields": {
+  "modules": ["v24-tongue"],
+  "about": "How VocalWind's tongue comes to what stops it (src/v24/tongue.rs `at_least`; research/VOCALWIND_DEEPER_MODELS.md, 7, *A tongue comes to its limits as flesh does*): VocalTractLab holds it there from one frame to the next, so that its walls' motion, and the air it moves, turns a corner. Ours: nobody measured how deep a tongue gives.",
+  "tongue": {"rust": "TONGUE_YIELDS_CM", "value": 0.2, "unit": "cm: within this of a limit, on either side, the tongue is on its way to rest on it"},
+  "sides": {"rust": "SIDES_YIELD_CM", "value": 0.25, "unit": "cm: the same of its sides' highest and lowest"}
+ },
+ "muscles": {
+  "modules": ["v24-flesh"],
+  "about": "How fast what is asked of the tract's walls can go at all (src/v24/flesh.rs; research/VOCALWIND_DEEPER_MODELS.md, 7, *The walls are moved, not laid*): as fast as the fastest any part of a mouth was measured to go, a mouth's whole width of wall at once.",
+  "fastest": {"rust": "FASTEST_CM_PER_S", "value": 60.0, "unit": "cm/s: the jaw's greatest speed in one movement that says nothing (W. L. Nelson, J. S. Perkell & J. R. Westbury 1984, \"upwards of 60 cm/sec\" as K. L. Poort 1995 tells it, MIT master's thesis, pp. 23 to 24); as they speak the lips, the tongue's tip and its body reach 10 to 40 (the same)"},
+  "widest": {"rust": "WIDEST_CM", "value": 4.6, "unit": "cm: a man's upper jaw from the outer side of its last teeth to the other's (VocalTractLab's JD2): as wide as any wall of a passage is"}
+ },
+ "edges": {
+  "modules": ["v24-tract"],
+  "about": "Where VocalWind looks between two samples along the tract, its middle line's or its cutting planes', for an edge that lies between them (src/v24/sections.rs `edges`; research/VOCALWIND_DEEPER_MODELS.md, 7, *An edge is where it is*): two whose middle lies on the line between them to half of the least here have none, if they are cuts no farther apart than that least; else the span is halved so many times.",
+  "leastArea": {"rust": "EDGE_CM2", "value": 0.05, "unit": "cm2: of two cuts' areas"},
+  "leastWay": {"rust": "EDGE_CM", "value": 0.02, "unit": "cm: of two of the middle line's points"},
+  "steepest": {"rust": "STEEPEST", "value": 2.0, "unit": "times the way along the tongue that a piece of the middle line spans, the most its own length counts for in the line: more than any bend of the tract asks, and nothing at a step"},
+  "besideCorner": {"rust": "BESIDE_CORNER_CM", "value": 0.0001, "unit": "cm: how near each corner of the outlines the middle line is read, on either side"},
+  "planesReach": {"rust": "PLANES_REACH_CM", "value": 1.5, "unit": "cm: how far from the middle line no two planes across it cross: half the height of the widest mouth"},
+  "film": {"rust": "FILM_CM", "value": 0.001, "unit": "cm: the height under which a passage is shut; VocalTractLab's is a millimetre at its highest place and a tenth of one beside it"},
+  "squeezed": {"rust": "SQUEEZED_CM", "value": 0.1, "unit": "cm: how far over VocalTractLab's millimetre, until which flesh that has met holds a passage shut, the passage's greatest height is as it lets go of the last of it"},
+  "settles": {"rust": "SETTLES", "value": 0.1, "unit": "of the area by which flesh pressed together is far from parting: how far under nothing its passage is asked as it comes together"},
+  "halvings": {"rust": "EDGE_HALVINGS", "type": "usize", "value": 7, "unit": "times at most a span between two samples is halved: a gap of 1.3 mm to a hundredth of a millimetre"}
+ },
+ "leaps": {
+  "modules": ["v24-leaps"],
+  "about": "What of a slice's change of air is a leap of the tract's laying, not a movement (src/v24/leaps.rs): as much still, with the way between two frames halved so many times.",
+  "least": {"rust": "LEAP_CM3", "value": 0.002, "unit": "cm3: at VocalTractLab's 436 frames a second, a flow of 0.9 cm3/s through one frame"},
+  "halvings": {"rust": "LEAP_HALVINGS", "type": "usize", "value": 9, "unit": "times a frame's way is halved: to 1/512 of it, 4.5 microseconds"}
+ },
+ "tissue": {
+  "modules": ["v24-tissue"],
+  "about": "How VocalWind's walls take the tissue measured (src/v24/tissue.rs; the measurements themselves are the registry's, registry/physics/constants.json).",
+  "palate": {"rust": "PALATE_THICKENS_CM", "value": 1.0, "unit": "cm: behind the hard palate's end, over which the soft palate goes from its bone to flesh. Designed: its front third is tendon"},
+  "tenses": {"rust": "TENSES_TAUS", "value": 8.0, "unit": "time constants of the gestures before a voiceless sound's voice is to stop that its walls begin to tense, nine tenths of it there by then. Designed: a tongue was measured stiff within the closure, and not when it became so"},
+  "least": {"rust": "LEAST_GIVE", "value": 0.01, "unit": "of VocalTractLab's wall's give, the least a wall has: bone gives nothing, and a spring needs a number"}
  },
  "sampling": {
   "modules": ["v24-constants"],
   "rate": {"rust": "AUDIO_SAMPLING_RATE_HZ", "type": "i32", "value": 48000, "unit": "Hz", "about": "VocalTractLab 2.4 audio rate and reference rate for the passive solver's noise density."}
  },
  "noise": {
-  "modules": ["tds", "v24-tds"],
+  "modules": ["v24-tds"],
   "about": "VocalTractLab's turbulence noise, 2.3's and 2.4's alike (TdsModel::calcNoiseSources and its sources' filtering; src/tds.rs, src/v24/tds.rs): where its sources stand and how loud and how high each is, from a constriction's area and place, as its code gives them; and the transglottal pressure's low-pass.",
   "transglottalCutoff": {"rust": "TRANSGLOTTAL_CUTOFF_HZ", "value": 50.0, "unit": "Hz: the transglottal pressure's low-pass (Chebyshev)"},
   "transglottalPoles": {"rust": "TRANSGLOTTAL_POLES", "value": 4, "type": "usize", "unit": "its poles"},
@@ -564,22 +631,25 @@
   "otherNoise": {"rust": "OTHER_NOISE", "values": [0.5e-6, 1500.0], "unit": "any other source's gain and cutoff (Hz)"},
   "filterGain": {"rust": "NOISE_FILTER_GAIN", "value": 0.6, "unit": "a source's filter's gain"}
  },
- "tds23": {
-  "modules": ["tds"],
-  "about": "VocalTractLab 2.3's tract simulation's own (TdsModel.cpp and .h; src/tds.rs): its time step's weighting, its least area, its walls' stiffening, its solver's relaxation, and its noise sources' gains and cutoffs by kind (Badin 1989's flat /f/; Stevens's amplitude).",
-  "theta": {"rust": "THETA", "value": 0.505, "unit": "the time step's weighting of the new state"},
-  "leastArea": {"rust": "MIN_AREA_CM2", "value": 0.01e-2, "unit": "cm^2"},
-  "wallStiffArea": {"rust": "WALL_STIFF_AREA_CM2", "value": 1.0, "unit": "cm^2: below it, a section's wall stiffer as its area falls"},
-  "wallLeastShare": {"rust": "WALL_LEAST_SHARE", "value": 0.01, "unit": "of that area: the stiffening at most a hundredfold"},
-  "relaxation": {"rust": "OMEGA", "value": 1.25, "unit": "the solver's over-relaxation"},
-  "closedMargin": {"rust": "CLOSED_MARGIN", "value": 1.01, "unit": "of the least area: a section at or under it is closed"},
-  "teethDistance": {"rust": "MAX_TEETH_DISTANCE", "value": 2.0, "unit": "cm: a tongue constriction so near the teeth makes its source there"},
-  "lowerLipGains": {"rust": "LOWER_LIP_GAINS", "values": [2.0e-6, 0.5e-6], "unit": "a lower-lip source's, the fricative's and the plosive's"},
-  "aspirationGain": {"rust": "ASPIRATION_GAIN", "value": 1.0e-6, "unit": "the glottal source's, at an aspiration strength of 0 dB"},
-  "aspirationCutoff": {"rust": "ASPIRATION_CUTOFF_HZ", "value": 10000.0, "unit": "Hz"},
-  "teethNoise": {"rust": "TEETH_NOISE", "values": [1.0e-6, 5000.0, 0.8e-6, 1500.0], "unit": "a source at the teeth: a fricative's gain and cutoff (Hz), a plosive's"},
-  "wallNoise": {"rust": "WALL_NOISE", "values": [0.4e-6, 800.0], "unit": "a wall source's gain and cutoff (Hz): /x, k/"},
-  "taperLeast": {"rust": "TAPER_LEAST_AREA_CM2", "value": 0.15, "unit": "cm^2: under it, a source's gain falls with its area"}
+ "hiss": {
+  "modules": ["v24-jet"],
+  "about": "The noise a hiss's jet makes in the mouth or the nose (src/v24/jet.rs HissLaw), in the place of 2.4's gains and cutoffs: the force its turbulence puts on what it strikes, as a share of its momentum's flux, by the Strouhal number on its passage's hydraulic diameter. Its form and its size on walls were measured of jets past orifices, bends and dampers in ducts: O. Kårekull, G. Efraimsson & M. Åbom 2015, \"Revisiting the Nelson–Morfey scaling law for flow noise from duct constrictions\", J. Sound Vib. 357, 233-244, doi:10.1016/j.jsv.2015.06.019.",
+  "onTeeth": {"rust": "HISS_ON_TEETH", "value": 0.051, "unit": "of rho U^2 A, a natural-log band", "about": "ours, fitted 25 December 2026 (native/voice-tuner, `vtl-tune teeth JD2 <its sayings>`): what the scanned man's own [s] and [S] ask for, 0.078 and 0.033, to be as strong beside this engine's vowels as two recorded men's, the mean of the two in dB"},
+  "onWalls": {"rust": "HISS_ON_WALLS", "value": 0.00208, "unit": "of rho U^2 A, a natural-log band: the paper's orifices' 1e-3 a third of an octave (its equation 22)"},
+  "strouhal": {"rust": "HISS_STROUHAL", "value": 1.85, "unit": "f d / U at the two low-passes' corner, which keeps them within 2.2 dB, from 0.1 to 10, of the paper's level bands to 1 and fall by 28 dB a decade beyond (its equation 21)"},
+  "strouhalFrom": {"rust": "HISS_STROUHAL_FROM", "value": 0.2, "unit": "f d / U the density is level under"},
+  "lowPasses": {"rust": "HISS_LOW_PASSES", "value": 2, "type": "usize", "unit": "first-order low-passes at the corner"},
+  "drawsIn": {"rust": "JET_DRAWS_IN", "value": 0.32, "unit": "of what a free round jet issued with, the still air it has drawn in with each of its diameters from its opening: F. P. Ricou & D. B. Spalding 1961, \"Measurements of entrainment by axisymmetrical turbulent jets\", J. Fluid Mech. 11(1), 21-32, doi:10.1017/S0022112061000834"},
+  "obstacleHz": {"rust": "HISS_OBSTACLE_HZ", "values": [600.0, 1000.0, 2000.0, 3000.0, 4000.0, 5000.0, 6000.0, 7000.0, 8000.0, 9000.0, 9800.0], "unit": "Hz", "about": "where obstacleFastDb and obstacleSlowDb are read"},
+  "obstacleFastDb": {"rust": "HISS_OBSTACLE_FAST_DB", "values": [35.6, 35.0, 31.4, 27.6, 24.1, 20.9, 18.1, 15.4, 12.7, 10.4, 8.5], "unit": "dB, from a level of their own", "about": "the spectrum of the noise a jet makes on a half-round obstacle set across its way as the teeth are, 3 cm on, at the greater of obstacleFlows: C. H. Shadle 1985, \"The Acoustics of Fricative Consonants\", MIT Research Laboratory of Electronics Technical Report 506, as S. Narayanan & A. Alwan 2000 print it, \"Noise source models for fricative consonants\", IEEE Trans. Speech Audio Process. 8, 328-344, doi:10.1109/89.841215, figure 3(c), read by a program off the printed curves on 25 December 2026; what the jet's own width where it strikes is held to (src/v24/jet.rs `grown`)"},
+  "obstacleSlowDb": {"rust": "HISS_OBSTACLE_SLOW_DB", "values": [20.5, 18.6, 13.6, 8.6, 3.6, -0.1, -3.5, -7.1, -10.6, -13.2, -15.2], "unit": "dB, from the same level", "about": "the same at the lesser flow"},
+  "obstacleRig": {"rust": "HISS_OBSTACLE_RIG_CM", "values": [0.08, 3.0, 2.54], "unit": "cm2, cm, cm: the round passage's area, how far on the obstacle stands, the tube's diameter past it (the same paper)"},
+  "obstacleFlows": {"rust": "HISS_OBSTACLE_FLOWS_CM3_S", "values": [420.0, 160.0], "unit": "cm3/s"}
+ },
+ "speechBreath": {
+  "modules": ["v24-constants"],
+  "about": "How a speaker's breath ends a run of sounds (src/parting.rs, `breathes_cm`).",
+  "opens": {"rust": "BREATH_OPENS_TIMES", "value": 4.0, "unit": "times its modal area: how wide the glottis has opened by the end of a run's voice, as was measured in speakers of American English between the start of an utterance's last fall in amplitude and the end of its voice, the lungs' pressure falling the while by 1.2 to 2.6 cm H2O in the mean (J. Slifka 2006, 'Some physiological correlates to regular and irregular phonation at the end of an utterance', J. Voice 20(2), 171-186, doi:10.1016/j.jvoice.2005.04.002, its abstract)"}
  },
  "gesturalCurves": {
   "modules": ["gestural", "v24-gestural"],
@@ -597,10 +667,10 @@
   "velicOpening": {"rust": "VELIC_OPENING_TIME_CONSTANT_S", "value": 0.012, "unit": "s"},
   "velicClosing": {"rust": "VELIC_CLOSING_TIME_CONSTANT_S", "value": 0.010, "unit": "s"},
   "chunk": {"rust": "NUM_CHUNK_SAMPLES", "value": 120, "type": "usize", "unit": "samples: the synthesizer reads the curves every so many (2.5 ms)"},
-  "vowelTier": {"rust": "VOWEL_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.008, 0.020], "unit": "least and most value, least and most slope, least and most time constant (s)"},
-  "lipTier": {"rust": "LIP_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
-  "tongueTipTier": {"rust": "TONGUE_TIP_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
-  "tongueBodyTier": {"rust": "TONGUE_BODY_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
+  "vowelTier": {"rust": "VOWEL_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.005, 0.040], "unit": "least and most value, least and most slope, least and most time constant (s); its time constants as far as the articulators' own, where 2.4 has 0.008 to 0.020, since speakers go to some vowels faster and to others slower (languages/resonances.json `moves`)"},
+  "lipTier": {"rust": "LIP_TIER", "values": [0.0, 1.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s); its values VocalWind's own, the share of its way a constriction stands at, 2.4's all 0"},
+  "tongueTipTier": {"rust": "TONGUE_TIP_TIER", "values": [0.0, 1.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s); its values VocalWind's own, the share of its way a constriction stands at, 2.4's all 0"},
+  "tongueBodyTier": {"rust": "TONGUE_BODY_TIER", "values": [0.0, 1.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s); its values VocalWind's own, the share of its way a constriction stands at, 2.4's all 0"},
   "velicTier": {"rust": "VELIC_TIER", "values": [-0.1, 1.5, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s); its values cm^2"},
   "glottalShapeTier": {"rust": "GLOTTAL_SHAPE_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.01, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
   "f0Tier": {"rust": "F0_TIER", "values": [48.0, 108.0, -200.0, 200.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s); its values st"},
@@ -613,23 +683,13 @@
   "responseStep": {"rust": "RESPONSE_STEP_TAU", "value": 0.05, "unit": "time constants: the target approximation's response sampled so often"},
   "responseSpan": {"rust": "RESPONSE_SPAN_TAU", "value": 12.0, "unit": "time constants: and so long"}
  },
- "gestural23": {
+ "liveGestures": {
   "modules": ["gestural"],
-  "about": "VocalTractLab 2.3's gestural score (GesturalScore.cpp and .h; src/gestural.rs): its time constant, the velum's target opening, its synthesizer's frame and each tier's ranges.",
-  "defaultTimeConstant": {"rust": "DEFAULT_TIME_CONSTANT_S", "value": 0.012, "unit": "s"},
-  "velicOpening": {"rust": "TARGET_VELIC_OPENING", "value": 0.5, "unit": "cm^2: the velum's target opening"},
-  "chunk": {"rust": "NUM_CHUNK_SAMPLES", "value": 110, "type": "usize", "unit": "samples: the synthesizer reads the curves every so many (Synthesizer::synthesizeGesturalScore)"},
-  "vowelTier": {"rust": "VOWEL_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
-  "lipTier": {"rust": "LIP_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
-  "tongueTipTier": {"rust": "TONGUE_TIP_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
-  "tongueBodyTier": {"rust": "TONGUE_BODY_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
-  "velicTier": {"rust": "VELIC_TIER", "values": [-0.1, 1.0, 0.0, 0.0, 0.01, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
-  "glottalShapeTier": {"rust": "GLOTTAL_SHAPE_TIER", "values": [0.0, 0.0, 0.0, 0.0, 0.01, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s)"},
-  "f0Tier": {"rust": "F0_TIER", "values": [48.0, 108.0, -80.0, 80.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s); its values st"},
-  "lungPressureTier": {"rust": "LUNG_PRESSURE_TIER", "values": [0.0, 16000.0, 0.0, 0.0, 0.005, 0.04], "unit": "least and most value, least and most slope, least and most time constant (s); its values dPa"}
+  "about": "Time constant used by GestureSequence and the live controls, from VocalTractLab 2.3 GesturalScore.cpp. The 2.4 score keeps its own time constant in gestural.",
+  "defaultTimeConstant": {"rust": "DEFAULT_TIME_CONSTANT_S", "value": 0.012, "unit": "s"}
  },
  "geometry": {
-  "modules": ["tract", "v24-tract"],
+  "modules": ["v24-tract"],
   "about": "How VocalTractLab lays its vocal tract's surfaces (VocalTract.cpp, 2.3's and 2.4's alike; P. Birkholz's model): the weights, shares, proportions and guards its code builds them by, each as it writes it, read by both ports (src/tract.rs, src/v24/tract.rs). Its own, unexplained where its code leaves them so.",
   "tongueStart": {"rust": "TONGUE_START_CM", "values": [-0.31, -1.02], "unit": "cm: x and y, where the tongue's surface points stand before it is first laid"},
   "larynxWeights": {"rust": "LARYNX_WEIGHTS", "values": [1.0, 0.7, 1.0], "unit": "the rational Bezier weights of the larynx's cross-sections"},
@@ -683,27 +743,6 @@
   "approachSpan": {"rust": "APPROACH_SPAN", "value": 0.10, "unit": "of a cycle: how far the pulse shape moves an approach's start, at most"},
   "lengthSamples": {"rust": "NUM_SAMPLES", "value": 32, "type": "usize", "unit": "intervals along the folds' length, over which their area is summed"},
   "softContactReach": {"rust": "SOFT_CONTACT_REACH", "value": 30.0, "unit": "contact lengths: within it either way of touching, the soft contact's ln(1 + e^u); beyond, the gap itself or nothing (e^-30 under a double's precision; the crate's own)"}
- },
- "geometricGlottis": {
-  "modules": ["glottis"],
-  "about": "VocalTractLab 2.3's geometric glottis (GeometricGlottis.cpp; src/glottis.rs) as 2.3 gives it: each control and static parameter's least, most and neutral value, as its constructor has them (a speaker file's own where it gives them); its folds' amplitude; its phase's warping for the pulse's skew; its bounds. Its supraglottal low-pass and its bound are 2.4's (glottis2025), its flutter Klatt's (folds).",
-  "f0": {"rust": "F0_RANGE", "values": [40.0, 600.0, 120.0], "unit": "Hz: least, most, neutral"},
-  "pressure": {"rust": "PRESSURE_RANGE", "values": [0.0, 20000.0, 8000.0], "unit": "dPa: least, most, neutral"},
-  "lowerDisplacement": {"rust": "LOWER_DISPLACEMENT_RANGE", "values": [-0.05, 0.3, 0.01], "unit": "cm: least, most, neutral"},
-  "upperDisplacement": {"rust": "UPPER_DISPLACEMENT_RANGE", "values": [-0.05, 0.3, 0.02], "unit": "cm: least, most, neutral"},
-  "chinkArea": {"rust": "CHINK_AREA_RANGE", "values": [-0.25, 0.25, 0.05], "unit": "cm^2: least, most, neutral"},
-  "phaseLag": {"rust": "PHASE_LAG_RANGE", "values": [0.0, 3.1415, 1.22], "unit": "rad: least, most, neutral"},
-  "relativeAmplitude": {"rust": "RELATIVE_AMPLITUDE_RANGE", "values": [-1.0, 1.0, 1.0], "unit": "of the amplitude: least, most, neutral"},
-  "doublePulsing": {"rust": "DOUBLE_PULSING_RANGE", "values": [0.0, 1.0, 0.05], "unit": "of the second pulse: least, most, neutral"},
-  "pulseSkewness": {"rust": "PULSE_SKEWNESS_RANGE", "values": [-0.5, 0.5, 0.0], "unit": "the skew of the pulse: least, most, neutral"},
-  "flutter": {"rust": "FLUTTER_RANGE", "values": [0.0, 100.0, 25.0], "unit": "%: least, most, neutral"},
-  "aspirationStrength": {"rust": "ASPIRATION_STRENGTH_RANGE", "values": [-40.0, 0.0, -10.0], "unit": "dB: least, most, neutral"},
-  "restThickness": {"rust": "REST_THICKNESS_RANGE", "values": [0.3, 1.0, 0.45], "unit": "cm: least, most, neutral"},
-  "restLength": {"rust": "REST_LENGTH_RANGE", "values": [0.5, 2.0, 1.6], "unit": "cm: least, most, neutral"},
-  "restF0": {"rust": "REST_F0_RANGE", "values": [50.0, 400.0, 120.0], "unit": "Hz: least, most, neutral"},
-  "chinkLength": {"rust": "CHINK_LENGTH_RANGE", "values": [0.1, 0.5, 0.4], "unit": "cm: least, most, neutral"},
-  "amplitude": {"rust": "AMPLITUDE_CM_PER_ROOT_DPA", "value": 0.0011, "unit": "cm per root dPa: the edges' amplitude per root of the transglottal pressure, scaled by the rest length over the length"},
-  "warp": {"rust": "WARP_PI", "values": [0.0, 0.5, 1.5, 2.5, 3.5, 4.0], "unit": "pi: the warped phase's breaks over two cycles, which the skewed phase's are laid on; at or below the second and at or above the fifth, an edge's sine; between, held toward closure"}
  },
  "growth": {
   "modules": ["v24-anatomy"],

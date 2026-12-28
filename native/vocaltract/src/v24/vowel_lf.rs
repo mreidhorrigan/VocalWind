@@ -8,9 +8,10 @@
     row 3; research/VOCALWIND_DEEPER_MODELS.md, 3.4 and 5). The backend's pulse multiplies each sample of its flow by
     one and a noise 50 dB down drawn from the machine's own randomness; 2.4's pulse, the one ported (lf_pulse.rs), has
     none, and the vowel here plays it. The C++ reads the sampling rate from its constants (44,100 Hz in the backend);
-    here it is the vowel's own, so that it plays 2.3's tube at its rate and 2.4's at 48 kHz. Each expression in the
+    here the caller supplies the tube's rate. Each expression in the
     C++'s order. Its numbers: acoustics/tract.json `vowelLf`. */
 use super::lf_pulse::LfPulse;
+use super::tube::{Tube, FIRST_PHARYNX_SECTION};
 
 include!(concat!(env!("OUT_DIR"), "/tract-v24-vowel-lf.rs"));
 
@@ -80,34 +81,12 @@ impl TimeFunction {
 }
 
 /**
-    A tube the vowel can close the glottis of, and the section its flow enters: 2.3's (`setGlottisArea`) and 2.4's
-    (`resetGlottisSections`, the same call renamed), each closing it to two sections 0.3 cm long of no area. */
-pub trait VowelTube: Clone {
-    const FIRST_PHARYNX_SECTION: i32;
-    fn close_glottis(&mut self);
-}
-
-impl VowelTube for crate::tube::Tube {
-    const FIRST_PHARYNX_SECTION: i32 = crate::tube::FIRST_PHARYNX_SECTION as i32;
-    fn close_glottis(&mut self) {
-        self.set_glottis_area(0.0);
-    }
-}
-
-impl VowelTube for super::tube::Tube {
-    const FIRST_PHARYNX_SECTION: i32 = super::tube::FIRST_PHARYNX_SECTION as i32;
-    fn close_glottis(&mut self) {
-        self.reset_glottis_sections(0.0);
-    }
-}
-
-/**
     The vowel (VowelLf, a TubeSequence): its tube, its pulse and its two courses, where it is and where its pulse began.
 
     `lf_pulse`: The pulse as last made: its pitch and amplitude those of its period's start. */
 #[derive(Clone, Debug)]
-pub struct VowelLf<T: VowelTube> {
-    tube: T,
+pub struct VowelLf {
+    tube: Tube,
     pub lf_pulse: LfPulse,
     rate_hz: i32,
     duration_samples: i32,
@@ -118,16 +97,16 @@ pub struct VowelLf<T: VowelTube> {
     pos: i32,
 }
 
-impl<T: VowelTube> VowelLf<T> {
+impl VowelLf {
     /// The vowel as the C++'s constructor makes it, on the tube given: the pulse's own settings, 0.6 s long.
-    pub fn new(tube: T, rate_hz: i32) -> Self {
+    pub fn new(tube: Tube, rate_hz: i32) -> Self {
         let lf_pulse = LfPulse::default();
         let duration = (VOWEL_LF_DURATION_S * rate_hz as f64) as i32;
         Self::with(tube, &lf_pulse, duration, rate_hz)
     }
 
     /// The vowel on the tube, the pulse and the duration given (in samples at `rate_hz`).
-    pub fn with(tube: T, lf_pulse: &LfPulse, duration_samples: i32, rate_hz: i32) -> Self {
+    pub fn with(tube: Tube, lf_pulse: &LfPulse, duration_samples: i32, rate_hz: i32) -> Self {
         let mut v = VowelLf {
             tube: tube.clone(),
             lf_pulse: *lf_pulse,
@@ -146,9 +125,9 @@ impl<T: VowelTube> VowelLf<T> {
     /**
         The tube taken and its glottis closed, the pulse taken, the duration (at least 0.4 s), the two courses laid
         from the pitch and the amplitude asked, and the vowel begun again (setup). */
-    pub fn setup(&mut self, tube: &T, lf_pulse: &LfPulse, duration_samples: i32) {
+    pub fn setup(&mut self, tube: &Tube, lf_pulse: &LfPulse, duration_samples: i32) {
         self.tube = tube.clone();
-        self.tube.close_glottis();
+        self.tube.reset_glottis_sections(0.0);
         self.lf_pulse = *lf_pulse;
         self.duration_samples = duration_samples;
         if (self.duration_samples as f64) < VOWEL_LF_LEAST_DURATION_S * self.rate_hz as f64 {
@@ -172,13 +151,13 @@ impl<T: VowelTube> VowelLf<T> {
     }
 
     /// The tube, its glottis closed (getTube).
-    pub fn tube(&self) -> &T {
+    pub fn tube(&self) -> &Tube {
         &self.tube
     }
 
     /// The flow source (getFlowSource): this sample of the pulse, at the pharynx's first section.
     pub fn flow_source(&self) -> (f64, i32) {
-        (self.pulse_value(self.pos - self.pulse_start_pos), T::FIRST_PHARYNX_SECTION)
+        (self.pulse_value(self.pos - self.pulse_start_pos), FIRST_PHARYNX_SECTION as i32)
     }
 
     /// The pressure source (getPressureSource): none.

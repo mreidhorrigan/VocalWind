@@ -1,0 +1,25 @@
+{
+  "about": "By how much each part of the mouth is moved in a speaker's shapes for its hisses, the same beside every vowel, so that its hisses ring as recorded speakers' do and the mouth in front of their passage is as wide as scanned speakers' (native/voice-tuner src/hisses.rs, `vtl-tune hisses`; research/VOCALWIND_FITS.md, \"The hisses' mouth shapes\"). Fitted: nobody measured these speakers' own.",
+  "speakers": {
+    "JD2": {
+      "tt-alveolar-fricative": {
+        "JA": 0.9030251718305169,
+        "LD": 0.5321223171774936,
+        "LP": 0.12246149118693556,
+        "TBX": -0.20146487845926392,
+        "TBY": 0.4576105263274802,
+        "TTX": -0.09463299875201553,
+        "TTY": -0.13792745919178093
+      },
+      "tt-postalveolar-fricative": {
+        "JA": 0.10070793452318548,
+        "LD": 0.2913791236351461,
+        "LP": 0.03891699672128137,
+        "TBX": -0.10071657531998246,
+        "TBY": 0.09652533072431273,
+        "TTX": 0.13787340861456898,
+        "TTY": -0.4977624923081905
+      }
+    }
+  }
+}

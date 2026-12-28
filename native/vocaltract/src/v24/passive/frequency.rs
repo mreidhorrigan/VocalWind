@@ -20,26 +20,25 @@
     default), D with the compliance its two nodes share between them, D' = D + g (1, -1; -1, 1) on the two (`shared`), in
     the nodes' term and in the correction alike, as the step takes them (`with_shared`). The unknowns numbered in reverse
     Cuthill-McKee order, which bands them; solved by Gaussian elimination with partial pivoting within the band. */
-use super::{wall_moves, Kind, PassiveModel, ATMOSPHERE, D, DIFFUSIVE_A, DIFFUSIVE_A0, DIFFUSIVE_B, DIFFUSIVE_N, FLOWS, HALF, LIMIT_SQUARED, LUNGS, NODES, NONE};
-use crate::v24::tds::TubeCoefficients;
+use super::{PassiveModel, ATMOSPHERE, D, DIFFUSIVE_A, DIFFUSIVE_A0, DIFFUSIVE_B, DIFFUSIVE_N, FLOWS, LIMIT_SQUARED, LUNGS, NODES, NONE};
+use crate::v24::jet::{Blown, HissLaw};
+use crate::v24::tds::{ConstrictionGeometry, TubeCoefficients};
+use crate::v24::tube;
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
+use musebots_registry::arithmetic::{FOUR, HALF, PAIR, TWO};
 
 // (The pole finder's secant settings, acoustics/tract.json "poles".)
 include!(concat!(env!("OUT_DIR"), "/tract-v24-passive-frequency.rs"));
 
-mod sample_step;
-mod symmetric;
-pub use sample_step::{Account, Counted, Sampled};
+mod census;
+pub use census::Counted;
 
 /// The openings that radiate: the mouth's and the nostrils'.
 const OPENINGS: usize = 2;
 /// The edges a radiating end's flows are solved on together: its element's and its radiation's inductance.
 const END: usize = FLOWS + 1;
-
-/// The matrices of the radiating ends' edges at one frequency, inverted.
-type Ends = [[[Complex; END]; END]; OPENINGS];
 
 /// A complex number: a frequency (rad/s) or a response.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -181,41 +180,26 @@ pub struct Response {
 }
 
 /// The branches of a boundary layer as laid: each one's conductance or resistance, and what it stores by.
-type Branches = [(f64, f64); DIFFUSIVE_N];
-
-/// A compliance one edge alone ends on (`Network::sprung`): B's coefficient on it, and itself.
-#[derive(Clone, Copy, Debug)]
-struct Spring {
-    by: f64,
-    c: f64,
-}
+pub(super) type Branches = [(f64, f64); DIFFUSIVE_N];
 
 /**
-    An edge as laid: the unknowns it joins with B's coefficients, its inertance and resistance, its viscous branches
-    (each a resistance and an inertance in parallel: `viscous_layer`), B's coefficient on the lungs' held node
-    (`held`: nought where it does not reach it), which a response leaves at rest and a step takes its pressure by, and
-    the compliance it alone ends on where that is no unknown (`spring`). */
+    An edge as laid: its place among the model's flows, the unknowns it joins with B's coefficients, its inertance and
+    resistance, and its viscous branches (each a resistance and an inertance in parallel: `viscous_layer`). */
 #[derive(Clone, Debug)]
 struct Laid {
+    flow: usize,
     at: Vec<(usize, f64)>,
     mu: f64,
     r: f64,
-    branches: Option<Branches>,
-    held: f64,
-    spring: Option<Spring>,
+    branches: Vec<(f64, f64)>,
 }
 
 impl Laid {
     fn impedance(&self, s: Complex) -> Complex {
         let mut z = s * self.mu + Complex::new(self.r, 0.0);
-        if let Some(branches) = &self.branches {
-            for &(r, l) in branches {
-                let ls = s * l;
-                z += ls * r / (ls + Complex::new(r, 0.0));
-            }
-        }
-        if let Some(spring) = self.spring {
-            z += (s * spring.c).recip() * (spring.by * spring.by);
+        for &(r, l) in &self.branches {
+            let ls = s * l;
+            z += ls * r / (ls + Complex::new(r, 0.0));
         }
         z
     }
@@ -264,83 +248,67 @@ impl Radiating {
 /**
     A node's thermal share as laid (`thermal_layer`): its isothermal excess c_0, its conductances' unit and its implicit
     midpoint's instantaneous answer y. */
-#[derive(Clone, Copy, Debug)]
-struct Share {
-    c0: f64,
-    unit: f64,
-    y: f64,
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Share {
+    pub(super) c0: f64,
+    pub(super) unit: f64,
+    pub(super) y: f64,
 }
 
 impl Share {
     /**
         Its admittance at s: c_0 in series with g_0 beside the branches g_i -- c_i in series (OpenWInD's, as `lay`
         lays them: g_0 = unit a_0, g_i = unit a_i / b_i, c_i = c_0 a_i). */
-    fn admittance(&self, s: Complex) -> Complex {
+    pub(super) fn admittance(&self, s: Complex) -> Complex {
         ((s * self.c0).recip() + self.beside(s).recip()).recip()
     }
 
     /// Its branches as `lay` lays them: each one's conductance g_i and capacity c_i.
-    fn branches(&self) -> Branches {
+    pub(super) fn branches(&self) -> Branches {
         std::array::from_fn(|i| (self.unit * DIFFUSIVE_A[i] / DIFFUSIVE_B[i], self.c0 * DIFFUSIVE_A[i]))
     }
 
     /// Its conductance g_0, which stands beside its branches.
-    fn leak(&self) -> f64 {
+    pub(super) fn leak(&self) -> f64 {
         self.unit * DIFFUSIVE_A0
     }
 
     /// What stands in series with c_0, at s: g_0 beside the branches, each g_i with its c_i in series.
-    fn beside(&self, s: Complex) -> Complex {
+    pub(super) fn beside(&self, s: Complex) -> Complex {
         self.branches().iter().fold(Complex::new(self.leak(), 0.0), |g, &(gi, ci)| g + (Complex::new(1.0 / gi, 0.0) + (s * ci).recip()).recip())
     }
 }
 
 /**
-    What the model's own step takes a network by beside what is laid (Stepping::Stepped).
+    The network a still tube lays, for its response in frequency (PassiveModel::network).
 
-    `dt`: The step.
+    `mp`: Each unknown's compliance and implicit compliance (`own`), and its thermal shares.
 
-    `own`: Each unknown's implicit compliance.
+    `edges`: The edges but the radiating ends', and the radiating ends (the mouth's, the nostrils').
 
     `correction`: The step's correction, row by row: (unknown, coefficient).
 
     `shared`: The compliance the glottis's two nodes share in the step (`shared`: nothing where its edge is stepped
     explicitly), between the unknowns `below` and `inlet`.
 
-    `band`: The stepped system's band: unknowns two edges apart share a row, through the correction. */
-#[derive(Clone, Debug)]
-struct Leapfrog {
-    dt: f64,
-    own: Vec<f64>,
-    correction: Vec<Vec<(usize, f64)>>,
-    shared: f64,
-    band: usize,
-}
+    `bands`: The bands: continuous, unknowns an edge apart share a row; stepped, two edges apart (through the correction).
+    And the pharynx's first node's unknown, and the trachea's last node's (below the glottis).
 
-/**
-    The network a still tube lays, for its response in frequency (PassiveModel::network).
-
-    `mp`: Each unknown's compliance, its thermal shares, and whether what is laid at it moves as the tract speaks
-    (`moves`: a moving duct's nodes, its walls' and the glottis's two).
-
-    `edges`: The edges but the radiating ends', and the radiating ends (the mouth's, the nostrils').
-
-    `band`: The continuous system's band: how far apart an edge's unknowns are numbered at most.
-
-    `inlet`, `below`: The pharynx's first node's unknown, and the trachea's last node's (below the glottis).
-
-    `leapfrog`: What the model's own step adds, while the unknowns are that step's (`renumbered`). */
+    `first`: Each of the tube's sections' first element, where what strikes in it does (`struck`). */
 #[derive(Clone, Debug)]
 pub struct Network {
+    dt: f64,
     mp: Vec<f64>,
+    own: Vec<f64>,
     shares: Vec<Vec<Share>>,
-    moves: Vec<bool>,
     edges: Vec<Laid>,
     ends: [Radiating; OPENINGS],
-    band: usize,
+    correction: Vec<Vec<(usize, f64)>>,
+    shared: f64,
+    bands: [usize; PAIR],
     inlet: usize,
     below: usize,
-    leapfrog: Option<Leapfrog>,
+    first: Vec<usize>,
 }
 
 impl PassiveModel {
@@ -356,7 +324,7 @@ impl PassiveModel {
 
         the unknowns, numbered in reverse Cuthill-McKee order on the graph of the nodes the edges join
 
-        each unknown's compliances and thermal shares, and whether it moves (a wall as the node it is on)
+        each unknown's compliances and thermal shares
 
         the edges, the radiating ends' apart
 
@@ -377,7 +345,7 @@ impl PassiveModel {
             free[end] = false;
         }
         let fe = self.fe_edges;
-        let (rows, held): (Vec<Vec<(usize, f64)>>, Vec<f64>) = (0..self.u.len())
+        let rows: Vec<Vec<(usize, f64)>> = (0..self.u.len())
             .map(|e| {
                 let mut at = Vec::with_capacity(NODES);
                 if e < fe {
@@ -392,17 +360,29 @@ impl PassiveModel {
                     }
                     at.push((edge.from, -1.0));
                 }
-                let held = at.iter().find(|&&(node, _)| node == LUNGS).map_or(0.0, |&(_, c)| c);
                 at.retain(|&(node, _)| free[node]);
-                (at, held)
+                at
             })
-            .unzip();
+            .collect();
         let nodes: Vec<usize> = (0..n_nodes).filter(|&v| free[v]).collect();
         let mut local = vec![NONE; n_nodes];
         for (i, &v) in nodes.iter().enumerate() {
             local[v] = i;
         }
-        let graph = joined(nodes.len(), rows.iter().map(|row| row.iter().map(|&(node, _)| local[node]).collect()));
+        let mut graph = vec![Vec::new(); nodes.len()];
+        for row in &rows {
+            for &(a, _) in row {
+                for &(b, _) in row {
+                    if a != b {
+                        graph[local[a]].push(local[b]);
+                    }
+                }
+            }
+        }
+        for g in graph.iter_mut() {
+            g.sort_unstable();
+            g.dedup();
+        }
         let mut unknown = vec![NONE; n_nodes];
         for (place, &i) in reverse_cuthill_mckee(&graph).iter().enumerate() {
             unknown[nodes[i]] = place;
@@ -413,20 +393,6 @@ impl PassiveModel {
         for &v in &nodes {
             mp[unknown[v]] = self.mp[v];
             own[unknown[v]] = self.own[v];
-        }
-        let mut moving = vec![false; n_nodes];
-        for el in self.elements.iter().filter(|el| wall_moves(el.section)) {
-            el.nodes.iter().for_each(|&node| moving[node] = true);
-        }
-        for edge in self.edges.iter().filter(|edge| edge.kind == Kind::Glottis) {
-            (moving[edge.from], moving[edge.to]) = (true, true);
-        }
-        for edge in self.edges.iter().filter(|edge| edge.kind == Kind::Wall && edge.to != ATMOSPHERE) {
-            moving[edge.to] = moving[edge.from];
-        }
-        let mut moves = vec![false; n];
-        for &v in &nodes {
-            moves[unknown[v]] = moving[v];
         }
         let mut shares = vec![Vec::new(); n];
         if self.thermal_live() {
@@ -440,8 +406,8 @@ impl PassiveModel {
             }
         }
         let laid = |e: usize| -> Laid {
-            let branches = (self.viscous_layer && e < fe).then(|| std::array::from_fn(|i| (self.branches[e / FLOWS].r[i], self.branches[e / FLOWS].l[i])));
-            Laid { at: renumber(&rows[e]), mu: self.mu[e], r: self.r[e], branches, held: held[e], spring: None }
+            let branches = if self.viscous_layer && e < fe { (0..DIFFUSIVE_N).map(|i| (self.branches[e / FLOWS].r[i], self.branches[e / FLOWS].l[i])).collect() } else { Vec::new() };
+            Laid { flow: e, at: renumber(&rows[e]), mu: self.mu[e], r: self.r[e], branches }
         };
         let edges = (0..self.u.len()).filter(|&e| !self.in_block[e]).map(|e| laid(e)).collect();
         let ends = [0, 1].map(|w| {
@@ -474,87 +440,61 @@ impl PassiveModel {
             }
         }
         let correction: Vec<Vec<(usize, f64)>> = c.into_iter().map(|m| m.into_iter().collect()).collect();
-        let mut band = 0;
-        for a in 0..n {
-            for &(b, _) in &correction[a] {
-                for &(far, _) in &correction[b] {
-                    band = band.max(a.abs_diff(far));
+        let mut bands = [0, 0];
+        for row in &rows {
+            for &(a, _) in row {
+                for &(b, _) in row {
+                    bands[0] = bands[0].max(unknown[a].abs_diff(unknown[b]));
                 }
             }
         }
-        let leapfrog = Some(Leapfrog { dt, own, correction, shared, band });
-        Network { mp, shares, moves, edges, ends, band: 0, inlet: unknown[self.pharynx_bottom], below: unknown[self.trachea_top], leapfrog }.banded()
+        for a in 0..n {
+            for &(b, _) in &correction[a] {
+                for &(far, _) in &correction[b] {
+                    bands[1] = bands[1].max(a.abs_diff(far));
+                }
+            }
+        }
+        Network { dt, mp, own, shares, edges, ends, correction, shared, bands, inlet: unknown[self.pharynx_bottom], below: unknown[self.trachea_top], first: self.first_element.clone() }
+    }
+
+    /**
+        The same with a steady `flow` going through it and out of the lips (cm^3/s). What a jet loses past a widening, and into
+        the open air, goes as the flow's square, so that a small change of the flow meets twice that loss over the flow; and
+        none of it is given back, since a jet reattaches too late for a hiss's frequencies. */
+    // (half of an element's loss on each of its two flows, as `jpos`)
+    pub fn network_blown(&mut self, k: &TubeCoefficients, flow: f64) -> Network {
+        let mut network = self.network(k);
+        let mut lost = vec![0.0; self.jpos.len()];
+        self.widenings().for_each(|n| lost[self.joins[n].up.edge / FLOWS] += self.join_c[n]);
+        lost[self.radiating[0].0] += self.end_c[0];
+        let ends = network.ends.iter_mut().flat_map(|end| &mut end.flows);
+        network.edges.iter_mut().chain(ends).filter(|edge| edge.flow < FLOWS * lost.len()).for_each(|edge| edge.r += lost[edge.flow / FLOWS] * flow);
+        network
+    }
+
+    /// The joins of the pharynx and the mouth that widen toward the lips, as the tube was last laid.
+    fn widenings(&self) -> impl Iterator<Item = usize> + '_ {
+        let mouth = tube::FIRST_PHARYNX_SECTION..tube::LAST_MOUTH_SECTION;
+        (0..self.joins.len()).filter(move |&n| !self.joins[n].branch && mouth.contains(&self.joins[n].up.section) && self.join_faces[n][1] > self.join_faces[n][0])
+    }
+
+    /**
+        The steady flow (cm^3/s) that a pressure above the folds (dPa) drives through the still tube `k` and out of the lips:
+        against its walls' friction, and what its jets lose for good past each widening and into the open air. */
+    pub fn steady_flow(&mut self, k: &TubeCoefficients, pressure_dpa: f64) -> f64 {
+        self.network(k);
+        let mouth = tube::FIRST_PHARYNX_SECTION..=tube::LAST_MOUTH_SECTION;
+        let friction: f64 = self.elements.iter().enumerate().filter(|(_, el)| mouth.contains(&el.section)).map(|(e, _)| self.r[FLOWS * e] + self.r[FLOWS * e + 1]).sum();
+        let lost = self.end_c[0] + self.widenings().map(|n| (1.0 - self.join_back[n]) * self.join_c[n]).sum::<f64>();
+        TWO * pressure_dpa / (friction + (friction * friction + FOUR * lost * pressure_dpa).sqrt())
     }
 }
 
 impl Network {
-    /// Its flows as laid but the radiations' inductances': the edges', then each radiating end's element's two.
-    fn flows(&self) -> impl Iterator<Item = &Laid> {
-        self.edges.iter().chain(self.ends.iter().flat_map(|end| &end.flows))
-    }
-
-    /// Which unknowns its edges join each to.
-    fn graph(&self) -> Vec<Vec<usize>> {
-        joined(self.mp.len(), self.flows().map(|flow| flow.at.iter().map(|&(a, _)| a).collect()))
-    }
-
-    /**
-        Itself with the unknowns of `order` alone, numbered in it: the model's step is by its own unknowns, so its
-        answers are then the continuous ones only. */
-    fn renumbered(mut self, order: &[usize]) -> Network {
-        let mut place = vec![NONE; self.mp.len()];
-        for (i, &v) in order.iter().enumerate() {
-            place[v] = i;
-        }
-        for flow in self.edges.iter_mut().chain(self.ends.iter_mut().flat_map(|end| &mut end.flows)) {
-            flow.at.iter_mut().for_each(|(v, _)| *v = place[*v]);
-        }
-        self.mp = order.iter().map(|&v| self.mp[v]).collect();
-        self.moves = order.iter().map(|&v| self.moves[v]).collect();
-        self.shares = order.iter().map(|&v| std::mem::take(&mut self.shares[v])).collect();
-        (self.inlet, self.below) = (place[self.inlet], place[self.below]);
-        self.leapfrog = None;
-        self.banded()
-    }
-
-    /**
-        Itself with each unknown that one edge alone is on, and that holds nothing but its compliance, taken into that
-        edge, which then ends on a spring of its own (`Laid::spring`): a wall. Its answers are the same, and the edges
-        so ended are its last. */
-    fn sprung(mut self) -> Network {
-        let mut on = vec![0; self.mp.len()];
-        for &(a, _) in self.flows().flat_map(|flow| &flow.at) {
-            on[a] += 1;
-        }
-        let bare = |a: usize| on[a] == 1 && self.shares[a].is_empty() && a != self.inlet && a != self.below;
-        let mut left = vec![true; on.len()];
-        for edge in self.edges.iter_mut().filter(|edge| edge.at.len() > 1) {
-            if let Some(i) = edge.at.iter().position(|&(a, _)| bare(a)) {
-                let (a, by) = edge.at.remove(i);
-                edge.spring = Some(Spring { by, c: self.mp[a] });
-                left[a] = false;
-            }
-        }
-        self.edges.sort_by_key(|edge| edge.spring.is_some());
-        let left: Vec<usize> = (0..left.len()).filter(|&a| left[a]).collect();
-        self.renumbered(&left)
-    }
-
-    /// What the model's own step adds, where an answer is asked as it steps.
-    fn leapfrog(&self, stepping: Stepping) -> Option<&Leapfrog> {
-        (stepping == Stepping::Stepped).then(|| self.leapfrog.as_ref().expect("a network whose unknowns are its model's step's"))
-    }
-
-    /// Itself, its continuous band as its unknowns are numbered.
-    fn banded(mut self) -> Network {
-        let apart = |flow: &Laid| flow.at.iter().flat_map(|&(a, _)| flow.at.iter().map(move |&(b, _)| a.abs_diff(b))).max();
-        self.band = self.flows().filter_map(apart).max().unwrap_or(0);
-        self
-    }
-
     /// Its unknowns (the nodes' pressures, the held left out) and the bands they are solved in, continuous and stepped.
-    pub fn size(&self) -> (usize, (usize, usize)) {
-        (self.mp.len(), (self.band, self.leapfrog(Stepping::Stepped).map_or(0, |step| step.band)))
+    pub fn size(&self) -> (usize, [usize; PAIR]) {
+        (self.mp.len(), self.bands)
     }
 
     /// Its response at the complex frequency `s` (rad/s; Complex::tone for a steady tone).
@@ -573,57 +513,38 @@ impl Network {
     }
 
     /*
-        (Its answer to a unit flow put into the unknown `inlet`: the lips' and the nostrils' flows out, and the pressure
-        where it was put in.)
-
         what each part sees of s: the edges (the centred step's frequency), the nodes (the leapfrog's), the flow put
         in (its share at the step's start), and the thermal branches' weight
 
         (a term of row a on node b's corrected pressure: through the correction's row b, where stepped)
 
-        (the compliance the glottis's two nodes share, as the step takes it: on the pressure across the edge)
-
-        the ends' flows from their elements' drives (B Pt), their three edges together, the flows out from the centred */
-    fn answer(&self, s: Complex, stepping: Stepping, inlet: usize) -> Response {
+        (the compliance the glottis's two nodes share, as the step takes it: on the pressure across the edge) */
+    /// Its equations at `s` for its unknowns' pressures, its radiating ends' three edges as solved together there, and the share of a flow put in that they answer.
+    fn assembled(&self, s: Complex, stepping: Stepping) -> (Band, [[[Complex; END]; END]; OPENINGS], Complex) {
         let n = self.mp.len();
-        let step = self.leapfrog(stepping);
-        let mut k = Band::new(n, step.map_or(self.band, |step| step.band));
-        let Assembled { inverses, half } = self.assemble(s, stepping, &mut k);
-        let mut rhs = vec![Complex::ZERO; n];
-        rhs[inlet] = half;
-        let p = k.solve(rhs);
-        let corrected_pressure = |a: usize| step.map_or(p[a], |step| step.correction[a].iter().fold(Complex::ZERO, |sum, &(c, v)| sum + p[c] * v));
-        let out = |w: usize| -> Complex {
-            let (end, inverse) = (&self.ends[w], &inverses[w]);
-            let drive: Vec<Complex> = end.flows.iter().map(|f| f.at.iter().fold(Complex::ZERO, |sum, &(a, ca)| sum + corrected_pressure(a) * ca)).collect();
-            let centred = [0, 1].map(|i| -(inverse[i][0] * drive[0] + inverse[i][1] * drive[1]));
-            (centred[0] * end.d[0] + centred[1] * end.d[1]) / half
+        let stepped = stepping == Stepping::Stepped;
+        let (edge_s, node_s, half, both) = if stepped {
+            let x = s * self.dt;
+            let c = (x * HALF).cosh();
+            ((x * HALF).tanh() * (TWO / self.dt), x.sinh() * (1.0 / self.dt), (Complex::ONE + (-x).exp()) * HALF, c * c)
+        } else {
+            (s, s, Complex::ONE, Complex::ONE)
         };
-        Response { mouth: out(0), nostrils: out(1), inlet: p[inlet] / half }
-    }
-
-    /**
-        The nodes' system at `s` (the module's (D sigma + (B^T Z^-1 B + Phi) C), continuous or stepped) laid in `k`:
-        what `answer` solves, and what a step a sample long solves at its own frequency (frequency/sample_step.rs). */
-    fn assemble<M: Entries>(&self, s: Complex, stepping: Stepping, k: &mut M) -> Assembled {
-        let step = self.leapfrog(stepping);
-        let (edge_s, node_s, half, both) = match step {
-            Some(step) => {
-                let x = s * step.dt;
-                let c = (x * HALF).cosh();
-                ((x * HALF).tanh() * (1.0 / (HALF * step.dt)), x.sinh() * (1.0 / step.dt), (Complex::ONE + (-x).exp()) * HALF, c * c)
+        let mut k = Band::new(n, self.bands[stepped as usize]);
+        let corrected = |k: &mut Band, a: usize, b: usize, w: Complex| {
+            if stepped {
+                for &(c, v) in &self.correction[b] {
+                    k.add(a, c, w * v);
+                }
+            } else {
+                k.add(a, b, w);
             }
-            None => (s, s, Complex::ONE, Complex::ONE),
-        };
-        let corrected = |k: &mut M, a: usize, b: usize, w: Complex| match step {
-            Some(step) => step.correction[b].iter().for_each(|&(c, v)| k.add(a, c, w * v)),
-            None => k.add(a, b, w),
         };
         for edge in &self.edges {
             let y = edge.impedance(edge_s).recip();
             for &(a, ca) in &edge.at {
                 for &(b, cb) in &edge.at {
-                    corrected(k, a, b, y * (ca * cb));
+                    corrected(&mut k, a, b, y * (ca * cb));
                 }
             }
         }
@@ -633,31 +554,152 @@ impl Network {
                 for j in 0..FLOWS {
                     for &(a, ca) in &end.flows[i].at {
                         for &(b, cb) in &end.flows[j].at {
-                            corrected(k, a, b, inverse[i][j] * (ca * cb));
+                            corrected(&mut k, a, b, inverse[i][j] * (ca * cb));
                         }
                     }
                 }
             }
         }
-        for (a, &mp) in self.mp.iter().enumerate() {
-            k.add(a, a, node_s * step.map_or(mp, |step| step.own[a]));
+        for a in 0..n {
+            k.add(a, a, node_s * if stepped { self.own[a] } else { self.mp[a] });
             if !self.shares[a].is_empty() {
                 let mut phi = Complex::ZERO;
                 for share in &self.shares[a] {
-                    phi += if step.is_some() { both * (share.admittance(edge_s) - Complex::new(share.y, 0.0)) + half * share.y } else { share.admittance(s) };
+                    phi += if stepped { both * (share.admittance(edge_s) - Complex::new(share.y, 0.0)) + half * share.y } else { share.admittance(s) };
                 }
-                corrected(k, a, a, phi);
+                corrected(&mut k, a, a, phi);
             }
         }
-        if let Some(step) = step.filter(|step| step.shared > 0.0) {
+        if stepped && self.shared > 0.0 {
             let (a, b) = (self.below, self.inlet);
-            let g = node_s * step.shared;
+            let g = node_s * self.shared;
             k.add(a, a, g);
             k.add(b, b, g);
             k.add(a, b, -g);
             k.add(b, a, -g);
         }
-        Assembled { inverses, half }
+        (k, inverses, half)
+    }
+
+    /*
+        (Its answer to a unit flow put into the unknown `inlet`: the lips' and the nostrils' flows out, and the pressure
+        where it was put in.)
+
+        the ends' flows from their elements' drives (B Pt), their three edges together, the flows out from the centred */
+    fn answer(&self, s: Complex, stepping: Stepping, inlet: usize) -> Response {
+        let n = self.mp.len();
+        let stepped = stepping == Stepping::Stepped;
+        let (k, inverses, half) = self.assembled(s, stepping);
+        let mut rhs = vec![Complex::ZERO; n];
+        rhs[inlet] = half;
+        let [p] = k.solve([rhs]);
+        let corrected_pressure = |a: usize| -> Complex {
+            if stepped {
+                self.correction[a].iter().fold(Complex::ZERO, |sum, &(c, v)| sum + p[c] * v)
+            } else {
+                p[a]
+            }
+        };
+        let out = |w: usize| -> Complex {
+            let (end, inverse) = (&self.ends[w], &inverses[w]);
+            let drive: Vec<Complex> = end.flows.iter().map(|f| f.at.iter().fold(Complex::ZERO, |sum, &(a, ca)| sum + corrected_pressure(a) * ca)).collect();
+            let centred = [0, 1].map(|i| -(inverse[i][0] * drive[0] + inverse[i][1] * drive[1]));
+            (centred[0] * end.d[0] + centred[1] * end.d[1]) / half
+        };
+        Response { mouth: out(0), nostrils: out(1), inlet: p[inlet] / half }
+    }
+
+    /// What each unknown's pressure sends out of the mouth and the nostrils together at `s`, continuous, by its ends' three edges as solved together (`Radiating::inverse`).
+    fn sent(&self, inverses: &[[[Complex; END]; END]; OPENINGS]) -> impl Iterator<Item = (usize, Complex)> + '_ {
+        let by_flow = [0, 1].map(|w| std::array::from_fn::<Complex, FLOWS, _>(|j| -(inverses[w][0][j] * self.ends[w].d[0] + inverses[w][1][j] * self.ends[w].d[1])));
+        self.ends.iter().zip(by_flow).flat_map(|(end, by)| end.flows.iter().zip(by).flat_map(|(flow, by)| flow.at.iter().map(move |&(a, c)| (a, by * c))))
+    }
+
+    /// Its equations at `s`, continuous, between two sets of its unknowns' pressures: x^T K y, and its ends' edges as solved together there.
+    fn between(&self, s: Complex, x: &[Complex], y: &[Complex]) -> (Complex, [[[Complex; END]; END]; OPENINGS]) {
+        let across = |at: &[(usize, f64)], v: &[Complex]| at.iter().fold(Complex::ZERO, |sum, &(a, c)| sum + v[a] * c);
+        let mut sum = self.edges.iter().fold(Complex::ZERO, |sum, edge| sum + edge.impedance(s).recip() * across(&edge.at, x) * across(&edge.at, y));
+        let inverses = [self.ends[0].inverse(s), self.ends[1].inverse(s)];
+        for (end, inverse) in self.ends.iter().zip(&inverses) {
+            let [of_x, of_y] = [x, y].map(|v| std::array::from_fn::<Complex, FLOWS, _>(|i| across(&end.flows[i].at, v)));
+            (0..FLOWS * FLOWS).for_each(|k| sum += inverse[k / FLOWS][k % FLOWS] * of_x[k / FLOWS] * of_y[k % FLOWS]);
+        }
+        for (a, (mp, shares)) in self.mp.iter().zip(&self.shares).enumerate() {
+            sum += shares.iter().fold(s * *mp, |sum, share| sum + share.admittance(s)) * x[a] * y[a];
+        }
+        (sum, inverses)
+    }
+
+    /**
+        The flow out of the mouth and the nostrils together for a unit flow put into the pharynx's first node at `s`, continuous (as
+        `response`), and the same of each of `near`: networks of the same joints that stand little apart from this one, whose answers go from
+        this one's to the first order. Its equations are symmetric, so that one more right side, what the ends are sent by each
+        pressure, tells what any change of any part does to what is sent: one solve in place of one for each (how a derivative is had
+        backwards). */
+    pub fn sent_near(&self, near: &[Network], s: Complex) -> (Complex, Vec<Complex>) {
+        let (k, inverses, _) = self.assembled(s, Stepping::Continuous);
+        let (mut put, mut sent) = (vec![Complex::ZERO; self.mp.len()], vec![Complex::ZERO; self.mp.len()]);
+        put[self.inlet] = Complex::ONE;
+        self.sent(&inverses).for_each(|(a, by)| sent[a] += by);
+        let [pressures, back] = k.solve([put, sent]);
+        let out = |by: &Network, inverses: &[[[Complex; END]; END]; OPENINGS]| by.sent(inverses).fold(Complex::ZERO, |sum, (a, by)| sum + pressures[a] * by);
+        let own = out(self, &inverses);
+        let moved = |by: &Network| {
+            let (between, inverses) = by.between(s, &back, &pressures);
+            out(by, &inverses) + own - between
+        };
+        (own, near.iter().map(moved).collect())
+    }
+
+    /**
+        The flow out of the mouth and the nostrils together (cm^3/s) for a unit pressure (dPa) at `s`, continuous, that a jet's
+        turbulence pushes the air by where it strikes: `strikes`, the sections, each with its share (ConstrictionGeometry). */
+    pub fn struck(&self, s: Complex, strikes: &[(usize, f64)]) -> Complex {
+        let heard = self.pushed(s, strikes.iter().map(|&(section, _)| self.first[section] + 1).max().unwrap_or(0));
+        strikes.iter().fold(Complex::ZERO, |sum, &(section, share)| sum + heard[self.first[section]] * share)
+    }
+
+    /// What the mouth's jets make come out by their law, a hertz at `hz` (cm^6/s^2), each apart from the others: `jets`, where each strikes and as what it is blown (Still::blown).
+    pub fn hissed(&self, jets: &[(ConstrictionGeometry, Blown)], law: &HissLaw, hz: f64) -> f64 {
+        jets.iter().map(|(jet, blown)| law.density(blown, hz) * self.struck(Complex::tone(hz), &jet.strikes[..jet.strike_count]).abs().powi(2)).sum()
+    }
+
+    /**
+        The same for a unit pressure pushing each of the first `elements` elements' flows, half of it on each of an element's
+        two (Strike). All of them are found in one solve: the network is its own transpose, so that what a push there gives at
+        the openings is what one at the openings gives there. */
+    /*
+        (the flow out as a sum over the unknowns' pressures: each end's two flows from their elements' drives)
+
+        (an edge's own flow for what the unknowns then hold; an end's, solved with its other edges, and what goes straight
+        out of it) */
+    fn pushed(&self, s: Complex, elements: usize) -> Vec<Complex> {
+        let (k, inverses, _) = self.assembled(s, Stepping::Continuous);
+        let mut out = vec![Complex::ZERO; elements];
+        let mut leaves = vec![Complex::ZERO; self.mp.len()];
+        let weights = [0, 1].map(|w: usize| [0, 1].map(|j: usize| (0..FLOWS).fold(Complex::ZERO, |sum, i| sum + inverses[w][i][j] * self.ends[w].d[i])));
+        for (end, weight) in self.ends.iter().zip(&weights) {
+            for (flow, w) in end.flows.iter().zip(weight) {
+                flow.at.iter().for_each(|&(a, ca)| leaves[a] -= *w * ca);
+            }
+        }
+        let [held] = k.solve([leaves]);
+        let drive = |at: &[(usize, f64)]| at.iter().fold(Complex::ZERO, |sum, &(a, ca)| sum + held[a] * ca);
+        let mut take = |flow: usize, given: Complex| {
+            if let Some(at) = out.get_mut(flow / FLOWS) {
+                *at += given * HALF;
+            }
+        };
+        for edge in &self.edges {
+            take(edge.flow, edge.impedance(s).recip() * drive(&edge.at));
+        }
+        for ((end, inverse), weight) in self.ends.iter().zip(&inverses).zip(&weights) {
+            let drives = [0, 1].map(|i: usize| drive(&end.flows[i].at));
+            for j in 0..FLOWS {
+                take(end.flows[j].flow, (0..FLOWS).fold(weight[j], |sum, i| sum + inverse[i][j] * drives[i]));
+            }
+        }
+        out
     }
 
     /**
@@ -696,22 +738,8 @@ pub(crate) fn pole(f: impl Fn(Complex) -> Complex, guess: Complex) -> Option<Com
 }
 
 /**
-    What the nodes' system was laid with at one frequency (`Network::assemble`): the radiating ends' edges' matrices
-    inverted there, and what a flow put in is weighed by ((1 + z^-1)/2 stepped, one continuous). */
-struct Assembled {
-    inverses: Ends,
-    half: Complex,
-}
-
-/// A matrix a system's terms are added into (`Network::assemble`).
-trait Entries {
-    /// `v` added at row `i`, column `j`.
-    fn add(&mut self, i: usize, j: usize, v: Complex);
-}
-
-/**
-    A banded matrix, for a system of any symmetry at any frequency: each row's entries from `band` before its diagonal
-    to twice `band` after it (room for partial pivoting's fill). */
+    A banded matrix: each row's entries from `band` before its diagonal to twice `band` after it (room for partial
+    pivoting's fill). */
 struct Band {
     n: usize,
     band: usize,
@@ -732,10 +760,15 @@ impl Band {
         i * self.width + j + self.band - i
     }
 
+    fn add(&mut self, i: usize, j: usize, v: Complex) {
+        let x = self.at(i, j);
+        self.a[x] += v;
+    }
+
     /**
-        x with A x = b: Gaussian elimination with partial pivoting, each column's pivot from the band's rows below it,
-        then back substitution. */
-    fn solve(mut self, mut b: Vec<Complex>) -> Vec<Complex> {
+        x with A x = b, for each of so many right sides: Gaussian elimination with partial pivoting, each column's pivot from
+        the band's rows below it, then back substitution. */
+    fn solve<const SIDES: usize>(mut self, mut b: [Vec<Complex>; SIDES]) -> [Vec<Complex>; SIDES] {
         let (n, band, after) = (self.n, self.band, self.after);
         for k in 0..n {
             let (last, end) = ((k + band).min(n - 1), (k + after).min(n - 1));
@@ -750,7 +783,7 @@ impl Band {
                     let (x, y) = (self.at(k, c), self.at(p, c));
                     self.a.swap(x, y);
                 }
-                b.swap(k, p);
+                b.iter_mut().for_each(|b| b.swap(k, p));
             }
             let pivot = self.a[self.at(k, k)];
             for i in k + 1..=last {
@@ -762,42 +795,21 @@ impl Band {
                     let (v, x) = (self.a[self.at(k, c)], self.at(i, c));
                     self.a[x] -= f * v;
                 }
-                let bk = b[k];
-                b[i] -= f * bk;
+                b.iter_mut().for_each(|b| { let bk = b[k]; b[i] -= f * bk });
             }
         }
-        for k in (0..n).rev() {
-            let end = (k + after).min(n - 1);
-            let mut v = b[k];
-            for c in k + 1..=end {
-                v -= self.a[self.at(k, c)] * b[c];
+        for b in &mut b {
+            for k in (0..n).rev() {
+                let end = (k + after).min(n - 1);
+                let mut v = b[k];
+                for c in k + 1..=end {
+                    v -= self.a[self.at(k, c)] * b[c];
+                }
+                b[k] = v / self.a[self.at(k, k)];
             }
-            b[k] = v / self.a[self.at(k, k)];
         }
         b
     }
-}
-
-impl Entries for Band {
-    fn add(&mut self, i: usize, j: usize, v: Complex) {
-        let x = self.at(i, j);
-        self.a[x] += v;
-    }
-}
-
-/// The graph of `n` vertices in which each of `cliques` joins its own to one another: each one's neighbours, ascending.
-fn joined(n: usize, cliques: impl Iterator<Item = Vec<usize>>) -> Vec<Vec<usize>> {
-    let mut graph = vec![Vec::new(); n];
-    for clique in cliques {
-        for &a in &clique {
-            graph[a].extend(clique.iter().copied().filter(|&b| b != a));
-        }
-    }
-    for near in graph.iter_mut() {
-        near.sort_unstable();
-        near.dedup();
-    }
-    graph
 }
 
 /**
@@ -845,20 +857,20 @@ fn reverse_cuthill_mckee(graph: &[Vec<usize>]) -> Vec<usize> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use crate::v24::tds::{TdsModel, MIN_AREA_CM2};
     use crate::v24::tube::{self, Articulator, Tube, NUM_PHARYNX_MOUTH_SECTIONS};
 
     /// A glottis open as in breathy voice (cm^2), against the shut one's least area.
-    pub(super) const OPEN_GLOTTIS_CM2: f64 = 0.1;
+    pub(in crate::v24::passive) const OPEN_GLOTTIS_CM2: f64 = 0.1;
 
     /**
         The still tube this module's steps are held on: a vowel's two tubes, narrow behind and wide in front, the
         velum open, the noise silent, the lungs at rest; its ducts' losses by `law`, its glottis's edge stepped as
         `edge` says and `area` (cm^2) open, at the rate its own step needs. -> the model, its tube's coefficients
         and that rate (Hz). */
-    pub(super) fn still_tube(law: &str, edge: &str, area: f64) -> (PassiveModel, TubeCoefficients, f64) {
+    pub(in crate::v24::passive) fn still_tube(law: &str, edge: &str, area: f64) -> (PassiveModel, TubeCoefficients, f64) {
         let mut template = Tube::new();
         let n = NUM_PHARYNX_MOUTH_SECTIONS;
         let areas: Vec<f64> = (0..n).map(|i| if i < n / 2 { 1.0 } else { 6.0 }).collect();
@@ -879,6 +891,35 @@ mod tests {
         model.set_glottis_sections(&glottis, &[area; 2]);
         model.set_pressure_source(0.0, 0);
         (model, k, rate)
+    }
+
+    /// What each element's push gives at the openings (`struck`) is what the network gives for that push alone, solved straight: in the pharynx, at a narrowing, before the lips, in the lips' own element and in the nose.
+    #[test]
+    fn a_strike_is_heard_as_the_network_answers_it() {
+        let (mut model, k, _) = still_tube("zk", "implicit", OPEN_GLOTTIS_CM2);
+        let network = model.network(&k);
+        let elements = model.elements.len();
+        for hz in [300.0, 2700.0, 7100.0] {
+            let s = Complex::tone(hz);
+            let heard = network.pushed(s, elements);
+            let most = heard.iter().map(|x| x.abs()).fold(0.0, f64::max);
+            for element in (0..elements).step_by(7).chain([network.ends[0].flows[0].flow / FLOWS, network.ends[1].flows[0].flow / FLOWS]) {
+                let push = |flow: usize| Complex::new(if flow / FLOWS == element { HALF } else { 0.0 }, 0.0);
+                let (band, inverses, _) = network.assembled(s, Stepping::Continuous);
+                let mut given = vec![Complex::ZERO; network.mp.len()];
+                for edge in &network.edges {
+                    edge.at.iter().for_each(|&(a, ca)| given[a] += edge.impedance(s).recip() * push(edge.flow) * ca);
+                }
+                let ends = |of: &dyn Fn(usize, usize) -> Complex| [0, 1].map(|w: usize| [0, 1].map(|i: usize| (0..FLOWS).fold(Complex::ZERO, |sum, j| sum + inverses[w][i][j] * of(w, j))));
+                for (end, flows) in network.ends.iter().zip(ends(&|w, j| push(network.ends[w].flows[j].flow))) {
+                    end.flows.iter().zip(flows).for_each(|(flow, u)| flow.at.iter().for_each(|&(a, ca)| given[a] += u * ca));
+                }
+                let [p] = band.solve([given]);
+                let left = |w: usize, j: usize| network.ends[w].flows[j].at.iter().fold(push(network.ends[w].flows[j].flow), |sum, &(a, ca)| sum - p[a] * ca);
+                let straight = ends(&left).iter().zip(&network.ends).fold(Complex::ZERO, |sum, (u, end)| sum + u[0] * end.d[0] + u[1] * end.d[1]);
+                assert!((heard[element] - straight).abs() < 1e-9 * most, "{hz} Hz, element {element}: {:?} for {straight:?}", heard[element]);
+            }
+        }
     }
 
     /**

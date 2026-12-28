@@ -10,7 +10,7 @@
     holds it to that). The front's thread parks when the ring is full and is woken when it has drained by half; the
     acoustics' thread, finding it empty, spins a little and then parks until a record comes. */
 use super::synth::{StepRecord, Stepper, Synthesizer, NUM_CHUNK_SAMPLES};
-use super::tract::{TractTube, VocalTract, NUM_PARAMS};
+use super::tract::{TractTube, VocalTract, NUM_ASKED};
 use super::glottis::NUM_CONTROL_PARAMS;
 use super::tube::Tube;
 use crate::live::GeometryPool;
@@ -45,8 +45,10 @@ struct Ring {
     stored after the reader is done with it and loaded before it is written again. */
 unsafe impl Sync for Ring {}
 
+/// A frame's parameters, the tract's with what its walls' muscles do after them where it says (v24::tissue).
 struct Frame {
-    tract: [f64; NUM_PARAMS],
+    tract: [f64; NUM_ASKED],
+    params: usize,
     glottis: [f64; NUM_CONTROL_PARAMS],
     samples: usize,
 }
@@ -107,8 +109,9 @@ impl Pipeline {
         A frame to come: its tract's and glottis's parameters and the samples it fills (none for the first, which only
         sets where the synthesis starts). Waits only where `lookahead` frames are already waiting. */
     pub fn send(&mut self, tract: &[f64], glottis: &[f64], samples: usize) {
-        let mut f = Frame { tract: [0.0; NUM_PARAMS], glottis: [0.0; NUM_CONTROL_PARAMS], samples };
-        f.tract.copy_from_slice(&tract[..NUM_PARAMS]);
+        let params = tract.len().min(NUM_ASKED);
+        let mut f = Frame { tract: [0.0; NUM_ASKED], params, glottis: [0.0; NUM_CONTROL_PARAMS], samples };
+        f.tract[..params].copy_from_slice(&tract[..params]);
         super::synth::take_glottis(&mut f.glottis, glottis);
         self.frames.as_ref().expect("open").send(f).expect("the front's thread");
     }
@@ -168,8 +171,8 @@ impl Drop for Pipeline {
 /*
     (each frame made after the one before it where the stepper's acoustics read its planes' own motion)
 
-    Every frame sent so far asked for, as far ahead as allowed; one waited for where none is waiting (and none
-    left when the sender is gone).
+    Every frame sent so far asked for, as far ahead as allowed; one waited for where none is waiting, or the next waits
+    for one after it to be laid between (and none left when the sender is gone).
 
     (Room in the ring, or parked until the reader has drained it by half.)
 
@@ -178,14 +181,21 @@ impl Drop for Pipeline {
 fn front(rx: Receiver<Frame>, heard: SyncSender<TractTube>, tract: &VocalTract, stepper: &mut Stepper, over: usize, ring: &Ring, workers: usize, lookahead: usize) {
     let mut pool = GeometryPool::new(tract, workers);
     pool.told = stepper.smooth;
+    pool.every = stepper.shapes_every.min(lookahead.max(1) as u64 + 1);
     let mut waiting: std::collections::VecDeque<Frame> = std::collections::VecDeque::with_capacity(lookahead + 2);
     let mut head = 0usize;
     let mut tube = Tube::new();
     loop {
         while waiting.len() < lookahead.max(1) + 1 {
-            let got = if waiting.is_empty() { rx.recv().ok() } else { rx.try_recv().ok() };
-            let Some(f) = got else { break };
-            pool.submit(&f.tract);
+            let needed = waiting.is_empty() || pool.wants();
+            let got = if needed { rx.recv().ok() } else { rx.try_recv().ok() };
+            let Some(f) = got else {
+                if needed {
+                    pool.end();
+                }
+                break;
+            };
+            pool.submit(&f.tract[..f.params]);
             waiting.push_back(f);
         }
         let Some(f) = waiting.pop_front() else { return };
@@ -216,7 +226,7 @@ fn front(rx: Receiver<Frame>, heard: SyncSender<TractTube>, tract: &VocalTract, 
                 }
             }
         }
-        stepper.finish(&tube, &f.glottis);
+        stepper.finish();
         if ring.closed.load(Ordering::SeqCst) {
             return;
         }

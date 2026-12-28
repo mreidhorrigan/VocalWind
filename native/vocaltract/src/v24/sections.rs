@@ -5,44 +5,52 @@
     (96 samples over 5.5 cm) into an upper and a lower profile, the tongue merged in, the open part kept; the profile's
     area and perimeter; and those read into the 40 tube sections, their lengths growing along the mouth. Each expression
     in the C++'s order. */
-use crate::geometry::{p2, P2};
-use crate::surface::is_line;
+use crate::geometry::{p2, P2, P3};
+use crate::rules::rules24;
+use crate::surface::{Cut, Line};
+use crate::v24::passive::cubic_step;
+use crate::v24::tissue::{self, Tissue};
 use crate::v24::tract::*;
-use crate::v24::tube::Articulator;
+use crate::v24::tube::{Articulator, MIN_AREA_CM2};
 use std::f64::consts::PI;
+use std::ops::Range;
+use musebots_registry::arithmetic::{HALF, PAIR, TWO};
+use musebots_registry::units::DPA_PER_CM_H2O;
 
 // (2.4's list: twice 2.3's, and its overflow said; still a bound, past which a tile is dropped.)
 pub const MAX_LIST_ENTRIES: usize = 2048;
-pub const MAX_CUTS: usize = 2048;
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Cut {
-    p0: P2,
-    p1: P2,
-    n: P2,
-    surface: usize,
-}
 
 // The surfaces cut for the profiles, the upper-posterior ones first.
 const PROFILE_SURFACES: [usize; 10] = [UPPER_COVER, UPPER_TEETH, UPPER_LIP, UVULA, LOWER_COVER, LOWER_TEETH, LOWER_LIP, EPIGLOTTIS, LEFT_COVER, RADIATION];
 
 type Profile = [f64; NUM_PROFILE_SAMPLES];
-type Owners = [i32; NUM_PROFILE_SAMPLES];
+
+/// The samples up to the midline: all that is laid of the covers, the teeth and the lips, a profile's other half their mirror.
+const HALF_WAY: usize = NUM_PROFILE_SAMPLES / 2;
+
+/// The surface each sample up to the midline is of.
+type Owners = [u8; HALF_WAY];
+const NOBODY: u8 = u8::MAX;
+const _: () = assert!(NUM_SURFACES <= NOBODY as usize && EXTREME_PROFILE_VALUE == INVALID_PROFILE_SAMPLE, "a surface's number is an owner's, and an upper profile's sample nothing reaches is marked missing as it is");
 
 /*
     A cut's line sampled across the tract into a profile (insertUpperProfileLine and its two siblings): its samples'
-    heights at each whole sample after its start, from where its extended segment begins to where it ends. */
-#[inline]
-fn sample_line(p0: P2, p1: P2, mut each: impl FnMut(usize, f64)) {
-    sample_line_marked(p0, p1, |i, y, _| each(i, y));
+    heights at each whole sample after its start, from where its extended segment begins to where it ends; none past the
+    midline (`HALF_WAY`). */
+#[inline(always)]
+fn sample_line<const MENDED: bool>(p0: P2, p1: P2, mut each: impl FnMut(usize, f64)) {
+    sample_line_marked::<HALF_WAY, MENDED>(p0, p1, |i, y, _| each(i, y));
 }
 
 /**
-    `sample_line`, each sample with whether it lies on the cut itself: the cut's line is run on a hundredth of a
-    centimetre at either end before it is sampled (2.4's LENGTH_INC, which bridges the gaps between cuts), and a
-    sample in that run-on is no crossing of the surface. */
-#[inline]
-fn sample_line_marked(mut p0: P2, mut p1: P2, mut each: impl FnMut(usize, f64, bool)) {
+    `sample_line` over a profile's first `SAMPLES`, each with whether it lies on the cut itself: the cut's line is run on a
+    hundredth of a centimetre at either end before it is sampled (2.4's LENGTH_INC, which bridges the gaps between cuts),
+    and a sample in that run-on is no crossing of the surface. `MENDED`, its heights from its own slope and its ends'
+    samples by one multiplication, the same to a few roundings; else in the C++'s order, to the bit. */
+/*
+    (no sample even as far out as the whole run-on reaches: none) */
+#[inline(always)]
+fn sample_line_marked<const SAMPLES: usize, const MENDED: bool>(mut p0: P2, mut p1: P2, mut each: impl FnMut(usize, f64, bool)) {
     if p0.x == p1.x {
         return;
     }
@@ -53,6 +61,20 @@ fn sample_line_marked(mut p0: P2, mut p1: P2, mut each: impl FnMut(usize, f64, b
     }
     let (from, to) = (p0.x, p1.x);
     const LENGTH_INC: f64 = 0.01;
+    if MENDED {
+        const SAMPLES_A_CM: f64 = NUM_PROFILE_SAMPLES as f64 / PROFILE_LENGTH;
+        let within = |run_on: f64| (((from - run_on) * SAMPLES_A_CM) as i32 + 1).max(0)..=(((to + run_on) * SAMPLES_A_CM) as i32).min(SAMPLES as i32 - 1);
+        if within(LENGTH_INC).is_empty() {
+            return;
+        }
+        let v = p1 - p0;
+        let slope = v.y / v.x;
+        for i in within(LENGTH_INC / (1.0 + slope * slope).sqrt()) {
+            let x = i as f64 * PROFILE_SAMPLE_LENGTH;
+            each(i as usize, p0.y + (x - from) * slope, x >= from && x <= to);
+        }
+        return;
+    }
     let mut v = p1 - p0;
     v.normalize();
     p0 -= LENGTH_INC * v;
@@ -65,8 +87,8 @@ fn sample_line_marked(mut p0: P2, mut p1: P2, mut each: impl FnMut(usize, f64, b
     let dx = PROFILE_SAMPLE_LENGTH;
     let dy = (p1.y - p0.y) * dx / (p1.x - p0.x);
     let mut y = p0.y + ((first as f64 + 1.0) * dx - p0.x) * dy / dx;
-    for i in first + 1..=last {
-        if i >= 0 && (i as usize) < NUM_PROFILE_SAMPLES {
+    for i in first + 1..=last.min(SAMPLES as i32 - 1) {
+        if i >= 0 {
             let x = i as f64 * dx;
             each(i as usize, y, x >= from && x <= to);
         }
@@ -79,8 +101,8 @@ fn sample_line_marked(mut p0: P2, mut p1: P2, mut each: impl FnMut(usize, f64, b
     surface faces up the cutting line there; whether the sample lies on the cut itself, not in its line's run-on
     (`sample_line_marked`); and the height (cm).
 
-    `edge_on`: Whether the cutting plane meets the cut's triangle along an edge (`Surface::triangle_met_along_an_edge`). */
-#[derive(Clone, Copy, Debug)]
+    `edge_on`: Whether the cutting plane meets the cut's triangle along an edge (`Cut::along_an_edge`). */
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Crossing {
     sample: u8,
     up: bool,
@@ -95,38 +117,71 @@ pub(crate) struct Crossing {
     on the cutting plane and both sides of a fold through it are cut at its height. */
 const FOLD_TIE_CM: f64 = 1e-4;
 
-fn insert_upper(p0: P2, p1: P2, surface: usize, upper: &mut Profile, owner: &mut Owners) {
-    sample_line(p0, p1, |i, y| {
+fn insert_upper<const MENDED: bool>(p0: P2, p1: P2, surface: usize, upper: &mut Profile, owner: &mut Owners) {
+    sample_line::<MENDED>(p0, p1, |i, y| {
         if y <= upper[i] && y >= MIN_PROFILE_VALUE && y <= MAX_PROFILE_VALUE {
             upper[i] = y;
-            owner[i] = surface as i32;
+            owner[i] = surface as u8;
         }
     });
 }
 
-fn insert_lower(p0: P2, p1: P2, surface: usize, lower: &mut Profile, owner: &mut Owners) {
-    sample_line(p0, p1, |i, y| {
+fn insert_lower<const MENDED: bool>(p0: P2, p1: P2, surface: usize, lower: &mut Profile, owner: &mut Owners) {
+    sample_line::<MENDED>(p0, p1, |i, y| {
         if y >= lower[i] && y >= MIN_PROFILE_VALUE && y <= MAX_PROFILE_VALUE {
             lower[i] = y;
-            owner[i] = surface as i32;
+            owner[i] = surface as u8;
         }
     });
 }
 
 // The lower cover into the lower profile, and into the upper where nothing has defined it yet.
-fn insert_lower_cover(p0: P2, p1: P2, surface: usize, upper: &mut Profile, upper_owner: &mut Owners, lower: &mut Profile, lower_owner: &mut Owners) {
-    sample_line(p0, p1, |i, y| {
+fn insert_lower_cover<const MENDED: bool>(p0: P2, p1: P2, surface: usize, upper: &mut Profile, upper_owner: &mut Owners, lower: &mut Profile, lower_owner: &mut Owners) {
+    sample_line::<MENDED>(p0, p1, |i, y| {
         if y >= MIN_PROFILE_VALUE && y <= MAX_PROFILE_VALUE {
             if y >= lower[i] {
                 lower[i] = y;
-                lower_owner[i] = surface as i32;
+                lower_owner[i] = surface as u8;
             }
             if upper[i] == EXTREME_PROFILE_VALUE && y <= upper[i] {
                 upper[i] = y;
-                upper_owner[i] = surface as i32;
+                upper_owner[i] = surface as u8;
             }
         }
     });
+}
+
+/**
+    The walls along a cutting line (`VocalTract::wall_profiles`): the articulator under the midline; the first and last
+    samples their profiles reach; and whether air lies under the tongue's own top (`VocalTract::whole_lower`). */
+pub(crate) struct Walls {
+    articulator: Articulator,
+    leftmost: usize,
+    rightmost: usize,
+    air_under_the_tongue: bool,
+    lips: bool,
+}
+
+/**
+    What the walls enclose along a cutting line (`cut_passage_over`; cm, cm^2): the passage's area and its perimeter, the
+    whole area between the walls, which the passage's is where nothing is cut out of it, and of that the air under the
+    tongue's own top; and as much of the passage as flesh that has met leaves open, how far shut it then holds it, and a lower
+    lip's `across` (v24::tract::CrossSection). */
+pub(crate) struct Passage {
+    pub(crate) area: f64,
+    pub(crate) circ: f64,
+    pub(crate) whole: f64,
+    pub(crate) under: f64,
+    pub(crate) parted: f64,
+    pub(crate) pressed: f64,
+    pub(crate) across: f64,
+}
+
+/// What lies along a cutting line that may meet: the tongue considered, and both lips cut with no teeth between them.
+#[derive(Clone, Copy)]
+pub(crate) struct Between {
+    tongue: bool,
+    lips: bool,
 }
 
 impl VocalTract {
@@ -137,11 +192,16 @@ impl VocalTract {
 
         (2.4: the lower contour, the tongue and the epiglottis each crossed farthest along the line.)
 
-        The nu-line: the mu-line's centres smoothed over a 2-cm window.
+        The nu-line: the mu-line's centres smoothed over a 2-cm window. (Mended, no piece of it counts for longer than so
+        many times the way along the tongue it spans: a gap that opens before the teeth is as deep at its first as ever, and
+        its depth, told in the line's own length, would throw every plane beyond it.)
 
         Its ends on the glottis and the lips.
 
-        The normals turned, coarse to fine, so that no two neighbours cross.
+        (Mended, it is read beside every corner of the outlines too, on either side: what a corner bounds may be as narrow as it likes.)
+
+        The normals turned, coarse to fine, so that no two neighbours cross. (Mended, by `keep_planes_apart`: 2.4's turning
+        begins at once where a neighbour comes within a line's reach, and its reach changes at once where it passes an edge.)
 
         (2.4: a line turned has its reach found again at once, before the finer lines are checked against
         it; 2.3 found them all after.) */
@@ -162,9 +222,7 @@ impl VocalTract {
         }
         let mu = [tc.y - min_y, 0.5 * PI * 0.5 * (rx + ry), max_x - tc.x];
         let mu_length = mu[0] + mu[1] + mu[2];
-        let mut nu_line = [P2::default(); N + 2];
-        for i in 0..N {
-            let pos = mu_length * i as f64 / (N - 1) as f64;
+        let read = |pos: f64| -> P2 {
             let (p, v) = if pos <= mu[0] {
                 (p2(tc.x - rx, tc.y - mu[0] + pos), p2(-1.0, 0.0))
             } else if pos <= mu[0] + mu[1] {
@@ -200,28 +258,65 @@ impl VocalTract {
                     bottom = 3;
                 }
             }
-            nu_line[i + 1] = 0.5 * (s[top] + s[bottom]);
+            HALF * (s[top] + s[bottom])
+        };
+        let mut nu_line = Vec::with_capacity(PAIR * N);
+        nu_line.push(P2::default());
+        let mut last = (0.0, read(0.0));
+        nu_line.push(last.1);
+        let mut ways = Vec::with_capacity(PAIR * N);
+        ways.push(0.0);
+        let mut read_at: Vec<f64> = (1..N).map(|i| mu_length * i as f64 / (N - 1) as f64).collect();
+        if self.mended {
+            let corners = [&self.upper_outline, &self.lower_outline, &self.tongue_outline, &self.epiglottis_outline];
+            for corner in corners.iter().flat_map(|outline| (0..outline.num_points()).map(|k| outline.control_point(k as i32))) {
+                let from = corner - tc;
+                let at = if from.x >= 0.0 {
+                    mu[0] + mu[1] + from.x
+                } else if from.y <= 0.0 {
+                    mu[0] + from.y
+                } else {
+                    mu[0] + mu[1] * (PI - (from.y / ry).atan2(from.x / rx)) / (0.5 * PI)
+                };
+                read_at.extend([at - BESIDE_CORNER_CM, at + BESIDE_CORNER_CM].into_iter().filter(|x| (0.0..mu_length).contains(x)));
+            }
+            read_at.sort_by(f64::total_cmp);
         }
+        for pos in read_at {
+            let next = (pos, read(pos));
+            if self.mended {
+                let mut found = Vec::new();
+                edges(&last, &next, EDGE_HALVINGS, &mut |a, b| (HALF * (a.0 + b.0), read(HALF * (a.0 + b.0))), &|a, m, b| [((m.1 - HALF * (a.1 + b.1)).magnitude() / EDGE_CM, 0.0), (0.0, 0.0)], [Asks::Where, Asks::Nothing], &mut found);
+                nu_line.extend(found.iter().map(|(x, _)| x.1));
+                ways.extend(found.iter().map(|(x, _)| x.0));
+            }
+            nu_line.push(next.1);
+            ways.push(next.0);
+            last = next;
+        }
+        let points = nu_line.len() - 1;
+        nu_line.push(P2::default());
         let mut nu_line_length = 0.0;
-        let mut nu = [0.0; N + 2];
-        for i in 1..N {
+        let mut nu = vec![0.0; points + PAIR];
+        for i in 1..points {
             nu[i] = nu_line_length;
-            nu_line_length += (nu_line[i + 1] - nu_line[i]).magnitude();
+            let length = (nu_line[i + 1] - nu_line[i]).magnitude();
+            nu_line_length += if self.mended { length.min(STEEPEST * (ways[i] - ways[i - 1])) } else { length };
         }
-        nu[N] = nu_line_length;
+        nu[points] = nu_line_length;
         const RANGE_LENGTH: f64 = 2.0;
         const HALF_RANGE_LENGTH: f64 = 0.5 * RANGE_LENGTH;
         nu_line[0] = nu_line[1] + p2(0.0, -HALF_RANGE_LENGTH);
-        nu_line[N + 1] = nu_line[N] + p2(HALF_RANGE_LENGTH, 0.0);
+        nu_line[points + 1] = nu_line[points] + p2(HALF_RANGE_LENGTH, 0.0);
         nu[0] = -HALF_RANGE_LENGTH;
-        nu[N + 1] = nu[N] + HALF_RANGE_LENGTH;
+        nu[points + 1] = nu[points] + HALF_RANGE_LENGTH;
         let mut range_index = [0usize; 2];
         let mut range_point = [P2::default(); 2];
         for i in 0..N {
             let rp0 = nu_line_length * i as f64 / (N - 1) as f64 - HALF_RANGE_LENGTH;
             let range_pos = [rp0, rp0 + RANGE_LENGTH];
             for k in 0..2 {
-                while range_index[k] < N && range_pos[k] > nu[range_index[k] + 1] {
+                while range_index[k] < points && range_pos[k] > nu[range_index[k] + 1] {
                     range_index[k] += 1;
                 }
                 let ri = range_index[k];
@@ -229,18 +324,12 @@ impl VocalTract {
                 range_point[k] = nu_line[ri] + d * (nu_line[ri + 1] - nu_line[ri]);
             }
             let mut c = p2(0.0, 0.0);
-            if range_index[1] > range_index[0] {
-                let length = (nu_line[range_index[0] + 1] - range_point[0]).magnitude();
-                c += length * 0.5 * (range_point[0] + nu_line[range_index[0] + 1]);
-                for k in range_index[0] + 1..range_index[1] {
-                    let length = (nu_line[k + 1] - nu_line[k]).magnitude();
-                    c += length * 0.5 * (nu_line[k] + nu_line[k + 1]);
-                }
-                let length = (range_point[1] - nu_line[range_index[1]]).magnitude();
-                c += length * 0.5 * (range_point[1] + nu_line[range_index[1]]);
-            } else {
-                let length = (range_point[1] - range_point[0]).magnitude();
-                c += length * 0.5 * (range_point[0] + range_point[1]);
+            let mut from = (range_pos[0], range_point[0]);
+            for k in range_index[0] + 1..=range_index[1] + 1 {
+                let to = if k > range_index[1] { (range_pos[1], range_point[1]) } else { (nu[k], nu_line[k]) };
+                let length = if self.mended { to.0 - from.0 } else { (to.1 - from.1).magnitude() };
+                c += length * HALF * (from.1 + to.1);
+                from = to;
             }
             self.center_line[i].point = c / RANGE_LENGTH;
         }
@@ -276,6 +365,10 @@ impl VocalTract {
             self.center_line[i].normal = p2(-a.y - b.y, a.x + b.x);
             self.center_line[i].normal.normalize();
         }
+        if self.mended {
+            self.keep_planes_apart();
+            return;
+        }
         for i in 0..N {
             self.center_line[i].reserved = 0.0;
             self.set_cut_limits(i, true);
@@ -292,6 +385,40 @@ impl VocalTract {
                 }
                 index += distance;
             }
+        }
+    }
+
+    /**
+        The planes across the middle line turned as little as keeps any two from crossing within `PLANES_REACH_CM` of it:
+        none turns from the next by more than their way apart over that reach. Of all that keep to it, the mean of the
+        least and the greatest that hold every plane where it was, on one side (McShane's extensions), so that each goes with the line
+        as evenly as it moves; the glottis's and the lips' own stand. */
+    fn keep_planes_apart(&mut self) {
+        const N: usize = NUM_CENTERLINE_POINTS;
+        let line = &mut self.center_line;
+        let mut turned = [0.0f64; N];
+        turned[0] = line[0].normal.y.atan2(line[0].normal.x);
+        for i in 1..N {
+            let (a, b) = (line[i - 1].normal, line[i].normal);
+            turned[i] = turned[i - 1] + (a.x * b.y - a.y * b.x).atan2(a.x * b.x + a.y * b.y);
+        }
+        let most: [f64; N] = std::array::from_fn(|i| if i + 1 < N { (line[i + 1].pos - line[i].pos) / PLANES_REACH_CM } else { 0.0 });
+        let (mut over, mut under) = (turned, turned);
+        for i in 1..N {
+            over[i] = over[i].max(over[i - 1] - most[i - 1]);
+            under[i] = under[i].min(under[i - 1] + most[i - 1]);
+        }
+        for i in (0..N - 1).rev() {
+            over[i] = over[i].max(over[i + 1] - most[i]);
+            under[i] = under[i].min(under[i + 1] + most[i]);
+        }
+        let whole = line[N - 1].pos;
+        for i in 1..N - 1 {
+            let [from_first, from_last] = [line[i].pos, whole - line[i].pos].map(|way| way / PLANES_REACH_CM);
+            let least = (turned[0] - from_first).max(turned[N - 1] - from_last);
+            let greatest = (turned[0] + from_first).min(turned[N - 1] + from_last);
+            let to = (HALF * (over[i] + under[i])).min(greatest).max(least);
+            line[i].normal = p2(to.cos(), to.sin());
         }
     }
 
@@ -367,22 +494,59 @@ impl VocalTract {
 
         Right of the tongue tip's front, a cut tongue is the mouth floor.
 
-        Around the upper incisors never under 15 mm^2 (the gaps between the teeth: /f, v/, "th").
+        Around the upper incisors never under 15 mm^2 (the gaps between the teeth: /f, v/, "th"), or over the lower lip and the
+        tongue what the anatomy says they leave open there, a slit as wide as they lie under the teeth; or a tongue's groove,
+        where that is wider.
 
         The tongue sides' bracing keeps a minimum area at the tongue back and at its tip.
 
         (the whole never under the passage: where the incisors' gaps or the tongue's sides keep the passage open
         beyond what the profiles show, the walls are where the passage has them)
         (and of what the whole holds beside the passage, never more under the tongue's top than there is) */
-    pub(crate) fn calc_cross_sections(&mut self) {
+    pub(crate) fn calc_cross_sections(&mut self, with_tissue: bool) {
         let mut upper = [0.0; NUM_PROFILE_SAMPLES];
         let mut lower = [0.0; NUM_PROFILE_SAMPLES];
         let tip_radius = self.anatomy.tongue_tip_radius_cm;
         for i in 0..NUM_CENTERLINE_POINTS {
             let (p, n) = (self.center_line[i].point, self.center_line[i].normal);
-            let (art, (whole, under)) = self.cross_profiles(p, n, &mut upper, &mut lower, true);
-            let (area, circ) = cross_section_of(&upper, &lower);
-            self.cross_section[i] = CrossSection { area, whole, under, circ, pos: self.center_line[i].pos, articulator: art };
+            let mut tissue = Tissue::default();
+            let (articulator, Passage { area, circ, whole, under, parted, pressed, across }) = self.profile(p, n, &mut upper, &mut lower, true, with_tissue.then_some(&mut tissue));
+            self.cross_section[i] = CrossSection { area, whole, under, parted, pressed, circ, across, pos: self.center_line[i].pos, articulator, read_for: [true; PAIR], tissue };
+        }
+        let (mut cuts, mut lines) = (Vec::with_capacity(PAIR * NUM_CENTERLINE_POINTS), Vec::with_capacity(PAIR * NUM_CENTERLINE_POINTS));
+        let mut own = [0usize; NUM_CENTERLINE_POINTS];
+        for i in 0..NUM_CENTERLINE_POINTS {
+            own[i] = cuts.len();
+            cuts.push(self.cross_section[i]);
+            lines.push((self.center_line[i].point, self.center_line[i].normal));
+            if i + 1 < NUM_CENTERLINE_POINTS && self.mended {
+                let ends = [i, i + 1].map(|k| (self.cross_section[k], (self.center_line[k].point, self.center_line[k].normal)));
+                let mut found = Vec::new();
+                edges(
+                    &ends[0],
+                    &ends[1],
+                    EDGE_HALVINGS,
+                    &mut |a, b| {
+                        let (p, mut v) = (HALF * (a.1 .0 + b.1 .0), a.1 .1 + b.1 .1);
+                        let v = v.normalize();
+                        let (articulator, Passage { area, circ, whole, under, parted, pressed, across }) = self.cross_profiles(p, v, &mut upper, &mut lower, true);
+                        (CrossSection { area, whole, under, parted, pressed, circ, across, pos: HALF * (a.0.pos + b.0.pos), articulator, read_for: [true; PAIR], tissue: Tissue::default() }, (p, v))
+                    },
+                    &|a, m, b| {
+                        let off = |get: fn(&CrossSection) -> f64| {
+                            let [a, m, b] = [a, m, b].map(|cut| get(&cut.0));
+                            ((m - HALF * (a + b)).abs() / EDGE_CM2, HALF * (a - b).abs() / EDGE_CM2)
+                        };
+                        [off(|cut| cut.area), off(|cut| cut.whole)]
+                    },
+                    [Asks::Where; PAIR],
+                    &mut found,
+                );
+                for ((cut, line), read_for) in found {
+                    cuts.push(CrossSection { read_for, ..cut });
+                    lines.push(line);
+                }
+            }
         }
         self.nasal_port_area_cm2 = self.param[VO].x;
         if self.nasal_port_area_cm2 < 0.0 {
@@ -404,32 +568,34 @@ impl VocalTract {
             }
         }
         let (ttx, tty, tcx) = (self.param[TTX].limited_x, self.param[TTY].limited_x, self.param[TCX].limited_x);
-        for i in 0..NUM_CENTERLINE_POINTS {
-            let (p, w) = (self.center_line[i].point, self.center_line[i].normal);
+        for (cut, &(p, w)) in cuts.iter_mut().zip(&lines) {
             let r = p2(ttx, tty) - p;
-            if r.y * w.x - r.x * w.y > tip_radius && p.x > tcx && self.cross_section[i].articulator == Articulator::Tongue {
-                self.cross_section[i].articulator = Articulator::Other;
+            if r.y * w.x - r.x * w.y > tip_radius && p.x > tcx && cut.articulator == Articulator::Tongue {
+                cut.articulator = Articulator::Other;
             }
         }
         const LEFT_INCISOR_MARGIN_CM: f64 = 0.5;
         const RIGHT_INCISOR_MARGIN_CM: f64 = 0.3;
         const MIN_INCISOR_AREA_CM2: f64 = 0.15;
-        for cs in self.cross_section.iter_mut() {
-            if cs.pos >= self.incisor_pos_cm - LEFT_INCISOR_MARGIN_CM && cs.pos <= self.incisor_pos_cm + RIGHT_INCISOR_MARGIN_CM && cs.area < MIN_INCISOR_AREA_CM2 {
-                cs.area = MIN_INCISOR_AREA_CM2;
-                cs.circ = 2.0 * (MIN_INCISOR_AREA_CM2 * PI).sqrt();
+        let on_teeth = self.anatomy.on_teeth_cm2;
+        for cs in cuts.iter_mut() {
+            let gaps = on_teeth.filter(|_| matches!(cs.articulator, Articulator::LowerLip | Articulator::Tongue)).unwrap_or(MIN_INCISOR_AREA_CM2);
+            if cs.pos >= self.incisor_pos_cm - LEFT_INCISOR_MARGIN_CM && cs.pos <= self.incisor_pos_cm + RIGHT_INCISOR_MARGIN_CM {
+                if cs.area < gaps {
+                    cs.area = gaps;
+                    cs.circ = if cs.across * cs.across > gaps { TWO * (cs.across + gaps / cs.across) } else { TWO * (gaps * PI).sqrt() };
+                }
+                cs.parted = cs.parted.max_c(gaps).min_c(cs.area);
             }
         }
         let mut min_area = [0.0; 2];
-        min_area[0] = Self::tongue_side_param_to_min_area_cm2(self.param[TS2].x);
-        if self.param[TS2].x < 0.0 {
-            min_area[0] = 0.0;
-        }
-        min_area[1] = Self::tongue_side_param_to_min_area_cm2(self.param[TS3].x);
+        min_area[0] = self.side_channel_cm2(self.param[TS2].x);
+        min_area[1] = self.side_channel_cm2(self.param[TS3].x);
         let min_circ = [2.0 * (min_area[0] * PI).sqrt(), 2.0 * (min_area[1] * PI).sqrt()];
+        let grooved_cm2 = min_area[1] * (1.0 - on_teeth.map_or(0.0, |_| crate::hisses::WITHIN));
         let mut tongue_tip_right_cm = 0.0;
         let mut lower_lip_left_cm = 1000000.0;
-        for cs in self.cross_section.iter() {
+        for cs in cuts.iter() {
             if cs.articulator == Articulator::Tongue {
                 tongue_tip_right_cm = cs.pos;
             }
@@ -438,28 +604,35 @@ impl VocalTract {
             }
         }
         let tongue_tip_left_cm = tongue_tip_right_cm - 2.0;
-        for cs in self.cross_section.iter_mut() {
+        for cs in cuts.iter_mut() {
             if cs.pos <= tongue_tip_left_cm {
                 if cs.area < min_area[0] {
                     cs.area = min_area[0];
                 }
+                cs.parted = cs.parted.max_c(min_area[0]).min_c(cs.area);
                 if cs.circ < min_circ[0] {
                     cs.circ = min_circ[0];
                 }
             }
             if cs.pos >= tongue_tip_left_cm && cs.pos <= lower_lip_left_cm {
-                if cs.area < min_area[1] {
+                if cs.area < grooved_cm2 {
                     cs.area = min_area[1];
+                    cs.circ = if on_teeth.is_some() { min_circ[1] } else { cs.circ };
                 }
+                cs.parted = cs.parted.max_c(min_area[1]).min_c(cs.area);
                 if cs.circ < min_circ[1] {
                     cs.circ = min_circ[1];
                 }
             }
         }
-        for cs in self.cross_section.iter_mut() {
+        for cs in cuts.iter_mut() {
             cs.whole = cs.whole.max_c(cs.area);
             cs.under = cs.under.min_c(cs.whole - cs.area);
         }
+        for (cs, &at) in self.cross_section.iter_mut().zip(&own) {
+            *cs = cuts[at];
+        }
+        self.cuts = cuts;
     }
 
     /**
@@ -474,23 +647,47 @@ impl VocalTract {
 
     /**
         The cut through the tract along the line p + t v: its upper and lower profiles across the tract (96 samples over
-        5.5 cm, INVALID where closed), and the articulator under the midline (getCrossProfiles); with them the whole
-        area between the walls there, which the passage's is where nothing is cut out of it (`cut_passage`), and of
-        it the air under the tongue's own top. */
-    pub(crate) fn cross_profiles(&mut self, p: P2, v: P2, upper: &mut Profile, lower: &mut Profile, consider_tongue: bool) -> (Articulator, (f64, f64)) {
-        let (articulator, leftmost, rightmost) = self.wall_profiles(p, v, upper, lower, consider_tongue);
-        let whole_lower = self.whole_lower;
-        (articulator, cut_passage_over(upper, lower, &whole_lower, leftmost, rightmost, consider_tongue))
+        7 cm, INVALID where closed), the articulator under the midline (getCrossProfiles), and what the two enclose. */
+    pub(crate) fn cross_profiles(&mut self, p: P2, v: P2, upper: &mut Profile, lower: &mut Profile, consider_tongue: bool) -> (Articulator, Passage) {
+        self.profile(p, v, upper, lower, consider_tongue, None)
+    }
+
+    /**
+        Only the current centre line supplies tissue to the tube. Intermediate cuts locate edges and the previous
+        planes supply lengths and areas. Neither contributes a wall length to the tissue average. */
+    fn profile(&mut self, p: P2, v: P2, upper: &mut Profile, lower: &mut Profile, consider_tongue: bool, tissue: Option<&mut Tissue>) -> (Articulator, Passage) {
+        let Walls { articulator, leftmost, rightmost, air_under_the_tongue, lips } = self.wall_profiles(p, v, upper, lower, consider_tongue, tissue);
+        let on_the_teeth = matches!(articulator, Articulator::LowerLip | Articulator::Tongue) && self.anatomy.on_teeth_cm2.is_some();
+        let both = |i: &usize| upper[*i] != INVALID_PROFILE_SAMPLE && lower[*i] != INVALID_PROFILE_SAMPLE;
+        let across = if on_the_teeth { (leftmost..=rightmost).filter(both).count() as f64 * PROFILE_SAMPLE_LENGTH } else { 0.0 };
+        let passage = cut_passage_over(upper, lower, air_under_the_tongue.then_some(&self.whole_lower), (leftmost, rightmost), Between { tongue: consider_tongue, lips }, self.mended);
+        (articulator, Passage { across, ..passage })
+    }
+
+    /// A surface's cuts by the plane through a line, the surface made ready where it has not been since it was laid; unmended, as the C++ lists them.
+    #[inline(always)]
+    fn cut_surface<const MENDED: bool>(&mut self, g: usize, line: &Line, each: impl FnMut(Cut)) {
+        let (s, ready) = (&mut self.surface[g], std::mem::replace(&mut self.intersections_prepared[g], true));
+        if MENDED {
+            if !ready {
+                s.prepare();
+            }
+            s.cut(line, each);
+        } else {
+            if !ready {
+                s.prepare_intersections();
+            }
+            s.cut_by_tiles(line, MAX_LIST_ENTRIES, each);
+        }
     }
 
     /**
         The walls' profiles along the line p + t v, before any passage is cut out of them (getCrossProfiles' first
         part): the covers', teeth's and lips' surfaces above and below, and the tongue laid over the lower where it is
-        considered; the articulator under the midline; and the first and last samples the profiles reach. Left in
-        `whole_lower`: the lower profile, less the air under the tongue's own top (`tongue_stacks`), which the whole
-        between the walls is taken over (`cut_passage_over`). */
+        considered. Left in `whole_lower`, where air lies under the tongue's own top (`air_under_the_tongue`): the lower
+        profile less that air, which the whole between the walls is taken over (`cut_passage_over`). */
     /*
-        (Mended: a cut in a point is no line of a profile -- `is_line`.)
+        (Mended: a cut in a point is no line of a profile -- `surface::is_line`.)
 
         (2.4 tests P0 against the lower bound, as 2.3 did not.)
 
@@ -510,347 +707,223 @@ impl VocalTract {
 
         (2.4: a cut of the tongue more than 1.5 cm under its highest dropped, as stray.)
 
-        The air under the tongue's own top, for the whole (`tongue_stacks`, `Tip`). At a sample whose cuts show
-        an underside: the top's height over the body's and the tissue between -- the body the tongue's own cut
-        under the underside, or where the plane cuts none there (the tip's wall narrower than the tip) the
-        body's level behind the wall -- the floor itself up a line that leans back, which goes down through
-        the air in front of the wall --, and never under the floor. At a sample with no underside under its top:
-        nil -- but under a top of the tip's whose line passes the wall's plane under the wall's top: an
-        underside is wanting there only because the surface's edge is ragged, and the air is taken as the
-        samples beside it have it, down to the body's level at the most.
-
-        (no floor laid here; or an underside under the wall's own cut or the body's, up a line
-        that leans forward: the surface's ragged edge, and no air)
-
-        Beside the tongue's own cut VocalTractLab holds the cut's outermost height out to the walls, as tissue.
-        Where that height is the tip's, the whole takes the body's level instead: the tip overhangs, and what
-        is held out beside it is given up as air the instant a plane has the wall for the tongue's edge.
+        (no air lies under a tongue whose cuts all face up, none of them along an edge, and whose outermost is not its tip's)
 
         The lower wall the whole is taken from: the profile's own lower, less the air under the tongue's top,
         never under the floor the tongue lies over -- and the profile's own, to the bit, wherever no part of the
         tongue overhangs.
 
         The articulator under the midline: the two most median samples' owners. */
-    pub(crate) fn wall_profiles(&mut self, p: P2, v: P2, upper: &mut Profile, lower: &mut Profile, consider_tongue: bool) -> (Articulator, usize, usize) {
+    pub(crate) fn wall_profiles(&mut self, p: P2, v: P2, upper: &mut Profile, lower: &mut Profile, consider_tongue: bool, tissue: Option<&mut Tissue>) -> Walls {
+        if self.mended {
+            self.walls::<true>(p, v, upper, lower, consider_tongue, tissue)
+        } else {
+            self.walls::<false>(p, v, upper, lower, consider_tongue, tissue)
+        }
+    }
+
+    /// `wall_profiles`, mended or VocalTractLab's own to the bit.
+    fn walls<const MENDED: bool>(&mut self, p: P2, v: P2, upper: &mut Profile, lower: &mut Profile, consider_tongue: bool, tissue: Option<&mut Tissue>) -> Walls {
+        let cut = crate::tally::cut();
+        let measured = crate::tally::Bracket::at(cut);
+        let mut of_the_tongue = [false; NUM_PROFILE_SAMPLES];
         const MIN_SQUARED_NORMAL_LENGTH: f64 = 0.0000001;
         const INVALID: f64 = INVALID_PROFILE_SAMPLE;
         const N: usize = NUM_PROFILE_SAMPLES;
-        const N2: usize = NUM_PROFILE_SAMPLES / 2;
-        let mut upper_owner: Owners = [-1; N];
-        let mut lower_owner: Owners = [-1; N];
-        upper.iter_mut().for_each(|x| *x = EXTREME_PROFILE_VALUE);
-        lower.iter_mut().for_each(|x| *x = -EXTREME_PROFILE_VALUE);
-        let mut cuts = std::mem::take(&mut self.scratch_cuts);
-        let mut list = std::mem::take(&mut self.scratch_list);
-        let mended = self.mended;
-        cuts.clear();
-        for &g in PROFILE_SURFACES.iter() {
-            if consider_tongue || (g != UVULA && g != EPIGLOTTIS) {
-                if !self.intersections_prepared[g] {
-                    self.surface[g].prepare_intersections();
-                    self.intersections_prepared[g] = true;
-                }
-                let s = &mut self.surface[g];
-                s.prepare_intersection(p, v);
-                s.triangle_list(&mut list, if mended { usize::MAX } else { MAX_LIST_ENTRIES });
-                for &t in list.iter() {
-                    if let Some((p0, p1, n)) = s.triangle_intersection(t) {
-                        if mended && !is_line(p0, p1) {
-                            continue;
-                        }
-                        if cuts.len() < MAX_CUTS && p0.y < MAX_PROFILE_VALUE && p1.y < MAX_PROFILE_VALUE && p0.y > MIN_PROFILE_VALUE && p1.y > MIN_PROFILE_VALUE {
-                            cuts.push(Cut { p0, p1, n, surface: g });
-                        }
-                    }
-                }
-            }
-        }
+        const N2: usize = HALF_WAY;
+        let (mut upper_owner, mut lower_owner): (Owners, Owners) = ([NOBODY; N2], [NOBODY; N2]);
+        upper.fill(EXTREME_PROFILE_VALUE);
+        lower.fill(-EXTREME_PROFILE_VALUE);
+        let line = Line::along(p, v);
+        let within = |y: f64| y < MAX_PROFILE_VALUE && y > MIN_PROFILE_VALUE;
+        let right_orientation = !(v.x < 0.0 && v.y < 0.0);
         let mut upper_teeth_max_y = -EXTREME_PROFILE_VALUE;
         let mut lower_teeth_min_y = EXTREME_PROFILE_VALUE;
         let mut upper_lip_min_y = EXTREME_PROFILE_VALUE;
         let mut lower_lip_max_y = -EXTREME_PROFILE_VALUE;
-        for c in cuts.iter() {
-            let (y0, y1) = (c.p0.y, c.p1.y);
-            match c.surface {
-                UPPER_TEETH => upper_teeth_max_y = upper_teeth_max_y.max_c(y0).max_c(y1),
-                LOWER_TEETH => lower_teeth_min_y = lower_teeth_min_y.min_c(y0).min_c(y1),
-                UPPER_LIP => upper_lip_min_y = upper_lip_min_y.min_c(y0).min_c(y1),
-                LOWER_LIP => lower_lip_max_y = lower_lip_max_y.max_c(y0).max_c(y1),
-                _ => {}
-            }
+        for &g in PROFILE_SURFACES.iter().filter(|&&g| consider_tongue || (g != UVULA && g != EPIGLOTTIS)) {
+            self.cut_surface::<MENDED>(g, &line, |Cut { p0, p1, n, .. }| {
+                if !within(p0.y) || !within(p1.y) {
+                    return;
+                }
+                let (y0, y1) = (p0.y, p1.y);
+                match g {
+                    UPPER_TEETH => upper_teeth_max_y = upper_teeth_max_y.max_c(y0).max_c(y1),
+                    LOWER_TEETH => lower_teeth_min_y = lower_teeth_min_y.min_c(y0).min_c(y1),
+                    UPPER_LIP => upper_lip_min_y = upper_lip_min_y.min_c(y0).min_c(y1),
+                    LOWER_LIP => lower_lip_max_y = lower_lip_max_y.max_c(y0).max_c(y1),
+                    _ => {}
+                }
+                match g {
+                    UPPER_COVER | UPPER_TEETH | UPPER_LIP | UVULA => {
+                        if n.y < 0.0 {
+                            insert_upper::<MENDED>(p0, p1, g, upper, &mut upper_owner);
+                        }
+                    }
+                    LOWER_COVER => {
+                        if n.y > 0.0 {
+                            insert_lower_cover::<MENDED>(p0, p1, g, upper, &mut upper_owner, lower, &mut lower_owner);
+                        }
+                    }
+                    LOWER_TEETH | LOWER_LIP | EPIGLOTTIS => {
+                        if n.y > 0.0 {
+                            insert_lower::<MENDED>(p0, p1, g, lower, &mut lower_owner);
+                        }
+                    }
+                    _ => {
+                        if n.x * n.x + n.y * n.y > MIN_SQUARED_NORMAL_LENGTH && right_orientation {
+                            if n.y <= 0.0 {
+                                insert_upper::<MENDED>(p0, p1, g, upper, &mut upper_owner);
+                            } else if n.y >= 0.0 {
+                                insert_lower::<MENDED>(p0, p1, g, lower, &mut lower_owner);
+                            }
+                        }
+                    }
+                }
+            });
         }
+        measured.end(crate::tally::Piece::Covers, 0);
+        let measured = crate::tally::Bracket::at(cut);
         let both_teeth_cut = upper_teeth_max_y > lower_teeth_min_y;
         let both_lips_cut = upper_lip_min_y != EXTREME_PROFILE_VALUE && lower_lip_max_y != -EXTREME_PROFILE_VALUE;
-        for c in cuts.iter() {
-            let (p0, p1, n, g) = (c.p0, c.p1, c.n, c.surface);
-            match g {
-                UPPER_COVER | UPPER_TEETH | UPPER_LIP | UVULA => {
-                    if n.y < 0.0 {
-                        insert_upper(p0, p1, g, upper, &mut upper_owner);
+        let any_teeth_cut = upper_teeth_max_y != -EXTREME_PROFILE_VALUE || lower_teeth_min_y != EXTREME_PROFILE_VALUE;
+        let ((up, up_beyond), (low, low_beyond)) = (upper.split_at_mut(N2), lower.split_at_mut(N2));
+        for x in low.iter_mut() {
+            *x = if *x == -EXTREME_PROFILE_VALUE { INVALID } else { *x };
+        }
+        if any_teeth_cut {
+            let (mut upper_limit, mut lower_limit) = (EXTREME_PROFILE_VALUE, -EXTREME_PROFILE_VALUE);
+            for i in (0..N2).rev() {
+                if up[i] != INVALID {
+                    if upper_owner[i] == UPPER_TEETH as u8 {
+                        upper_limit = upper_limit.min_c(up[i]);
                     }
+                    up[i] = up[i].min_c(upper_limit);
                 }
-                LOWER_COVER => {
-                    if n.y > 0.0 {
-                        insert_lower_cover(p0, p1, g, upper, &mut upper_owner, lower, &mut lower_owner);
+                if low[i] != INVALID {
+                    if lower_owner[i] == LOWER_TEETH as u8 {
+                        lower_limit = lower_limit.max_c(low[i]);
                     }
-                }
-                LOWER_TEETH | LOWER_LIP | EPIGLOTTIS => {
-                    if n.y > 0.0 {
-                        insert_lower(p0, p1, g, lower, &mut lower_owner);
-                    }
-                }
-                _ => {
-                    let right_orientation = !(v.x < 0.0 && v.y < 0.0);
-                    if n.x * n.x + n.y * n.y > MIN_SQUARED_NORMAL_LENGTH && right_orientation {
-                        if n.y <= 0.0 {
-                            insert_upper(p0, p1, g, upper, &mut upper_owner);
-                        } else if n.y >= 0.0 {
-                            insert_lower(p0, p1, g, lower, &mut lower_owner);
-                        }
-                    }
+                    low[i] = low[i].max_c(lower_limit);
                 }
             }
         }
-        self.scratch_cuts = cuts;
-        for i in 0..N2 {
-            if upper[i] == EXTREME_PROFILE_VALUE {
-                upper[i] = INVALID;
-            }
-            if lower[i] == -EXTREME_PROFILE_VALUE {
-                lower[i] = INVALID;
-            }
-        }
-        let mut upper_limit = 1000000.0;
-        let mut lower_limit = -1000000.0;
-        for i in (0..N2).rev() {
-            if upper[i] != INVALID {
-                if upper_owner[i] == UPPER_TEETH as i32 && upper[i] < upper_limit {
-                    upper_limit = upper[i];
-                }
-                if upper[i] > upper_limit {
-                    upper[i] = upper_limit;
-                }
-            }
-            if lower[i] != INVALID {
-                if lower_owner[i] == LOWER_TEETH as i32 && lower[i] > lower_limit {
-                    lower_limit = lower[i];
-                }
-                if lower[i] < lower_limit {
-                    lower[i] = lower_limit;
-                }
-            }
-        }
+        let there = |x: &f64| *x != INVALID;
         let mut last = INVALID;
-        for x in upper.iter_mut().take(N2) {
-            if *x == INVALID {
-                *x = last;
-            } else {
+        for x in up.iter_mut() {
+            if there(x) {
                 last = *x;
+            } else {
+                *x = last;
             }
         }
-        let first_upper_valid = (0..N2).find(|&i| upper[i] != INVALID);
-        let first_lower_valid = (0..N2).find(|&i| lower[i] != INVALID);
-        if first_lower_valid.is_none() {
-            for x in lower.iter_mut().take(N2).skip(first_upper_valid.unwrap_or(0)) {
-                *x = MIN_PROFILE_VALUE;
-            }
-        } else {
-            let mut i = N2 - 1;
-            while i > 0 && lower[i] == INVALID {
-                lower[i] = MIN_PROFILE_VALUE;
-                i -= 1;
-            }
+        let first_to_miss = low.iter().rposition(there).map_or_else(|| up.iter().position(there).unwrap_or(0), |last| last + 1);
+        low[first_to_miss..].fill(MIN_PROFILE_VALUE);
+        bridge(low);
+        for (l, &u) in low.iter_mut().zip(up.iter()) {
+            *l = if *l != INVALID && *l > u { u } else { *l };
         }
-        let (mut left, mut right) = (0usize, 0usize);
-        for i in 0..N2 {
-            if lower[i] == INVALID {
-                if i <= left || i >= right {
-                    left = i;
-                    right = i;
-                    while lower[left] == INVALID && left > 0 {
-                        left -= 1;
-                    }
-                    while lower[right] == INVALID && right < N2 - 1 {
-                        right += 1;
-                    }
-                }
-                if i > left && i < right {
-                    if lower[left] != INVALID && lower[right] != INVALID {
-                        lower[i] = lower[left] + (i - left) as f64 * (lower[right] - lower[left]) / (right - left) as f64;
-                    } else if lower[left] != INVALID {
-                        lower[i] = lower[left];
-                    }
-                }
-            }
-        }
-        for i in 0..N2 {
-            if lower[i] != INVALID && upper[i] != INVALID && lower[i] > upper[i] {
-                lower[i] = upper[i];
-            }
-        }
-        let mut upper_left = 0;
-        while upper[upper_left] == INVALID && upper_left < N2 - 1 {
-            upper_left += 1;
-        }
-        let mut lower_left = 0;
-        while lower[lower_left] == INVALID && lower_left < N2 - 1 {
-            lower_left += 1;
-        }
-        let mut leftmost = N2 - 1;
-        if upper[upper_left] != INVALID && upper_left < leftmost {
-            leftmost = upper_left;
-        }
-        if lower[lower_left] != INVALID && lower_left < leftmost {
-            leftmost = lower_left;
-        }
+        let [upper_left, lower_left] = [&*up, &*low].map(|side| side.iter().position(there).unwrap_or(N2 - 1));
+        let leftmost = upper_left.min(lower_left);
         if upper_left < lower_left {
-            for i in upper_left..lower_left {
-                lower[i] = upper[i];
-            }
+            low[upper_left..lower_left].copy_from_slice(&up[upper_left..lower_left]);
         } else {
-            for i in lower_left..upper_left {
-                upper[i] = lower[i];
-            }
+            up[lower_left..upper_left].copy_from_slice(&low[lower_left..upper_left]);
         }
-        if both_lips_cut && !both_teeth_cut && upper[N2 - 1] == lower[N2 - 1] {
-            for i in 0..N2 {
-                if upper[i] != INVALID && lower[i] != INVALID {
-                    let d = 0.5 * (lower[i] + upper[i]);
-                    lower[i] = d;
-                    upper[i] = d;
+        if both_lips_cut && !both_teeth_cut && up[N2 - 1] == low[N2 - 1] {
+            for (u, l) in up.iter_mut().zip(low.iter_mut()) {
+                if there(u) && there(l) {
+                    let d = HALF * (*l + *u);
+                    (*u, *l) = (d, d);
                 }
             }
         }
-        for i in 0..=N2 {
-            upper[N - 1 - i] = upper[i];
-            lower[N - 1 - i] = lower[i];
+        for (side, beyond) in [(&*up, up_beyond), (&*low, low_beyond)] {
+            for (mirrored, &x) in beyond.iter_mut().rev().zip(side) {
+                *mirrored = x;
+            }
         }
         let rightmost = N - 1 - leftmost;
+        const CHECK_RANGE_CM: f64 = 0.5;
+        const CHECKED: usize = (CHECK_RANGE_CM / PROFILE_SAMPLE_LENGTH) as usize - 1;
+        let checked = N2 - CHECKED..N2;
+        measured.end(crate::tally::Piece::Margins, 0);
+        let measured = crate::tally::Bracket::at(cut);
+        let mut air_under_the_tongue = false;
         if consider_tongue {
             let mut tongue: Profile = [-EXTREME_PROFILE_VALUE; N];
-            let mut tongue_owner: Owners = [-1; N];
-            if !self.intersections_prepared[TONGUE] {
-                self.surface[TONGUE].prepare_intersections();
-                self.intersections_prepared[TONGUE] = true;
-            }
             let mut crossings = std::mem::take(&mut self.scratch_crossings);
             crossings.clear();
-            let s = &mut self.surface[TONGUE];
-            s.prepare_intersection(p, v);
-            s.triangle_list(&mut list, if self.mended { usize::MAX } else { MAX_LIST_ENTRIES });
-            for &t in list.iter() {
-                if let Some((p0, p1, n)) = s.triangle_intersection(t) {
-                    if !mended || is_line(p0, p1) {
-                        let up = n.y >= 0.0;
-                        if up {
-                            insert_lower(p0, p1, TONGUE, &mut tongue, &mut tongue_owner);
+            let (mut highest, mut one_sheet) = (-EXTREME_PROFILE_VALUE, true);
+            self.cut_surface::<MENDED>(TONGUE, &line, |Cut { p0, p1, n, along_an_edge }| {
+                let up = n.y >= 0.0;
+                one_sheet &= up && !along_an_edge;
+                sample_line_marked::<N, MENDED>(p0, p1, |i, y, own| {
+                    if y >= MIN_PROFILE_VALUE && y <= MAX_PROFILE_VALUE {
+                        if up && y >= tongue[i] {
+                            tongue[i] = y;
+                            highest = highest.max_c(y);
                         }
-                        let edge_on = s.triangle_met_along_an_edge(t);
-                        sample_line_marked(p0, p1, |i, y, own| {
-                            if y >= MIN_PROFILE_VALUE && y <= MAX_PROFILE_VALUE {
-                                crossings.push(Crossing { sample: i as u8, up, own, edge_on, height: y });
-                            }
-                        });
+                        crossings.push(Crossing { sample: i as u8, up, own, edge_on: along_an_edge, height: y });
+                    }
+                });
+            });
+            if !crossings.is_empty() || !one_sheet {
+                const MAX_RANGE_CM: f64 = 1.5;
+                let met: [bool; CHECKED] = std::array::from_fn(|i| tongue[checked.start + i] != -EXTREME_PROFILE_VALUE);
+                for x in tongue.iter_mut() {
+                    *x = if *x == -EXTREME_PROFILE_VALUE || *x < highest - MAX_RANGE_CM { INVALID } else { *x };
+                }
+                let tip = Tip::of(&self.surface[TONGUE], p, v);
+                let ends = tongue.iter().position(there).zip(tongue.iter().rposition(there));
+                let ends_in_the_tip = ends.is_some_and(|(first, last)| tip.holds(tongue[first]) || tip.holds(tongue[last]));
+                let under = (!one_sheet || ends_in_the_tip).then(|| air_under_the_tongue_of(&tongue, lower, &mut crossings, &tip));
+                fill_gaps(&mut tongue, ends);
+                for i in checked.clone().filter(|&i| i >= leftmost && there(&tongue[i]) && there(&lower[i]) && tongue[i] > lower[i]) {
+                    lower_owner[i] = if met[i - checked.start] { TONGUE as u8 } else { NOBODY };
+                }
+                let floor = under.is_some().then_some(*lower);
+                for ((l, &t), on) in lower[leftmost..=rightmost].iter_mut().zip(&tongue[leftmost..=rightmost]).zip(&mut of_the_tongue[leftmost..=rightmost]) {
+                    *on = t != INVALID && t > *l;
+                    *l = if *on { t } else { *l };
+                }
+                if let (Some(under), Some(floor)) = (under, floor) {
+                    air_under_the_tongue = true;
+                    self.whole_lower = *lower;
+                    for i in leftmost..=rightmost {
+                        if lower[i] != INVALID && under[i] != INVALID && under[i] > 0.0 {
+                            self.whole_lower[i] = (lower[i] - under[i]).max_c(floor[i]);
+                        }
                     }
                 }
             }
-            for x in tongue.iter_mut() {
-                if *x == -EXTREME_PROFILE_VALUE {
-                    *x = INVALID;
-                }
-            }
-            const MAX_RANGE_CM: f64 = 1.5;
-            let mut highest = -1000000.0;
-            for &x in tongue.iter() {
-                if x != INVALID && x > highest {
-                    highest = x;
-                }
-            }
-            for x in tongue.iter_mut() {
-                if *x != INVALID && *x < highest - MAX_RANGE_CM {
-                    *x = INVALID;
-                }
-            }
-            let stacks = tongue_stacks(&mut crossings);
             self.scratch_crossings = crossings;
-            let tip = Tip::of(&self.surface[TONGUE], p, v);
-            let own = tongue.map(|x| x != INVALID);
-            let mut under: Profile = [INVALID; N];
-            for i in 0..N {
-                if !own[i] {
-                    continue;
-                }
-                let top = tongue[i];
-                if stacks.folded[i] {
-                    let body = stacks.body[i];
-                    let base = if body != INVALID {
-                        if lower[i] != INVALID && lower[i] > body { lower[i] } else { body }
-                    } else if lower[i] != INVALID && (tip.holds(top) || !tip.leans_forward()) {
-                        let level = if tip.holds(top) { tip.body_level } else { MIN_PROFILE_VALUE };
-                        if lower[i] > level { lower[i] } else { level }
-                    } else {
-                        top - stacks.tissue[i]
-                    };
-                    under[i] = (top - (base + stacks.tissue[i])).max_c(0.0);
-                } else if !tip.holds(top) || tip.tissue_under(i) {
-                    under[i] = 0.0;
-                }
-            }
-            fill_gaps(&mut under);
-            for i in 0..N {
-                if own[i] && !stacks.folded[i] && under[i] != INVALID && tip.holds(tongue[i]) {
-                    under[i] = under[i].min_c((tongue[i] - tip.body_level).max_c(0.0));
-                }
-            }
-            fill_gaps(&mut tongue);
-            if let (Some(first), Some(last)) = (own.iter().position(|&o| o), own.iter().rposition(|&o| o)) {
-                for (edge, beside) in [(first, 0..first), (last, last + 1..N)] {
-                    let of_the_tip = tip.holds(tongue[edge]);
-                    for i in beside {
-                        under[i] = if of_the_tip { (tongue[i] - tip.body_level).max_c(0.0) } else { 0.0 };
-                    }
-                }
-            }
-            let floor = *lower;
-            for i in leftmost..=rightmost {
-                if tongue[i] != INVALID && lower[i] != INVALID && tongue[i] > lower[i] {
-                    lower[i] = tongue[i];
-                    lower_owner[i] = tongue_owner[i];
-                }
-            }
-            self.whole_lower = *lower;
-            for i in leftmost..=rightmost {
-                if lower[i] != INVALID && under[i] != INVALID && under[i] > 0.0 {
-                    self.whole_lower[i] = (lower[i] - under[i]).max_c(floor[i]);
-                }
-            }
-        } else {
-            self.whole_lower = *lower;
         }
-        self.scratch_list = list;
-        const CHECK_RANGE_CM: f64 = 0.5;
-        let num_check = (CHECK_RANGE_CM / PROFILE_SAMPLE_LENGTH) as usize;
-        let (mut has_tongue, mut has_lower_lip, mut has_lower_teeth) = (false, false, false);
-        for i in 1..num_check {
-            let o = lower_owner[N2 - i];
-            if o == TONGUE as i32 {
-                has_tongue = true;
-            } else if o == LOWER_LIP as i32 || o == RADIATION as i32 {
-                has_lower_lip = true;
-            } else if o == LOWER_TEETH as i32 {
-                has_lower_teeth = true;
-            }
+        measured.end(crate::tally::Piece::Tongue, 0);
+        let measured = crate::tally::Bracket::at(cut);
+        if let Some(tissue) = tissue {
+            let over = upper[N2 - 1];
+            let roof = p.x + v.x * if over == INVALID { 0.0 } else { over };
+            let palate = tissue::palate(roof - self.surface[UPPER_COVER].get(NUM_UPPER_COVER_RIBS - NUM_PALATE_RIBS, NUM_UPPER_COVER_POINTS - 1).x);
+            *tissue = outline(upper, lower, leftmost..rightmost, |i| {
+                let side = i.min(N - 1 - i);
+                let above = if upper_owner[side] == UPPER_TEETH as u8 { 1.0 } else if upper_owner[side] == UPPER_COVER as u8 { palate } else { 0.0 };
+                (above, of_the_tongue[i], if lower_owner[side] == LOWER_TEETH as u8 { 1.0 } else { 0.0 })
+            }).shares();
         }
-        let articulator = if has_lower_teeth {
+        measured.end(crate::tally::Piece::Tissue, 0);
+        let checked = &lower_owner[checked];
+        let owned_by = |surfaces: &[usize]| checked.iter().any(|&owner| surfaces.iter().any(|&g| owner == g as u8));
+        let articulator = if owned_by(&[LOWER_TEETH]) {
             Articulator::LowerIncisors
-        } else if has_lower_lip {
+        } else if owned_by(&[LOWER_LIP, RADIATION]) {
             Articulator::LowerLip
-        } else if has_tongue {
+        } else if owned_by(&[TONGUE]) {
             Articulator::Tongue
         } else {
             Articulator::Other
         };
-        (articulator, leftmost, rightmost)
+        Walls { articulator, leftmost, rightmost, air_under_the_tongue, lips: both_lips_cut && !both_teeth_cut }
     }
 
     /*
@@ -858,8 +931,9 @@ impl VocalTract {
 
         (Its articulator the narrowest cross-section's within it.)
 
-        (the whole between the walls, the least over the section as the passage's is: the same sums on the
-        cross-sections' wholes, so that it is the passage's to the bit where nothing in the section is cut)
+        (the whole between the walls, over the section as the passage's is: the same sums on the
+        cross-sections' wholes, so that it is the passage's to the bit where nothing in the section is cut; the least,
+        or, mended, its span's mean, `span_means`)
 
         (and the whole without the air under the tongue's own top, the least likewise: what the first holds
         beyond it is that air's, `TubeSection::under` -- nothing, to the bit, where no plane has any) */
@@ -957,13 +1031,51 @@ impl VocalTract {
                     circ = circ.min_c(cs[k].circ).min_c(cs[k + 1].circ);
                 }
             }
+            let (mut pressed, mut clings) = (0.0, 0.0);
+            if self.mended {
+                (area, circ, whole, walls) = span_means(&self.cuts, left_x, right_x);
+                let (parted, held) = (span_mean(&self.cuts, 0, |c| c.parted, left_x, right_x).0, most_pressed(&self.cuts, left_x, right_x));
+                let opening = area - SETTLES * held;
+                (area, pressed, clings) = (opening.max(0.0), (-opening).max(0.0), (opening - (parted - held)).max(0.0));
+            }
+            let tissue = if self.tense.is_some() { tissue_of(&self.cross_section, left_x, right_x) } else { Tissue::default() };
             let ts = &mut self.tube_section[i];
+            ts.tissue = tissue;
             ts.articulator = articulator;
             ts.area = area;
+            ts.pressed = pressed;
+            ts.clings = clings;
             ts.cut_off = (whole - area).max_c(0.0);
             ts.under = (whole - walls).max_c(0.0).min_c(ts.cut_off);
             ts.circ = circ;
         }
+    }
+
+    /**
+        The sections a click's muscles draw out, before the tongue's back, where that shuts the mouth or comes nearest to: as
+        far as what shuts it in front, a passage the tongue's sides alone open held as if it were shut; or, once that is let
+        go, to the tongue's end. They draw on as they did: had they stopped as the front opened, the walls would spring back
+        and fill the thinned air themselves, and none would be drawn in to be heard. */
+    fn drawn_out(&self) -> Range<usize> {
+        let some = &self.tube_section;
+        let (mouth, sides) = (NUM_PHARYNX_SECTIONS..NUM_TUBE_SECTIONS, self.side_channel_cm2(self.param[TS3].x));
+        let tongue = |i: &usize| some[*i].articulator == Articulator::Tongue;
+        let Some(tip) = mouth.clone().rev().find(tongue) else { return 0..0 };
+        let tip_cm = some[tip].pos + some[tip].length - rules24().closing.tongue_tip_region_cm;
+        let in_front = |i: &usize| !tongue(i) || some[*i].pos + HALF * some[*i].length > tip_cm;
+        let shut = |i: &usize| some[*i].area <= if tongue(i) && in_front(i) { sides.max(MIN_AREA_CM2) } else { MIN_AREA_CM2 };
+        let front = mouth.clone().rev().find(shut).filter(in_front);
+        let until = front.map_or(tip + 1, |front| (mouth.start..front).rev().find(|i| !shut(i)).map_or(mouth.start, |i| i + 1));
+        let mut behind = (mouth.start..until).filter(|i| !in_front(i));
+        let narrowest = behind.clone().min_by(|a, b| (some[*a].area - some[*a].pressed).total_cmp(&(some[*b].area - some[*b].pressed)));
+        behind.rfind(shut).or(narrowest).map_or(0..0, |back| back + 1..until)
+    }
+
+    /// How hard each section's muscles press its wall in on its air (dPa): the throat's, the mouth's, and those that draw out what lies before the tongue's back.
+    fn pressed_in_dpa(&self) -> [f64; NUM_TUBE_SECTIONS] {
+        let [throat, mouth, between] = self.presses_cm_h2o.map(|by| by * DPA_PER_CM_H2O);
+        let pocket = if between != 0.0 { self.drawn_out() } else { 0..0 };
+        std::array::from_fn(|i| if pocket.contains(&i) { between } else if i < NUM_PHARYNX_SECTIONS { throat } else { mouth })
     }
 
     /// The tube this frame's geometry makes (VocalTract::getTube).
@@ -973,14 +1085,17 @@ impl VocalTract {
             area_cm2: [0.0; NUM_TUBE_SECTIONS],
             cut_off_cm2: [0.0; NUM_TUBE_SECTIONS],
             under_cm2: [0.0; NUM_TUBE_SECTIONS],
+            pressed_cm2: [0.0; NUM_TUBE_SECTIONS],
+            clings_cm2: [0.0; NUM_TUBE_SECTIONS],
+            gives_more: [0.0; NUM_TUBE_SECTIONS],
+            pressed_in_dpa: self.pressed_in_dpa(),
             articulator: [Articulator::Other; NUM_TUBE_SECTIONS],
             shape: self.section_shapes(),
             incisor_pos_cm: self.incisor_pos_cm,
             incisor_found: self.incisor_found,
             tongue_tip_side_elevation: self.param[TS3].x,
             velum_opening_cm2: self.nasal_port_area_cm2,
-            fossa_length_cm: self.anatomy.piriform_fossa_length_cm,
-            fossa_volume_cm3: self.anatomy.piriform_fossa_volume_cm3,
+            fossae: self.anatomy.fossae,
             subglottal_length_cm: self.anatomy.subglottal_cavity_length_cm,
             nasal_length_cm: self.anatomy.nasal_cavity_length_cm,
             ventricle_cm3: self.anatomy.ventricle_cm3,
@@ -993,6 +1108,9 @@ impl VocalTract {
             t.area_cm2[i] = ts.area;
             t.cut_off_cm2[i] = ts.cut_off;
             t.under_cm2[i] = ts.under;
+            t.pressed_cm2[i] = ts.pressed;
+            t.clings_cm2[i] = ts.clings;
+            t.gives_more[i] = self.tense.map_or(0.0, |tense| tissue::gives_more(ts.tissue, i < NUM_PHARYNX_SECTIONS, tense));
             t.articulator[i] = ts.articulator;
         }
         t
@@ -1106,35 +1224,37 @@ impl VocalTract {
     `cut_passage_over`.) */
 #[cfg(test)]
 pub(crate) fn cut_passage(upper: &mut Profile, lower: &mut Profile, leftmost: usize, rightmost: usize, tongue: bool) -> f64 {
-    let whole_lower = *lower;
-    cut_passage_over(upper, lower, &whole_lower, leftmost, rightmost, tongue).0
+    cut_passage_over(upper, lower, None, (leftmost, rightmost), Between { tongue, lips: false }, true).whole
 }
 
 /**
-    `cut_passage`, the whole taken over `whole_lower`: the lower profile, and under it where air lies under the
-    tongue's own top (`VocalTract::wall_profiles`, `tongue_stacks`). That air is between the walls whatever the
-    passage does: it stays the whole's where the passage shuts altogether over it, as under a tip held to the palate.
-    The whole, and of it that air (cm^2). */
+    `cut_passage`, the whole taken over `whole_lower` where air lies under the tongue's own top: the lower profile, and
+    under it where that air is (`VocalTract::wall_profiles`). That air is between the walls whatever the passage does: it
+    stays the whole's where the passage shuts altogether over it, as under a tip held to the palate. */
 /*
     (what lies between the walls, before anything is cut out of it)
 
-    From the middle outward to the first opening wider than 1 mm, then only as long as it stays open. */
-pub(crate) fn cut_passage_over(upper: &mut Profile, lower: &mut Profile, whole_lower: &Profile, mut leftmost: usize, mut rightmost: usize, tongue: bool) -> (f64, f64) {
+    From the middle outward to the first opening wider than 1 mm, then only as long as it stays open: VocalTractLab's
+    rule, by which a passage is shut from the moment it is nowhere a millimetre high, and all its air gone in it.
+    `mended`, what the walls leave open and what flesh that has met does are told apart (research/VOCALWIND_DEEPER_MODELS.md,
+    7, *The walls are moved, not laid*): the area is the walls' own, a tongue's by that rule, and between two lips, which
+    nothing keeps from each other, all that lies between them down to their touching; and `parted` is as much of it as walls
+    that have met leave open, none until the passage is somewhere a millimetre high and all of it SQUEEZED_CM over that.
+    Which of the two is heard is the moving walls' to say (v24::flesh). */
+pub(crate) fn cut_passage_over(upper: &mut Profile, lower: &mut Profile, whole_lower: Option<&Profile>, (mut leftmost, mut rightmost): (usize, usize), between: Between, mended: bool) -> Passage {
     const INVALID: f64 = INVALID_PROFILE_SAMPLE;
     const N: usize = NUM_PROFILE_SAMPLES;
-    const N2: usize = NUM_PROFILE_SAMPLES / 2;
-    let between = |lower: &Profile| {
-        if tongue {
-            let (mut upper, mut lower) = (*upper, *lower);
-            enclose(&mut upper, &mut lower, leftmost, rightmost);
-            whole_area(&upper, &lower)
-        } else {
-            whole_area(upper, lower)
-        }
+    const N2: usize = HALF_WAY;
+    const OPEN_THRESHOLD: f64 = 0.1;
+    let whole = whole_area(upper, lower, leftmost, rightmost);
+    let under = whole_lower.map_or(0.0, |lower| (whole_area(upper, lower, leftmost, rightmost) - whole).max_c(0.0));
+    let squeezed = |upper: &Profile, lower: &Profile, between: std::ops::Range<usize>| {
+        let i = highest(upper, lower, between);
+        cubic_step(((upper[i] - lower[i] - OPEN_THRESHOLD) / SQUEEZED_CM).clamp(0.0, 1.0))
     };
-    let whole = between(lower);
-    let under_tongue = (between(whole_lower) - whole).max_c(0.0);
-    if tongue {
+    let left_of_whole = if between.lips && mended && leftmost <= rightmost { squeezed(upper, lower, leftmost..rightmost + 1) } else { 1.0 };
+    let pressed = if mended && leftmost <= rightmost { pressed_shut(upper, lower, leftmost..rightmost + 1, OPEN_THRESHOLD) } else { 0.0 };
+    if between.tongue {
         while leftmost < N2 && lower[leftmost] > upper[leftmost] - PROFILE_GAP_CM {
             leftmost += 1;
         }
@@ -1143,69 +1263,75 @@ pub(crate) fn cut_passage_over(upper: &mut Profile, lower: &mut Profile, whole_l
         }
         enclose(upper, lower, leftmost, rightmost);
     }
-    const OPEN_THRESHOLD: f64 = 0.1;
     const CUTOFF_THRESHOLD: f64 = 0.01;
-    let mut i = N2 as i32 - 1;
-    while upper[i as usize] - lower[i as usize] < OPEN_THRESHOLD && i > 0 {
+    let cutoff = if mended { FILM_CM } else { CUTOFF_THRESHOLD };
+    let mut i = N2 - 1;
+    while upper[i] - lower[i] < OPEN_THRESHOLD && i > 0 {
         i -= 1;
     }
-    while upper[i as usize] - lower[i as usize] >= CUTOFF_THRESHOLD && i > 0 {
+    while upper[i] - lower[i] >= cutoff && i > 0 {
         i -= 1;
     }
-    while i >= 0 {
-        upper[i as usize] = INVALID;
-        lower[i as usize] = INVALID;
-        i -= 1;
-    }
+    let left = i;
     let mut i = N2 - 1;
     while upper[i] - lower[i] < OPEN_THRESHOLD && i < N - 1 {
         i += 1;
     }
-    while upper[i] - lower[i] >= CUTOFF_THRESHOLD && i < N - 1 {
+    while upper[i] - lower[i] >= cutoff && i < N - 1 {
         i += 1;
     }
-    while i <= N - 1 {
-        upper[i] = INVALID;
-        lower[i] = INVALID;
-        i += 1;
-    }
-    close_ends(upper, lower);
-    if cross_section_of(upper, lower).0 > 0.0 {
-        (whole + under_tongue, under_tongue)
-    } else {
-        (under_tongue, under_tongue)
+    upper[..=left].fill(INVALID);
+    lower[..=left].fill(INVALID);
+    upper[i..].fill(INVALID);
+    lower[i..].fill(INVALID);
+    let (first, last) = close_ends(upper, lower);
+    let (own, circ) = cross_section_between(upper, lower, first, last);
+    let parted = if mended && left + 1 < i { squeezed(upper, lower, left + 1..i) * own } else { own };
+    let area = own + (1.0 - left_of_whole) * (whole - own);
+    Passage { area, circ, whole: if area > 0.0 { whole + under } else { under }, under, parted, pressed: if parted > 0.0 { 0.0 } else { pressed }, across: 0.0 }
+}
+
+/**
+    How far shut a passage is (cm^2; v24::tract::CrossSection): what its highest place wants of the height it opens at,
+    over as much of its width as stands within a millimetre of that place, which is what opens with it. */
+fn pressed_shut(upper: &Profile, lower: &Profile, samples: std::ops::Range<usize>, opens_at: f64) -> f64 {
+    let i = highest(upper, lower, samples.clone());
+    let most = upper[i] - lower[i];
+    let wide = samples.filter(|&k| upper[k] - lower[k] > most - PROFILE_GAP_CM).count();
+    (opens_at - most).max_c(0.0) * wide as f64 * PROFILE_SAMPLE_LENGTH
+}
+
+/// Where of these samples a passage is the highest: the first of those that are.
+fn highest(upper: &Profile, lower: &Profile, samples: impl Iterator<Item = usize>) -> usize {
+    let gap = |i: usize| upper[i] - lower[i];
+    samples.reduce(|best, i| if gap(i) > gap(best) { i } else { best }).unwrap_or(0)
+}
+
+/// A profile's samples missing between two that are there laid on the line between them.
+fn bridge(profile: &mut [f64]) {
+    let mut last = None;
+    for i in 0..profile.len() {
+        if profile[i] == INVALID_PROFILE_SAMPLE {
+            continue;
+        }
+        if let Some(left) = last.replace(i).filter(|&left| left + 1 < i) {
+            let (from, to) = (profile[left], profile[i]);
+            for (k, x) in profile[left..i].iter_mut().enumerate().skip(1) {
+                *x = from + k as f64 * (to - from) / (i - left) as f64;
+            }
+        }
     }
 }
 
 /**
     A profile's missing samples filled (getCrossProfiles): between two samples that are there, the line between them;
     beyond the outermost, that one held. */
-fn fill_gaps(profile: &mut Profile) {
-    const INVALID: f64 = INVALID_PROFILE_SAMPLE;
-    const N: usize = NUM_PROFILE_SAMPLES;
-    let (mut left, mut right) = (0usize, 0usize);
-    for i in 0..N {
-        if profile[i] == INVALID {
-            if i <= left || i >= right {
-                left = i;
-                right = i;
-                while profile[left] == INVALID && left > 0 {
-                    left -= 1;
-                }
-                while profile[right] == INVALID && right < N - 1 {
-                    right += 1;
-                }
-            }
-            if right > left {
-                if profile[left] != INVALID && profile[right] != INVALID {
-                    profile[i] = profile[left] + (i - left) as f64 * (profile[right] - profile[left]) / (right - left) as f64;
-                } else if profile[left] != INVALID {
-                    profile[i] = profile[left];
-                } else if profile[right] != INVALID {
-                    profile[i] = profile[right];
-                }
-            }
-        }
+fn fill_gaps(profile: &mut Profile, ends: Option<(usize, usize)>) {
+    if let Some((first, last)) = ends {
+        bridge(&mut profile[first..=last]);
+        let (before, after) = (profile[first], profile[last]);
+        profile[..first].fill(before);
+        profile[last + 1..].fill(after);
     }
 }
 
@@ -1237,24 +1363,21 @@ const RIBS_FROM_THE_WALLS_TOP: usize = 3;
     `passes`: How high in the tract the line passes the wall's plane (cm), where it does (`body_level`).
 
     `wall_top`: The wall's top across the tongue: each of its points' place across the tract and its height (cm). */
-struct Tip {
+struct Tip<'a> {
     point: P2,
     along: P2,
     wall: f64,
     body_level: f64,
     passes: Option<f64>,
-    wall_top: [(f64, f64); NUM_TONGUE_POINTS],
+    wall_top: &'a [P3],
 }
 
-impl Tip {
-    fn of(tongue: &crate::surface::Surface, point: P2, along: P2) -> Tip {
+impl<'a> Tip<'a> {
+    fn of(tongue: &'a crate::surface::Surface, point: P2, along: P2) -> Tip<'a> {
         let rib = NUM_TONGUE_RIBS - RIBS_FROM_THE_WALLS_TOP;
-        let mut wall_top = [(0.0, 0.0); NUM_TONGUE_POINTS];
-        for (k, q) in wall_top.iter_mut().enumerate() {
-            let c = tongue.get(rib, k);
-            *q = (c.z, c.y);
-        }
-        let wall = tongue.get(rib, NUM_TONGUE_POINTS / 2).x;
+        let start = rib * tongue.num_rib_points;
+        let wall_top = &tongue.coord[start..start + NUM_TONGUE_POINTS];
+        let wall = wall_top[NUM_TONGUE_POINTS / 2].x;
         let passes_at = if along.x > 0.0 { Some((wall - point.x) / along.x) } else { None };
         Tip {
             point,
@@ -1288,16 +1411,16 @@ impl Tip {
             return false;
         };
         let across = sample as f64 * PROFILE_SAMPLE_LENGTH - PROFILE_LENGTH / HALVES;
-        let top = &self.wall_top;
+        let top = self.wall_top;
         let last = top.len() - 1;
-        let height = if across <= top[0].0 {
-            top[0].1
-        } else if across >= top[last].0 {
-            top[last].1
+        let height = if across <= top[0].z {
+            top[0].y
+        } else if across >= top[last].z {
+            top[last].y
         } else {
-            let k = (1..=last).find(|&k| across <= top[k].0).unwrap_or(last);
+            let k = (1..=last).find(|&k| across <= top[k].z).unwrap_or(last);
             let (a, b) = (top[k - 1], top[k]);
-            if b.0 > a.0 { a.1 + (across - a.0) * (b.1 - a.1) / (b.0 - a.0) } else { b.1 }
+            if b.z > a.z { a.y + (across - a.z) * (b.y - a.y) / (b.z - a.z) } else { b.y }
         };
         passes >= height
     }
@@ -1337,6 +1460,9 @@ struct Stacks {
     cuts do not show -- the surface is an open sheet, each rib of its own width, and its edges are ragged -- the
     tip's own shape gives (`Tip`). */
 /*
+    (of two at one height the one facing down over the one facing up, and the surface's own over its neighbour's run-on:
+    what is read there is then the surface's, not the order its triangles came in)
+
     (the crossings facing down over the last facing up taken off; and that one with them where the lowest of
     them is the same fold as it)
 
@@ -1349,7 +1475,7 @@ fn tongue_stacks(crossings: &mut [Crossing]) -> Stacks {
         tissue: [0.0; NUM_PROFILE_SAMPLES],
         folded: [false; NUM_PROFILE_SAMPLES],
     };
-    crossings.sort_unstable_by(|a, b| a.sample.cmp(&b.sample).then(a.height.total_cmp(&b.height)));
+    crossings.sort_unstable_by(|a, b| a.sample.cmp(&b.sample).then(a.height.total_cmp(&b.height)).then(b.up.cmp(&a.up)).then(a.own.cmp(&b.own)).then(a.edge_on.cmp(&b.edge_on)));
     let mut k = 0;
     while k < crossings.len() {
         let i = crossings[k].sample as usize;
@@ -1414,28 +1540,78 @@ fn tongue_stacks(crossings: &mut [Crossing]) -> Stacks {
 }
 
 /**
+    The air under the tongue's own top at each sample, for the whole between the walls (cm of the cutting line; invalid
+    where nothing tells it), from the tongue's own top there and the floor it lies over (`tongue_stacks`, `Tip`). At a
+    sample whose cuts show an underside: the top's height over the body's and the tissue between -- the body the tongue's
+    own cut under the underside, or where the plane cuts none there (the tip's wall narrower than the tip) the body's level
+    behind the wall -- the floor itself up a line that leans back, which goes down through the air in front of the wall
+    --, and never under the floor. At a sample with no underside under its top: nil -- but under a top of the tip's whose
+    line passes the wall's plane under the wall's top: an underside is wanting there only because the surface's edge is
+    ragged, and the air is taken as the samples beside it have it, down to the body's level at the most. Beside the
+    tongue's own cut VocalTractLab holds the cut's outermost height out to the walls, as tissue. Where that height is the
+    tip's, the whole takes the body's level instead: the tip overhangs, and what is held out beside it is given up as air
+    the instant a plane has the wall for the tongue's edge. */
+/*
+    (no floor laid here; or an underside under the wall's own cut or the body's, up a line that leans forward: the
+    surface's ragged edge, and no air) */
+fn air_under_the_tongue_of(tongue: &Profile, floor: &Profile, crossings: &mut [Crossing], tip: &Tip<'_>) -> Profile {
+    const INVALID: f64 = INVALID_PROFILE_SAMPLE;
+    let stacks = tongue_stacks(crossings);
+    let mut under: Profile = [INVALID; NUM_PROFILE_SAMPLES];
+    let own = |i: &usize| tongue[*i] != INVALID;
+    for i in (0..NUM_PROFILE_SAMPLES).filter(own) {
+        let top = tongue[i];
+        if stacks.folded[i] {
+            let body = stacks.body[i];
+            let base = if body != INVALID {
+                if floor[i] != INVALID && floor[i] > body { floor[i] } else { body }
+            } else if floor[i] != INVALID && (tip.holds(top) || !tip.leans_forward()) {
+                let level = if tip.holds(top) { tip.body_level } else { MIN_PROFILE_VALUE };
+                if floor[i] > level { floor[i] } else { level }
+            } else {
+                top - stacks.tissue[i]
+            };
+            under[i] = (top - (base + stacks.tissue[i])).max_c(0.0);
+        } else if !tip.holds(top) || tip.tissue_under(i) {
+            under[i] = 0.0;
+        }
+    }
+    let there = |x: &f64| *x != INVALID;
+    let ends = under.iter().position(there).zip(under.iter().rposition(there));
+    fill_gaps(&mut under, ends);
+    for i in (0..NUM_PROFILE_SAMPLES).filter(own) {
+        if !stacks.folded[i] && under[i] != INVALID && tip.holds(tongue[i]) {
+            under[i] = under[i].min_c((tongue[i] - tip.body_level).max_c(0.0));
+        }
+    }
+    if let (Some(first), Some(last)) = ((0..NUM_PROFILE_SAMPLES).find(own), (0..NUM_PROFILE_SAMPLES).rfind(own)) {
+        for (edge, beside) in [(first, 0..first), (last, last + 1..NUM_PROFILE_SAMPLES)] {
+            under[beside].fill(if tip.holds(tongue[edge]) { (tongue[edge] - tip.body_level).max_c(0.0) } else { 0.0 });
+        }
+    }
+    under
+}
+
+/**
     The profiles kept from one sample to another and marked invalid beyond, the lower held at the upper where it
     would pass it (the tongue against the palate: no opening, never less than none). */
 fn enclose(upper: &mut Profile, lower: &mut Profile, leftmost: usize, rightmost: usize) {
-    for i in 0..NUM_PROFILE_SAMPLES {
-        if i >= leftmost && i <= rightmost {
-            if lower[i] > upper[i] {
-                lower[i] = upper[i];
-            }
-        } else {
-            lower[i] = INVALID_PROFILE_SAMPLE;
-            upper[i] = INVALID_PROFILE_SAMPLE;
-        }
+    for (l, &u) in lower[leftmost..=rightmost].iter_mut().zip(&upper[leftmost..=rightmost]) {
+        *l = if *l > u { u } else { *l };
+    }
+    for profile in [upper, lower] {
+        profile[..leftmost].fill(INVALID_PROFILE_SAMPLE);
+        profile[rightmost + 1..].fill(INVALID_PROFILE_SAMPLE);
     }
 }
 
 /**
     A profile's outermost samples closed (getCrossProfiles' end): the first and the last at which both walls are laid,
-    sought from either end as far as the middle, and each wall brought there to the middle between the two. */
-fn close_ends(upper: &mut Profile, lower: &mut Profile) {
+    sought from either end as far as the middle, and each wall brought there to the middle between the two. Those two samples. */
+fn close_ends(upper: &mut Profile, lower: &mut Profile) -> (usize, usize) {
     const INVALID: f64 = INVALID_PROFILE_SAMPLE;
     const N: usize = NUM_PROFILE_SAMPLES;
-    const N2: usize = NUM_PROFILE_SAMPLES / 2;
+    const N2: usize = HALF_WAY;
     let mut leftmost = 0;
     while (upper[leftmost] == INVALID || lower[leftmost] == INVALID) && leftmost < N2 - 1 {
         leftmost += 1;
@@ -1451,6 +1627,7 @@ fn close_ends(upper: &mut Profile, lower: &mut Profile) {
             lower[end] = m;
         }
     }
+    (leftmost, rightmost)
 }
 
 /**
@@ -1459,32 +1636,47 @@ fn close_ends(upper: &mut Profile, lower: &mut Profile) {
     between the same walls -- the tongue's side has moved a hundredth of a millimetre, not across a third of a square
     centimetre -- so the walls displace air by this area and sound travels in the passage's
     (research/VOCALWIND_DEEPER_MODELS.md, 7, *what a contact cuts off is the passage laid out anew, not a wall's
-    motion*). Summed as the passage's is, its outermost samples closed as the passage's are and the grid's two ends
-    left out as the rule leaves them, so that where nothing is cut it is the passage's area to the bit. */
-fn whole_area(upper: &Profile, lower: &Profile) -> f64 {
-    const INVALID: f64 = INVALID_PROFILE_SAMPLE;
+    motion*). Summed as the passage's is, over the samples the profiles reach, the lower held at the upper where it would
+    pass it (`enclose`), its outermost samples closed as the passage's are (`close_ends`) and the grid's two ends left out
+    as the rule leaves them, so that where nothing is cut it is the passage's area to the bit. */
+fn whole_area(upper: &Profile, lower: &Profile, leftmost: usize, rightmost: usize) -> f64 {
     const N: usize = NUM_PROFILE_SAMPLES;
-    let (mut upper, mut lower) = (*upper, *lower);
-    for i in [0, N - 1] {
-        upper[i] = INVALID;
-        lower[i] = INVALID;
+    let laid = |i: usize| upper[i] != INVALID_PROFILE_SAMPLE;
+    let (mut first, mut last) = (leftmost.max(1), rightmost.min(N - PAIR));
+    while !laid(first) && first < HALF_WAY - 1 {
+        first += 1;
     }
-    close_ends(&mut upper, &mut lower);
-    cross_section_of(&upper, &lower).0
+    while !laid(last) && last > HALF_WAY {
+        last -= 1;
+    }
+    let mut gap = [0.0; N];
+    for i in first + 1..last {
+        gap[i] = if lower[i] > upper[i] { 0.0 } else { upper[i] - lower[i] };
+    }
+    let mut area = 0.0;
+    for i in first..last {
+        if laid(i) && laid(i + 1) {
+            area += HALF * (gap[i] + gap[i + 1]) * PROFILE_SAMPLE_LENGTH;
+        }
+    }
+    area
 }
 
 /// A cross-section's area and perimeter from its profiles (getCrossSection).
 pub(crate) fn cross_section_of(upper: &Profile, lower: &Profile) -> (f64, f64) {
+    cross_section_between(upper, lower, 0, NUM_PROFILE_SAMPLES - 1)
+}
+
+/// `cross_section_of`, from one of the profiles' samples to another.
+fn cross_section_between(upper: &Profile, lower: &Profile, first: usize, last: usize) -> (f64, f64) {
     const INVALID: f64 = INVALID_PROFILE_SAMPLE;
     let d2 = PROFILE_SAMPLE_LENGTH * PROFILE_SAMPLE_LENGTH;
     let (mut area, mut circ) = (0.0, 0.0);
-    for i in 0..NUM_PROFILE_SAMPLES - 1 {
-        if upper[i] != INVALID && upper[i + 1] != INVALID && lower[i] != INVALID && lower[i + 1] != INVALID {
-            let a = upper[i] - lower[i];
-            let b = upper[i + 1] - lower[i + 1];
-            area += 0.5 * (a + b) * PROFILE_SAMPLE_LENGTH;
-            let a = upper[i + 1] - upper[i];
-            let b = lower[i + 1] - lower[i];
+    for (upper, lower) in upper[first..=last].array_windows().zip(lower[first..=last].array_windows()) {
+        let (&[u0, u1], &[l0, l1]) = (upper, lower);
+        if u0 != INVALID && u1 != INVALID && l0 != INVALID && l1 != INVALID {
+            area += HALF * ((u0 - l0) + (u1 - l1)) * PROFILE_SAMPLE_LENGTH;
+            let (a, b) = (u1 - u0, l1 - l0);
             circ += (a * a + d2).sqrt() + (b * b + d2).sqrt();
         }
     }
@@ -1520,6 +1712,41 @@ mod tests {
     use crate::blend::{synthesis_home, voices_file, Voices};
     use crate::v24::speaker::Speaker;
     use crate::v24::tract::{VocalTract, NUM_CENTERLINE_POINTS};
+
+    /// The previous planes need the same passage with or without the tissue measurements of the current ones.
+    #[test]
+    fn measuring_tissue_leaves_all_cuts_in_place() {
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: {file} is not there");
+            return;
+        }
+        let mut tract = Speaker::read(&file).unwrap().tract;
+        tract.mended = true;
+        let mut params = tract.shape("a").unwrap().to_vec();
+        params.push(0.5);
+        tract.calculate(&params);
+        let tube = tract.tube();
+        let measured = tract.cuts.clone();
+        assert!(measured.len() > NUM_CENTERLINE_POINTS);
+        assert!(measured.iter().any(|s| s.tissue.tongue > 0.0));
+        assert!(measured.iter().any(|s| s.tissue.bone > 0.0));
+        tract.calc_cross_sections(false);
+        tract.cross_sections_to_tube_sections();
+        assert_eq!(measured.len(), tract.cuts.len());
+        for (a, b) in measured.iter().zip(&tract.cuts) {
+            assert_eq!(b.tissue, super::Tissue::default());
+            let geometry = |cut: &super::CrossSection| [cut.area, cut.whole, cut.under, cut.parted, cut.pressed, cut.circ, cut.across, cut.pos].map(f64::to_bits);
+            assert_eq!(geometry(a), geometry(b));
+            assert_eq!((a.articulator, a.read_for), (b.articulator, b.read_for));
+        }
+        let held = tract.tube();
+        assert_eq!(held.length_cm, tube.length_cm);
+        assert_eq!(held.area_cm2, tube.area_cm2);
+        assert_eq!(held.cut_off_cm2, tube.cut_off_cm2);
+        tract.calculate(&params);
+        assert_eq!(tract.tube().gives_more, tube.gives_more);
+    }
 
     /**
         Postures a rounding apart lay one tract, mended: over JD2's stored postures and eight steps between each two
@@ -1799,6 +2026,45 @@ mod tests {
     }
 
     /**
+        Lips that have met, drawn apart evenly, open as people's were filmed to (research/VOCALWIND_DEEPER_MODELS.md, 7, *A
+        passage closes by degrees*): a slit as wide as a mouth's, its middle the highest, is shut until it is a millimetre high
+        there, then opens at several times the speed its walls alone would open it at, as the breath blows lips apart,
+        and past two millimetres is what lies between its walls. It never goes by more than its two edges, a place across
+        the tract each, where they come to be a millimetre high themselves. Coming together, they leave open what lies between
+        them until they touch. */
+    // (the slit's width and how much lower it is at its edges; the walls' step; all cm)
+    #[test]
+    fn lips_drawn_apart_part_faster_than_they_are_drawn() {
+        use super::Profile;
+        use crate::v24::tract::{NUM_PROFILE_SAMPLES, PROFILE_GAP_CM, PROFILE_SAMPLE_LENGTH};
+        const WIDE: f64 = 2.5;
+        const LENS: f64 = 0.05;
+        const STEP_CM: f64 = 0.0005;
+        const EDGES_CM2: f64 = 2.0 * PROFILE_SAMPLE_LENGTH * PROFILE_GAP_CM;
+        const ROUNDING_CM2: f64 = 1e-12;
+        let slit = |height: f64| {
+            let (mut upper, mut lower): (Profile, Profile) = ([0.0; NUM_PROFILE_SAMPLES], [0.0; NUM_PROFILE_SAMPLES]);
+            let across = |i: usize| (i as f64 - 0.5 * (NUM_PROFILE_SAMPLES - 1) as f64) * PROFILE_SAMPLE_LENGTH / (0.5 * WIDE);
+            let within: Vec<usize> = (0..NUM_PROFILE_SAMPLES).filter(|&i| across(i).abs() <= 1.0).collect();
+            within.iter().for_each(|&i| upper[i] = height - LENS * across(i) * across(i));
+            let between = super::whole_area(&upper, &lower, within[0], within[within.len() - 1]);
+            let cut = super::cut_passage_over(&mut upper, &mut lower, None, (within[0], within[within.len() - 1]), super::Between { tongue: true, lips: true }, true);
+            (cut.parted, cut.area, between)
+        };
+        let slits: Vec<(f64, f64, f64)> = (0..600).map(|k| slit(k as f64 * STEP_CM)).collect();
+        let areas: Vec<f64> = slits.iter().map(|s| s.0).collect();
+        let speed = |from: f64, to: f64| (areas[(to / STEP_CM) as usize] - areas[(from / STEP_CM) as usize]) / (to - from);
+        let (parting, parted) = (speed(0.1, 0.2), speed(0.22, 0.29));
+        let most = areas.windows(2).fold(0.0f64, |most, w| most.max(w[1] - w[0]));
+        println!("parting {parting:.2} cm2 a cm, parted {parted:.2}; the most in a step {most:.5} cm2");
+        assert!(areas[..(0.1 / STEP_CM) as usize].iter().all(|a| *a == 0.0), "shut to a millimetre");
+        assert!(parting > 1.5 * parted && parted > 0.9 * WIDE, "parting {parting} cm2 a cm, parted {parted}");
+        assert!(areas.windows(2).all(|w| w[1] >= w[0]) && most < EDGES_CM2, "a leap of {most} cm2 in a step");
+        assert!(slits[..(0.1 / STEP_CM) as usize].iter().all(|(_, area, between)| (area - between).abs() < ROUNDING_CM2), "lips under a millimetre apart that have not met, open by what lies between them");
+        assert!(slits.windows(2).all(|w| w[1].1 >= w[0].1 && w[1].1 - w[0].1 < EDGES_CM2) && slits.iter().all(|(parted, area, _)| parted <= area), "they come together by degrees, never less open than where they had met");
+    }
+
+    /**
         Walls that barely move barely move the whole, however the passage leaps (research/VOCALWIND_DEEPER_MODELS.md,
         7, *What a contact cuts off*). The walls' profiles at every cutting plane of some of JD2's postures -- vowels,
         a lateral, fricatives, a closure -- have their lower raised five thousandths of a millimetre at a time, whole
@@ -1838,7 +2104,7 @@ mod tests {
             for k in 0..NUM_CENTERLINE_POINTS {
                 let (p, n) = (tract.center_line[k].point, tract.center_line[k].normal);
                 let (mut upper, mut lower): (Profile, Profile) = ([0.0; NUM_PROFILE_SAMPLES], [0.0; NUM_PROFILE_SAMPLES]);
-                let (_, leftmost, rightmost) = tract.wall_profiles(p, n, &mut upper, &mut lower, true);
+                let super::Walls { leftmost, rightmost, .. } = tract.wall_profiles(p, n, &mut upper, &mut lower, true, None);
                 profiles += 1;
                 for sides in [false, true] {
                     let mut was: Option<(f64, f64)> = None;
@@ -1957,7 +2223,7 @@ mod tests {
             planes.into_iter().map(|k| {
                 let (p, n) = (tract.center_line[k].point, tract.center_line[k].normal);
                 let (mut upper, mut lower): (Profile, Profile) = ([0.0; NUM_PROFILE_SAMPLES], [0.0; NUM_PROFILE_SAMPLES]);
-                let (_, leftmost, rightmost) = tract.wall_profiles(p, n, &mut upper, &mut lower, true);
+                let super::Walls { leftmost, rightmost, .. } = tract.wall_profiles(p, n, &mut upper, &mut lower, true, None);
                 (upper, lower, leftmost, rightmost)
             }).collect()
         };
@@ -2075,12 +2341,14 @@ mod tests {
         motion in the last of the halvings moves one); the most the whole may move across a leap of the tip's
         size with the surface standing, and across any (cm2). */
     /*
-        (each section's passage and its whole, and the tongue's surface, with the tongue's sides at a share of their range)
+        (each section's passage and its whole, the tongue's surface, and in how many of its cuts the passage is nowhere a millimetre
+        high, with the tongue's sides at a share of their range; one more or fewer of those is a passage's shutting altogether,
+        and the whole goes with it, as in `walls_that_barely_move_barely_move_the_whole`)
 
         (the section whose passage changed most in this step) */
     #[test]
     fn the_air_under_the_tongues_tip_is_still_between_the_walls() {
-        use crate::v24::tract::{NUM_PARAMS, TONGUE, TS1, TS2, TS3};
+        use crate::v24::tract::{NUM_PARAMS, PROFILE_GAP_CM, PROFILE_LENGTH, TONGUE, TS1, TS2, TS3};
         let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
         if !std::path::Path::new(&file).exists() {
             eprintln!("skipped: {file} is not there");
@@ -2097,7 +2365,7 @@ mod tests {
         let mut tract = speaker.tract.clone();
         tract.mended = true;
         let shapes = tract.shapes.clone();
-        let lay = |tract: &mut VocalTract, params: &[f64; NUM_PARAMS], share: f64| -> (Vec<f64>, Vec<f64>, Vec<crate::geometry::P3>) {
+        let lay = |tract: &mut VocalTract, params: &[f64; NUM_PARAMS], share: f64| -> (Vec<f64>, Vec<f64>, Vec<crate::geometry::P3>, Vec<usize>) {
             let mut params = params.to_vec();
             for side in [TS1, TS2, TS3] {
                 params[side] = tract.param[side].min + share * (tract.param[side].max - tract.param[side].min);
@@ -2105,11 +2373,12 @@ mod tests {
             tract.calculate(&params);
             let tube = tract.tube();
             let whole = tube.area_cm2.iter().zip(&tube.cut_off_cm2).map(|(a, c)| a + c).collect();
-            (tube.area_cm2.to_vec(), whole, tract.surface[TONGUE].coord.clone())
+            let shut_in = |s: &crate::v24::tract::TubeSection| tract.cuts.iter().filter(|cut| cut.pressed > 0.0 && (s.pos..s.pos + s.length).contains(&cut.pos)).count();
+            (tube.area_cm2.to_vec(), whole, tract.surface[TONGUE].coord.clone(), tract.tube_section.iter().map(shut_in).collect())
         };
         let (mut tips, mut tip_moved, mut tip_leap) = (0, 0.0f64, 0.0f64);
         let (mut standing, mut standing_moved) = (0, 0.0f64);
-        let (mut laid, mut laid_moved) = (0, 0.0f64);
+        let (mut laid, mut laid_moved, mut shut) = (0, 0.0f64, 0);
         for (name, params) in &shapes {
             let mut was = lay(&mut tract, params, 0.0);
             for step in 1..=STEPS {
@@ -2134,7 +2403,10 @@ mod tests {
                     }
                     let (leap, moved) = ((at_b.0[i] - at_a.0[i]).abs(), (at_b.1[i] - at_a.1[i]).abs());
                     let surface = at_a.2.iter().zip(&at_b.2).map(|(p, q)| (*p - *q).magnitude()).fold(0.0f64, f64::max);
-                    if leap > LEAP_CM2 && surface <= SURFACE_STANDS_CM {
+                    if at_a.3[i] != at_b.3[i] && leap <= TIP_LEAP_CM2 {
+                        shut += 1;
+                        assert!(moved <= PROFILE_LENGTH * PROFILE_GAP_CM, "{name}, the tongue's sides at {a} of their range, section {i}: a passage shutting took {moved} cm2 of the whole with it");
+                    } else if leap > LEAP_CM2 && surface <= SURFACE_STANDS_CM {
                         standing += 1;
                         standing_moved = standing_moved.max(moved);
                         assert!(moved <= EDGE_MOVES_CM2, "{name}, the tongue's sides at {a} of their range, section {i}: the passage leapt {leap} cm2 with the tongue's surface standing (it moved {surface:e} cm), and the whole moved {moved} cm2");
@@ -2152,7 +2424,148 @@ mod tests {
                 was = now;
             }
         }
+        eprintln!("{shut} times a passage shut or opened altogether");
         eprintln!("{standing} leaps of a passage with the tongue's surface standing: the whole moved {standing_moved:.3} cm2 at the most; {tips} of them of over {TIP_LEAP_CM2} cm2, the furthest {tip_leap:.3}, the whole moving {tip_moved:.3} at the most. {laid} leaps with the surface itself leaping (a rib's width stepped a sample): the whole moved {laid_moved:.3} cm2 at the most");
         assert!(tips > 0, "the tongue's tip was to meet a cutting plane somewhere as its sides moved, and no passage leapt by {TIP_LEAP_CM2} cm2 with its surface standing");
     }
+}
+
+/**
+    What a reading asks of a span between two samples of a line: `Nothing` more; `Where` its edge lies, if it has one; or, the
+    middle of the span this is half of having lain on the line between its ends, `Whether` this one's does too. */
+#[derive(Clone, Copy, PartialEq)]
+enum Asks {
+    Nothing,
+    Where,
+    Whether,
+}
+
+impl Asks {
+    /// What is asked of a span's halves, its middle so far `off` the line between its ends, half of what they differ by its `rise` (both in tolerances).
+    fn of_halves(self, (off, rise): (f64, f64)) -> Asks {
+        match self {
+            Asks::Nothing => Asks::Nothing,
+            _ if off >= HALF => Asks::Where,
+            Asks::Where if rise >= HALF => Asks::Whether,
+            _ => Asks::Nothing,
+        }
+    }
+}
+
+/**
+    What lies between two neighbouring samples of a line where they are not joined by a straight one: the span halved
+    until each piece's middle lies on the line between its ends, or its step is found to 2^-`halvings` of the span: how
+    far off it lies, and half of what its ends differ by, is `bent`, in tolerances. The middle is read however near the two
+    stand to one another: a line can rise between them and fall back in a step. Where the ends differ, the middle of a
+    passage and a shut place can lie half way between them by chance, and the step past it: such a span is a slope once
+    its halves' middles lie on their own lines too (`Asks`).
+
+    Two things may be read at once, and each has the readings its own edges asked for (`asks`: what it still asks), told
+    beside each: read by the other's too, it would be measured anew as the other's edge came or went. */
+fn edges<S: Copy>(a: &S, b: &S, halvings: usize, middle: &mut dyn FnMut(&S, &S) -> S, bent: &dyn Fn(&S, &S, &S) -> [(f64, f64); PAIR], asks: [Asks; PAIR], found: &mut Vec<(S, [bool; PAIR])>) {
+    if halvings == 0 {
+        return;
+    }
+    let m = middle(a, b);
+    let bent_here = bent(a, &m, b);
+    let asks = [0, 1].map(|k| asks[k].of_halves(bent_here[k]));
+    if asks == [Asks::Nothing; PAIR] {
+        return;
+    }
+    edges(a, &m, halvings - 1, middle, bent, asks, found);
+    found.push((m, asks.map(|asks| asks != Asks::Nothing)));
+    edges(&m, b, halvings - 1, middle, bent, asks, found);
+}
+
+/**
+    What a span between two places along the tract's line has of the cuts there, linear between them: its passage's
+    area and perimeter, its walls' and theirs without the air under the tongue's top. Each area is the one whose jet
+    has the mean dynamic pressure of a flow's along the span (1/A^2 averaged), so near the narrowest, as
+    VocalTractLab's least is, but a step in it that slides into the span comes into it by as much as it has slid;
+    the perimeter, where the passage's own weight lies. */
+fn span_means(cuts: &[CrossSection], left: f64, right: f64) -> (f64, f64, f64, f64) {
+    let (area, circ) = span_mean(cuts, 0, |c| c.area, left, right);
+    let (whole, _) = span_mean(cuts, 1, |c| c.whole, left, right);
+    let (walls, _) = span_mean(cuts, 1, |c| c.whole - c.under, left, right);
+    let whole = whole.max(area);
+    (area, circ, whole, walls.min(whole))
+}
+
+/// How far shut a span between two places along the tract's line is (cm^2): as far as its most firmly shut place, a passage open or shut linear between its cuts.
+fn most_pressed(cuts: &[CrossSection], left: f64, right: f64) -> f64 {
+    let opened = |c: &CrossSection| if c.parted > 0.0 { c.parted } else { -c.pressed };
+    let from = cuts.partition_point(|c| c.pos <= left).max(1) - 1;
+    let mut most = 0.0f64;
+    for pair in cuts[from..].windows(PAIR).take_while(|pair| pair[0].pos < right) {
+        let [p, q] = [&pair[0], &pair[1]];
+        let (span, ends) = (q.pos - p.pos, [p.pos.max(left), q.pos.min(right)]);
+        if span > 0.0 && ends[1] > ends[0] {
+            most = ends.iter().fold(most, |most, x| most.max(-(opened(p) + (x - p.pos) / span * (opened(q) - opened(p)))));
+        }
+    }
+    most
+}
+
+/// What a span between two places along the tract's line has its walls of: the mean of its planes', linear between them.
+fn tissue_of(planes: &[CrossSection], left: f64, right: f64) -> Tissue {
+    let (mut sum, mut covered) = (Tissue::default(), 0.0);
+    let from = planes.partition_point(|c| c.pos <= left).max(1) - 1;
+    for pair in planes[from..].windows(PAIR).take_while(|pair| pair[0].pos < right) {
+        let [p, q] = [pair[0], pair[1]];
+        let (a, b, span) = (p.pos.max(left), q.pos.min(right), q.pos - p.pos);
+        if b > a && span > 0.0 {
+            let (across, middle) = (b - a, (HALF * (a + b) - p.pos) / span);
+            sum.tongue += across * (p.tissue.tongue + middle * (q.tissue.tongue - p.tissue.tongue));
+            sum.bone += across * (p.tissue.bone + middle * (q.tissue.bone - p.tissue.bone));
+            covered += across;
+        }
+    }
+    if covered > 0.0 { Tissue { tongue: sum.tongue / covered, bone: sum.bone / covered } } else { sum }
+}
+
+/// The walls' outline between two of a cut's samples, by what it is of: `of` says of the piece after each how much of the upper wall is bone, whether the lower is the tongue, and how much of it is bone where it is not.
+fn outline(upper: &Profile, lower: &Profile, pieces: std::ops::Range<usize>, of: impl Fn(usize) -> (f64, bool, f64)) -> tissue::Outline {
+    let mut sum = tissue::Outline::default();
+    for i in pieces {
+        if [upper[i], upper[i + 1], lower[i], lower[i + 1]].contains(&INVALID_PROFILE_SAMPLE) {
+            continue;
+        }
+        let long = |wall: &Profile| PROFILE_SAMPLE_LENGTH.hypot(wall[i + 1] - wall[i]);
+        let (above, below, (upper_bone, tongue, lower_bone)) = (long(upper), long(lower), of(i));
+        sum.round += above + below;
+        sum.bone += above * upper_bone + if tongue { 0.0 } else { below * lower_bone };
+        sum.tongue += if tongue { below } else { 0.0 };
+    }
+    sum
+}
+
+/// `span_means`' of one area, over the cuts read for the first or the second of `CrossSection::read_for`; and the perimeter where its own weight lies.
+fn span_mean(cuts: &[CrossSection], read_for: usize, of: impl Fn(&CrossSection) -> f64, left: f64, right: f64) -> (f64, f64) {
+    let least = crate::v24::tube::MIN_AREA_CM2;
+    let (mut inverse, mut most, mut round, mut covered) = (0.0, 0.0f64, 0.0, 0.0);
+    let before = cuts.partition_point(|c| c.pos <= left).max(1);
+    let from = cuts[..before].iter().rposition(|c| c.read_for[read_for]).unwrap_or(0);
+    let mut p = &cuts[from];
+    for q in cuts[from + 1..].iter().filter(|c| c.read_for[read_for]) {
+        if p.pos >= right {
+            break;
+        }
+        let (a, b) = (p.pos.max(left), q.pos.min(right));
+        let span = q.pos - p.pos;
+        if b > a && span > 0.0 {
+            let ends = |x: f64, y: f64| [a, b].map(|at| x + (y - x) * (at - p.pos) / span);
+            let [u, v] = ends(of(p), of(q));
+            let here = (b - a) / (u.max(least) * v.max(least));
+            most = most.max(u).max(v);
+            inverse += here;
+            let [c, d] = ends(p.circ, q.circ);
+            round += here * HALF * (c + d);
+            covered += b - a;
+        }
+        p = q;
+    }
+    if covered == 0.0 {
+        return (0.0, 0.0);
+    }
+    (if most > 0.0 { (covered / inverse).sqrt() } else { 0.0 }, round / inverse)
 }

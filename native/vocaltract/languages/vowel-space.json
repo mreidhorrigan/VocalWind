@@ -18,8 +18,12 @@
   "æ": [5, 0, 0], "ɐ": [5, 1, 0],
   "a": [6, 0, 0], "ɶ": [6, 0, 1], "ɑ": [6, 2, 0], "ɒ": [6, 2, 1]
  },
+ "primary": {
+  "about": "The vowels whose sounds the chart's rows and columns are (its corners among them, `anchors.corners`): each row's front one and its back one, D. Jones's primary cardinal vowels, which are rounded at the back but where they are open. A letter whose lips are otherwise is where its tongue is, as his secondary ones are by definition: it is made as the primary vowel there and its lips then turned, so that an [ɯ] sounds as an [u] does with an [i]'s lips. So on JD2 they come to (F1, F2, Hz) [ɯ] 335 1241, [ɤ] 467 1159, [ʌ] 569 925, [ɨ] 286 1709, [ɘ] 412 1473, [ɶ] 561 1373, [ɒ] 530 776, where the chart's recordings (research-downloads/voice/ipa-chart-recordings, Denelson83's, [ʌ ɒ] P. Roach's) have [ɯ] 307 1075, [ɤ] 374 1344, [ʌ] 692 1179, [ɨ] 267 1880, [ɘ] 476 1566, [ɶ] 559 1241, [ɒ] 615 902.",
+  "rows": [["i", "u"], ["e", "o"], ["ɛ", "ɔ"], ["a", "ɑ"]]
+ },
  "diacritics": {
-  "about": "What a mark does to its vowel's place: `row` and `column` added (half a row raised or lowered, half a column advanced or retracted), `rounding` added (more or less rounded, held within unrounded and rounded), `rhotic` added (the rhotic hook: r-coloured, [ɚ] [ə˞]), `toward` a place by a `share` of the way (centralized: to the central column; mid-centralized: halfway to [ə]). Both the combining marks and their spacing forms.",
+  "about": "What a mark does to its vowel's place: `row` and `column` added (half a row raised or lowered, half a column advanced or retracted), `rounding` added (more or less rounded, held within unrounded and rounded), `rhotic` added (the rhotic hook: r-coloured, [ɚ] [ə˞]), `root` added (the tongue's root advanced, 1, or retracted, -1: `root`), `toward` a place by a `share` of the way (centralized: to the central column; mid-centralized: halfway to [ə]). Both the combining marks and their spacing forms.",
   "̝": {"row": -0.5}, "˔": {"row": -0.5},
   "̞": {"row": 0.5}, "˕": {"row": 0.5},
   "̟": {"column": -0.5}, "˖": {"column": -0.5},
@@ -28,7 +32,9 @@
   "̽": {"toward": "ə", "share": 0.5},
   "̹": {"rounding": 0.5},
   "̜": {"rounding": -0.5},
-  "˞": {"rhotic": 1.0}
+  "˞": {"rhotic": 1.0},
+  "̘": {"root": 1.0},
+  "̙": {"root": -1.0}
  },
  "precomposed": {
   "about": "Letters written with a mark in one character, read as the letter and its combining mark (the r-coloured [ɚ] and [ɝ] as [ə] and [ɜ] with the rhotic hook).",
@@ -36,9 +42,13 @@
   "ã": "ã", "ẽ": "ẽ", "ĩ": "ĩ", "õ": "õ", "ũ": "ũ", "ỹ": "ỹ",
   "ɚ": "ə˞", "ɝ": "ɜ˞"
  },
+ "root": {
+  "about": "How far a tongue's root advanced or retracted stands from where its vowel has it (cm, the tract's parameter TRX): half of what parts the two sets of Twi's vowels, 1.03 of the spread of the root's places over all their vowels (S. Kirkham & C. Nance 2017, \"An acoustic-articulatory study of bilingual vowel production: Advanced tongue root vowels in Twi and tense/lax vowels in Ghanaian English\", Journal of Phonetics 62, 65-81, doi:10.1016/j.wocn.2017.03.004), on the spread of a body's own. A body whose root follows its tongue's body by a rule keeps it there.",
+  "cm": 0.35
+ },
  "ignored": {
   "about": "Marks that leave a vowel's place where it is (its length, a tone, nasality, which its velum makes), read and passed over.",
-  "marks": "ːˑ̤̰̥̬̩̯̘̙̆̃ˈˌ˥˦˧˨˩"
+  "marks": "ːˑ̤̰̥̬̩̯̆̃ˈˌ˥˦˧˨˩"
  },
  "anchors": {
   "about": "A speaker's own vowels that the space is made from: the inventory's vowels (languages/phones.json) from these sources, each shape at its phone's IPA's place, or (`placed`: \"sound\") where its sound puts it: its first two resonances on the engine, in Bark (H. Traunmüller 1990, JASA 88(1) 97-100, doi:10.1121/1.399849), charted as Ladefoged charts vowels, F1 down and F2 - F1 across (P. Ladefoged & K. Johnson, A Course in Phonetics), by the map that puts the speaker's `corners` (vowels of its own, by their letters) at their places on the chart (the owner, 15 November 2026: \"Proceed according to your recommendation\"; research/VOCALWIND_LANGUAGES.md, design 4). Several shapes at one place their mean. `places`: a shape set at a place of its own, where neither puts it right (none yet).",

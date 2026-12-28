@@ -18,7 +18,7 @@ use musebots_vocaltract::v24::passive::frequency::{Complex, Stepping};
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tds::{TdsModel, TubeCoefficients};
-use musebots_vocaltract::v24::tube::{Tube, FIRST_FOSSA_SECTION, FIRST_PHARYNX_SECTION, FOSSA_COUPLING_SECTION, LAST_FOSSA_SECTION, LAST_MOUTH_SECTION, MIN_AREA_CM2};
+use musebots_vocaltract::v24::tube::{Fossae, Tube, FIRST_FOSSA_SECTION, FIRST_PHARYNX_SECTION, FOSSA_COUPLING_SECTION, LAST_FOSSA_SECTION, LAST_MOUTH_SECTION, MIN_AREA_CM2};
 use std::f64::consts::PI;
 use std::fmt::Write;
 
@@ -56,9 +56,7 @@ fn main() {
     let fossa = std::env::var("FOSSA").ok();
     let fossa_shut = fossa.as_deref() == Some("shut");
     if let Some(fossa) = fossa.filter(|_| !fossa_shut) {
-        let v: Vec<f64> = fossa.split(',').map(|x| x.parse().expect("FOSSA=LENGTH_CM,VOLUME_CM3 or shut")).collect();
-        sp.tract.anatomy.piriform_fossa_length_cm = v[0];
-        sp.tract.anatomy.piriform_fossa_volume_cm3 = v[1];
+        sp.tract.anatomy.fossae = Fossae::asked(&fossa).expect("FOSSA=LENGTH_CM,VOLUME_CM3[,LENGTH_CM,VOLUME_CM3] or shut");
     }
     if let Ok(v) = std::env::var("VENTRICLE") {
         sp.tract.anatomy.ventricle_cm3 = v.parse().expect("VENTRICLE=VOLUME_CM3");

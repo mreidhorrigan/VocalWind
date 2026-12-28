@@ -33,6 +33,7 @@ pub struct Triangular {
     pub neutral: Vec<f64>,
 }
 
+#[derive(Clone)]
 pub struct Speaker {
     pub tract: VocalTract,
     pub glottis: Glottis2025,

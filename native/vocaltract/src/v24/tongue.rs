@@ -11,6 +11,26 @@ use std::f64::consts::PI;
 // (2.4's tongue's constants, acoustics/tract.json "tongue" and "tongue24".)
 include!(concat!(env!("OUT_DIR"), "/tract-v24-tongue.rs"));
 
+/**
+    `x` held at or over `least` as flesh is: from `within` over it on, `x` itself; from `within` under it on, `least`; and
+    between the two the parabola that meets both without a corner, a quarter of `within` over the limit where `x` is on
+    it. Within nothing, the greater of the two. */
+pub(crate) fn at_least(x: f64, least: f64, within: f64) -> f64 {
+    let over = x - least;
+    if over >= within {
+        x
+    } else if over <= -within {
+        least
+    } else {
+        least + (over + within) * (over + within) / (4.0 * within)
+    }
+}
+
+/// `x` held at or under `most` in the same way.
+pub(crate) fn at_most(x: f64, most: f64, within: f64) -> f64 {
+    -at_least(-x, -most, within)
+}
+
 impl VocalTract {
     // (2.4: down to half a centimetre, at half 2.3's rate.)
     pub fn tongue_side_param_to_elevation_cm(v: f64) -> f64 {
@@ -33,9 +53,51 @@ impl VocalTract {
         }
     }
 
+    /// The front of the upper incisors' edge, at the middle of the mouth.
+    pub(crate) fn upper_edge(&self) -> P2 {
+        self.surface[UPPER_TEETH].get(NUM_TEETH_RIBS - 1, 2).to_p2()
+    }
+
+    /// The parameter at which a braced side keeps a channel of `area_cm2` open (`side_channel_cm2`), none where it keeps none so wide.
+    pub fn braced_side(area_cm2: f64) -> Option<f64> {
+        let [from, over, most] = TONGUE_SIDE_BRACED;
+        (area_cm2 <= most).then_some(from + over * area_cm2 / most)
+    }
+
+    /// Whether a side of this parameter is let down, a channel beside the tongue.
+    pub fn side_lowered(v: f64) -> bool {
+        v < TONGUE_SIDE_CHANNEL[0]
+    }
+
+    /// What the tongue's sides leave open beside it, let down as far as they go (cm2): a body's own, else 2.4's.
+    fn beside_cm2(&self) -> f64 {
+        self.anatomy.beside_tongue_cm2.unwrap_or(TONGUE_SIDE_CHANNEL[2])
+    }
+
+    /// The parameter of a tongue's side let down to keep a passage of `area_cm2` open beside it; none for one wider than it can (`side_channel_cm2`).
+    pub fn lowered_side(&self, area_cm2: f64) -> Option<f64> {
+        let [from, over, _] = TONGUE_SIDE_CHANNEL;
+        let most = self.beside_cm2();
+        (area_cm2 <= most).then_some(from + over * area_cm2 / most)
+    }
+
+    /// A side's height (cm): mended, it comes to its highest and its lowest as flesh does, without a corner.
+    pub fn side_elevation_cm(&self, v: f64) -> f64 {
+        if !self.mended {
+            return Self::tongue_side_param_to_elevation_cm(v);
+        }
+        let free = TONGUE_SIDE_RAISED[0] * (v / TONGUE_SIDE_RAISED[1]);
+        at_least(at_most(free, TONGUE_SIDE_RAISED[0], SIDES_YIELD_CM), TONGUE_SIDE_LOWERED[0], SIDES_YIELD_CM)
+    }
+
+    /// How far a side of this parameter is braced: from a flat one, 0, to one that keeps a channel open, 1.
+    pub fn side_braced(v: f64) -> f64 {
+        (v / TONGUE_SIDE_BRACED[0]).clamp(0.0, 1.0)
+    }
+
     /// The minimum area a tongue side's bracing keeps open (fricatives' and laterals' channels).
-    // (2.4: from -0.2, to 0.2 cm^2; 2.3 from -0.05, to 0.25.)
-    pub fn tongue_side_param_to_min_area_cm2(v: f64) -> f64 {
+    // (2.4: from -0.2, to 0.2 cm^2; 2.3 from -0.05, to 0.25. Its tongueSideParamToMinArea_cm2.)
+    pub fn side_channel_cm2(&self, v: f64) -> f64 {
         if v > TONGUE_SIDE_BRACED[0] {
             const MAX_AREA_CM2: f64 = TONGUE_SIDE_BRACED[2];
             let a = MAX_AREA_CM2 * (v - TONGUE_SIDE_BRACED[0]) / TONGUE_SIDE_BRACED[1];
@@ -45,10 +107,10 @@ impl VocalTract {
                 a
             }
         } else if v < TONGUE_SIDE_CHANNEL[0] {
-            const MAX_AREA_CM2: f64 = TONGUE_SIDE_CHANNEL[2];
-            let a = MAX_AREA_CM2 * (v - TONGUE_SIDE_CHANNEL[0]) / TONGUE_SIDE_CHANNEL[1];
-            if a > MAX_AREA_CM2 {
-                MAX_AREA_CM2
+            let most = self.beside_cm2();
+            let a = most * (v - TONGUE_SIDE_CHANNEL[0]) / TONGUE_SIDE_CHANNEL[1];
+            if a > most {
+                most
             } else {
                 a
             }
@@ -168,9 +230,9 @@ impl VocalTract {
         let target_curve = LineStrip2D::from_points(&target);
         let mut elevation = [0.0; 5];
         elevation[0] = 1.0;
-        elevation[1] = Self::tongue_side_param_to_elevation_cm(self.param[TS1].x);
-        elevation[2] = Self::tongue_side_param_to_elevation_cm(self.param[TS2].x);
-        elevation[3] = Self::tongue_side_param_to_elevation_cm(self.param[TS3].x);
+        elevation[1] = self.side_elevation_cm(self.param[TS1].x);
+        elevation[2] = self.side_elevation_cm(self.param[TS2].x);
+        elevation[3] = self.side_elevation_cm(self.param[TS3].x);
         elevation[4] = elevation[3];
         if elevation[4] > 0.0 {
             elevation[4] = 0.0;
@@ -320,9 +382,11 @@ impl VocalTract {
     /*
         (The tongue's circles may reach 3 mm beyond the hull.)
 
-        The upper border: the pharynx's back, the palate, the incisors and a vertical line through them.
+        The upper border: the pharynx's back, the palate, the incisors and a vertical line through them; or, for a tongue
+        that goes between the teeth (`Anatomy::on_teeth_cm2`), on forward from their edge.
 
-        (2.4: the lower teeth's first two points, then the upper gums' front at least a millimetre beyond them.)
+        (2.4: the lower teeth's first two points, then the upper gums' front at least a millimetre beyond them; or on forward
+        from the lower teeth's edge.)
 
         (Against the lower border the anchor is far above, so they retract upward.)
 
@@ -343,14 +407,19 @@ impl VocalTract {
         for i in 0..2 {
             up.push(self.surface[UPPER_TEETH].get(NUM_TEETH_RIBS - 1, i).to_p2());
         }
-        let p0 = up[up.len() - 1];
-        up.push(p2(p0.x, p0.y - 10.0));
+        let edge = up.len() - 1;
+        let p0 = up[edge];
+        up.push(p2(p0.x, p0.y - BEYOND_THE_MOUTH_CM));
         for c in up.iter_mut() {
             let mut w = *c - anchor;
             *c += w.normalize() * DELTA;
             if c.x > p0.x {
                 c.x = p0.x;
             }
+        }
+        let between_teeth = self.anatomy.on_teeth_cm2.is_some();
+        if between_teeth {
+            up[edge + 1] = p2(up[edge].x + BEYOND_THE_MOUTH_CM, up[edge].y);
         }
         let upper_border = LineStrip2D::from_points(&up);
         let lc = &self.surface[LOWER_COVER];
@@ -362,7 +431,7 @@ impl VocalTract {
         if gums.x < last.x + GUMS_BEYOND_TEETH_CM {
             gums.x = last.x + GUMS_BEYOND_TEETH_CM;
         }
-        tt.push(gums);
+        tt.push(if between_teeth { p2(last.x + BEYOND_THE_MOUTH_CM, last.y) } else { gums });
         let mut c = tt[1];
         c.x -= 10.0;
         tt[0] = c;
@@ -380,27 +449,22 @@ impl VocalTract {
         tb[0] = c;
         let lower_border_tb = LineStrip2D::from_points(&tb);
         let (rx, ry) = (self.anatomy.tongue_center_radius_x_cm, self.anatomy.tongue_center_radius_y_cm);
+        let w = if self.mended { TONGUE_YIELDS_CM } else { 0.0 };
         let p = &mut self.param;
-        if p[TTX].x < p[TCX].x + rx + tip_radius {
-            p[TTX].x = p[TCX].x + rx + tip_radius;
-        }
-        let c = Self::limit_ellipse_pos(p2(p[TTX].x, p[TTY].x), tip_radius, tip_radius, &upper_border, anchor);
+        p[TTX].x = at_least(p[TTX].x, p[TCX].x + rx + tip_radius, w);
+        let c = Self::limit_ellipse_pos(p2(p[TTX].x, p[TTY].x), tip_radius, tip_radius, &upper_border, anchor, w);
         p[TTX].x = c.x;
         p[TTY].x = c.y;
-        if p[TCX].x > p[TTX].x - rx - tip_radius {
-            p[TCX].x = p[TTX].x - rx - tip_radius;
-        }
-        let c = Self::limit_ellipse_pos(p2(p[TCX].x, p[TCY].x), rx, ry, &upper_border, anchor);
+        p[TCX].x = at_most(p[TCX].x, p[TTX].x - rx - tip_radius, w);
+        let c = Self::limit_ellipse_pos(p2(p[TCX].x, p[TCY].x), rx, ry, &upper_border, anchor, w);
         p[TCX].x = c.x;
         p[TCY].x = c.y;
-        if p[TTX].x < p[TCX].x + rx + tip_radius {
-            p[TTX].x = p[TCX].x + rx + tip_radius;
-        }
+        p[TTX].x = at_least(p[TTX].x, p[TCX].x + rx + tip_radius, w);
         anchor.y = 1000.0;
-        let c = Self::limit_ellipse_pos(p2(p[TTX].x, p[TTY].x), tip_radius, tip_radius, &lower_border_tt, anchor);
+        let c = Self::limit_ellipse_pos(p2(p[TTX].x, p[TTY].x), tip_radius, tip_radius, &lower_border_tt, anchor, w);
         p[TTX].x = c.x;
         p[TTY].x = c.y;
-        let c = Self::limit_ellipse_pos(p2(p[TCX].x, p[TCY].x), rx, ry, &lower_border_tb, anchor);
+        let c = Self::limit_ellipse_pos(p2(p[TCX].x, p[TCY].x), rx, ry, &lower_border_tb, anchor, w);
         p[TCX].x = c.x;
         p[TCY].x = c.y;
         self.restrict_param(TRX);
@@ -416,52 +480,29 @@ impl VocalTract {
         let p = &mut self.param;
         let c = p2(p[TCX].x + alpha_rad.cos() * (rx + EPSILON), p[TCY].x + alpha_rad.sin() * (ry + EPSILON));
         let h = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS - 1, NUM_LOWER_COVER_POINTS - 1).to_p2();
-        if p[TRY].x < h.y {
-            p[TRY].x = h.y;
-        }
-        if p[TRY].x > p[TCY].x {
-            p[TRY].x = p[TCY].x;
-        }
-        if p[TRX].x - c.x > c.y - p[TRY].x {
-            p[TRX].x = c.x + c.y - p[TRY].x;
-        }
+        p[TRY].x = at_least(p[TRY].x, h.y, w);
+        p[TRY].x = at_most(p[TRY].x, p[TCY].x, w);
+        p[TRX].x = at_most(p[TRX].x, c.x + c.y - p[TRY].x, w);
         let min_x = p[TCX].x - rx - (p[TCY].x - h.y);
-        if p[TRX].x < min_x {
-            p[TRX].x = min_x;
-        }
-        let mut max_x = p[TCX].x - r;
-        if h.x + 0.5 > max_x {
-            max_x = h.x + 0.5;
-        }
-        if p[TRX].x > max_x {
-            p[TRX].x = max_x;
-        }
+        p[TRX].x = at_least(p[TRX].x, min_x, w);
+        let max_x = at_least(p[TCX].x - r, h.x + 0.5, w);
+        p[TRX].x = at_most(p[TRX].x, max_x, w);
         self.restrict_param(TBX);
         self.restrict_param(TBY);
         let p = &mut self.param;
-        if p[TBX].x < p[TCX].x {
-            p[TBX].x = p[TCX].x;
-        }
-        if p[TBX].x > p[TTX].x {
-            p[TBX].x = p[TTX].x;
-        }
+        p[TBX].x = at_least(p[TBX].x, p[TCX].x, w);
+        p[TBX].x = at_most(p[TBX].x, p[TTX].x, w);
         let mut r = rx;
         if ry > r {
             r = ry;
         }
         r += EPSILON;
         let c = p2(p[TCX].x, p[TCY].x + TONGUE_CIRCLE_CLEARANCE * r);
-        if p[TBY].x - c.y > p[TBX].x - c.x {
-            p[TBY].x = c.y + p[TBX].x - c.x;
-        }
-        if p[TBY].x - c.y < -(p[TBX].x - c.x) {
-            p[TBY].x = c.y - (p[TBX].x - c.x);
-        }
+        p[TBY].x = at_most(p[TBY].x, c.y + p[TBX].x - c.x, w);
+        p[TBY].x = at_least(p[TBY].x, c.y - (p[TBX].x - c.x), w);
         let r = tip_radius + EPSILON;
         let c = p2(p[TTX].x, p[TTY].x + TONGUE_CIRCLE_CLEARANCE * r);
-        if p[TBY].x - c.y < p[TBX].x - c.x {
-            p[TBY].x = c.y + p[TBX].x - c.x;
-        }
+        p[TBY].x = at_least(p[TBY].x, c.y + p[TBX].x - c.x, w);
         for i in [TS1, TS2, TS3] {
             self.restrict_param(i);
         }
@@ -475,12 +516,13 @@ impl VocalTract {
         p[TCY].x = orig_tcy;
     }
 
-    /// An ellipse at c (radii rx, ry) moved toward the anchor a until it is inside the border.
-    fn limit_ellipse_pos(c: P2, rx: f64, ry: f64, border: &LineStrip2D, a: P2) -> P2 {
+    /// An ellipse at c (radii rx, ry) moved toward the anchor a until it is inside the border, coming to rest on it `within` (cm; 0, at once).
+    fn limit_ellipse_pos(c: P2, rx: f64, ry: f64, border: &LineStrip2D, a: P2, within: f64) -> P2 {
         const EPSILON: f64 = 0.000001;
         let n = border.num_points();
         let (rx2, ry2) = (rx * rx, ry * ry);
-        let mut final_t = (c - a).magnitude();
+        let asked = (c - a).magnitude();
+        let mut final_t = f64::INFINITY;
         let mut v = c - a;
         let v = v.normalize();
         for i in 0..n {
@@ -518,7 +560,7 @@ impl VocalTract {
                 }
             }
         }
-        a + v * final_t
+        a + v * at_most(asked, final_t, within)
     }
 
     /*

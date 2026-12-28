@@ -1,0 +1,972 @@
+{
+ "schema": "musebots.registry-units/1",
+ "about": "Every unit the registry writes that reduces to the SI's base units, each reduced to them: its factor and its powers of the seven base units (the owner, 3 December 2026: each unit that reduces to the SI has its line here, so that a program can check what the methods and models register against one another; research/RESEARCH_BACKLOG.md R10). registry/dimensions.mjs reads a unit as a record writes it -- symbols, the prefixes, a product by a space, a quotient by a slash, a power by a caret -- by these lines and the counted nouns below them alone (reductionOf, inSI, readingOf), refusing any other word: what a unit is in words is its record's unitsInWords (R16). A logarithmic measure of a ratio (a level in decibels, an interval in cents, a MIDI note) and a count are of dimension one, each said with its definition: a quantity in one is compared in its own unit, never multiplied into another.",
+ "bases": {
+  "m": {
+   "quantity": "length",
+   "name": "metre",
+   "source": "bipm-si-2019",
+   "at": "2.3.1, Table 2"
+  },
+  "kg": {
+   "quantity": "mass",
+   "name": "kilogram",
+   "source": "bipm-si-2019",
+   "at": "2.3.1, Table 2"
+  },
+  "s": {
+   "quantity": "time",
+   "name": "second",
+   "source": "bipm-si-2019",
+   "at": "2.3.1, Table 2"
+  },
+  "A": {
+   "quantity": "electric current",
+   "name": "ampere",
+   "source": "bipm-si-2019",
+   "at": "2.3.1, Table 2"
+  },
+  "K": {
+   "quantity": "thermodynamic temperature",
+   "name": "kelvin",
+   "source": "bipm-si-2019",
+   "at": "2.3.1, Table 2"
+  },
+  "mol": {
+   "quantity": "amount of substance",
+   "name": "mole",
+   "source": "bipm-si-2019",
+   "at": "2.3.1, Table 2"
+  },
+  "cd": {
+   "quantity": "luminous intensity",
+   "name": "candela",
+   "source": "bipm-si-2019",
+   "at": "2.3.1, Table 2"
+  }
+ },
+ "prefixes": {
+  "k": {
+   "factor": 1000,
+   "name": "kilo",
+   "source": "bipm-si-2019",
+   "at": "3, Table 7"
+  },
+  "d": {
+   "factor": 0.1,
+   "name": "deci",
+   "source": "bipm-si-2019",
+   "at": "3, Table 7"
+  },
+  "c": {
+   "factor": 0.01,
+   "name": "centi",
+   "source": "bipm-si-2019",
+   "at": "3, Table 7"
+  },
+  "m": {
+   "factor": 0.001,
+   "name": "milli",
+   "source": "bipm-si-2019",
+   "at": "3, Table 7"
+  },
+  "u": {
+   "factor": 0.000001,
+   "name": "micro (the SI's µ, written u where a unit is read in ASCII)",
+   "source": "bipm-si-2019",
+   "at": "3, Table 7"
+  }
+ },
+ "units": {
+  "m": {
+   "qudt": "http://qudt.org/vocab/unit/M",
+   "openMath": "units_metric1#metre",
+   "quantity": "length",
+   "names": ["metre", "metres", "meter", "meters"],
+   "factor": 1,
+   "powers": {
+    "m": 1
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 2"
+  },
+  "kg": {
+   "qudt": "http://qudt.org/vocab/unit/KiloGM",
+   "quantity": "mass",
+   "names": ["kilogram", "kilograms"],
+   "factor": 1,
+   "powers": {
+    "kg": 1
+   },
+   "source": "bipm-si-2019",
+   "at": "Table 2"
+  },
+  "g": {
+   "qudt": "http://qudt.org/vocab/unit/GM",
+   "openMath": "units_metric1#gramme",
+   "quantity": "mass",
+   "names": ["gram", "grams"],
+   "factor": 0.001,
+   "powers": {
+    "kg": 1
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "3: the prefixes attach to the gram, the kilogram's thousandth"
+  },
+  "s": {
+   "qudt": "http://qudt.org/vocab/unit/SEC",
+   "openMath": "units_metric1#second",
+   "quantity": "time",
+   "names": ["second", "seconds", "sec", "secs"],
+   "factor": 1,
+   "powers": {
+    "s": 1
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 2"
+  },
+  "A": {
+   "qudt": "http://qudt.org/vocab/unit/A",
+   "openMath": "units_metric1#amp",
+   "quantity": "electric current",
+   "names": ["ampere", "amperes"],
+   "factor": 1,
+   "powers": {
+    "A": 1
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 2"
+  },
+  "K": {
+   "qudt": "http://qudt.org/vocab/unit/K",
+   "openMath": "units_metric1#degree_Kelvin",
+   "quantity": "thermodynamic temperature",
+   "names": ["kelvin", "kelvins"],
+   "factor": 1,
+   "powers": {
+    "K": 1
+   },
+   "source": "bipm-si-2019",
+   "at": "Table 2"
+  },
+  "Hz": {
+   "qudt": "http://qudt.org/vocab/unit/HZ",
+   "quantity": "frequency",
+   "names": ["hertz"],
+   "factor": 1,
+   "powers": {
+    "s": -1
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 4"
+  },
+  "N": {
+   "qudt": "http://qudt.org/vocab/unit/N",
+   "openMath": "units_metric1#Newton",
+   "quantity": "force",
+   "names": ["newton", "newtons"],
+   "factor": 1,
+   "powers": {
+    "kg": 1,
+    "m": 1,
+    "s": -2
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 4"
+  },
+  "Pa": {
+   "qudt": "http://qudt.org/vocab/unit/PA",
+   "openMath": "units_metric1#Pascal",
+   "quantity": "pressure",
+   "names": ["pascal", "pascals"],
+   "factor": 1,
+   "powers": {
+    "kg": 1,
+    "m": -1,
+    "s": -2
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 4"
+  },
+  "J": {
+   "qudt": "http://qudt.org/vocab/unit/J",
+   "openMath": "units_metric1#Joule",
+   "quantity": "energy",
+   "names": ["joule", "joules"],
+   "factor": 1,
+   "powers": {
+    "kg": 1,
+    "m": 2,
+    "s": -2
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 4"
+  },
+  "W": {
+   "qudt": "http://qudt.org/vocab/unit/W",
+   "openMath": "units_metric1#Watt",
+   "quantity": "power",
+   "names": ["watt", "watts"],
+   "factor": 1,
+   "powers": {
+    "kg": 1,
+    "m": 2,
+    "s": -3
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 4"
+  },
+  "V": {
+   "qudt": "http://qudt.org/vocab/unit/V",
+   "openMath": "units_metric1#volt",
+   "quantity": "electric potential",
+   "names": ["volt", "volts"],
+   "factor": 1,
+   "powers": {
+    "kg": 1,
+    "m": 2,
+    "s": -3,
+    "A": -1
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 4"
+  },
+  "ohm": {
+   "qudt": "http://qudt.org/vocab/unit/OHM",
+   "quantity": "electric resistance",
+   "names": ["ohms"],
+   "factor": 1,
+   "powers": {
+    "kg": 1,
+    "m": 2,
+    "s": -3,
+    "A": -2
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 4"
+  },
+  "H": {
+   "qudt": "http://qudt.org/vocab/unit/H",
+   "quantity": "inductance",
+   "names": ["henry", "henries"],
+   "factor": 1,
+   "powers": {
+    "kg": 1,
+    "m": 2,
+    "s": -2,
+    "A": -2
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 4"
+  },
+  "F": {
+   "qudt": "http://qudt.org/vocab/unit/FARAD",
+   "quantity": "capacitance",
+   "names": ["farad", "farads"],
+   "factor": 1,
+   "powers": {
+    "kg": -1,
+    "m": -2,
+    "s": 4,
+    "A": 2
+   },
+   "prefixed": true,
+   "source": "bipm-si-2019",
+   "at": "Table 4"
+  },
+  "rad": {
+   "qudt": "http://qudt.org/vocab/unit/RAD",
+   "quantity": "plane angle",
+   "names": ["radian", "radians"],
+   "factor": 1,
+   "powers": {},
+   "source": "bipm-si-2019",
+   "at": "Table 4: m/m, of dimension one"
+  },
+  "°": {
+   "quantity": "plane angle",
+   "factor": 0.017453292519943295,
+   "powers": {},
+   "source": "bipm-si-2019",
+   "at": "Table 8: the degree, (pi/180) rad"
+  },
+  "°C": {
+   "qudt": "http://qudt.org/vocab/unit/DEG_C",
+   "openMath": "units_metric1#degree_Celsius",
+   "quantity": "Celsius temperature",
+   "names": ["celsius", "degrees Celsius", "degree Celsius"],
+   "factor": 1,
+   "powers": {
+    "K": 1
+   },
+   "offset": 273.15,
+   "source": "bipm-si-2019",
+   "at": "Table 4: t/°C = T/K - 273.15; an interval of one degree Celsius is one kelvin"
+  },
+  "min": {
+   "quantity": "time",
+   "names": ["minute", "minutes"],
+   "factor": 60,
+   "powers": {
+    "s": 1
+   },
+   "source": "bipm-si-2019",
+   "at": "Table 8: the minute, 60 s"
+  },
+  "L": {
+   "qudt": "http://qudt.org/vocab/unit/L",
+   "openMath": "units_metric1#litre",
+   "quantity": "volume",
+   "names": ["litre", "litres", "liter", "liters"],
+   "factor": 0.001,
+   "powers": {
+    "m": 3
+   },
+   "source": "bipm-si-2019",
+   "at": "Table 8: the litre, 1 dm^3"
+  },
+  "lbf": {
+   "quantity": "force",
+   "names": ["pound-force", "pounds-force"],
+   "factor": 4.4482216152605,
+   "powers": {
+    "kg": 1,
+    "m": 1,
+    "s": -2
+   },
+   "source": "nist-sp811-2008",
+   "at": "Appendix B.8: the pound-force, 4.448 221 615 260 5 N"
+  },
+  "mmHg": {
+   "quantity": "pressure: the conventional millimetre of mercury, as breath pressures are measured",
+   "names": ["millimetre of mercury", "millimetres of mercury", "millimeter of mercury", "millimeters of mercury"],
+   "factor": 133.3224,
+   "powers": {
+    "kg": 1,
+    "m": -1,
+    "s": -2
+   },
+   "source": "nist-sp811-2008",
+   "at": "Appendix B.8: millimeter of mercury, conventional (mmHg), 1.333 224 E+02 Pa (its note 12: conventional mercury units based on ISO 80000-4)"
+  },
+  "BPM": {
+   "quantity": "tempo: beats a minute",
+   "names": ["bpm", "beats per minute"],
+   "factor": 0.016666666666666666,
+   "powers": {
+    "s": -1
+   },
+   "source": "bipm-si-2019",
+   "at": "Table 8 (the minute); a beat is counted, of dimension one"
+  },
+  "pt": {
+   "quantity": "length: the desktop publishing point, type's and a staff's",
+   "factor": 0.00035277777777777776,
+   "powers": {
+    "m": 1
+   },
+   "source": "nist-sp811-2008",
+   "at": "Appendix B.8: point (computer), 1/72 in; the inch 0.0254 m"
+  },
+  "px": {
+   "quantity": "length: the CSS reference pixel, a page's",
+   "factor": 0.0002645833333333333,
+   "powers": {
+    "m": 1
+   },
+   "source": "w3c-css-values-3",
+   "at": "its absolute lengths: 1px = 1/96th of 1in"
+  },
+  "dB": {
+   "qudt": "http://qudt.org/vocab/unit/DeciB",
+   "quantity": "level: ten times the common logarithm of a ratio of powers, twenty times an amplitudes'",
+   "names": ["decibel", "decibels"],
+   "logarithmic": true,
+   "powers": {},
+   "source": "iso-80000-3-2019",
+   "at": "the bel and the decibel"
+  },
+  "dBFS": {
+   "quantity": "level: decibels re a digital signal's full scale, a full-scale sine at 0 dBFS",
+   "logarithmic": true,
+   "powers": {},
+   "source": "aes17-2015"
+  },
+  "LU": {
+   "quantity": "loudness level difference: loudness units, a K-weighted level in decibels (ITU-R BS.1770)",
+   "names": ["loudness unit", "loudness units"],
+   "logarithmic": true,
+   "powers": {},
+   "source": "ebu-tech3341-2023",
+   "at": "2.4: \"It is noted that 1 LU is equivalent to 1 dB\""
+  },
+  "LUFS": {
+   "quantity": "loudness level: loudness units referenced to digital full scale, ITU-R BS.1770's LKFS",
+   "logarithmic": true,
+   "powers": {},
+   "source": "ebu-r128-2020",
+   "at": "considering e), and its note 1: \"'LUFS' is equivalent to 'LKFS'\""
+  },
+  "dBTP": {
+   "quantity": "true-peak level: decibels re full scale of a signal's true (interpolated) peak",
+   "logarithmic": true,
+   "powers": {},
+   "source": "ebu-r128-2020",
+   "at": "m): \"−1 dBTP (dB True Peak)\", measured as ITU-R BS.1770 and EBU Tech 3341 say"
+  },
+  "Np": {
+   "quantity": "level: the natural logarithm of a ratio of amplitudes",
+   "names": ["neper", "nepers"],
+   "logarithmic": true,
+   "powers": {},
+   "source": "bipm-si-2019",
+   "at": "Table 8: units used in logarithmic ratio quantities, the neper, and its note (m)"
+  },
+  "cents": {
+   "quantity": "pitch interval: 1200 times the binary logarithm of a frequency ratio",
+   "names": ["cent"],
+   "logarithmic": true,
+   "powers": {},
+   "source": "ellis-1885"
+  },
+  "semitones": {
+   "quantity": "pitch interval: twelve times the binary logarithm of a frequency ratio, the equal semitone",
+   "names": ["semitone"],
+   "logarithmic": true,
+   "powers": {},
+   "source": "ellis-1885"
+  },
+  "octaves": {
+   "quantity": "pitch interval: the binary logarithm of a frequency ratio",
+   "names": ["octave"],
+   "logarithmic": true,
+   "powers": {},
+   "source": "iso-80000-8-2020"
+  },
+  "MIDI": {
+   "quantity": "pitch: a MIDI note number, 69 + 12 log2(f / 440 Hz), A4 at the standard tuning frequency",
+   "logarithmic": true,
+   "powers": {},
+   "source": "midi-1-0-1996",
+   "at": "the note numbers, middle C 60 (A4 440 Hz: iso-16-1975)"
+  },
+  "ppm": {
+   "quantity": "ratio: parts a million, as a clock's drift is counted",
+   "names": ["part per million", "parts per million"],
+   "factor": 0.000001,
+   "powers": {},
+   "source": "nist-sp811-2008",
+   "at": "7.10.3, ppm, ppb and ppt: ppm 10^-6, of dimension one"
+  },
+  "%": {
+   "quantity": "ratio: hundredths, the per cent",
+   "names": ["per cent", "percent", "percents"],
+   "factor": 0.01,
+   "powers": {},
+   "source": "bipm-si-2019",
+   "at": "5.4.7: \"The internationally recognized symbol % (per cent) may be used with the SI\""
+  },
+  "rules": {
+   "quantity": "a price: the whole price of breaking one of a planner's rules, so that 0.2 rules is a fifth of it and 0 costs nothing (the counterpoint's prices, public/shared/conducting/counterpoint.js; the underlay's, in thousandths, public/shared/conducting/underlay.js)",
+   "names": ["rule"],
+   "factor": 1,
+   "powers": {},
+   "source": "bipm-si-2019",
+   "at": "2.3.3: a quantity of dimension one, its unit the number one"
+  },
+  "share": {
+   "quantity": "a share of a whole: a ratio from 0, none of it, to 1, all of it (0.25 is 25 %)",
+   "names": ["shares"],
+   "factor": 1,
+   "powers": {},
+   "source": "bipm-si-2019",
+   "at": "2.3.3: a quantity of dimension one, its unit the number one"
+  },
+  "cost": {
+   "quantity": "a price in a planner's search, of dimension one, added only to its own planner's prices: one of it is the price its planner sets at 1 (a voice moved a semitone in voice leading, a hundredth of a rule broken in a line's counterpoint), what it prices said in the record's words (the counterpoint's own prices are in rules)",
+   "factor": 1,
+   "powers": {},
+   "source": "bipm-si-2019",
+   "at": "2.3.3: a quantity of dimension one, its unit the number one"
+  },
+  "MiB": {
+   "quantity": "information: the mebibyte, 2^20 bytes",
+   "factor": 1048576,
+   "powers": {},
+   "source": "iec-80000-13-2008",
+   "at": "the binary prefixes: mebi, 2^20; the byte, eight bits"
+  },
+  "GB": {
+   "quantity": "information: the gigabyte, 10^9 bytes",
+   "factor": 1000000000,
+   "powers": {},
+   "source": "iec-80000-13-2008",
+   "at": "the byte, eight bits, with the SI prefix giga, 10^9"
+  }
+ },
+ "compoundQudt": {
+  "1": "http://qudt.org/vocab/unit/UNITLESS",
+  "m/s": "http://qudt.org/vocab/unit/M-PER-SEC",
+  "m^3/s": "http://qudt.org/vocab/unit/M3-PER-SEC",
+  "Pa s/m^3": "http://qudt.org/vocab/unit/PA-SEC-PER-M3"
+ },
+ "counts": {
+  "about": "Counted things, each written by the noun it counts and saying what one of it is (the owner, 6 December 2026: a unit says what is counted; research/RESEARCH_BACKLOG.md R16): a count is of dimension one, its unit the number one, and is never multiplied into another unit. registry/dimensions.mjs reads each noun as a symbol, and its one (the word after its article) where a unit is said \"a\" one of it (\"onsets a second a part\").",
+  "source": "bipm-si-2019",
+  "at": "2.3.3: a count is of dimension one, its unit the number one",
+  "one": {
+   "accents": "an accent",
+   "actions": "an action",
+   "adopters": "an adopter",
+   "alternatives": "an alternative",
+   "analyses": "an analysis",
+   "anchors": "an anchor",
+   "announcements": "an announcement",
+   "appearances": "an appearance",
+   "attacks": "an attack",
+   "attempts": "an attempt",
+   "bands": "a band",
+   "bandwidths": "a bandwidth",
+   "banks": "a bank",
+   "bars": "a bar",
+   "bases": "a base",
+   "beads": "a bead",
+   "beats": "a beat: a meter's, its felt beat or its unit, as its record says",
+   "beliefs": "a belief",
+   "bins": "a bin",
+   "biquads": "a biquad",
+   "bisections": "a bisection",
+   "bits": "a bit",
+   "blocks": "a block",
+   "bots": "a bot",
+   "boundaries": "a boundary",
+   "branches": "a branch",
+   "broadenings": "a broadening",
+   "buffers": "a buffer",
+   "builds": "a build",
+   "buses": "a bus",
+   "bytes": "a byte, eight bits",
+   "cadenzas": "a cadenza",
+   "candidates": "a candidate",
+   "captures": "a capture",
+   "categories": "a category",
+   "cells": "a cell",
+   "changes": "a change",
+   "channels": "a channel",
+   "characters": "a character",
+   "checks": "a check",
+   "choices": "a choice",
+   "chords": "a chord",
+   "chunks": "a chunk",
+   "claims": "a claim",
+   "classes": "a class: a pitch class, or a message's",
+   "clicks": "a click",
+   "clips": "a clip",
+   "coefficients": "a coefficient",
+   "columns": "a column",
+   "combinations": "a combination",
+   "compositions": "a composition",
+   "conflicts": "a conflict",
+   "contacts": "a contact",
+   "contents": "a content",
+   "contexts": "a context",
+   "contingencies": "a contingency",
+   "contributions": "a contribution",
+   "cores": "a core",
+   "corrections": "a correction",
+   "crossings": "a crossing",
+   "cues": "a cue",
+   "cycles": "a cycle",
+   "decisions": "a decision",
+   "desks": "a desk",
+   "diameters": "a nodal diameter: a line straight across a round head or disc that stays still while the rest moves",
+   "digits": "a digit",
+   "dimensions": "a dimension",
+   "distances": "a distance",
+   "divisions": "a division",
+   "dots": "a dot",
+   "doublings": "a doubling",
+   "downbeats": "a downbeat",
+   "draws": "a draw",
+   "drums": "a drum",
+   "dynamics": "a dynamic, one of the marks pp to ff",
+   "echoes": "an echo",
+   "edges": "an edge",
+   "edits": "an edit",
+   "eighths": "an eighth note's length, in score time",
+   "elements": "an element",
+   "endpoints": "an endpoint",
+   "ensembles": "an ensemble",
+   "entries": "an entry, of a list or a record",
+   "epsilons": "a machine epsilon, relative",
+   "equations": "an equation",
+   "errors": "an error",
+   "evaluations": "an evaluation",
+   "events": "an event",
+   "evictions": "an eviction",
+   "exchanges": "an exchange",
+   "exclusions": "an exclusion",
+   "expansions": "an expansion",
+   "explanations": "an explanation",
+   "extensions": "an extension",
+   "factors": "a factor",
+   "facts": "a fact",
+   "fades": "a fade",
+   "failures": "a failure",
+   "falls": "a fall",
+   "families": "a family",
+   "feels": "a feel",
+   "fetches": "a fetch",
+   "fifths": "a fifth",
+   "figures": "a figure",
+   "files": "a file",
+   "fills": "a fill",
+   "filters": "a filter",
+   "fingerings": "a fingering",
+   "fingers": "a finger",
+   "flams": "a flam",
+   "forces": "a force",
+   "formants": "a formant",
+   "formations": "a formation",
+   "forms": "a form",
+   "fractions": "a fraction",
+   "fragments": "a fragment",
+   "frames": "a frame",
+   "frequencies": "a frequency",
+   "frets": "a fret",
+   "gaps": "a gap",
+   "genres": "a genre",
+   "grains": "a grain",
+   "grids": "a grid",
+   "groups": "a group",
+   "hairs": "a hair, of a bow",
+   "halvings": "a halving, of a bracket",
+   "hands": "a hand",
+   "harmonics": "a harmonic",
+   "hits": "a hit",
+   "holds": "a hold",
+   "hops": "a hop",
+   "hosts": "a host",
+   "identities": "an identity",
+   "ids": "an id",
+   "inputs": "an input",
+   "instances": "an instance",
+   "instructions": "an instruction",
+   "instruments": "an instrument",
+   "intervals": "an interval",
+   "items": "an item",
+   "iterations": "an iteration",
+   "joins": "a join",
+   "kernels": "a kernel",
+   "keys": "a key: of a record, or of a keyboard",
+   "kinds": "a kind",
+   "knots": "a knot",
+   "labels": "a label",
+   "ladders": "a ladder",
+   "languages": "a language",
+   "layers": "a layer",
+   "leaves": "a leaf, of a tree",
+   "legs": "a leg",
+   "letters": "a letter",
+   "levels": "a level: of a nesting or a search's depth",
+   "lines": "a line",
+   "locks": "a lock",
+   "mallets": "a mallet",
+   "maps": "a map",
+   "marks": "a mark",
+   "masses": "a mass",
+   "meetings": "a meeting",
+   "members": "a member",
+   "memberships": "a membership",
+   "messages": "a message",
+   "modes": "a mode",
+   "modules": "a module",
+   "motifs": "a motif",
+   "moves": "a move",
+   "multiples": "a multiple",
+   "multipliers": "a multiplier",
+   "names": "a name",
+   "nodes": "a node",
+   "notes": "a note",
+   "numbers": "a number",
+   "observations": "an observation",
+   "occurrences": "an occurrence",
+   "offsets": "an offset",
+   "onsets": "an onset",
+   "openings": "an opening",
+   "operands": "an operand",
+   "operations": "an operation",
+   "orders": "an order: of a mode, or of a model",
+   "overplans": "an overplan",
+   "packets": "a packet",
+   "pairs": "a pair",
+   "palettes": "a palette",
+   "panels": "a panel",
+   "partials": "a partial",
+   "participants": "a participant",
+   "parts": "a part",
+   "passes": "a pass",
+   "peaks": "a peak",
+   "peers": "a peer",
+   "performers": "a performer",
+   "periods": "a period, of a wave",
+   "phases": "a phase",
+   "phrases": "a phrase",
+   "pieces": "a piece",
+   "pings": "a ping",
+   "pitches": "a pitch",
+   "pixels": "a pixel, of an image",
+   "places": "a place: a digit after the point",
+   "plans": "a plan",
+   "players": "a player",
+   "plucks": "a pluck",
+   "points": "a point",
+   "poles": "a pole",
+   "positions": "a position",
+   "presentations": "a presentation",
+   "presets": "a preset",
+   "probes": "a probe",
+   "processes": "a process",
+   "profiles": "a profile",
+   "publishers": "a publisher",
+   "pulses": "a pulse",
+   "quarters": "a quarter note's length, in score time",
+   "queries": "a query",
+   "radii": "a radius, of its own dots",
+   "ranks": "a rank",
+   "readings": "a reading",
+   "realizations": "a realization",
+   "reasons": "a reason",
+   "recordings": "a recording",
+   "records": "a record",
+   "reeds": "a reed",
+   "references": "a reference",
+   "reflections": "a reflection",
+   "refusals": "a refusal",
+   "relations": "a relation",
+   "renders": "a render",
+   "repairs": "a repair",
+   "repeats": "a repeat",
+   "reports": "a report",
+   "requests": "a request",
+   "requirements": "a requirement",
+   "residuals": "a residual",
+   "resonances": "a resonance",
+   "responses": "a response",
+   "retries": "a retry",
+   "revisions": "a revision",
+   "rhymes": "a rhyme",
+   "roles": "a role",
+   "rounds": "a round",
+   "rows": "a row",
+   "plays": "a performance of a candidate",
+   "paths": "a search path",
+   "proposals": "a proposed candidate",
+   "scans": "a scan of a track",
+   "runs": "a run",
+   "samples": "a sample",
+   "scales": "a scale",
+   "sd": "a standard deviation, of the quantity its record names",
+   "seats": "a seat",
+   "sections": "a section",
+   "seeds": "a seed",
+   "segments": "a segment",
+   "selections": "a selection",
+   "settings": "a setting",
+   "shapes": "a shape",
+   "signatures": "a time signature",
+   "sines": "a sine",
+   "singers": "a singer",
+   "slips": "a slip",
+   "slots": "a slot",
+   "snapshots": "a snapshot",
+   "solutions": "a solution",
+   "sources": "a source",
+   "spaces": "a staff space: the distance between two of a staff's lines, an engraver's measure",
+   "spacings": "a spacing",
+   "spans": "a span",
+   "speeds": "a speed",
+   "splits": "a split",
+   "squarings": "a squaring",
+   "stages": "a stage",
+   "stairs": "a stair",
+   "statements": "a statement",
+   "states": "a state",
+   "statuses": "a statuse",
+   "staves": "a stave",
+   "steps": "a step: of a scale, a pool, a grid or a computation, as its record says",
+   "stimuli": "a stimulus",
+   "stores": "a store",
+   "strikes": "a strike",
+   "strings": "a string",
+   "strokes": "a stroke",
+   "styles": "a style",
+   "subdivisions": "a subdivision",
+   "subjects": "a subject",
+   "sweeps": "a sweep",
+   "syllables": "a syllable",
+   "systems": "a system",
+   "tactus": "a tactus: the beat a Renaissance piece is counted in",
+   "takes": "a take",
+   "taps": "a tap",
+   "tensions": "a tension",
+   "terms": "a term",
+   "textures": "a texture",
+   "themes": "a theme",
+   "ticks": "a tick",
+   "timbres": "a timbre",
+   "tines": "a tine",
+   "tokens": "a token",
+   "toms": "a tom",
+   "tones": "a tone",
+   "tonguings": "a tonguing",
+   "transfers": "a transfer",
+   "trials": "a trial",
+   "tries": "a try",
+   "turns": "a turn",
+   "ulps": "a unit in the last place of a double",
+   "units": "a unit: of a meter, the note value its denominator names; or of a plan, a corpus or a text, as its record says",
+   "values": "a value",
+   "variables": "a variable",
+   "variants": "a variant",
+   "versions": "a version",
+   "visits": "a visit",
+   "voices": "a voice",
+   "voicings": "a voicing",
+   "vowels": "a vowel",
+   "vu": "a virtual unit, the MEI's: half a staff space",
+   "warnings": "a warning",
+   "waveforms": "a waveform",
+   "wholes": "a whole",
+   "widenings": "a widening",
+   "windows": "a window",
+   "wires": "a wire",
+   "words": "a word",
+   "work": "a unit of a bounded computation's work, as its module charges it",
+   "workers": "a worker",
+   "writes": "a write"
+  }
+ },
+ "definitions": {
+  "about": "The numbers that are definitions, not choices or measurements, each registered once so that no code writes it (the owner, 11 December 2026: Rust's types hold every number to the registry; research/CODEBASE_RULES_PLAN.md, part 3, decision 1): the identities of arithmetic, which native/registry's build writes as every quantity's zero and the ratio one, and the power a square root raises to, by which the reader reads sqrt(...).",
+  "zero": {
+   "value": 0,
+   "note": "the additive identity: a quantity of none, whatever its dimension",
+   "source": null
+  },
+  "one": {
+   "value": 1,
+   "note": "the multiplicative identity: the unit one, of every quantity of dimension one",
+   "source": "bipm-si-2019",
+   "at": "2.3.3: the unit one"
+  },
+  "sqrt": {
+   "value": 0.5,
+   "note": "the power a square root raises to, as a unit writes it: sqrt(Hz) is Hz^0.5",
+   "source": null
+  },
+  "semitones-per-octave": {
+   "value": 12,
+   "note": "Equal-tempered semitones per octave for MIDI note coordinates.",
+   "source": "midi-1-0-1996",
+   "at": "Note numbers"
+  },
+  "cents-per-semitone": {
+   "value": 100,
+   "note": "A cent is one hundredth of a semitone.",
+   "source": "ellis-1885"
+  },
+  "midi-a4": {
+   "value": 69,
+   "note": "MIDI number of the tuning reference A4.",
+   "source": "midi-1-0-1996",
+   "at": "Note numbers"
+  },
+  "midi-middle-c": {
+   "value": 60,
+   "note": "MIDI number of middle C.",
+   "source": "midi-1-0-1996",
+   "at": "Note numbers"
+  },
+  "middle-c-octave": {
+   "value": 4,
+   "note": "Scientific pitch notation places middle C in octave four.",
+   "source": null
+  },
+  "letters-per-octave": {
+   "value": 7,
+   "note": "Diatonic letter names from C through B.",
+   "source": null
+  },
+  "pascal-per-cm-water": {
+   "value": 98.0665,
+   "note": "Pascals per conventional centimetre of water.",
+   "source": "nist-sp811-2008",
+   "at": "Appendix B.8"
+  },
+  "seconds-per-hour": {
+   "value": 3600,
+   "note": "Seconds per hour.",
+   "source": "bipm-si-2019",
+   "at": "Table 8"
+  },
+  "seconds-per-day": {
+   "value": 86400,
+   "note": "Seconds per conventional day.",
+   "source": "bipm-si-2019",
+   "at": "Table 8"
+  },
+  "mel-corner-hz": {
+   "value": 700,
+   "note": "Frequency in hertz that sets the corner of the registered logarithmic mel scale.",
+   "source": "oshaughnessy-1987"
+  },
+  "mel-per-decade": {
+   "value": 2595,
+   "note": "Scale in mel per base-ten logarithmic unit in the paired frequency and mel conversions.",
+   "source": "oshaughnessy-1987"
+  },
+  "millimetres-per-inch": {
+   "value": 25.4,
+   "note": "Millimetres per international inch.",
+   "source": "nist-sp811-2008",
+   "at": "Appendix B.8"
+  },
+  "months-per-year": {
+   "value": 12,
+   "note": "Count of calendar months per year for the speaker growth model. Neither is treated as a fixed number of seconds.",
+   "source": "vocaltractlab-2.4",
+   "at": "AnatomyParams::calcFromAge, native/vocaltract/src/v24/anatomy.rs MONTHS_A_YEAR"
+  },
+  "quarters-per-whole": {
+   "value": 4,
+   "note": "Quarter-note units per whole note, independent of meter.",
+   "source": "midi-smf-10",
+   "at": "Division and time signature meta-event"
+  },
+  "render-quantum": {
+   "value": 128,
+   "note": "Frames per render quantum used by our Web Audio 1.0 processors and native adapters.",
+   "source": "w3c-webaudio-10",
+   "at": "Rendering an Audio Graph"
+  },
+  "utf8-bytes-per-unit-most": {
+   "value": 3,
+   "note": "Largest UTF-8 encoding in bytes per UTF-16 code unit. A surrogate pair accounts for two code units.",
+   "source": "rfc-3629",
+   "at": "Section 3"
+  }
+ }
+}

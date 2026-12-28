@@ -9,9 +9,12 @@
 use crate::geometry::{ellipse_tangent, p2, p3, P2, P3};
 use crate::splines::{BezierCurve3D, Curve3, LineStrip2D, LineStrip3D};
 use crate::surface::Surface;
-use crate::v24::tube::Articulator;
+use crate::v24::tissue::Tissue;
+use crate::v24::tube::{Articulator, Fossae, Pocket};
 use crate::xml::Node;
+use std::collections::BTreeMap;
 use std::f64::consts::PI;
+use musebots_registry::arithmetic::{HALF, PAIR, TRIPLE};
 
 // (VocalTractLab's geometry's own constants, acoustics/tract.json "geometry".)
 include!(concat!(env!("OUT_DIR"), "/tract-v24-tract.rs"));
@@ -104,8 +107,16 @@ pub const TS1: usize = 16;
 pub const TS2: usize = 17;
 pub const TS3: usize = 18;
 pub const NUM_PARAMS: usize = 19;
+/// The parameters' names in VocalTractLab's order (HX ... TS3).
+pub const PARAM_NAMES: [&str; NUM_PARAMS] = ["HX", "HY", "JX", "JA", "LP", "LD", "VS", "VO", "TCX", "TCY", "TTX", "TTY", "TBX", "TBY", "TRX", "TRY", "TS1", "TS2", "TS3"];
+/// Where a frame says, after its parameters and how tense its walls are, how hard its throat's muscles press on its air, then its mouth's, then those round what air its mouth shuts in between two closures (cm H2O).
+pub const PRESSES: usize = NUM_PARAMS + 1;
+/// All a frame may say.
+pub const NUM_ASKED: usize = PRESSES + TRIPLE;
+/// How much of that is its walls' muscles'.
+pub const NUM_MUSCLED: usize = NUM_ASKED - NUM_PARAMS;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Param {
     pub name: String,
     pub x: f64,
@@ -135,11 +146,31 @@ pub struct Param {
     research/RESEARCH_BACKLOG.md, "The folds moved by the air pinned under a resonance"). None, a speaker file's and
     the default: 2.4's larynx.
 
+    `sides_lead`: How many times sooner than its middle the tongue's sides come to a consonant's channel, and later leave it
+    (VocalWind's own: hisses.rs `lay_passages`, languages/phones.json `hisses`; gestural.rs `tract_targets`); none, together, as 2.4's.
+
+    `own_times`: Whether each articulator goes in its own gesture's time constant, as the lips and the parts of a tongue do
+    (Borden & Gay 1979, in poort-1995; VocalWind's own), or the whole tract in the last consonant's, as 2.4's (gestural.rs `tract_targets`).
+
+    `in_the_throat`: The consonants' shapes, by their names before their vowel's, narrowest behind the nose's port: one of them that the
+    tongue's body makes brings a larynx of its own, where one made in the mouth leaves it as its vowel has it, and one the tongue makes the lips as rounded (gestural.rs `tract_targets`; VocalWind's own, with `own_times`).
+
+    `follows`: How far each of the tongue's parameters goes with the vowel beside it in a consonant's shapes, by the same names: as far
+    as the speaker's did between the vowels it was scanned beside (hisses.rs `followed`; gestural.rs `tract_targets`); none, 2.4's, which
+    knows no vowel but a mixture of those.
+
+    `on_teeth_cm2`: What a lower lip or a tongue raised against the upper incisors leaves open (cm2), the labiodentals' passage and the
+    interdentals'; and the tongue's tip then goes under those teeth and past them, where a speaker's does. None, a speaker file's and
+    the default: what 2.4 leaves open around them whatever stands there (src/v24/sections.rs), and a tongue held behind them.
+
+    `beside_tongue_cm2`: What a tongue let down at its sides leaves open beside it at the most (cm2, both sides together), a lateral's passage
+    (VocalWind's own: hisses.rs `own_anatomy`, languages/phones.json `laterals`); none, 2.4's.
+
     `airways`: The airways below the glottis: 2.4's one duct as long as `subglottal_cavity_length_cm` (the default, a speaker
     file's), or the airways as measured, men's or women's, their own length (v24::tube::Airways; vtl-stream airways=).
 
     `positive_velocity_factor`: Each parameter's intrinsic speed rising and falling: a gesture's time constant divided by it (GesturalScore). */
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Anatomy {
     pub palate_points: [P3; NUM_PALATE_RIBS],
     pub palate_angle_deg: [f64; NUM_PALATE_RIBS],
@@ -188,10 +219,15 @@ pub struct Anatomy {
     pub larynx_lower_depth_cm: f64,
     pub larynx_wide_points: [P2; 8],
     pub larynx_narrow_points: [P2; 8],
-    pub piriform_fossa_length_cm: f64,
-    pub piriform_fossa_volume_cm3: f64,
+    pub fossae: Fossae,
     pub ventricle_cm3: f64,
     pub epilarynx_widened: Option<f64>,
+    pub on_teeth_cm2: Option<f64>,
+    pub beside_tongue_cm2: Option<f64>,
+    pub sides_lead: Option<f64>,
+    pub own_times: bool,
+    pub in_the_throat: Vec<String>,
+    pub follows: BTreeMap<String, [f64; NUM_PARAMS]>,
     pub subglottal_cavity_length_cm: f64,
     pub airways: crate::v24::tube::Airways,
     pub nasal_cavity_length_cm: f64,
@@ -199,7 +235,7 @@ pub struct Anatomy {
     pub negative_velocity_factor: [f64; NUM_PARAMS],
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TongueRib {
     pub point: P2,
     pub left_side_height: f64,
@@ -213,7 +249,7 @@ pub struct TongueRib {
     pub max_y: f64,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CenterLinePoint {
     pub point: P2,
     pub normal: P2,
@@ -229,32 +265,60 @@ pub struct CenterLinePoint {
 
     `under`: Of the whole, the air under the tongue's own top (cm^2; sections.rs, `cut_passage_over`): what lies under a
     tip that overhangs, which opens toward the lips under the tip's face. Never more than the whole holds beside
-    the passage. */
-#[derive(Clone, Copy, Debug, Default)]
+    the passage.
+
+    `parted`: As much of the passage as flesh that has met leaves open (cm^2): nothing until its walls are a millimetre apart, and
+    by degrees all of it over the next (sections.rs, `cut_passage_over`). The passage's own in 2.4's geometry.
+
+    `pressed`: Where that is nothing, how far it is from opening (cm^2): the area by which it would have to grow at its walls'
+    own speed; nothing elsewhere, nor in 2.4's own geometry. Not 2.4's.
+
+    `across`: How wide the lower lip or the tongue lies under what is over it (cm), where a passage is left on the upper teeth
+    (`Anatomy::on_teeth_cm2`); nothing elsewhere.
+
+    `read_for`: Whether it was read for an edge of the passage, and whether for one of the whole; a cutting plane's own,
+    for both (sections.rs, `edges`).
+
+    `tissue`: What its walls are of (tissue.rs), where it was asked (`VocalTract::tense`). */
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CrossSection {
     pub area: f64,
     pub whole: f64,
     pub under: f64,
+    pub parted: f64,
+    pub pressed: f64,
     pub circ: f64,
+    pub across: f64,
     pub pos: f64,
     pub articulator: Articulator,
+    pub read_for: [bool; PAIR],
+    pub tissue: Tissue,
 }
 
 /**
-    `cut_off`: The air beside a contact (cm^2): its whole area between its walls less its open passage's, each the least
-    over the section as the passage's is; nothing where no contact cuts the section.
+    `cut_off`: The air beside a contact (cm^2): its whole area between its walls less its open passage's, each taken over
+    the section as the passage's is -- the least, or, mended, its span's mean (sections.rs, `span_means`); nothing where
+    no contact cuts the section.
 
-    `under`: Of the air beside its passage, what lies under the tongue's own top (cm^2; CrossSection::under): the whole's
-    least over the section less the least of the whole without that air, so never more than `cut_off`. */
-#[derive(Clone, Copy, Debug, Default)]
+    `under`: Of the air beside its passage, what lies under the tongue's own top (cm^2; CrossSection::under): the whole
+    over the section less the whole without that air, so never more than `cut_off`.
+
+    `pressed`: How far shut it is, where its walls have come together (cm^2): so much under nothing its opening is, by its most firmly
+    shut place's (sections.rs, `SETTLES`).
+
+    `clings`: How much less open flesh that has met leaves it (cm^2; CrossSection::parted), of its opening. */
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TubeSection {
     pub area: f64,
     pub cut_off: f64,
     pub under: f64,
+    pub pressed: f64,
+    pub clings: f64,
     pub circ: f64,
     pub pos: f64,
     pub length: f64,
     pub articulator: Articulator,
+    pub tissue: Tissue,
 }
 
 /**
@@ -270,13 +334,21 @@ pub struct TubeSection {
     its walls displace, VocalWind's passive core sends the passage in front of the tip what would leave its
     account (src/v24/tds.rs, `TubeCoefficients::sent`).
 
+    `pressed_cm2`: How far shut each section is whose walls have come together (cm^2; TubeSection::pressed).
+
+    `clings_cm2`: How much less open each is where its walls had met (cm^2; TubeSection::clings; v24::flesh).
+
+    `gives_more`: How much more each section's wall gives than 2.4's (tissue.rs), nothing where no frame says how tense it is.
+
+    `pressed_in_dpa`: How hard each section's muscles press its wall in on its air (dPa; drawn out under 0).
+
     `shape`: Each section's wall against its equal-area circle's (VocalTract::section_shapes). Not 2.4's, whose acoustics
     take every section as a circle: VocalWind's boundary layer's (src/v24/passive.rs, `own_circumference`).
 
     `incisor_found`: Whether this frame found its incisors along the center line; where not, the C++ keeps the last frame's position
     (live.rs carries it so across the workers that make the frames).
 
-    `fossa_length_cm`: The speaker's static cavities: (piriform fossa length, its volume, subglottal length, nasal length).
+    `fossae`: The speaker's static cavities, with `subglottal_length_cm` and `nasal_length_cm`.
 
     `ventricle_cm3`: The laryngeal ventricle's volume (cm3), where the anatomy is given one; 0 for 2.4's larynx.
 
@@ -290,20 +362,23 @@ pub struct TubeSection {
     (v24::tube::Section::anew_cm2, what the frame's sections hold beyond them), and the walls' part of a
     section's change is taken from the two (v24::tube::planes_part); the rest is the planes' own motion, which
     displaces no air. */
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TractTube {
     pub length_cm: [f64; NUM_TUBE_SECTIONS],
     pub area_cm2: [f64; NUM_TUBE_SECTIONS],
     pub cut_off_cm2: [f64; NUM_TUBE_SECTIONS],
     pub under_cm2: [f64; NUM_TUBE_SECTIONS],
+    pub pressed_cm2: [f64; NUM_TUBE_SECTIONS],
+    pub clings_cm2: [f64; NUM_TUBE_SECTIONS],
+    pub gives_more: [f64; NUM_TUBE_SECTIONS],
+    pub pressed_in_dpa: [f64; NUM_TUBE_SECTIONS],
     pub articulator: [Articulator; NUM_TUBE_SECTIONS],
     pub shape: [f64; NUM_TUBE_SECTIONS],
     pub incisor_pos_cm: f64,
     pub incisor_found: bool,
     pub tongue_tip_side_elevation: f64,
     pub velum_opening_cm2: f64,
-    pub fossa_length_cm: f64,
-    pub fossa_volume_cm3: f64,
+    pub fossae: Fossae,
     pub subglottal_length_cm: f64,
     pub nasal_length_cm: f64,
     pub ventricle_cm3: f64,
@@ -318,12 +393,53 @@ pub struct TractTube {
     passage and the air beside it, as the frame's own sections give them on its own planes; and whether that laying
     found its incisors along those planes (as `TractTube::incisor_found`: where not, it was shaped by the position
     its tract held). */
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct HeldSections {
     pub length_cm: [f64; NUM_TUBE_SECTIONS],
     pub area_cm2: [f64; NUM_TUBE_SECTIONS],
     pub cut_off_cm2: [f64; NUM_TUBE_SECTIONS],
     pub incisor_found: bool,
+}
+
+impl TractTube {
+    /**
+        The tube on the way to this one from the one made before it, as far as `share.1`, the tube before it as far as `share.0`:
+        every measure of its walls in a straight line, and as much of what its planes did of themselves (`held`) as of the way. */
+    pub fn after(&self, from: &TractTube, (before, now): (f64, f64)) -> TractTube {
+        let mut tube = self.clone();
+        let on = |own: &mut f64, was: f64| *own = (1.0 - now) * was + now * *own;
+        let measures = |t: &mut TractTube, was: &TractTube| {
+            let pairs = [
+                (&mut t.length_cm, &was.length_cm),
+                (&mut t.area_cm2, &was.area_cm2),
+                (&mut t.cut_off_cm2, &was.cut_off_cm2),
+                (&mut t.under_cm2, &was.under_cm2),
+                (&mut t.pressed_cm2, &was.pressed_cm2),
+                (&mut t.clings_cm2, &was.clings_cm2),
+                (&mut t.gives_more, &was.gives_more),
+                (&mut t.pressed_in_dpa, &was.pressed_in_dpa),
+                (&mut t.shape, &was.shape),
+            ];
+            pairs.into_iter().for_each(|(own, was)| own.iter_mut().zip(was).for_each(|(own, was)| on(own, *was)));
+        };
+        measures(&mut tube, from);
+        on(&mut tube.incisor_pos_cm, from.incisor_pos_cm);
+        on(&mut tube.tongue_tip_side_elevation, from.tongue_tip_side_elevation);
+        on(&mut tube.velum_opening_cm2, from.velum_opening_cm2);
+        if now < HALF {
+            tube.articulator = from.articulator;
+        }
+        if let (Some(held), Some(last)) = (&mut tube.held, &self.held) {
+            let part = now - before;
+            let own = |held: &mut [f64; NUM_TUBE_SECTIONS], now: &[f64; NUM_TUBE_SECTIONS], whole: &[f64; NUM_TUBE_SECTIONS], last: &[f64; NUM_TUBE_SECTIONS]| {
+                (0..NUM_TUBE_SECTIONS).for_each(|i| held[i] = now[i] - part * (whole[i] - last[i]));
+            };
+            own(&mut held.length_cm, &tube.length_cm, &self.length_cm, &last.length_cm);
+            own(&mut held.area_cm2, &tube.area_cm2, &self.area_cm2, &last.area_cm2);
+            own(&mut held.cut_off_cm2, &tube.cut_off_cm2, &self.cut_off_cm2, &last.cut_off_cm2);
+        }
+        tube
+    }
 }
 
 /**
@@ -341,13 +457,22 @@ pub struct HeldSections {
     its tube (`TractTube::held`).
 
     `laid_for`: The parameters its geometry now stands on, as bits (none before its first): whether its cutting planes are
-    a given frame's (`calculate_after`). */
-// `scratch_list`: Scratch for the cuts, kept to allocate nothing per frame.
-#[derive(Clone)]
+    a given frame's (`calculate_after`).
+
+    `tense`: How tense its walls are, where a frame says so after its parameters (tissue.rs `tensions`): each section's wall
+    then gives as its own tissue does; none, all as VocalTractLab's one wall.
+
+    `trial_geometry`: The one set of held-vowel frames shared by copies of a fitted voice. Taken off the tract
+    before storing or comparing it, so that the stored tract cannot own the cache.
+
+    `weights`: How much a shape counts against another as the tract goes between them (weighed.rs), where a body's were
+    found: its file's `weight`, VocalWind's own; the rest 1. */
+#[derive(Clone, PartialEq)]
 pub struct VocalTract {
     pub anatomy: Anatomy,
     pub param: Vec<Param>,
     pub shapes: Vec<(String, [f64; NUM_PARAMS])>,
+    pub weights: BTreeMap<String, f64>,
     pub surface: Vec<Surface>,
     pub(crate) intersections_prepared: [bool; NUM_SURFACES],
     pub tongue_rib: [TongueRib; NUM_TONGUE_RIBS],
@@ -357,12 +482,15 @@ pub struct VocalTract {
     pub center_line_length: f64,
     pub center_line: [CenterLinePoint; NUM_CENTERLINE_POINTS],
     pub cross_section: [CrossSection; NUM_CENTERLINE_POINTS],
+    pub cuts: Vec<CrossSection>,
     pub tube_section: [TubeSection; NUM_TUBE_SECTIONS],
     pub nasal_port_pos_cm: f64,
     pub nasal_port_area_cm2: f64,
     pub incisor_pos_cm: f64,
     pub incisor_found: bool,
     pub mended: bool,
+    pub tense: Option<f64>,
+    pub presses_cm_h2o: [f64; TRIPLE],
     pub(crate) upper_gums_inner_edge: [P3; NUM_JAW_RIBS],
     pub(crate) upper_gums_outer_edge: [P3; NUM_JAW_RIBS],
     pub(crate) lower_gums_inner_edge: [P3; NUM_JAW_RIBS],
@@ -373,12 +501,11 @@ pub struct VocalTract {
     pub lower_outline: LineStrip2D,
     pub tongue_outline: LineStrip2D,
     pub epiglottis_outline: LineStrip2D,
-    pub(crate) scratch_list: Vec<usize>,
-    pub(crate) scratch_cuts: Vec<crate::v24::sections::Cut>,
     pub(crate) scratch_crossings: Vec<crate::v24::sections::Crossing>,
     pub(crate) whole_lower: [f64; NUM_PROFILE_SAMPLES],
     pub(crate) held: Option<HeldSections>,
     pub(crate) laid_for: Vec<u64>,
+    pub(crate) trial_geometry: Option<std::sync::Arc<std::sync::OnceLock<crate::live::TrialGeometry>>>,
 }
 
 fn rotate_jaw(a: &Anatomy, jx: f64, cosinus: f64, sinus: f64, v: P3) -> P3 {
@@ -427,6 +554,7 @@ impl VocalTract {
             anatomy: Anatomy::default(),
             param: vec![Param::default(); NUM_PARAMS],
             shapes: Vec::new(),
+            weights: BTreeMap::new(),
             surface,
             intersections_prepared: [false; NUM_SURFACES],
             tongue_rib: [TongueRib::default(); NUM_TONGUE_RIBS],
@@ -436,12 +564,15 @@ impl VocalTract {
             center_line_length: 0.0,
             center_line: [CenterLinePoint::default(); NUM_CENTERLINE_POINTS],
             cross_section: [CrossSection::default(); NUM_CENTERLINE_POINTS],
+            cuts: Vec::new(),
             tube_section: [TubeSection::default(); NUM_TUBE_SECTIONS],
             nasal_port_pos_cm: 0.0,
             nasal_port_area_cm2: 0.0,
             incisor_pos_cm: 0.0,
             incisor_found: false,
             mended: false,
+            tense: None,
+            presses_cm_h2o: [0.0; TRIPLE],
             upper_gums_inner_edge: [P3::default(); NUM_JAW_RIBS],
             upper_gums_outer_edge: [P3::default(); NUM_JAW_RIBS],
             lower_gums_inner_edge: [P3::default(); NUM_JAW_RIBS],
@@ -452,12 +583,11 @@ impl VocalTract {
             lower_outline: LineStrip2D::new(),
             tongue_outline: LineStrip2D::new(),
             epiglottis_outline: LineStrip2D::new(),
-            scratch_list: Vec::with_capacity(crate::v24::sections::MAX_LIST_ENTRIES),
-            scratch_cuts: Vec::with_capacity(crate::v24::sections::MAX_CUTS),
             scratch_crossings: Vec::new(),
             whole_lower: [0.0; NUM_PROFILE_SAMPLES],
             held: None,
             laid_for: Vec::with_capacity(NUM_PARAMS),
+            trial_geometry: None,
         };
         for s in vt.surface[TONGUE].coord.iter_mut() {
             *s = p3(TONGUE_START_CM[0], TONGUE_START_CM[1], 0.0);
@@ -475,7 +605,12 @@ impl VocalTract {
                     v[k] = p.num("value")?;
                 }
             }
-            vt.shapes.push((s.attr("name").unwrap_or("--").to_string(), v));
+            let name = s.attr("name").unwrap_or("--").to_string();
+            if s.attr("weight").is_some() {
+                let weight = Some(s.num("weight")?).filter(|w| *w > 0.0 && w.is_finite()).ok_or_else(|| format!("shape {name}: its weight is no share"))?;
+                vt.weights.insert(name.clone(), weight);
+            }
+            vt.shapes.push((name, v));
         }
         vt.calculate_all();
         Ok(vt)
@@ -483,6 +618,11 @@ impl VocalTract {
 
     pub fn shape(&self, name: &str) -> Option<[f64; NUM_PARAMS]> {
         self.shapes.iter().find(|(n, _)| n == name).map(|(_, v)| *v)
+    }
+
+    /// How much a shape counts as the tract goes to it and from it (weighed.rs).
+    pub fn weight(&self, name: &str) -> f64 {
+        self.weights.get(name).copied().unwrap_or(1.0)
     }
 
     fn read_anatomy(&mut self, an: &Node) -> Result<(), String> {
@@ -557,8 +697,7 @@ impl VocalTract {
         a.larynx_narrow_points.copy_from_slice(&points(&child(&lx, "narrow")?, 8)?);
         a.larynx_wide_points.copy_from_slice(&points(&child(&lx, "wide")?, 8)?);
         let pf = child(an, "piriform_fossa")?;
-        a.piriform_fossa_length_cm = pf.num("length")?;
-        a.piriform_fossa_volume_cm3 = pf.num("volume")?;
+        a.fossae = Fossae::Horn(Pocket { length_cm: pf.num("length")?, volume_cm3: pf.num("volume")? });
         a.subglottal_cavity_length_cm = child(an, "subglottal_cavity")?.num("length")?;
         a.nasal_cavity_length_cm = child(an, "nasal_cavity")?.num("length")?;
         a.default_f0_hz = child(an, "vocal_folds")?.num("default_f0")?;
@@ -667,8 +806,9 @@ impl VocalTract {
         child(lx, "narrow")?.set("points", points(&a.larynx_narrow_points));
         child(lx, "wide")?.set("points", points(&a.larynx_wide_points));
         let pf = child(an, "piriform_fossa")?;
-        pf.set("length", a.piriform_fossa_length_cm);
-        pf.set("volume", a.piriform_fossa_volume_cm3);
+        let Fossae::Horn(horn) = a.fossae else { return Err("a speaker's file holds one piriform fossa, as VocalTractLab lays it: the two are asked for (fossa=)".into()) };
+        pf.set("length", horn.length_cm);
+        pf.set("volume", horn.volume_cm3);
         child(an, "subglottal_cavity")?.set("length", a.subglottal_cavity_length_cm);
         child(an, "nasal_cavity")?.set("length", a.nasal_cavity_length_cm);
         child(an, "vocal_folds")?.set("default_f0", a.default_f0_hz);
@@ -691,6 +831,9 @@ impl VocalTract {
                 }
             };
             let shape = &mut shapes.children[at];
+            if let Some(weight) = self.weights.get(name) {
+                shape.set("weight", weight);
+            }
             for (p, v) in self.param.iter().zip(values) {
                 match shape.children.iter_mut().find(|c| c.name == "param" && c.attr("name") == Some(p.name.as_str())) {
                     Some(n) => n.set("value", v),
@@ -1071,8 +1214,15 @@ impl VocalTract {
         }
     }
 
+    /// What a frame says of its walls' muscles, after its parameters: how tense they are (v24::tissue), and how hard each part's press on its air (`PRESSES`).
+    fn muscled(&mut self, params: &[f64]) {
+        self.tense = params.get(NUM_PARAMS).copied();
+        self.presses_cm_h2o = std::array::from_fn(|m| params.get(PRESSES + m).copied().unwrap_or(0.0));
+    }
+
     /// The whole geometry for these parameters (VocalTract::calculateAll): surfaces, center line, cross-sections, tube.
     pub fn calculate(&mut self, params: &[f64]) {
+        self.muscled(params);
         for (p, &x) in self.param.iter_mut().zip(params) {
             p.x = x;
         }
@@ -1086,15 +1236,15 @@ impl VocalTract {
         for i in 0..NUM_PARAMS {
             self.param[i].limited_x = self.param[i].x;
         }
-        self.calc_surfaces();
-        self.calc_center_line();
-        self.calc_cross_sections();
-        self.cross_sections_to_tube_sections();
-        self.held = None;
         self.note_laid();
+        crate::tally::whole(crate::tally::Piece::Surfaces, || self.calc_surfaces());
+        crate::tally::whole(crate::tally::Piece::Center, || self.calc_center_line());
+        crate::tally::whole(crate::tally::Piece::Profiles, || self.calc_cross_sections(self.tense.is_some()));
+        crate::tally::whole(crate::tally::Piece::Sections, || self.cross_sections_to_tube_sections());
+        self.held = None;
     }
 
-    /// (the parameters the geometry stands on, kept as bits: `laid_for`)
+    /// (the parameters the geometry is about to stand on, kept as bits as they are given: laying it holds some to their ranges and lays the tongue's root by its rule)
     fn note_laid(&mut self) {
         self.laid_for.clear();
         self.laid_for.extend(self.param.iter().map(|p| p.x.to_bits()));
@@ -1116,13 +1266,15 @@ impl VocalTract {
         its port's place, which are its parameters' alone. The incisors' position, kept from the last frame where a
         laying finds none, is the frame's own laying's to keep: the laying on the planes before leaves it as it was. */
     pub fn calculate_after(&mut self, before: &[f64], params: &[f64]) {
+        let before = &before[..NUM_PARAMS];
+        self.muscled(params);
         if self.laid_for.len() != before.len() || self.laid_for.iter().zip(before).any(|(&bits, x)| bits != x.to_bits()) {
             for (p, &x) in self.param.iter_mut().zip(before) {
                 p.x = x;
                 p.limited_x = x;
             }
-            self.calc_surfaces();
-            self.calc_center_line();
+            crate::tally::whole(crate::tally::Piece::Surfaces, || self.calc_surfaces());
+            crate::tally::whole(crate::tally::Piece::Center, || self.calc_center_line());
             self.nasal_port_pos_cm = self.port_pos_cm();
         }
         let port = self.nasal_port_pos_cm;
@@ -1130,11 +1282,12 @@ impl VocalTract {
             p.x = x;
             p.limited_x = x;
         }
-        self.calc_surfaces();
+        self.note_laid();
+        crate::tally::whole(crate::tally::Piece::Surfaces, || self.calc_surfaces());
         let kept = (self.incisor_pos_cm, self.incisor_found);
-        self.calc_cross_sections();
+        crate::tally::whole(crate::tally::Piece::Profiles, || self.calc_cross_sections(false));
         self.nasal_port_pos_cm = port;
-        self.cross_sections_to_tube_sections();
+        crate::tally::whole(crate::tally::Piece::Sections, || self.cross_sections_to_tube_sections());
         let mut held = HeldSections { length_cm: [0.0; NUM_TUBE_SECTIONS], area_cm2: [0.0; NUM_TUBE_SECTIONS], cut_off_cm2: [0.0; NUM_TUBE_SECTIONS], incisor_found: self.incisor_found };
         for (i, ts) in self.tube_section.iter().enumerate() {
             held.length_cm[i] = ts.length;
@@ -1142,11 +1295,10 @@ impl VocalTract {
             held.cut_off_cm2[i] = ts.cut_off;
         }
         (self.incisor_pos_cm, self.incisor_found) = kept;
-        self.calc_center_line();
-        self.calc_cross_sections();
-        self.cross_sections_to_tube_sections();
+        crate::tally::whole(crate::tally::Piece::Center, || self.calc_center_line());
+        crate::tally::whole(crate::tally::Piece::Profiles, || self.calc_cross_sections(self.tense.is_some()));
+        crate::tally::whole(crate::tally::Piece::Sections, || self.cross_sections_to_tube_sections());
         self.held = Some(held);
-        self.note_laid();
     }
 
     /*

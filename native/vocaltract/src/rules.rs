@@ -1,7 +1,6 @@
 /*
-    The numbers of VocalTractLab's segment rules, 2.3's (languages/rules-2.3.json, src/segments.rs) and 2.4's
-    (languages/rules-2.4.json, src/v24/segments.rs), as each writes them; the phones' own in languages/phones.json
-    (src/inventory.rs). Read once; a file of the same name in $MUSEBOTS_VOCALWIND_LANGUAGES is read in place of the one
+    VocalTractLab's segment rules for v24/segments.rs (languages/rules-2.4.json).
+    The phones are in languages/phones.json (src/inventory.rs). Read once; a file of the same name in $MUSEBOTS_VOCALWIND_LANGUAGES is read in place of the one
     built in. Every field is asked for: a file missing one, or naming one there is not, is refused. */
 use crate::inventory::language_file;
 use serde::Deserialize;
@@ -55,49 +54,15 @@ pub struct Rules24 {
     pub pitch: Pitch24,
 }
 
-group!(Lungs23 { lead_before_plosive_s, lead_s, fall_before_end_s, pressure_dpa, onset_tau_s, release_s });
-group!(Vowels23 { end_before_end_s, diphthong_lag_after_s, diphthong_lag_most_s });
-group!(Fricatives23 { early_s, oral_lead_s, oral_lead_voiced_s, oral_held_s, glottis_held_before_voiceless_plosive_s });
-group!(Plosives23 { closure_least_share, closure_least_s, glottis_lead_s, glottis_end_before_end_s, glottis_shortened_before_voiced_fricative_s, released_glottis_end_before_end_s, lateral_release_glottis_end_before_end_s, final_voiceless_glottis_held_s });
-group!(Nasals23 { velic_lead_s, velic_held_s, velic_lead_after_plosive_s, velic_beside_fricative_s, velic_lead_after_lateral_s, velic_held_before_lateral_s });
-group!(Lateral23 { early_s, lead_s });
-group!(Closing23 { min_closure_s, start_before_closure_s, earliest_start_s, longest_gesture_s, shortest_gesture_s, closed_area_factor, tongue_tip_region_cm });
-group!(Velic23 { min_opening_s, start_before_opening_s, end_before_opening_end_s, min_gesture_s, longest_gesture_s, earliest_start_s, first_end_after_start_s, open });
-
-/// VocalTractLab 2.3's rules' numbers (languages/rules-2.3.json).
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Rules23 {
-    #[allow(dead_code)]
-    about: String,
-    pub phonation: String,
-    pub neutral_vowel: String,
-    pub lungs: Lungs23,
-    pub vowels: Vowels23,
-    pub fricatives: Fricatives23,
-    pub plosives: Plosives23,
-    pub nasals: Nasals23,
-    pub glottal: Glottal,
-    pub lateral: Lateral23,
-    pub closing: Closing23,
-    pub velic: Velic23,
-}
-
 pub fn rules24() -> &'static Rules24 {
     static RULES: OnceLock<Rules24> = OnceLock::new();
     RULES.get_or_init(|| serde_json::from_str(&language_file("rules-2.4.json", include_str!("../languages/rules-2.4.json"))).unwrap_or_else(|e| panic!("languages/rules-2.4.json: {e}")))
 }
 
-pub fn rules23() -> &'static Rules23 {
-    static RULES: OnceLock<Rules23> = OnceLock::new();
-    RULES.get_or_init(|| serde_json::from_str(&language_file("rules-2.3.json", include_str!("../languages/rules-2.3.json"))).unwrap_or_else(|e| panic!("languages/rules-2.3.json: {e}")))
-}
-
 #[cfg(test)]
 mod tests {
     #[test]
-    fn both_rule_sets_read() {
+    fn the_rule_set_reads() {
         assert_eq!(super::rules24().closing.tongue_tip_region_cm, 2.2);
-        assert_eq!(super::rules23().fricatives.early_s, 0.057);
     }
 }

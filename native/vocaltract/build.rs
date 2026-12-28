@@ -31,8 +31,34 @@ fn tract_constants() {
     }
 }
 
+/// What the registry holds (registry/physics/constants.json), by the names a source reads it under: the walls' measured tissue (src/v24/tissue.rs) into OUT_DIR/registry-tissue.rs, and what a sound's level is counted from (src/fold_law.rs) into OUT_DIR/registry-level.rs.
+fn registry_constants() {
+    const FILE: &str = "../../registry/physics/constants.json";
+    const TISSUE: &[(&str, &str)] = &[
+        ("CHEEK_RELAXED_PA_M", "tract-wall-relaxed-cheek-stiffness"),
+        ("CHEEK_TENSE_PA_M", "tract-wall-tense-cheek-stiffness"),
+        ("CHEEK_TENSE_KG_M2", "tract-wall-tense-cheek-mass"),
+        ("NECK_PA_M", "tract-wall-neck-stiffness"),
+        ("TONGUE_RELAXED_M_PA", "tongue-give-voiced-stop"),
+        ("TONGUE_TENSE_M_PA", "tongue-give-voiceless-stop"),
+    ];
+    const LEVEL: &[(&str, &str)] = &[("HEARING_PA", "sound-pressure-reference")];
+    println!("cargo:rerun-if-changed={FILE}");
+    let file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(FILE).expect(FILE)).expect(FILE);
+    let of = |name: &str, id: &str| {
+        let constant = &file["constants"][id];
+        let value = constant["value"].as_f64().unwrap_or_else(|| panic!("{FILE}: {id}, a number"));
+        format!("/// {id}: {}\nconst {name}: f64 = {value:?};\n", constant["unit"].as_str().unwrap_or_default())
+    };
+    for (list, names) in [("tissue", TISSUE), ("level", LEVEL)] {
+        let out: String = names.iter().map(|(name, id)| of(name, id)).collect();
+        std::fs::write(format!("{}/registry-{list}.rs", std::env::var("OUT_DIR").expect("OUT_DIR")), out).expect("written");
+    }
+}
+
 fn main() {
     tract_constants();
+    registry_constants();
     println!("cargo:rerun-if-env-changed=ESPEAK_NG_PREFIX");
     if std::env::var_os("CARGO_FEATURE_ESPEAK").is_none() {
         return;

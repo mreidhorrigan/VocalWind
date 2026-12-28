@@ -52,13 +52,13 @@ use musebots_vocaltract::singers::bodies;
 use musebots_vocaltract::stream::unstable_beyond_dpa;
 use musebots_vocaltract::v24::anatomy;
 use musebots_vocaltract::v24::glottis::{Glottis2025, FLUTTER, FREQUENCY, PRESSURE};
-use musebots_vocaltract::v24::masses::{Masses, PitchHold, PitchMap};
+use musebots_vocaltract::v24::masses::{Folds, Masses, PitchHold, PitchMap, OWN_STATICS, REST_LENGTH};
 use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::setup;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::synth::{Synthesizer, NUM_CHUNK_SAMPLES};
 use musebots_vocaltract::v24::tds::{Solver, TdsModel, TubeCoefficients};
-use musebots_vocaltract::v24::tube::{Airways, Tube, FIRST_GLOTTIS_SECTION, FIRST_PHARYNX_SECTION, LAST_TRACHEA_SECTION, NUM_SECTIONS};
+use musebots_vocaltract::v24::tube::{Airways, Fossae, Pocket, Tube, FIRST_GLOTTIS_SECTION, FIRST_PHARYNX_SECTION, LAST_TRACHEA_SECTION, NUM_SECTIONS};
 use serde_json::Value;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -304,9 +304,8 @@ fn main() {
         let mut tract = sp.tract.clone();
         tract.mended = true;
         tract.anatomy.ventricle_cm3 = ventricle_cm3;
-        if let Some(fossa) = body["fossa"].as_object() {
-            tract.anatomy.piriform_fossa_length_cm = fossa["length_cm"].as_f64().expect("its fossa's length");
-            tract.anatomy.piriform_fossa_volume_cm3 = fossa["volume_cm3"].as_f64().expect("its fossa's volume");
+        if let Some(fossae) = body["fossae"].as_array() {
+            tract.anatomy.fossae = Fossae::Two(std::array::from_fn(|i| Pocket { length_cm: fossae[i]["length_cm"].as_f64().expect("its fossa's length"), volume_cm3: fossae[i]["volume_cm3"].as_f64().expect("its fossa's volume") }));
         }
         if let Ok(asked) = std::env::var("AIRWAYS") {
             tract.anatomy.airways = Airways::named(&asked).expect("AIRWAYS=duct|men|women");
@@ -483,7 +482,8 @@ fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, sec
                 let mut asking = vec![stepping.to_string(), "acoustics=vocalwind".to_string(), format!("tension={asked}")];
                 asking.extend(std::env::var("MODES").ok().map(|modes| format!("modes={modes}")));
                 let set = setup::masses_asked(&asking).unwrap_or_else(|e| panic!("TENSION={asked}: {e}"));
-                setup::lay_law(&mut masses, &set).unwrap_or_else(|e| panic!("TENSION={asked}: {e}"));
+                let folds = Folds::of_size(masses.statics[REST_LENGTH] / OWN_STATICS[REST_LENGTH]);
+                setup::lay_law(&mut masses, &set, folds).unwrap_or_else(|e| panic!("TENSION={asked}: {e}"));
                 masses.map = None;
             }
             g.attach_masses(masses);

@@ -54,12 +54,7 @@ fn main() {
     };
     let mut speaker = Speaker::read(&args[0]).unwrap_or_else(|e| fail(e));
     if let Some(asked) = option("fossa") {
-        let v: Vec<f64> = asked.split(',').filter_map(|x| x.parse().ok()).filter(|x: &f64| *x > 0.0).collect();
-        if v.len() != 2 {
-            fail("fossa=LENGTH_CM,VOLUME_CM3")
-        }
-        speaker.tract.anatomy.piriform_fossa_length_cm = v[0];
-        speaker.tract.anatomy.piriform_fossa_volume_cm3 = v[1];
+        speaker.tract.anatomy.fossae = musebots_vocaltract::v24::tube::Fossae::asked(asked).unwrap_or_else(|e| fail(e));
     }
     if let Some(asked) = option("ventricle") {
         match asked.parse::<f64>() {

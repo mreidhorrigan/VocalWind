@@ -5,8 +5,8 @@
     credible and diverse speaking voices, including diversity of rhythm, emotion, and speaker physiometrics, and the full
     complexity of parameters that change in speech"; "Precise, intelligible, and diverse articulation are required";
     research/VOCALWIND_SPEAKING.md). A manner is numbers alone: who speaks so, and in what state, is worked out where
-    the measured speakers are (voices/measured-speech.json; native/vocaltract/speaking.mjs), each number a measured
-    speaker's change from their own neutral reading, and given here as `manner=KEY:VALUE,...`. None given, nothing is
+    the measured speakers are (voices/measured-speech.json; src/speaking.rs), each number a measured
+    speaker's change from their own neutral reading, or given directly as `manner=KEY:VALUE,...`. None given, nothing is
     changed: every reading is as it was.
 
     What is laid, and on what:
@@ -24,22 +24,11 @@
         that swings by formula as soon as there is pressure; folds the air must set swinging begin only once the
         pressure has passed their threshold, and the sooner the more pressure there is, so that a speaker's breath
         begins earlier, or presses harder. The time a body's voice takes to arrive at a pressure is read on the engine
-        (native/vocaltract/speaking.mjs `arrival`), and the reading's score begins as long before its first sound
-        as the lead asks (ssml.rs Reading `reach_s`). And **its hold**: how long after a run's last sound has ended the
-        lungs begin to let go, likewise stated in the place of the rules' fall, which has the pressure down to a fifth
-        as a last plosive ends -- its burst then a fifth of a plosive's within the phrase;
-      - **the folds' partings** (the curves: `partings`, `lay_on_curves`), where the gap beyond which the body's folds
-        do not swing is stated (`swing_gap`: read on the engine, native/vocaltract/speaking.mjs `swingGap`). A
-        voiceless plosive's aspiration is the time its folds take to come back together: they part from its closure's
-        beginning, are widest at its release, and close at the larynx's own speed, so that they pass that gap -- and
-        begin to swing -- a voice onset time after the release; the width at the release follows from the two: the
-        more aspiration, the wider. (The thesis of C.-W. Kim 1970, "A theory of aspiration", Phonetica 21(2), 107-116,
-        doi:10.1159/000259293 -- not held: its measured widths are wanted, to read these against, research/
-        SOURCES_TO_FETCH.md.) VocalTractLab's
-        rule ends a parting of 0.05 cm 65 ms before the plosive does, which suits a glottis that swings by formula;
-        folds the air moves swing at that width the moment the mouth opens, and the plosive has no aspiration at all.
-        And after a run's last sound, where the breath is held, they part to breathe and stay so -- from a voiceless
-        sound's beginning, from a voiced one's middle;
+        (parting.rs `Returns`) and is the lead of folds the air moves where none is stated, and the reading's score begins
+        as long before its first sound as the lead asks (ssml.rs Reading `reach_s`). And **its hold**: how long after a
+        run's last sound has ended the lungs begin to let go, likewise in the place of the rules' fall, which has the
+        pressure down to a fifth as a last plosive ends -- its burst then a fifth of a plosive's within the phrase; such
+        folds' breath is held to that end where nothing is stated;
       - **breath and folds** (the score and its curves): the lung pressure (a factor), and after the fold law the gap
         at the vocal processes and the chink behind them (added, as far as the glottis is in its modal shape, as a sung
         phrase's are: stream.rs sing_with), and the flutter;
@@ -63,17 +52,11 @@
 use crate::gestural::{LUNG_PRESSURE, VOWEL};
 use crate::v24::gestural::{Curves, GesturalScore};
 use crate::v24::glottis::{Glottis2025, CHINK_AREA, FLUTTER, LOWER_END_X, PRESSURE, RELATIVE_AMPLITUDE, UPPER_END_X};
-
-/// How long a fry takes to come on (s): the folds' and the breath's change into it, a line.
-const FRY_ONSET_S: f64 = 0.03;
 use crate::v24::tract::{VocalTract, HY, LP, NUM_PARAMS};
 use crate::vowel_space::{bark, sound};
 
-/**
-    The order of the system by which a gesture approaches its target (`approached`); how many of the tiers' time
-    constants after its peak a closing parting is laid for (by then it has come back but for a part in two thousand). */
-const APPROACH_ORDER: usize = 5;
-const PARTING_RETURN_TAUS: f64 = 16.0;
+/// How long a fry takes to come on (s): the folds' and the breath's change into it, a line.
+const FRY_ONSET_S: f64 = 0.03;
 
 /**
     How a vowel's reach is found on the tract (`reached`): the steps its march past the vowel would take to the reach
@@ -163,6 +146,9 @@ pub fn reached(tract: &mut VocalTract, neutral: (&[f64; NUM_PARAMS], Option<(f64
 
     `onset`: A voiceless plosive's voice onset time: a factor.
 
+    `voicing`: How much of what a speaker lets go voiceless of a voiced fricative keeps its voice (0 none of it, as the
+    speaker has it; 1 all, voiced throughout, as the IPA's letter says).
+
     `level_st`: The pitch's level (semitones), its span (a factor on the intonation's departures), its tilt (semitones a
     second), its last nucleus's end (semitones) and its steepness (a factor on how fast it approaches a target).
 
@@ -192,9 +178,7 @@ pub fn reached(tract: &mut VocalTract, neutral: (&[f64; NUM_PARAMS], Option<(f64
 
     `breath_hold_s`: How long after each run's last sound has ended its lung pressure begins to fall (s), where stated; the rules'
     own fall where not.
-
-    `swing_gap_cm`: The gap beyond the speaker's modal one past which the body's folds do not swing at the manner's breath (cm),
-    where stated: with it the folds' partings are laid (`partings`). */
+ */
 #[derive(Clone, Debug, PartialEq)]
 pub struct Manner {
     pub stressed: f64,
@@ -203,6 +187,7 @@ pub struct Manner {
     pub consonant: f64,
     pub pause: f64,
     pub onset: f64,
+    pub voicing: f64,
     pub level_st: f64,
     pub span: f64,
     pub tilt_st_s: f64,
@@ -225,7 +210,6 @@ pub struct Manner {
     pub voiceless_plosive_s: f64,
     pub breath_lead_s: Option<f64>,
     pub breath_hold_s: Option<f64>,
-    pub swing_gap_cm: Option<f64>,
 }
 
 impl Default for Manner {
@@ -237,6 +221,7 @@ impl Default for Manner {
             consonant: 1.0,
             pause: 1.0,
             onset: 1.0,
+            voicing: 0.0,
             level_st: 0.0,
             span: 1.0,
             tilt_st_s: 0.0,
@@ -259,37 +244,8 @@ impl Default for Manner {
             voiceless_plosive_s: 0.0,
             breath_lead_s: None,
             breath_hold_s: None,
-            swing_gap_cm: None,
         }
     }
-}
-
-/**
-    A parting of the folds laid on a score's curves (Manner::partings): the gap at the vocal processes (cm, the lower
-    margin's; the upper's its own modal distance from it) rising from `begin_s` as a gesture approaches its target --
-    toward `toward_cm` at the tiers' own time constant -- until `peak_s`, then, where it closes, coming back to the
-    modal gap alike; where it does not, going on toward it and staying. */
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Parting {
-    pub begin_s: f64,
-    pub peak_s: f64,
-    pub toward_cm: f64,
-    pub closes: bool,
-}
-
-/**
-    How far a gesture has come toward its target after `x` of its time constants: VocalTractLab's approach, a
-    critically damped system of the fifth order (v24::gestural, its curves). */
-fn approached(x: f64) -> f64 {
-    if x <= 0.0 {
-        return 0.0;
-    }
-    let (mut term, mut sum) = (1.0, 1.0);
-    for k in 1..APPROACH_ORDER {
-        term *= x / k as f64;
-        sum += term;
-    }
-    1.0 - (-x).exp() * sum
 }
 
 /**
@@ -320,6 +276,7 @@ impl Manner {
                 "consonant" => manner.consonant = factor(x)?,
                 "pause" => manner.pause = factor(x)?,
                 "onset" => manner.onset = factor(x)?,
+                "voicing" => manner.voicing = share(x)?,
                 "level" => manner.level_st = x,
                 "span" => manner.span = if x >= 0.0 { x } else { return Err(format!("manner: span: a factor, 0 or more ({x})")) },
                 "tilt" => manner.tilt_st_s = x,
@@ -342,10 +299,9 @@ impl Manner {
                 "voiceless_plosive" => manner.voiceless_plosive_s = x.max(0.0),
                 "breath_lead" => manner.breath_lead_s = if x >= 0.0 { Some(x) } else { return Err(format!("manner: breath_lead: seconds, 0 or more ({x})")) },
                 "breath_hold" => manner.breath_hold_s = if x >= 0.0 { Some(x) } else { return Err(format!("manner: breath_hold: seconds, 0 or more ({x})")) },
-                "swing_gap" => manner.swing_gap_cm = if x > 0.0 { Some(x) } else { return Err(format!("manner: swing_gap: cm, over 0 ({x})")) },
                 other => {
                     return Err(format!(
-                        "manner: {other}: stressed, unstressed, last, consonant, pause, onset, level, span, tilt, final, steepness, pressure, gap, chink, flutter, stressed_reach, unstressed_reach, larynx, lips, breath_lead, breath_hold, swing_gap, whisper, fry, fry_hz, fry_pressure, whole, voiced_plosive or voiceless_plosive"
+                        "manner: {other}: stressed, unstressed, last, consonant, pause, onset, voicing, level, span, tilt, final, steepness, pressure, gap, chink, flutter, stressed_reach, unstressed_reach, larynx, lips, breath_lead, breath_hold, whisper, fry, fry_hz, fry_pressure, whole, voiced_plosive or voiceless_plosive"
                     ))
                 }
             }
@@ -422,40 +378,15 @@ impl Manner {
     /**
         The curves given the folds' gap, their chink and their flutter, as far as the glottis is in its modal shape
         (`modal`: GesturalScore::glottal_shape_weight), and the tract's setting throughout. After the fold law.
-        `glottis`: the speaker's, for its /h/ and its pressed shape; `fries`: where on the score each phrase's fry
+        `glottis`: the speaker's, for its /h/; `fries`: where on the score each phrase's fry
         begins and its speech ends (ssml.rs Reading::fries). */
     /*
-        (The folds' partings: each margin no nearer than the parting's course, the upper its own modal distance
-        from the lower.)
-
         (A whisper: the modal shape toward the speaker's /h/, as far as the glottis is modal.)
 
-        (A fry: from where it begins to the speech's end, the lung pressure by its factor and the folds toward the
-        speaker's pressed shape, each coming on over the fry's onset.) */
-    pub fn lay_on_curves(&self, curves: &mut Curves, modal: &[f64], tract: &VocalTract, glottis: &Glottis2025, fries: &[(f64, f64)], partings: &[Parting]) {
+        (A fry: from where it begins to the speech's end, the lung pressure by its factor, coming on over the fry's onset;
+        its folds are laid pressed as a creaky voice's are, v24/performed.rs.) */
+    pub fn lay_on_curves(&self, curves: &mut Curves, modal: &[f64], tract: &VocalTract, glottis: &Glottis2025, fries: &[(f64, f64)]) {
         let rate = crate::v24::gestural::CURVE_SAMPLING_RATE as f64;
-        if let Some(m) = glottis.shape("modal") {
-            let tau = crate::v24::gestural::DEFAULT_TIME_CONSTANT_S;
-            for p in partings {
-                let at_peak = m[LOWER_END_X] + (p.toward_cm - m[LOWER_END_X]) * approached((p.peak_s - p.begin_s) / tau);
-                let n = curves.glottis[LOWER_END_X].len();
-                let (first, last) = ((p.begin_s * rate).max(0.0) as usize, if p.closes { (((p.peak_s + PARTING_RETURN_TAUS * tau) * rate) as usize).min(n.saturating_sub(1)) } else { n.saturating_sub(1) });
-                for i in first..=last.max(first).min(n.saturating_sub(1)) {
-                    let t = i as f64 / rate;
-                    let gap = if t <= p.peak_s || !p.closes {
-                        m[LOWER_END_X] + (p.toward_cm - m[LOWER_END_X]) * approached((t - p.begin_s) / tau)
-                    } else {
-                        m[LOWER_END_X] + (at_peak - m[LOWER_END_X]) * (1.0 - approached((t - p.peak_s) / tau))
-                    };
-                    for c in [LOWER_END_X, UPPER_END_X] {
-                        let own = gap + m[c] - m[LOWER_END_X];
-                        if curves.glottis[c][i] < own {
-                            curves.glottis[c][i] = own;
-                        }
-                    }
-                }
-            }
-        }
         if let (true, Some(h), Some(m)) = (self.whisper > 0.0, glottis.shape("h"), glottis.shape("modal")) {
             for i in 0..modal.len().min(curves.glottis[CHINK_AREA].len()) {
                 let s = modal[i].clamp(0.0, 1.0) * self.whisper;
@@ -465,17 +396,10 @@ impl Manner {
             }
         }
         for &(from, to) in fries.iter().filter(|_| self.fry > 0.0) {
-            let pressed = glottis.shape("pressed").zip(glottis.shape("modal"));
             let (first, last) = ((from * rate).max(0.0) as usize, ((to * rate) as usize).min(curves.glottis[PRESSURE].len().saturating_sub(1)));
             for i in first..=last.max(first).min(curves.glottis[PRESSURE].len().saturating_sub(1)) {
                 let on = ((i as f64 / rate - from) / FRY_ONSET_S).clamp(0.0, 1.0);
                 curves.glottis[PRESSURE][i] *= 1.0 + on * (self.fry_pressure - 1.0);
-                if let Some((p, m)) = pressed {
-                    let s = on * modal.get(i).copied().unwrap_or(0.0).clamp(0.0, 1.0);
-                    for c in [LOWER_END_X, UPPER_END_X, CHINK_AREA] {
-                        curves.glottis[c][i] += s * (p[c] - m[c]);
-                    }
-                }
             }
         }
         if self.gap_cm != 0.0 || self.chink_cm2 != 0.0 {
@@ -499,39 +423,6 @@ impl Manner {
                 curves.tract[param].iter_mut().for_each(|x| *x = (*x + moved).clamp(min, max));
             }
         }
-    }
-
-    /**
-        The folds' partings a score asks, from what its rules laid (v24::segments Laid), where the gap past which the
-        body's folds do not swing is stated (`swing_gap`); none where it is not.
-        - A voiceless plosive: from its closure's beginning toward the width that, reached at its release, closes
-          through that gap a voice onset time later -- the folds beginning to swing then. The larynx parts and closes
-          at the tiers' own time constant, and no wider than its own range (the glottis's control's).
-        - A run's last sound, where the breath is held (`breath_hold`): the folds part to breathe -- toward the widest
-          the speaker's larynx goes (the glottis's control's range) -- and stay so: from its beginning where it is
-          voiceless, from its middle where it is voiced, its voice then fading breathily over its second half, as a
-          phrase's last voiced sound does, where the lungs' pressure, held to its end, would sound a vowel after it. */
-    /*
-        (The width at the release from which the folds come back to the swinging gap after the voice onset
-        time; then the target that brings them to it by the release.) */
-    pub fn partings(&self, laid: &crate::v24::segments::Laid, glottis: &Glottis2025) -> Vec<Parting> {
-        let (Some(swing), Some(m)) = (self.swing_gap_cm, glottis.shape("modal")) else { return Vec::new() };
-        let (tau, modal, most) = (crate::v24::gestural::DEFAULT_TIME_CONSTANT_S, m[LOWER_END_X], glottis.control[LOWER_END_X].max);
-        let swings = modal + swing;
-        let mut out: Vec<Parting> = laid
-            .releases
-            .iter()
-            .map(|&(begin, release, vot)| {
-                let (back, there) = (approached(vot / tau), approached((release - begin) / tau));
-                let at_release = if back < 1.0 { modal + (swings - modal) / (1.0 - back) } else { most };
-                let toward = if there > 0.0 { modal + (at_release - modal) / there } else { most };
-                Parting { begin_s: begin, peak_s: release, toward_cm: toward.min(most), closes: true }
-            })
-            .collect();
-        if self.breath_hold_s.is_some() {
-            out.extend(laid.run_ends.iter().map(|&(begin, end, voiceless)| Parting { begin_s: if voiceless { begin } else { 0.5 * (begin + end) }, peak_s: end, toward_cm: most, closes: false }));
-        }
-        out
     }
 
     /**
@@ -594,65 +485,6 @@ mod tests {
             return None;
         }
         Some(crate::v24::speaker::Speaker::read(&file).unwrap_or_else(|e| panic!("{e}")).tract)
-    }
-
-    /// JD2's speaker, where its file is on this machine.
-    fn jd2_speaker() -> Option<crate::v24::speaker::Speaker> {
-        let file = crate::blend::Voices::read(&crate::blend::voices_file()).unwrap().file(&crate::blend::synthesis_home(), "JD2").unwrap();
-        std::path::Path::new(&file).exists().then(|| crate::v24::speaker::Speaker::read(&file).unwrap_or_else(|e| panic!("{e}")))
-    }
-
-    // (Half of the way after 4.67 of its time constants, as the fifth-order approach has it; there after 16.)
-    #[test]
-    fn a_gesture_approaches_its_target_as_the_tiers_curves_do() {
-        assert_eq!(approached(0.0), 0.0);
-        assert_eq!(approached(-1.0), 0.0);
-        assert!((approached(4.67) - 0.5).abs() < 2e-3, "{}", approached(4.67));
-        assert!(approached(PARTING_RETURN_TAUS) > 0.999 && approached(2.0) < approached(3.0));
-    }
-
-    /*
-        (Two plosives, each closed long enough for its folds to come as wide as its voice onset time asks within
-        the larynx's range -- a shorter closure, or a longer onset, is bounded by that range and the larynx's speed.)
-
-        (No gap stated: none laid. Stated: each plosive's, closing; with the breath held, each run's end's, staying.)
-
-        (Laid on curves at the modal shape: at each release the folds are as wide as its voice onset time asks --
-        the longer, the wider -- and a voice onset time later they stand at the gap they swing within; after it they
-        are back; after a run's last sound they go on parting.)
-
-        (A voice onset time the range cannot give: the folds as wide as the larynx goes, no wider.) */
-    #[test]
-    fn a_voiceless_plosives_folds_part_for_its_voice_onset_time_and_a_last_sounds_to_breathe() {
-        use crate::v24::segments::Laid;
-        let Some(speaker) = jd2_speaker() else { return };
-        let (glottis, tract) = (&speaker.glottis, &speaker.tract);
-        let modal = glottis.shape("modal").unwrap().to_vec();
-        let (swing, tau, rate) = (0.16, crate::v24::gestural::DEFAULT_TIME_CONSTANT_S, crate::v24::gestural::CURVE_SAMPLING_RATE as f64);
-        let laid = Laid { releases: vec![(1.0, 1.1, 0.02), (2.0, 2.1, 0.03)], run_ends: vec![(3.0, 3.1, true), (4.0, 4.1, false)] };
-        assert!(Manner::default().partings(&laid, glottis).is_empty());
-        let stated = Manner { swing_gap_cm: Some(swing), ..Manner::default() };
-        let partings = stated.partings(&laid, glottis);
-        assert_eq!(partings.len(), 2);
-        assert!(partings.iter().all(|p| p.closes) && (partings[0].begin_s, partings[0].peak_s) == (1.0, 1.1));
-        let held = Manner { breath_hold_s: Some(0.0), ..stated.clone() }.partings(&laid, glottis);
-        assert_eq!(held.len(), 4);
-        let most = glottis.control[LOWER_END_X].max;
-        assert_eq!((held[2].begin_s, held[2].toward_cm, held[2].closes), (3.0, most, false), "a voiceless last sound: from its beginning");
-        assert_eq!((held[3].begin_s, held[3].closes), (4.05, false), "a voiced one: from its middle");
-        let n = (5.0 * rate) as usize;
-        let mut curves = Curves { tract: vec![Vec::new(); NUM_PARAMS], glottis: modal.iter().map(|&x| vec![x; n]).collect() };
-        Manner { breath_hold_s: Some(0.0), ..stated }.lay_on_curves(&mut curves, &vec![1.0; n], tract, glottis, &[], &held);
-        let gap = |t: f64| curves.glottis[LOWER_END_X][(t * rate).round() as usize];
-        let swings = modal[LOWER_END_X] + swing;
-        assert!(partings.iter().all(|p| p.toward_cm < most), "each within the larynx's range: {partings:?}");
-        assert!((gap(1.1 + 0.02) - swings).abs() < 0.02 * swings, "{} for {swings}", gap(1.12));
-        assert!((gap(2.1 + 0.03) - swings).abs() < 0.02 * swings, "{} for {swings}", gap(2.13));
-        assert!(gap(2.1) > gap(1.1) && gap(1.1) > swings, "{} {}", gap(2.1), gap(1.1));
-        assert!((gap(1.1 + PARTING_RETURN_TAUS * tau) - modal[LOWER_END_X]).abs() < 1e-3 && gap(0.9) == modal[LOWER_END_X]);
-        let long = Manner { swing_gap_cm: Some(swing), ..Manner::default() }.partings(&Laid { releases: vec![(1.0, 1.03, 0.08)], run_ends: Vec::new() }, glottis);
-        assert_eq!(long[0].toward_cm, most);
-        assert!(gap(3.3) > gap(3.1) && gap(3.3) > swings && gap(4.9) > 0.99 * most);
     }
 
     /*

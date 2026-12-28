@@ -13,6 +13,8 @@ license = "GPL-3.0-or-later"
 publish = false
 
 [dependencies]
+# (The registry's arithmetic, units and pitch equations alone, with no dependency of their own.)
+musebots_registry = { path = "../registry", default-features = false }
 # (Its data read as JSON, each file's fields checked against the types that hold them: languages/, src/speech2vocaltract.rs.)
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
@@ -39,13 +41,22 @@ tally = []
 name = "vtl-say"
 required-features = ["espeak"]
 
+[[bin]]
+name = "vtl-speech"
+required-features = ["espeak"]
+
+[[bin]]
+name = "vtl-chart"
+required-features = ["espeak"]
+
+[[example]]
+name = "held_cost"
+required-features = ["tally"]
+
 [[example]]
 name = "intonation"
 required-features = ["espeak"]
 
-[[example]]
-name = "rules_bytes"
-required-features = ["espeak"]
 
 [profile.release]
 codegen-units = 1

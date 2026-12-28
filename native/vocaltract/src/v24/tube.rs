@@ -6,6 +6,7 @@
     aspiration and no teeth of its own (2.3's had them): its geometry alone. */
 
 use std::f64::consts::PI;
+use musebots_registry::arithmetic::{HALF, PAIR, TWO};
 
 pub const NUM_TRACHEA_SECTIONS: usize = 23;
 pub const NUM_GLOTTIS_SECTIONS: usize = 2;
@@ -41,10 +42,93 @@ pub const MIN_AREA_CM2: f64 = 0.01e-2;
 /*
     (The static ducts' sizes, from acoustics/tract.json: DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM,
     DEFAULT_NASAL_CAVITY_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_VOLUME_CM3; and the airways as
-    measured, `airways`: WEIBEL_LENGTH_MM, HABIB_WALL_CM, AIRWAY_SOFT_MODULUS_CGS and the rest.) */
+    measured, `airways`: WEIBEL_LENGTH_MM, HABIB_WALL_CM, AIRWAY_SOFT_MODULUS_CGS and the rest; and the nose's portions'
+    walls, `nasalWalls`.) */
 include!(concat!(env!("OUT_DIR"), "/tract-v24-tube.rs"));
 const MM_PER_CM: f64 = 10.0;
 const _: () = assert!(AIRWAY_GENERATIONS_LAID <= NUM_TRACHEA_SECTIONS, "a section to each generation laid at the least");
+
+/**
+    A pocket beside the larynx, blind at its bottom and open into the pharynx at its top: its length as it sounds, a quarter of the
+    wave that finds it an open door -- its depth and the air at its mouth that moves with it --, and what it holds. */
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+pub struct Pocket {
+    pub length_cm: f64,
+    pub volume_cm3: f64,
+}
+
+/**
+    The piriform fossae, side branches of the pharynx: as 2.4 lays them, one horn whose area falls evenly to nothing at
+    its bottom; or as they are measured, two, each a duct of its own as wide all along (voices/speakers.json `fossae`).
+    What lies above their rims is the pharynx's, whose sections are measured whole. */
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Fossae {
+    Horn(Pocket),
+    Two([Pocket; PAIR]),
+}
+
+impl Default for Fossae {
+    fn default() -> Self {
+        Fossae::Horn(Pocket { length_cm: DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, volume_cm3: DEFAULT_PIRIFORM_FOSSA_VOLUME_CM3 })
+    }
+}
+
+impl Fossae {
+    /// Of the fossae's sections, the first of the two pockets'.
+    const FIRST_POCKET_SECTIONS: usize = 3;
+
+    /// As `fossa=LENGTH_CM,VOLUME_CM3` asks for one horn, and `fossa=` with both pockets' for the two.
+    pub fn asked(asked: &str) -> Result<Fossae, String> {
+        let given: Vec<f64> = asked.split(',').filter_map(|x| x.parse().ok()).filter(|x: &f64| *x > 0.0).collect();
+        let pocket = |length_cm, volume_cm3| Pocket { length_cm, volume_cm3 };
+        match given[..] {
+            [length, volume] => Ok(Fossae::Horn(pocket(length, volume))),
+            [length, volume, other_length, other_volume] => Ok(Fossae::Two([pocket(length, volume), pocket(other_length, other_volume)])),
+            _ => Err("fossa=LENGTH_CM,VOLUME_CM3 (one horn), or LENGTH_CM,VOLUME_CM3 of each of the two".to_string()),
+        }
+    }
+
+    /// As `asked` reads them.
+    pub fn told(&self) -> String {
+        self.pockets().iter().map(|p| format!("{},{}", p.length_cm, p.volume_cm3)).collect::<Vec<_>>().join(",")
+    }
+
+    pub fn pockets(&self) -> &[Pocket] {
+        match self {
+            Fossae::Horn(horn) => std::slice::from_ref(horn),
+            Fossae::Two(two) => two,
+        }
+    }
+
+    /// The same for a body whose larynx is `along` times as long and `across` times as wide.
+    pub fn scaled(&self, along: f64, across: f64) -> Fossae {
+        let scaled = |p: &Pocket| Pocket { length_cm: p.length_cm * along, volume_cm3: p.volume_cm3 * along * across * across };
+        match self {
+            Fossae::Horn(horn) => Fossae::Horn(scaled(horn)),
+            Fossae::Two([one, other]) => Fossae::Two([scaled(one), scaled(other)]),
+        }
+    }
+
+    /// The tube's sections each is laid on, from the pharynx to its bottom.
+    pub fn ducts(&self) -> Vec<std::ops::RangeInclusive<usize>> {
+        let second = FIRST_FOSSA_SECTION + Self::FIRST_POCKET_SECTIONS;
+        match self {
+            Fossae::Horn(_) => vec![FIRST_FOSSA_SECTION..=LAST_FOSSA_SECTION],
+            Fossae::Two(_) => vec![FIRST_FOSSA_SECTION..=second - 1, second..=LAST_FOSSA_SECTION],
+        }
+    }
+
+    /// Each section's length and area.
+    fn sections(&self) -> [(f64, f64); NUM_FOSSA_SECTIONS] {
+        std::array::from_fn(|i| match self {
+            Fossae::Horn(horn) => (horn.length_cm / NUM_FOSSA_SECTIONS as f64, TWO * horn.volume_cm3 / horn.length_cm * (1.0 - (i as f64 + HALF) / NUM_FOSSA_SECTIONS as f64)),
+            Fossae::Two([one, other]) => {
+                let (pocket, count) = if i < Self::FIRST_POCKET_SECTIONS { (one, Self::FIRST_POCKET_SECTIONS) } else { (other, NUM_FOSSA_SECTIONS - Self::FIRST_POCKET_SECTIONS) };
+                (pocket.length_cm / count as f64, pocket.volume_cm3 / pocket.length_cm)
+            }
+        })
+    }
+}
 
 /**
     The airways below the glottis a tube is laid with (the speaker's anatomy's, Anatomy::airways): VocalTractLab 2.4's
@@ -118,6 +202,25 @@ pub fn airway_tree(airways: Airways) -> [Section; NUM_TRACHEA_SECTIONS] {
     out
 }
 
+/**
+    Each of the nose's sections' wall against its equal-area circle's, as measured of the portion its middle lies in
+    (acoustics/tract.json `nasalWalls`): the portion's surface over that of a round duct of its length and volume. */
+fn nose_walls() -> &'static [f64; NUM_NOSE_SECTIONS] {
+    static WALLS: std::sync::OnceLock<[f64; NUM_NOSE_SECTIONS]> = std::sync::OnceLock::new();
+    WALLS.get_or_init(|| {
+        let whole: f64 = NOSE_PORTION_LENGTH_CM.iter().sum();
+        std::array::from_fn(|i| {
+            let along = (i as f64 + HALF) / NUM_NOSE_SECTIONS as f64 * whole;
+            let ends = NOSE_PORTION_LENGTH_CM.iter().scan(0.0, |end, length| {
+                *end += length;
+                Some(*end)
+            });
+            let p = ends.take_while(|&end| end < along).count();
+            NOSE_PORTION_SURFACE_CM2[p] / (TWO * (PI * NOSE_PORTION_VOLUME_CM3[p] * NOSE_PORTION_LENGTH_CM[p]).sqrt())
+        })
+    })
+}
+
 /// The articulator bounding a section (its noise sources depend on it).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[repr(u8)]
@@ -148,7 +251,7 @@ impl Articulator {
 
     `shape`: Its wall against its equal-area circle's (1: a circle; the pharynx's and mouth's from the tract's
     cross-sections, VocalTract::section_shapes; the measured airways' the square root of a generation's branches,
-    airway_tree). Not 2.4's: VocalWind's boundary layer's (src/v24/passive.rs).
+    airway_tree; the nose's its portion's as measured, nose_walls). Not 2.4's: VocalWind's boundary layer's (src/v24/passive.rs).
 
     `airway_wall_cm`: Where the section is a generation of the airways as measured (airway_tree): its branches' wall's thickness (cm)
     and the share of that wall that is cartilage, the rest soft tissue. 0 elsewhere, whose walls are the tract's.
@@ -169,7 +272,20 @@ impl Articulator {
     `under_cm2`: Of the air beside its passage, what lies under the tongue's own top (cm^2; v24::tract::TubeSection::under):
     the air under a tip that overhangs, which opens toward the lips under the tip's face. Not 2.4's: of what
     its walls displace, VocalWind's passive core sends the passage in front of the tip what would leave its
-    account (v24::tds::TubeCoefficients::sent). */
+    account (v24::tds::TubeCoefficients::sent).
+
+    `pressed_cm2`: How far shut it is where its walls have come together (cm^2; v24::tract::TubeSection::pressed). Four frames are joined on
+    it and the passage together (`Tube::spline`), so that a closure opens at its walls' speed and at its moment
+    between two frames, with a corner; on the passage alone it was reached and left with no speed, and no stop
+    broke open. Not 2.4's.
+
+    `clings_cm2`: How much less open it is where its walls had met (cm^2; v24::tract::TubeSection::clings), in a frame's tube; in a
+    stepped one, whose walls have met or not (v24::flesh), nothing. Not 2.4's.
+
+    `gives_more`: How much more its wall gives under a pressure than 2.4's one wall does, a share of that (v24::tissue): 0 as
+    much, -1 nothing. The passive core's.
+
+    `pressed_in_dpa`: How hard its muscles press its wall in on its air (dPa; drawn out under 0). The passive core's. */
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Section {
     pub pos_cm: f64,
@@ -183,6 +299,10 @@ pub struct Section {
     pub cut_off_cm2: f64,
     pub anew_cm2: f64,
     pub under_cm2: f64,
+    pub pressed_cm2: f64,
+    pub clings_cm2: f64,
+    pub gives_more: f64,
+    pub pressed_in_dpa: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -192,8 +312,7 @@ pub struct Tube {
     pub tongue_tip_side_elevation: f64,
     trachea_length_cm: f64,
     nose_length_cm: f64,
-    piriform_fossa_length_cm: f64,
-    piriform_fossa_volume_cm3: f64,
+    fossae: Fossae,
 }
 
 impl Default for Tube {
@@ -204,23 +323,27 @@ impl Default for Tube {
 
 impl Tube {
     pub fn new() -> Tube {
-        let mut t = Tube { section: [Section::default(); NUM_SECTIONS], incisor_pos_cm: 0.0, tongue_tip_side_elevation: 0.0, trachea_length_cm: 0.0, nose_length_cm: 0.0, piriform_fossa_length_cm: 0.0, piriform_fossa_volume_cm3: 0.0 };
+        let mut t = Tube { section: [Section::default(); NUM_SECTIONS], incisor_pos_cm: 0.0, tongue_tip_side_elevation: 0.0, trachea_length_cm: 0.0, nose_length_cm: 0.0, fossae: Fossae::default() };
         t.section.iter_mut().for_each(|s| s.shape = 1.0);
-        t.init_static_sections(Airways::Duct, DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM, DEFAULT_NASAL_CAVITY_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_VOLUME_CM3);
+        t.init_static_sections(Airways::Duct, DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM, DEFAULT_NASAL_CAVITY_LENGTH_CM, Fossae::default());
         t.reset_pharynx_mouth_sections();
         t.reset_aux_params();
         t.reset_glottis_sections(0.0);
         t
     }
 
+    /// Its piriform fossae, as laid (`init_static_sections`).
+    pub fn fossae(&self) -> &Fossae {
+        &self.fossae
+    }
+
     /**
         The trachea, the nose with its sinuses, and the piriform fossae: their shapes, scaled to the speaker's lengths;
         the trachea's sections the airways as measured where `airways` asks (airway_tree: its length theirs). */
-    pub fn init_static_sections(&mut self, airways: Airways, trachea_length_cm: f64, nose_length_cm: f64, fossa_length_cm: f64, fossa_volume_cm3: f64) {
+    pub fn init_static_sections(&mut self, airways: Airways, trachea_length_cm: f64, nose_length_cm: f64, fossae: Fossae) {
         self.trachea_length_cm = trachea_length_cm;
         self.nose_length_cm = nose_length_cm;
-        self.piriform_fossa_length_cm = fossa_length_cm;
-        self.piriform_fossa_volume_cm3 = fossa_volume_cm3;
+        self.fossae = fossae;
         let other = Articulator::Other;
         if airways == Airways::Duct {
             for i in 0..NUM_TRACHEA_SECTIONS {
@@ -246,10 +369,12 @@ impl Tube {
         const NECK_LENGTH_CM: [f64; NUM_SINUS_SECTIONS] = [0.3, 0.3, 0.45, 1.0];
         const NECK_AREA_CM2: [f64; NUM_SINUS_SECTIONS] = [0.185, 0.185, 0.145, 0.11];
         let nose_factor = nose_length_cm / DEFAULT_NASAL_CAVITY_LENGTH_CM;
+        let nose_walls = nose_walls();
         for i in 0..NUM_NOSE_SECTIONS {
             let ts = &mut self.section[FIRST_NOSE_SECTION + i];
             ts.pos_cm = 0.0;
             ts.area_cm2 = NOSE_AREA_CM2[i];
+            ts.shape = nose_walls[i];
             ts.length_cm = nose_factor * NOSE_LENGTH_CM[i];
             ts.volume_cm3 = ts.area_cm2 * ts.length_cm;
             ts.articulator = other;
@@ -262,12 +387,10 @@ impl Tube {
             ts.volume_cm3 = SINUS_VOLUME_CM3[i];
             ts.articulator = other;
         }
-        let max_area = 2.0 * fossa_volume_cm3 / fossa_length_cm;
-        let length = fossa_length_cm / NUM_FOSSA_SECTIONS as f64;
-        for i in 0..NUM_FOSSA_SECTIONS {
+        for (i, (length, area)) in fossae.sections().into_iter().enumerate() {
             let ts = &mut self.section[FIRST_FOSSA_SECTION + i];
             ts.pos_cm = 0.0;
-            ts.area_cm2 = max_area * (1.0 - (i as f64 + 0.5) / NUM_FOSSA_SECTIONS as f64);
+            ts.area_cm2 = area;
             ts.length_cm = length;
             ts.volume_cm3 = ts.area_cm2 * ts.length_cm;
             ts.articulator = other;
@@ -282,10 +405,14 @@ impl Tube {
         (what each section's whole holds beyond the same tissue's, laid the same way on the planes of the frame
         before: the standing planes' account of the frame -- `Section::anew_cm2`, `planes_part`) */
     pub fn set_from_tract(&mut self, t: &crate::v24::tract::TractTube) {
-        self.init_static_sections(t.airways, t.subglottal_length_cm, t.nasal_length_cm, t.fossa_length_cm, t.fossa_volume_cm3);
+        self.init_static_sections(t.airways, t.subglottal_length_cm, t.nasal_length_cm, t.fossae);
         self.lay_pharynx_mouth(t, &t.length_cm, &t.area_cm2, &t.cut_off_cm2);
         for i in 0..NUM_PHARYNX_MOUTH_SECTIONS {
             self.section[FIRST_PHARYNX_SECTION + i].under_cm2 = t.under_cm2[i];
+            self.section[FIRST_PHARYNX_SECTION + i].pressed_cm2 = t.pressed_cm2[i];
+            self.section[FIRST_PHARYNX_SECTION + i].clings_cm2 = t.clings_cm2[i];
+            self.section[FIRST_PHARYNX_SECTION + i].gives_more = t.gives_more[i];
+            self.section[FIRST_PHARYNX_SECTION + i].pressed_in_dpa = t.pressed_in_dpa[i];
         }
         for s in &mut self.section[FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS] {
             s.anew_cm2 = 0.0;
@@ -331,8 +458,8 @@ impl Tube {
         }
     }
 
-    pub fn static_params(&self) -> (f64, f64, f64, f64) {
-        (self.trachea_length_cm, self.nose_length_cm, self.piriform_fossa_length_cm, self.piriform_fossa_volume_cm3)
+    pub fn static_params(&self) -> (f64, f64, Fossae) {
+        (self.trachea_length_cm, self.nose_length_cm, self.fossae)
     }
 
     pub fn reset_pharynx_mouth_sections(&mut self) {
@@ -355,6 +482,10 @@ impl Tube {
             ts.volume_cm3 = ts.area_cm2 * ts.length_cm;
             ts.cut_off_cm2 = 0.0;
             ts.under_cm2 = 0.0;
+            ts.pressed_cm2 = 0.0;
+            ts.clings_cm2 = 0.0;
+            ts.gives_more = 0.0;
+            ts.pressed_in_dpa = 0.0;
             ts.articulator = articulators[i];
         }
         self.calc_positions();
@@ -426,6 +557,9 @@ impl Tube {
             ts.airway_cartilage = between(l.airway_cartilage, r.airway_cartilage);
             ts.cut_off_cm2 = between(l.cut_off_cm2, r.cut_off_cm2);
             ts.under_cm2 = between(l.under_cm2, r.under_cm2);
+            ts.pressed_cm2 = between(l.pressed_cm2, r.pressed_cm2);
+            ts.gives_more = between(l.gives_more, r.gives_more);
+            ts.pressed_in_dpa = between(l.pressed_in_dpa, r.pressed_in_dpa);
             ts.articulator = if ratio < 0.5 { l.articulator } else { r.articulator };
         }
         self.incisor_pos_cm = between(left.incisor_pos_cm, right.incisor_pos_cm);
@@ -445,7 +579,12 @@ impl Tube {
         smooth as the walls' own motion while a contact's cut passes from one to the other)
 
         (and of what lies beside it, the air under the tongue's top: never more than it, the weights none
-        under nothing) */
+        under nothing)
+
+        (a passage shut in any of the four: joined by how far shut it is there, and shut until that has come to nothing;
+        what the frames' areas alone would have had it open by is air beside a contact till then, so that the whole, which
+        the walls displace air by, goes as smoothly as ever. Keep the exact closed area. Subtracting the resulting cut
+        again can leave an open path by rounding.) */
     pub fn spline(&mut self, frames: [&Tube; 4], ratio: f64) {
         let weights = spline_weights(ratio);
         let between = |x: [f64; 4]| splined(&weights, x);
@@ -461,6 +600,17 @@ impl Tube {
             ts.airway_cartilage = of(|s| s.airway_cartilage);
             ts.cut_off_cm2 = of(|s| s.cut_off_cm2);
             ts.under_cm2 = of(|s| s.under_cm2);
+            ts.gives_more = of(|s| s.gives_more);
+            ts.pressed_in_dpa = of(|s| s.pressed_in_dpa);
+            ts.pressed_cm2 = of(|s| s.pressed_cm2);
+            if ts.pressed_cm2 > 0.0 {
+                let shut = frames.iter().fold(f64::INFINITY, |least, t| least.min(t.section[i].area_cm2));
+                let opening = (ts.area_cm2 - ts.pressed_cm2).max(shut).min(ts.area_cm2);
+                let shut_in = ts.area_cm2 - opening;
+                ts.area_cm2 = opening;
+                ts.volume_cm3 -= shut_in * ts.length_cm;
+                ts.cut_off_cm2 += shut_in;
+            }
             ts.articulator = frames[if ratio < 0.5 { 1 } else { 2 }].section[i].articulator;
         }
         self.incisor_pos_cm = between(frames.map(|t| t.incisor_pos_cm));
@@ -508,10 +658,12 @@ impl Tube {
             s[FIRST_NOSE_SECTION + i].pos_cm = pos;
             pos += s[FIRST_NOSE_SECTION + i].length_cm;
         }
-        pos = fossa_pos;
-        for i in 0..NUM_FOSSA_SECTIONS {
-            s[FIRST_FOSSA_SECTION + i].pos_cm = pos;
-            pos += s[FIRST_FOSSA_SECTION + i].length_cm;
+        for duct in self.fossae.ducts() {
+            pos = fossa_pos;
+            for i in duct {
+                s[i].pos_cm = pos;
+                pos += s[i].length_cm;
+            }
         }
         for i in 0..NUM_SINUS_SECTIONS {
             let c = FIRST_NOSE_SECTION + SINUS_COUPLING_SECTION[i];
@@ -572,6 +724,27 @@ pub fn splined(weights: &[f64; 3], x: [f64; 4]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The fossae are laid as they are asked for, one horn or two pockets, each as long as it is and holding what it does, whatever part of a throat they are scaled to.
+    #[test]
+    fn the_fossae_hold_what_they_are_asked_to() {
+        for asked in ["3,2", "2.12,1.15,1.94,0.91"] {
+            let laid = Fossae::asked(asked).unwrap();
+            assert_eq!(laid.told(), asked);
+            for (fossae, along, across) in [(laid, 1.0, 1.0), (laid.scaled(0.8, 0.9), 0.8, 0.9)] {
+                let sections = fossae.sections();
+                for (pocket, (duct, whole)) in fossae.pockets().iter().zip(fossae.ducts().into_iter().zip(laid.pockets())) {
+                    let of = duct.clone().map(|k| sections[k - FIRST_FOSSA_SECTION]);
+                    let (length, volume) = of.fold((0.0, 0.0), |(l, v), (length, area)| (l + length, v + length * area));
+                    assert!((length - pocket.length_cm).abs() < 1e-12 && (volume - pocket.volume_cm3).abs() < 1e-12, "{asked}: {duct:?}");
+                    assert!((length / whole.length_cm - along).abs() < 1e-12 && (volume / whole.volume_cm3 - along * across * across).abs() < 1e-12);
+                }
+            }
+        }
+        for asked in ["", "2.1", "2.1,1.7,1.9", "0,1.7", "2.1,one"] {
+            assert!(Fossae::asked(asked).is_err(), "{asked}");
+        }
+    }
 
     /**
         The walls' part of a whole's change is the middle of two rulers' accounts and nothing, and the planes' the
@@ -638,6 +811,55 @@ mod tests {
         let (reached, before) = (at(2, 1.0).0, at(2, 1.0 - H).0);
         assert_eq!(reached, MIN_AREA_CM2);
         assert!((before - reached) / H < 1e-3, "reached at {} a frame", (before - reached) / H);
+    }
+
+    /**
+        The acoustic path is closed exactly at the minimum area. The cut and the remaining opening together
+        still hold the whole area displaced by the lips. */
+    #[test]
+    fn a_pressed_lip_keeps_the_exact_minimum_area() {
+        let mut open = Tube::new();
+        let mut shut = Tube::new();
+        let mut tube = Tube::new();
+        let i = LAST_MOUTH_SECTION;
+        open.section[i].area_cm2 = 0.1;
+        shut.section[i].area_cm2 = MIN_AREA_CM2;
+        shut.section[i].pressed_cm2 = 0.2;
+        let frames = [&open, &open, &shut, &shut];
+        let whole = splined(&spline_weights(0.5), frames.map(|t| t.section[i].area_cm2));
+        tube.spline(frames, 0.5);
+        assert_eq!(tube.section[i].area_cm2, MIN_AREA_CM2);
+        assert_eq!(tube.section[i].area_cm2 + tube.section[i].cut_off_cm2, whole);
+    }
+
+    /**
+        A passage pressed shut opens at its walls' speed (`Section::pressed_cm2`): one whose walls draw apart evenly, by so
+        much a frame, from shut to open, is shut to the moment they come apart, then opens at once at that speed -- and
+        what lies between its walls, open or not, goes as if nobody had told how far shut it was. */
+    #[test]
+    fn a_closure_opens_at_its_walls_speed() {
+        const A_FRAME_CM2: f64 = 0.06;
+        const H: f64 = 1e-3;
+        let section = FIRST_MOUTH_SECTION + 5;
+        let frame = |k: i32, told: bool| {
+            let (mut t, opened) = (Tube::new(), k as f64 * A_FRAME_CM2);
+            t.section[section].area_cm2 = opened.max(MIN_AREA_CM2);
+            t.section[section].pressed_cm2 = if told { (-opened).max(0.0) } else { 0.0 };
+            t
+        };
+        let at = |frames: f64, told: bool| {
+            let (k, mut t) = (frames.floor() as i32, Tube::new());
+            t.spline([&frame(k - 1, told), &frame(k, told), &frame(k + 1, told), &frame(k + 2, told)], frames - frames.floor());
+            t.section[section]
+        };
+        for n in -300..300 {
+            let (told, not) = (at(n as f64 / 100.0, true), at(n as f64 / 100.0, false));
+            let walls = n as f64 / 100.0 * A_FRAME_CM2;
+            assert!((told.area_cm2 - walls.max(MIN_AREA_CM2)).abs() < 2.0 * MIN_AREA_CM2, "{n}: open by {} cm2, its walls by {walls}", told.area_cm2);
+            assert!((told.area_cm2 + told.cut_off_cm2 - not.area_cm2 - not.cut_off_cm2).abs() < 1e-15 && told.cut_off_cm2 >= 0.0, "{n}: what lies between its walls");
+        }
+        let speed = |told: bool| (at(0.05 + H, told).area_cm2 - at(0.05, told).area_cm2) / H;
+        assert!(speed(true) > 0.99 * A_FRAME_CM2 && speed(false) < 0.6 * A_FRAME_CM2, "just open it opens at {} cm2 a frame, untold at {}", speed(true), speed(false));
     }
 
     /**
@@ -709,7 +931,7 @@ mod tests {
     fn a_tube_laid_with_the_airways() {
         for airways in [Airways::Duct, Airways::Men, Airways::Women] {
             let mut tube = Tube::new();
-            tube.init_static_sections(airways, DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM, DEFAULT_NASAL_CAVITY_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, DEFAULT_PIRIFORM_FOSSA_VOLUME_CM3);
+            tube.init_static_sections(airways, DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM, DEFAULT_NASAL_CAVITY_LENGTH_CM, Fossae::default());
             let trachea = &tube.section[FIRST_TRACHEA_SECTION..=LAST_TRACHEA_SECTION];
             if airways == Airways::Duct {
                 assert!(trachea.iter().all(|s| s.shape == 1.0 && s.airway_wall_cm == 0.0 && s.airway_cartilage == 0.0));
@@ -723,6 +945,18 @@ mod tests {
             let length: f64 = trachea.iter().map(|s| s.length_cm).sum();
             assert!((tube.trachea_length_cm - length).abs() < 1e-12, "{airways:?}: the trachea's length {} against its sections' {length}", tube.trachea_length_cm);
         }
+    }
+
+    /**
+        The nose's walls as far around as its measured portions' surfaces: every section's longer than a circle's of its
+        area, the middle ones', among the turbinates, longest; and laid on the tube's nose. */
+    #[test]
+    fn the_nose_has_its_measured_walls() {
+        let walls = nose_walls();
+        let longest = walls.iter().fold(0.0f64, |a, &b| a.max(b));
+        assert!(walls.iter().all(|&w| w > 1.0) && walls[0] < longest && walls[NUM_NOSE_SECTIONS - 1] < longest && walls[NUM_NOSE_SECTIONS / 2] == longest, "{walls:?}");
+        let nose = &Tube::new().section[FIRST_NOSE_SECTION..FIRST_NOSE_SECTION + NUM_NOSE_SECTIONS];
+        assert!(nose.iter().zip(walls).all(|(section, &wall)| section.shape == wall));
     }
 
     /**
@@ -742,14 +976,17 @@ mod tests {
             area_cm2: std::array::from_fn(|i| FIRST_AREA_CM2 + AREA_STEP_CM2 * i as f64),
             cut_off_cm2: [0.0; NUM_PHARYNX_MOUTH_SECTIONS],
             under_cm2: [0.0; NUM_PHARYNX_MOUTH_SECTIONS],
+            pressed_cm2: [0.0; NUM_PHARYNX_MOUTH_SECTIONS],
+            clings_cm2: [0.0; NUM_PHARYNX_MOUTH_SECTIONS],
+            gives_more: [0.0; NUM_PHARYNX_MOUTH_SECTIONS],
+            pressed_in_dpa: [0.0; NUM_PHARYNX_MOUTH_SECTIONS],
             articulator: [Articulator::Other; NUM_PHARYNX_MOUTH_SECTIONS],
             shape: [1.0; NUM_PHARYNX_MOUTH_SECTIONS],
             incisor_pos_cm: INCISORS_CM,
             incisor_found: true,
             tongue_tip_side_elevation: 0.0,
             velum_opening_cm2: 0.0,
-            fossa_length_cm: DEFAULT_PIRIFORM_FOSSA_LENGTH_CM,
-            fossa_volume_cm3: DEFAULT_PIRIFORM_FOSSA_VOLUME_CM3,
+            fossae: Fossae::default(),
             subglottal_length_cm: DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM,
             nasal_length_cm: DEFAULT_NASAL_CAVITY_LENGTH_CM,
             ventricle_cm3: 0.0,

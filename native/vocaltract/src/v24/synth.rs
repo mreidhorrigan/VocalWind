@@ -11,6 +11,7 @@
     down from 24 kHz, where it would fold) before the radiation filter; the 12 kHz low-pass, 2.4's mask over its aliasing,
     is then left off. At 1, 2.4 as it is, sample for sample. */
 use super::constants::*;
+use super::flesh::{self, Flesh};
 use super::glottis::{Glottis2025, FREQUENCY, NUM_CONTROL_PARAMS, PRESSURE, REGISTER};
 use super::masses::MIDDLE_OF_A_STEP;
 use super::passive::parallel::{Crew, MAIN_COST, MAIN_COST_WITH_TUBE};
@@ -18,7 +19,7 @@ use super::passive::PassiveModel;
 use super::pipeline::Records;
 use super::tds::{Radiation, TdsModel, TubeCoefficients};
 use super::tract::{TractTube, VocalTract};
-use super::tube::{planes_part, Tube, FIRST_PHARYNX_SECTION, FIRST_TRACHEA_SECTION, LAST_TRACHEA_SECTION, LOWER_GLOTTIS_SECTION, NUM_PHARYNX_MOUTH_SECTIONS, UPPER_GLOTTIS_SECTION};
+use super::tube::{Tube, FIRST_PHARYNX_SECTION, FIRST_TRACHEA_SECTION, LAST_TRACHEA_SECTION, LOWER_GLOTTIS_SECTION, MIN_AREA_CM2, NUM_PHARYNX_MOUTH_SECTIONS, UPPER_GLOTTIS_SECTION};
 use crate::iir::IirFilter;
 use crate::tally::{self, Bracket, Piece};
 
@@ -82,6 +83,17 @@ pub struct StepRecord {
     pub glottis: [f64; NUM_CONTROL_PARAMS],
 }
 
+impl StepRecord {
+    /// The next step's taken over this one: its tube where it brings one, else this one's as it stands.
+    fn keep(&mut self, next: &StepRecord) {
+        if next.tube.stands > 0 {
+            self.tube.clone_from(&next.tube);
+        }
+        self.tube.stands = next.tube.stands;
+        self.glottis = next.glottis;
+    }
+}
+
 /**
     A step's part that depends on the frames alone (addChunk's interpolation and setTube): between the last frame and
     the new one, the tube interpolated, its sections' positions laid, its areas slowed near closure from the second step
@@ -96,13 +108,20 @@ pub struct StepRecord {
     the area catches its frames up, has a corner the air a wall displaces would sound. Off, 2.4's straight lines
     and its limit, for its own network.
 
-    `anew`: Each section of the pharynx and the mouth's whole's change by its cutting planes' own motion (v24::tube::
-    planes_part, of a frame's tube and the tube of the frame before it), summed along the frames up to the
-    one the steps now stand on most -- the second of the spline's four. The stepped tube's is counted from it
-    on the frames' own spline, so that between two steps its change is the planes' share of the whole's
-    (research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*). Where the frames are
-    joined smoothly alone: on straight lines, 2.4's own network's, whose limit slows the areas it is told,
-    every change is taken for the walls', as 2.4 takes it, and the stepped tube's stays nothing. */
+    `most`, `every`: The steps from one tube to the next, a frame's first step always one of them, as each frame's passages
+    ask (`standing`), and the most they may be: one, but where a step is a sample long (LAID_MOST;
+    `Synthesizer::set_oversampling`). The glottis's controls are every step's own.
+
+    `shapes_every`: One of its frames in so many has its shape laid (live.rs GeometryPool::every).
+
+    `flesh`, `next`: The walls as they come to what the frames ask of them (v24::flesh), and the frame now stepped to as they
+    have come to it, its glottis's controls with it (`frame`). Each of its pharynx's and its mouth's sections holds its
+    whole's change by its cutting planes' own motion (v24::tube::planes_part, of a frame's tube and the tube of the frame
+    before it), summed along the frames; the stepped tube's goes on the frames' own spline, so that between two steps its
+    change is the planes' share of the whole's (research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue
+    stands*). Where the frames are joined smoothly alone: on straight lines, 2.4's own network's, whose limit slows the areas
+    it is told, every change is taken for the walls', as 2.4 takes it, the walls are laid where they are asked to be, and the
+    stepped tube's stays nothing. */
 #[derive(Clone)]
 pub struct Stepper {
     pub tds: TdsModel,
@@ -112,15 +131,20 @@ pub struct Stepper {
     started: bool,
     steps: u64,
     pub smooth: bool,
+    pub shapes_every: u64,
+    most: usize,
+    every: usize,
     before: [Tube; 2],
     before_glottis: [[f64; NUM_CONTROL_PARAMS]; 2],
     frame_steps: usize,
-    anew: [f64; NUM_PHARYNX_MOUTH_SECTIONS],
+    flesh: Flesh,
+    next: Tube,
+    next_glottis: [f64; NUM_CONTROL_PARAMS],
 }
 
 impl Stepper {
     pub fn new(tds: &TdsModel) -> Stepper {
-        Stepper { tds: tds.clone(), prev_tube: Tube::new(), tube: Tube::new(), prev_glottis: [0.0; NUM_CONTROL_PARAMS], started: false, steps: 0, smooth: false, before: [Tube::new(), Tube::new()], before_glottis: [[0.0; NUM_CONTROL_PARAMS]; 2], frame_steps: 0, anew: [0.0; NUM_PHARYNX_MOUTH_SECTIONS] }
+        Stepper { tds: tds.clone(), prev_tube: Tube::new(), tube: Tube::new(), prev_glottis: [0.0; NUM_CONTROL_PARAMS], started: false, steps: 0, smooth: false, shapes_every: 1, most: 1, every: 1, before: [Tube::new(), Tube::new()], before_glottis: [[0.0; NUM_CONTROL_PARAMS]; 2], frame_steps: 0, flesh: Flesh::at(&Tube::new(), &[0.0; NUM_CONTROL_PARAMS]), next: Tube::new(), next_glottis: [0.0; NUM_CONTROL_PARAMS] }
     }
 
     /// As made (its tube's state and the steps counted from nothing), stepped at `rate_hz`.
@@ -141,15 +165,27 @@ impl Stepper {
         }
         self.prev_tube = tube.clone();
         self.prev_tube.section.iter_mut().for_each(|s| s.anew_cm2 = 0.0);
-        self.anew = [0.0; NUM_PHARYNX_MOUTH_SECTIONS];
         self.tds.forget_sent();
         take_glottis(&mut self.prev_glottis, glottis);
         if self.smooth {
             self.before = [self.prev_tube.clone(), self.prev_tube.clone()];
             self.before_glottis = [self.prev_glottis; 2];
+            self.flesh = Flesh::at(&self.prev_tube, &self.prev_glottis);
         }
         self.started = true;
         true
+    }
+
+    /**
+        The frame now stepped to: `tube` and `glottis`, `count` steps after the last, as they are asked -- or, joined smoothly,
+        as the walls have come to what is asked of them (v24::flesh), their planes' own motion summed since the start. */
+    fn frame(&mut self, tube: &Tube, glottis: &[f64], count: usize) {
+        take_glottis(&mut self.next_glottis, glottis);
+        if self.smooth {
+            (self.next, self.next_glottis) = self.flesh.on(tube, &self.next_glottis, count as f64 / self.tds.rate_hz, self.tds.options.flesh_per_s);
+        } else {
+            self.next = tube.clone();
+        }
     }
 
     /**
@@ -165,6 +201,11 @@ impl Stepper {
         }
     }
 
+    /// How long after they are asked the walls are where they are asked to be, of a steady motion (s; v24::flesh).
+    pub fn follows_s(&self) -> f64 {
+        if self.smooth { flesh::follows_s(self.tds.options.flesh_per_s) } else { 0.0 }
+    }
+
     /// Step `index` of `count` between the last frame and `new_tube`, `new_glottis`, into `record`.
     /*
         (the planes' own motion summed along the frames on the same spline, `anew`: the sum at the second of
@@ -172,28 +213,38 @@ impl Stepper {
         back, the third's its own, the fourth's the third's and its own; each frame's the planes' part of
         its change from the frame before it, `planes_part`)
 
+        (a tube is made as it is at the last of the steps it stands for, so that what it changes from the one before it
+        is those steps' own; one that stands from an earlier step is not made again: `every`)
+
         (The positions laid as the glottis's sections are set each step: those of the trachea and glottis, which
         follow the glottis's lengths, are not read past here.) */
     pub fn step(&mut self, index: usize, count: usize, new_tube: &Tube, new_glottis: &[f64], record: &mut StepRecord) {
         let ratio = index as f64 / count as f64;
         let ratio1 = 1.0 - ratio;
-        let mut next = [0.0; NUM_CONTROL_PARAMS];
-        take_glottis(&mut next, new_glottis);
+        if index == 0 {
+            self.frame(new_tube, new_glottis, count);
+            self.every = self.standing(count);
+        }
+        let next = self.next_glottis;
+        record.tube.stands = if index % self.every == 0 { self.every.min(count - index) } else { 0 };
         if self.smooth {
             self.frame_steps = count;
-            self.tube.spline([&self.before[0], &self.before[1], &self.prev_tube, new_tube], ratio);
             let weights = crate::v24::tube::spline_weights(ratio);
             for k in 0..NUM_CONTROL_PARAMS {
                 record.glottis[k] = crate::v24::tube::splined(&weights, [self.before_glottis[0][k], self.before_glottis[1][k], self.prev_glottis[k], next[k]]);
             }
-            for (i, sum) in self.anew.iter().enumerate() {
-                let s = FIRST_PHARYNX_SECTION + i;
-                let frames = [&self.before[0].section[s], &self.before[1].section[s], &self.prev_tube.section[s], &new_tube.section[s]];
-                let (second, third, fourth) = (planes_part(frames[0], frames[1]), planes_part(frames[1], frames[2]), planes_part(frames[2], frames[3]));
-                self.tube.section[s].anew_cm2 = sum + (weights[1] * third + weights[2] * (third + fourth) - weights[0] * second);
+            if record.tube.stands == 0 {
+                return;
+            }
+            let ratio = (index + record.tube.stands - 1) as f64 / count as f64;
+            let weights = crate::v24::tube::spline_weights(ratio);
+            let frames = [&self.before[0], &self.before[1], &self.prev_tube, &self.next];
+            self.tube.spline(frames, ratio);
+            for s in FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS {
+                self.tube.section[s].anew_cm2 = crate::v24::tube::splined(&weights, frames.map(|tube| tube.section[s].anew_cm2));
             }
         } else {
-            self.tube.interpolate(&self.prev_tube, new_tube, ratio, self.tds.options.still_sections);
+            self.tube.interpolate(&self.prev_tube, &self.next, ratio, self.tds.options.still_sections);
             for k in 0..NUM_CONTROL_PARAMS {
                 record.glottis[k] = ratio1 * self.prev_glottis[k] + ratio * next[k];
             }
@@ -204,20 +255,34 @@ impl Stepper {
         self.steps += 1;
     }
 
+    /**
+        The steps a tube may stand for on the way to the frame now stepped to, `count` steps long: as many as change no section's
+        passage, nor the air a contact cuts off beside it, by more than LAID_SHARE of the passage, and no more than
+        `most`. On the frames' spline a passage is never less than the least of its four, and never changes faster than
+        from one of them to the next. */
+    fn standing(&self, count: usize) -> usize {
+        if self.most == 1 {
+            return 1;
+        }
+        let frames = [&self.before[0], &self.before[1], &self.prev_tube, &self.next];
+        let fastest = (0..self.next.section.len()).fold(0.0f64, |fastest, s| {
+            let areas = frames.map(|tube| tube.section[s].area_cm2.max(MIN_AREA_CM2));
+            let beside = frames.map(|tube| tube.section[s].cut_off_cm2.max(0.0));
+            let least = areas.iter().fold(f64::INFINITY, |least, &area| least.min(area));
+            (1..frames.len()).fold(fastest, |fastest, f| fastest.max(((areas[f] - areas[f - 1]).abs() + (beside[f] - beside[f - 1]).abs()) / least))
+        });
+        ((LAID_SHARE * count as f64 / fastest) as usize).clamp(1, self.most)
+    }
+
     /// The frame done: the next begins from it.
-    // (the planes' own motion's sum moves on to the frame the next steps stand on most: `anew`)
-    pub fn finish(&mut self, new_tube: &Tube, new_glottis: &[f64]) {
+    pub fn finish(&mut self) {
         if self.smooth {
-            for (i, sum) in self.anew.iter_mut().enumerate() {
-                let s = FIRST_PHARYNX_SECTION + i;
-                *sum += planes_part(&self.before[1].section[s], &self.prev_tube.section[s]);
-            }
             self.before.swap(0, 1);
             std::mem::swap(&mut self.before[1], &mut self.prev_tube);
             self.before_glottis = [self.before_glottis[1], self.prev_glottis];
         }
-        self.prev_tube = new_tube.clone();
-        take_glottis(&mut self.prev_glottis, new_glottis);
+        std::mem::swap(&mut self.prev_tube, &mut self.next);
+        self.prev_glottis = self.next_glottis;
     }
 }
 
@@ -345,7 +410,9 @@ impl Synthesizer {
 
     /**
         `n` steps a sample from here on (reset): the acoustics and the glottis at n x 48 kHz, the flow brought back to
-        48 kHz, the 12 kHz low-pass off where n > 1 (on, as 2.4 has it, at 1). */
+        48 kHz, the 12 kHz low-pass off where n > 1 or a step a sample long is the network's own (step=sample), else on,
+        as 2.4 has it; and there the tract laid every few steps (LAID_MOST), one of its frames' shapes in so many
+        (SHAPES_EVERY, or as asked). */
     pub fn set_oversampling(&mut self, n: usize) {
         let n = n.max(1);
         let rate = AUDIO_SAMPLING_RATE_HZ as f64 * n as f64;
@@ -356,7 +423,12 @@ impl Synthesizer {
         }
         self.glottis.rate_hz = rate;
         self.decimator = if n == 1 { Vec::new() } else { decimator(n) };
-        self.lowpass = n == 1;
+        let sampled = self.passive.as_ref().is_some_and(|p| p.is_sampled());
+        (self.stepper.most, self.stepper.shapes_every) = if sampled { (LAID_MOST, SHAPES_EVERY as u64) } else { (1, 1) };
+        if let Some(every) = self.tds.options.shapes_every {
+            self.stepper.shapes_every = every;
+        }
+        self.lowpass = n == 1 && !sampled;
         self.reset();
     }
 
@@ -388,15 +460,16 @@ impl Synthesizer {
     }
 
     /**
-        The delay the bringing back to 48 kHz adds, and the frame its frames are played behind where they are joined
-        smoothly (Stepper::lag_steps), in samples at 48 kHz. */
+        How far behind what is asked of it the engine is, in its own steps: the frame its frames are played behind where they are
+        joined smoothly (Stepper::lag_steps), and what its walls follow what is asked of them by (Stepper::follows_s). */
+    pub fn behind_steps(&self) -> f64 {
+        self.stepper.lag_steps(NUM_CHUNK_SAMPLES * self.oversampling) as f64 + self.stepper.follows_s() * AUDIO_SAMPLING_RATE_HZ as f64 * self.oversampling as f64
+    }
+
+    /// How far behind what is asked of it its sound is, in samples at 48 kHz: its own steps (`behind_steps`), and what the bringing back to that rate adds.
     pub fn latency_samples(&self) -> f64 {
-        let behind = self.stepper.lag_steps(NUM_CHUNK_SAMPLES * self.oversampling) as f64 / self.oversampling as f64;
-        if self.decimator.is_empty() {
-            behind
-        } else {
-            behind + (self.decimator.len() - 1) as f64 / 2.0 / self.oversampling as f64
-        }
+        let brought_back = self.decimator.len().saturating_sub(1) as f64 / 2.0;
+        (self.behind_steps() + brought_back) / self.oversampling as f64
     }
 
     /// A chunk from the tract's parameters: its geometry made and laid into a tube (Synthesizer::addChunk).
@@ -458,13 +531,15 @@ impl Synthesizer {
             }
             crew.finish(p, &mut self.totals);
             self.sound(out);
-            self.stepper.finish(new_tube, new_glottis);
+            self.stepper.finish();
             return;
         }
         for i in 0..num {
             let mut total = 0.0;
             for j in 0..over {
+                let input = tally::input();
                 self.stepper.step(i * over + j, num * over, new_tube, new_glottis, &mut self.record);
+                input.end(Piece::Front, 0);
                 total = match self.passive.as_mut() {
                     Some(p) => Self::step_passive(&mut self.glottis, p, &self.record),
                     None => Self::step(&mut self.glottis, &mut self.tds, &self.record),
@@ -473,7 +548,7 @@ impl Synthesizer {
             }
             out[i] = self.radiate(self.decimate(total));
         }
-        self.stepper.finish(new_tube, new_glottis);
+        self.stepper.finish();
     }
 
     /**
@@ -482,7 +557,9 @@ impl Synthesizer {
     /*
         (each piece counted on a sampled step, where built to count: src/tally.rs)
 
-        (the step's record and the next's, a step ahead: Crew::wants) */
+        (the step's record and the next's, a step ahead: Crew::wants)
+
+        (a tube that stands for more than its own step is kept: the records after it come without it) */
     pub fn add_records(&mut self, out: &mut [f64], records: &mut impl Records) {
         let over = self.oversampling;
         if !out.is_empty() && self.crewed(MAIN_COST) {
@@ -514,9 +591,16 @@ impl Synthesizer {
         for x in out.iter_mut() {
             let mut total = 0.0;
             for _ in 0..over {
+                let input = tally::input();
+                let mut record = records.next();
+                if record.tube.stands != 1 {
+                    self.record.keep(record);
+                    record = &self.record;
+                }
+                input.end(Piece::Record, 0);
                 total = match self.passive.as_mut() {
-                    Some(p) => Self::step_passive(&mut self.glottis, p, records.next()),
-                    None => Self::step(&mut self.glottis, &mut self.tds, records.next()),
+                    Some(p) => Self::step_passive(&mut self.glottis, p, record),
+                    None => Self::step(&mut self.glottis, &mut self.tds, record),
                 };
                 self.fine(total);
             }
@@ -556,7 +640,7 @@ impl Synthesizer {
             return false;
         };
         if self.crew.is_none() {
-            if p.cores < 2 || p.thermal_live() || p.account.is_some() || p.trace.is_on() || p.probe.is_some() || p.has_stepped() || self.glottis.masses.as_ref().is_some_and(|m| m.exact) {
+            if p.cores < 2 || p.is_sampled() || p.thermal_live() || p.account.is_some() || p.trace.is_on() || p.probe.is_some() || p.has_stepped() || self.glottis.masses.as_ref().is_some_and(|m| m.exact) {
                 return false;
             }
             let cores = p.cores.min(std::thread::available_parallelism().map_or(1, |n| n.get()));
@@ -594,19 +678,20 @@ impl Synthesizer {
             for (k, p) in glottis.control.iter_mut().enumerate() {
                 p.x = record.glottis[k];
             }
+            passive.set_pressure_source(glottis.control[PRESSURE].x, FIRST_TRACHEA_SECTION as i32);
             let air = passive.begin_exchange(&record.tube);
+            let counted = Bracket::begin();
             let moved = glottis.step_exchange(passive.time_step, &air, passive.section_pressure(FIRST_PHARYNX_SECTION));
+            counted.end(Piece::Folds, 0);
             let (length, area) = glottis.tube_data();
             passive.set_glottis_sections(&length, &area);
             passive.set_glottis_openings(&moved.geometry.openings, moved.geometry.least);
+            passive.trace.note_openings(&moved.geometry);
             passive.set_folds_length(glottis.derived.length);
             passive.set_folds_contact(glottis.derived.contact_cm2);
-            passive.set_pressure_source(glottis.control[PRESSURE].x, FIRST_TRACHEA_SECTION as i32);
             let books = [moved.energy, moved.lost, moved.muscles[0], moved.muscles[1], moved.given, moved.residual, moved.beyond, moved.escaped];
             return passive.end_exchange(&record.tube, moved.sunk, moved.edge, books).total;
         }
-        tally::step();
-        tally::empty(0);
         let counted = Bracket::begin();
         Self::glottis_from(glottis, passive, record);
         counted.end(Piece::GlottisFrom, 0);
@@ -705,9 +790,9 @@ impl Synthesizer {
             Radiation::Simple => (self.output_flow[k] - self.output_flow[((k as i32 - 1) & TDS_BUFFER_MASK) as usize]) / (1.0 / AUDIO_SAMPLING_RATE_HZ as f64),
         };
         if self.lowpass {
-            self.output_pressure_filter.output_sample(self.output_pressure[k]) * 1e-7
+            self.output_pressure_filter.output_sample(self.output_pressure[k]) * crate::constants::WRITTEN
         } else {
-            self.output_pressure[k] * 1e-7
+            self.output_pressure[k] * crate::constants::WRITTEN
         }
     }
 }
@@ -771,7 +856,7 @@ mod tests {
                         }
                     }
                 }
-                stepper.finish(&frame, &glottis);
+                stepper.finish();
             }
             if smooth && told != 0.0 {
                 eprintln!("the planes told {told} of each change: the passages moved by up to {moved:.3} cm2, their planes' sums within {furthest:.2e} cm2 of that share of them");
@@ -786,7 +871,9 @@ mod tests {
         every seventh of its stored postures, from each to the next in 24 frames, each frame made after the one
         before it (`VocalTract::calculate_after`) and stepped by VocalWind: as made, and with every frame's
         account of its planes struck out -- the walls given the whole of each change, as they were until 6
-        December 2026. With no breath the air the walls displace is the only sound there is.
+        December 2026. With no breath the air the walls displace is the only sound there is. All that of walls laid
+        where the frames have them (`flesh=laid`): moved by their weight, as every voice's are, they leave out most of what
+        the planes' leaps would make of themselves (8.7e-4 with the planes told, 9.6e-4 with the walls given the whole).
 
         Every which of the stored postures the way goes through; the frames from one to the next; the frames
         the last is held; and the least of a silent voice's sound that the planes' motion, given the walls, made. */
@@ -836,7 +923,7 @@ mod tests {
         }
         let sound = |told: bool| -> (f64, f64) {
             let mut synth = Synthesizer::new(speaker.glottis.clone(), TdsModel::new());
-            let (model, needed) = crate::v24::setup::vocalwind(&speaker.tract, &speaker.glottis, synth.tds.options, &[]);
+            let (model, needed) = crate::v24::setup::vocalwind(&speaker.tract, &speaker.glottis, synth.tds.options, &["flesh=laid".to_string()]);
             synth.use_vocalfork(model);
             synth.set_oversampling(needed);
             let mut out = [0.0; SAMPLES];

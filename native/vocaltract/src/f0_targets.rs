@@ -17,7 +17,7 @@
     (a piece within a sample of the next) keeps nearly its contour's own line: the squares weigh it a millionth, by
     what it moves the curve, toward that line. */
 use crate::gestural::{f0_st, Gesture, GestureSequence, Target};
-use crate::speaker_fit::{cholesky_factor, cholesky_solve, cholesky_solved};
+use crate::cholesky::{cholesky_factor, cholesky_solve, cholesky_solved};
 use crate::v24::gestural::{param_curve, APPROACH_ORDER, CURVE_SAMPLING_RATE};
 
 /// How strongly each target is drawn to its contour's own line, as a share of what it moves the curve.
@@ -59,7 +59,7 @@ pub fn approach(tier: &[Gesture], n: usize) -> Vec<f64> {
     if tier.is_empty() || n == 0 {
         return curve;
     }
-    let mut targets: Vec<Target> = tier.iter().map(|g| Target { duration: g.duration_s, value: g.d_val, slope: g.slope, tau_s: g.tau_s }).collect();
+    let mut targets: Vec<Target> = tier.iter().map(|g| Target { duration: g.duration_s, value: g.d_val, slope: g.slope, tau_s: g.tau_s, ..Target::default() }).collect();
     param_curve(&mut targets, &mut curve, n - 1);
     curve
 }

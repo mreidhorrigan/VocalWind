@@ -25,8 +25,9 @@
       What a voice adds to a bore, each as a loss or as the walls' motion through the energy function:
       - a jet is a loss: past a widening the flow issuing from the narrower section loses the share of its dynamic
         pressure it does not recover (2.4's shares; none recovered until the jet reattaches: `reattachment`,
-        REATTACHMENT_STEP_HEIGHTS), a quadratic resistance on that section's own flow, solved in closed form; so that a
-        node's pressure is its flow's total pressure, and the folds are given the pressure on their walls
+        REATTACHMENT_STEP_HEIGHTS; and toward the lips only what it has room to give back before it meets the teeth or the
+        open air: TubeCoefficients::room), a quadratic resistance on that section's own flow, solved in closed form; so that
+        a node's pressure is its flow's total pressure, and the folds are given the pressure on their walls
         (`glottis_pressures`);
       - noise is a jet's turbulence: the energy a jet loses is not yet heat but turbulence, kept where it is lost --
         each join's own past a widening, each open end's, the glottis's jets' (`stores`) -- which decays as its fluid
@@ -54,7 +55,8 @@
     sections' own sliding along the tract as its centre line moves, long taken for their walls' motion, is told from
     it since 6 December 2026: `again`.) */
 use super::constants::*;
-use super::tds::{Options, Radiated, TdsModel, TubeCoefficients, GLOTTIS_JET, GLOTTIS_WALL_JET, JET_KINDS, LIPS_JET, MIN_AREA_CM2, NUM_BRANCH_CURRENTS, TAKEN_FLOWS};
+use super::flesh::slows;
+use super::tds::{draws_in, Options, Radiated, TdsModel, TubeCoefficients, GLOTTIS_JET, GLOTTIS_WALL_JET, JET_KINDS, LIPS_JET, MIN_AREA_CM2, NUM_BRANCH_CURRENTS, TAKEN_FLOWS};
 use super::glottis::Glottis2025;
 use super::tract::VocalTract;
 use super::tube::{self, Tube, NUM_SECTIONS};
@@ -62,6 +64,8 @@ use crate::tally::{Bracket, Piece};
 use crate::airflow::{centred, expansion, lost_term, reattach, recovered_share};
 use crate::airflow::{jet_kept, Strike};
 use std::f64::consts::PI;
+use std::ops::Range;
+use musebots_registry::arithmetic::{EIGHT, HALF, PAIR, QUADRUPLE, TRIPLE, TWO};
 
 /// The network as a still tube lays it, solved in frequency (PassiveModel::network).
 pub mod frequency;
@@ -124,13 +128,14 @@ pub use super::constants::REATTACHMENT_STEP_HEIGHTS;
 pub const WIDEST_GLOTTIS_CM2: f64 = 1.0;
 
 
-/// A half: the trapezoid's -- a node's thermal branch answering over half a step -- and a quadratic energy's.
-const HALF: f64 = 0.5;
 /**
     What an element's coefficients are laid from, as bits (`PassiveModel::laid`): its passage's area, its half
     length, its wall's shape, the step, the laws asked, the air a contact cuts off beside it, its planes' own
-    motion's sum and what the air under a tongue's top has sent its passage. */
-pub(crate) const LAID_KEYS: usize = 8;
+    motion's sum, what the air under a tongue's top has sent its passage, how much its wall gives and how hard its
+    muscles press it in. */
+pub(crate) const LAID_KEYS: usize = 10;
+/// Of those, the step and the laws asked.
+const KEYED_LAWS: Range<usize> = 3..5;
 /**
     What an element's air is held by where it is laid anew (`PassiveModel::held_by`): its stretch, its widening,
     the share of it that was moving and the share of it kept. */
@@ -163,6 +168,10 @@ const SHARED_COMPLIANCE: f64 = 1.0 / (LIMIT_SQUARED * (1.0 - STEP_MARGIN * STEP_
 
 mod diffusion;
 use diffusion::*;
+mod sampled;
+pub(crate) use sampled::{fused, viscous_side_by_side};
+pub use sampled::{Meeting, Nodes};
+use sampled::Sampling;
 mod viscous;
 pub(crate) use viscous::viscous_per_length;
 use viscous::*;
@@ -258,6 +267,21 @@ struct Join {
     branch: bool,
 }
 
+impl Join {
+    /// What of Bernoulli's lossless recovery it gives back as the tube lies (`given_back`), toward the lips with the room it has there; a branch's own share.
+    fn given_back(&self, borda_carnot: bool, k: &TubeCoefficients) -> f64 {
+        let (au, ad) = (k.area[self.up.section].max(MIN_AREA_CM2), k.area[self.down.section].max(MIN_AREA_CM2));
+        let room = if ad > au && !self.branch { k.room[self.up.section] } else { 1.0 };
+        given_back(borda_carnot, self.recovery, room, au.min(ad), au.max(ad))
+    }
+}
+
+/// What of Bernoulli's lossless recovery a widening from `narrow` to `wide` gives back: Borda's and Carnot's, else its own `share`, so much of it as its jet has room to (`TubeCoefficients::room`).
+fn given_back(borda_carnot: bool, share: f64, room: f64, narrow: f64, wide: f64) -> f64 {
+    let r = narrow / wide;
+    room * if borda_carnot { TWO * r / (1.0 + r) } else { share }
+}
+
 /**
     The energy's account, summed since it began (erg): the energy now (the jets' turbulence in it), what the losses
     took (a jet's only as its turbulence decays), what the lungs gave, and what the walls' and the folds' motion gave -- through the air
@@ -322,7 +346,11 @@ pub struct EnergyAccount {
     pharynx's first (`beside`, cm^2), and the share of the dynamic pressure recovered where the flow widens into
     the trachea and within and past the glottis (`recovered`) -- its jet's losses; nothing is put across it. With the boundary layer's thermal half, the two nodes' thermal branches:
     what they answer a pressure with (`thermal`, y), what they took at the last step's contents (`taken`, h + y Pt, cm^3/s;
-    both nothing without it), and their part of `relaid` with the edge as last laid (`warmed`, erg). */
+    both nothing without it), and their part of `relaid` with the edge as last laid (`warmed`, erg). What the turbulence the
+    jet makes of its parting from the folds' walls pushes the edge's mean flow by (`struck`: a resistance, dPa s/cm^3, and a
+    pressure against it, dPa; `on_an_edge`). And, where a step is
+    a sample long, the two nodes as the network leaves them without the glottis (`nodes`, passive/sampled.rs), which the
+    edge then meets there: `now` the nodes' means over the step with nothing drawn. */
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GlottisAir {
     pub dt: f64,
@@ -339,6 +367,8 @@ pub struct GlottisAir {
     pub thermal: [f64; 2],
     pub taken: [f64; 2],
     pub warmed: f64,
+    pub struck: [f64; PAIR],
+    pub nodes: Option<Nodes>,
 }
 
 /**
@@ -391,12 +421,21 @@ fn store_jet(s: usize, area: impl Fn(usize) -> f64) -> (usize, f64, f64) {
     (section, narrow, REATTACHMENT_STEP_HEIGHTS * ((wide / PI).sqrt() - (narrow / PI).sqrt()))
 }
 
+/// Struck within the glottis: its edge, and no element.
+pub(crate) const WITHIN_GLOTTIS: usize = NONE - 1;
+
+/// A strike on one edge's own flow over a step `dt`: its resistance (dPa s/cm^3) and its pressure against it (dPa).
+fn on_an_edge(strike: Strike, dt: f64) -> [f64; PAIR] {
+    let (half, pushes) = strike.terms(dt);
+    [TWO * half, pushes]
+}
+
 /**
     What a step asks of a jet's turbulence (`PassiveModel::jets_terms`): which jet (tds::JetNoise::kind); its coupling
     where it strikes (`gamma`, 1/cm^3: half the pressure it puts on an element's flow over the energy it draws on
     there); the energy it draws on as the step begins (`held`, erg: its shares of what the stores it was stirred in
     hold, `region` of PassiveModel's `regions`); the elements it strikes in, each with its share of that energy (NONE:
-    none); and, a glottis's jet, the share of what the glottis's edge's jet loses that feeds it (`glottal`; nothing:
+    none; WITHIN_GLOTTIS: the glottis's edge); and, a glottis's jet, the share of what the glottis's edge's jet loses that feeds it (`glottal`; nothing:
     not the glottis's). */
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct JetTerm {
@@ -411,6 +450,12 @@ pub(crate) struct JetTerm {
 impl JetTerm {
     /// No jet: nothing struck, nothing fed.
     pub(crate) const NO_TERM: JetTerm = JetTerm { kind: 0, gamma: 0.0, held: 0.0, strikes: [(NONE, 0.0); 2], region: (0, 0), glottal: 0.0 };
+
+    /// Its strikes: which of its two each is, the element, and the strike there.
+    fn strikes(&self) -> impl Iterator<Item = (usize, usize, Strike)> + '_ {
+        let made = |&(_, &(e, held)): &(usize, &(usize, f64))| self.gamma != 0.0 && e != NONE && held != 0.0;
+        self.strikes.iter().enumerate().filter(made).map(|(i, &(e, held))| (i, e, Strike { gamma: self.gamma, held }))
+    }
 }
 
 
@@ -464,24 +509,58 @@ impl GlottisAir {
     sound takes from there to the lips (s), the time the glottis's takes (s), the turbulence held above the glottis
     (erg: every join's and end's store, `stores`), the velic port's area (cm^2), the time the passage's sound takes to
     the nostrils, the glottis's, and the port's to the lips and to the nostrils (s) -- each way through the sections
-    between, the nose's branching at the pharynx's end, and NaN where a section on it is shut -- at the rate the model
-    is stepped at. Or, for a measure of the glottal flow itself (`Trace::flow`: the source fit's,
-    examples/voice_range.rs), its flow alone kept in memory from the moment asked. On one core alone; a model's copy
+    between, the nose's branching at the pharynx's end, and NaN where a section on it is shut -- and the pressures under
+    the folds and over them (dPa), at the rate the model is stepped at. Or, for a measure of the breath
+    itself (`Trace::breath`: the source fit's, examples/voice_range.rs; a hiss's, src/parting.rs; whether the folds swing,
+    swings.rs), the glottis's flow, the flow radiated, those two pressures and the lesser of the two areas alone, kept in memory from
+    the moment asked. On one core alone; a model's copy
     keeps none. */
 #[derive(Default)]
-pub struct Trace(Option<Sink>);
+pub struct Trace(Option<Sink>, Option<Box<openings::Openings>>);
+
+mod openings;
 
 /// How many values a step of the trace holds (`Trace`; research/voice-listening/glottis-trace.mjs TRACE reads them).
-pub const TRACE_VALUES: usize = 16;
+pub const TRACE_VALUES: usize = 18;
 
 enum Sink {
     File(std::io::BufWriter<std::fs::File>),
-    Flow(Vec<f64>),
+    Breath(Vec<Breath>),
+    Pulses { flow: Vec<f64>, contact: Vec<f64> },
+}
+
+/**
+    The breath at a step: the glottis's flow and the flow radiated (cm^3/s), the pressures under the folds and over them (dPa),
+    how far apart they stand where they are nearest and how much of them touches (cm^2); and what it goes through over them, how
+    wide the passage to the lips is where it is narrowest (cm^2; `MIN_AREA_CM2` where it is shut), how far from the lips that
+    is (cm; where it is shut, its front end), how low its air stands where it is thinnest (dPa), and how wide the nose's port
+    stands (cm^2). */
+#[derive(Clone, Copy, Debug)]
+pub struct Breath {
+    pub flow: f64,
+    pub out: f64,
+    pub under: f64,
+    pub over: f64,
+    pub gap: f64,
+    pub contact: f64,
+    pub least: f64,
+    pub from_lips_cm: f64,
+    pub thinnest: f64,
+    pub port: f64,
+}
+
+/// Where the passage from the folds to the lips is narrowest: its section, and the first and last of those shut with it where it is shut.
+fn narrowest(k: &TubeCoefficients) -> (usize, usize, usize) {
+    let duct = tube::FIRST_PHARYNX_SECTION..=tube::LAST_MOUTH_SECTION;
+    let shut = |i: usize| k.area[i] <= MIN_AREA_CM2;
+    let least = duct.clone().fold(tube::FIRST_PHARYNX_SECTION, |j, i| if k.area[i] < k.area[j] { i } else { j });
+    let beside = |some: &mut dyn Iterator<Item = usize>| some.take_while(|&i| shut(least) && shut(i)).last().unwrap_or(least);
+    (least, beside(&mut (*duct.start()..least).rev()), beside(&mut (least + 1..=*duct.end())))
 }
 
 impl Clone for Trace {
     fn clone(&self) -> Trace {
-        Trace(None)
+        Trace::default()
     }
 }
 
@@ -492,18 +571,50 @@ impl Trace {
 
     /// The record written to `path` (`trace=FILE`; a reading's later utterances each to a file of its own, vtl-say).
     pub fn file(path: &str) -> Trace {
-        Trace(Some(Sink::File(std::io::BufWriter::new(std::fs::File::create(path).unwrap_or_else(|e| panic!("trace={path}: {e}"))))))
+        Trace(Some(Sink::File(std::io::BufWriter::new(std::fs::File::create(path).unwrap_or_else(|e| panic!("trace={path}: {e}"))))), None)
     }
 
-    /// The glottal flow (cm^3/s) kept, each step's, from now until taken (`take_flow`).
-    pub fn flow() -> Trace {
-        Trace(Some(Sink::Flow(Vec::new())))
+    /// The breath kept, each step's, from now until taken (`take_breath`).
+    pub fn breath() -> Trace {
+        Trace(Some(Sink::Breath(Vec::new())), None)
     }
 
-    /// The glottal flow kept since `flow` (none where it was not asked), the trace off after.
-    pub fn take_flow(&mut self) -> Vec<f64> {
+    /// The flow and contact area alone, for measuring cycles and contact in the voice fitter.
+    pub(crate) fn pulses() -> Trace {
+        let mut trace = Trace::default();
+        trace.0 = Some(Sink::Pulses { flow: Vec::new(), contact: Vec::new() });
+        trace
+    }
+
+    pub(crate) fn take_pulses(&mut self) -> Option<(Vec<f64>, Vec<f64>)> {
         match self.0.take() {
-            Some(Sink::Flow(kept)) => kept,
+            Some(Sink::Pulses { flow, contact }) => Some((flow, contact)),
+            other => {
+                self.0 = other;
+                None
+            }
+        }
+    }
+
+    /// The breath kept in memory put on the time of what was asked, which the engine is so many of its `steps` behind: the first of them left out.
+    pub fn behind(&mut self, steps: usize) {
+        match &mut self.0 {
+            Some(Sink::Breath(kept)) => {
+                kept.drain(..steps.min(kept.len()));
+            }
+            Some(Sink::Pulses { flow, contact }) => {
+                let n = steps.min(flow.len());
+                flow.drain(..n);
+                contact.drain(..n);
+            }
+            _ => {}
+        }
+    }
+
+    /// The breath kept since `breath` (none where it was not asked), the trace off after.
+    pub fn take_breath(&mut self) -> Vec<Breath> {
+        match self.0.take() {
+            Some(Sink::Breath(kept)) => kept,
             other => {
                 self.0 = other;
                 Vec::new()
@@ -827,7 +938,10 @@ impl Probe {
     `hold`: Where a wall is at its strength's limit (`hold_wall`), each node's: the pressure it holds (`held_at`, dPa: what
     its wall presses with, or less than nothing by what it pulls with; 0 where the wall stands at its scored
     place -- everywhere, while a tract speaks and sings as scored), and what its content carries over the air its
-    node and its wall hold between them (`hold`, cm^3), its compliance then WALL_HELD_COMPLIANCE.
+    node and its wall hold between them (`hold`, cm^3), its compliance then WALL_HELD_COMPLIANCE. Stepped a sample
+    at a time none is held so: `yields` has the air each of `pressed`'s walls has given way to (cm^3; less than
+    nothing, what it is held back by), in their order (`yield_walls`, src/v24/passive/sampled.rs), and is empty
+    otherwise.
 
     `pressed`: The nodes whose walls move (`wall_moves`: an element of the pharynx, the mouth or the velic port at them), in
     their order; each one's wall's strength (dPa: the least of its moving sections', `section_press`), laid again
@@ -864,9 +978,11 @@ impl Probe {
     `stores`: The jets' turbulence (erg; `STORES` of it): the energy the jets have lost and not yet given to heat, part of the
     model's energy (`energy`) -- each stirred join's, fed what its own jet loses past it; each open end's, what the
     flow out loses into the open air; the glottis's jets', what its edge's jet loses. And this step's: what each
-    jet asks (`jets_terms`) and the stores it draws on, each with its share of it (`regions`); each element a jet's
-    turbulence strikes in (`struck`: the jet's kind and 1, 0 none; `strike`: its coupling there and the energy it
-    draws on there, then what that holds once the element is solved), with those marked; and, for the feeding, each
+    jet asks (`jets_terms`) and the stores it draws on, each with its share of it (`regions`); what all that strikes in an
+    element resists its mean flow by and pushes on it with (`strike`: `Strike::terms`, summed), and which are struck
+    (`struck_list`); what strikes within the glottis
+    (`glottis_strike`), and what of the jets' turbulence had decayed where this step's was laid before the folds' own
+    step (`jets_decayed`: `begin_exchange`'s); and, for the feeding, each
     stirred join's loss as `lay` laid it (`stir_lost`: its narrower side's element, whether that element's flow
     loses it going forward, and its coefficient -- nothing where none is laid), each open end's coefficient
     (`end_c`) and its flow's factor as `radiate` took it (`end_flow`: |m-| m^2, and whether outward), and what the
@@ -909,6 +1025,7 @@ impl Probe {
     (`touched`, each marked in `dirty`); each node's wall's edge (NONE where it has none); and whether the nodes'
     thermal y may stand other than 0 (the thermal branches on when last laid).
 
+    `pockets`: The first element of each pocket beside the larynx (its template's piriform fossae, v24::tube::Fossae).
     `tree`: Whether its trachea is laid as the airways measured (its template's, v24::tube::airway_tree): their losses
     always Zwikker and Kosten's on their own walls, the heat's with the boundary layer's (`thermal_live`); each of
     their nodes' walls its soft tissue's on its wall's edge and, where its elements have cartilage, its cartilage's
@@ -921,6 +1038,22 @@ impl Probe {
     the sinus's volume, neck area and neck length, as bits), and what the joins and the sinuses keep.
 
     `wall_surface`: The surface each wall's motion was last carried on (cm^2; 0 before its first lay): `carry_wall`.
+
+    `laid_g`: How much more each element's wall gives than 2.4's (v24::tube::Section::gives_more) as last laid; each node's
+    surface times that, summed over its elements' parts (`surf_gives`); and how many times 2.4's each wall gives, as it was
+    last laid (`wall_gives`): `carry_tension`.
+
+    `laid_m`: How hard each element's muscles press its wall in (v24::tube::Section::pressed_in_dpa) as last laid; each node's
+    surface times that (`surf_pressed`); and each lumped edge's own, dPa (`wall_pressed`; none but a wall's), a force on the
+    wall's edge beside its air's and its spring's: bounded, and all it gives the wall counted, in the account's `volumes`
+    with every wall's work (`press_walls`; research/VOCALWIND_DEEPER_MODELS.md, 7, *What squeezes the air of an
+    ejective*). `any_pressed`: whether any wall is so.
+
+    `stands_within`: How far of itself a passage may be from what its layers' rates were last laid from before they are laid
+    again (LINED_SHARE where a step is a sample long, passive/sampled.rs; none else): each element's passage, half length and
+    wall's factor then (`lined`), and whether they have been laid again since they were last taken (`relined`). `sizes`: What
+    those layers are by, laid with every passage there: what its viscous layer stores by and what resists a steady flow, over
+    its flow's inertance, and its thermal shares' isothermal excess.
 
     `walls_stale`: Whether every wall is to be laid again at the next lay, its node's air summed again with it to the same bits, its
     tissue asked anew (`tissue=`, `sinuswalls=`): a node whose air stands is otherwise not touched, and its wall kept. */
@@ -968,6 +1101,7 @@ pub struct PassiveModel {
     joins: Vec<Join>,
     join_store: Vec<usize>,
     first_element: Vec<usize>,
+    pockets: Vec<usize>,
     last_element: Vec<usize>,
     trachea_top: usize,
     pharynx_bottom: usize,
@@ -1003,6 +1137,10 @@ pub struct PassiveModel {
     stepped_n: Vec<f64>,
     laid_s: Vec<f64>,
     stepped_s: Vec<f64>,
+    laid_g: Vec<f64>,
+    surf_gives: Vec<f64>,
+    laid_m: Vec<f64>,
+    surf_pressed: Vec<f64>,
     again: Vec<f64>,
     cut_again: Vec<f64>,
     surf_again: Vec<f64>,
@@ -1010,6 +1148,7 @@ pub struct PassiveModel {
     recounted: f64,
     hold: Vec<f64>,
     held_at: Vec<f64>,
+    yields: Vec<f64>,
     pressed: Vec<usize>,
     press: Vec<f64>,
     articulators: [tube::Articulator; NUM_SECTIONS],
@@ -1043,9 +1182,10 @@ pub struct PassiveModel {
     pub(crate) stores: Vec<f64>,
     jet_terms: Vec<JetTerm>,
     regions: Vec<(usize, f64)>,
-    struck: Vec<u8>,
     strike: Vec<[f64; 2]>,
     struck_list: Vec<usize>,
+    glottis_strike: Strike,
+    jets_decayed: Option<f64>,
     stir_lost: Vec<(usize, bool, f64)>,
     end_c: [f64; 2],
     end_flow: [(f64, bool); 2],
@@ -1076,6 +1216,10 @@ pub struct PassiveModel {
     laid: Vec<[u64; LAID_KEYS]>,
     fresh: Vec<bool>,
     relaid: Vec<bool>,
+    relined: Vec<bool>,
+    lined: Vec<[f64; TRIPLE]>,
+    sizes: Vec<[f64; TRIPLE]>,
+    stands_within: f64,
     held_by: Vec<[f64; HELD_BY]>,
     least_j: f64,
     circ: Vec<f64>,
@@ -1094,12 +1238,18 @@ pub struct PassiveModel {
     vol_laid: Vec<u64>,
     wall_laid: Vec<u64>,
     wall_surface: Vec<f64>,
+    wall_gives: Vec<f64>,
+    wall_pressed: Vec<f64>,
+    any_pressed: bool,
     join_laid: Vec<[u64; 2]>,
     join_c: Vec<f64>,
     join_length: Vec<f64>,
+    join_faces: Vec<[f64; PAIR]>,
+    join_back: Vec<f64>,
     sinus_laid: [[u64; 3]; tube::NUM_SINUS_SECTIONS],
     sinus_surf: [f64; tube::NUM_SINUS_SECTIONS],
     walls_stale: bool,
+    sampling: Option<Box<Sampling>>,
 }
 
 
@@ -1158,6 +1308,12 @@ fn thermal_share(c0: f64, unit: f64, dt: f64) -> ([f64; DIFFUSIVE_N], [f64; THER
     (gh, ci, sum, 1.0 / (1.0 / sum + 0.5 * dt / c0))
 }
 
+/// Whether each of `now` is within `within` of itself of what `was` was; never where `was` is no number.
+#[inline(always)]
+fn near<const N: usize>(was: [f64; N], now: [f64; N], within: f64) -> bool {
+    was.iter().zip(now).all(|(&was, now)| (now - was).abs() <= within * was)
+}
+
 /**
     A wall's mass, damping and stiffness per unit of its area (PassiveModel::wall_per_area): a sinus's cavity's as
     measured where they are asked (`measured_cavity`; a rigid tissue's factor `sinus_mass_factor` on its mass), any other
@@ -1169,6 +1325,18 @@ fn tissue_per_area(measured_cavity: bool, sinus_mass_factor: f64, tissue: (f64, 
     }
     let (mass, damping, stiffness) = tissue;
     (WALL_MASS_PER_UNIT_AREA_CGS * mass, WALL_DAMPING_PER_UNIT_AREA_CGS * damping, WALL_STIFFNESS_PER_UNIT_AREA_CGS * stiffness)
+}
+
+/**
+    A section's wall against its equal-area circle's, as its air's losses take it, and whether they are the whole of that
+    measured wall's -- Zwikker and Kosten's, without the fitted law or the tract's surfaces' factor, its yielding surface
+    that wall's too: a measured airway's always, and the nose's where the boundary layer is asked on each section's own
+    circumference (acoustics/tract.json `nasalWalls`). */
+#[inline(always)]
+fn wall_of(k: &TubeCoefficients, section: usize, own_circumference: bool, viscous_layer: bool) -> (f64, bool) {
+    let airway = k.airway_wall[section] > 0.0;
+    let nose = own_circumference && viscous_layer && (tube::FIRST_NOSE_SECTION..=tube::LAST_NOSE_SECTION).contains(&section);
+    (if own_circumference || airway { k.shape[section].max(1.0) } else { 1.0 }, airway || nose)
 }
 
 /**
@@ -1254,7 +1422,10 @@ impl PassiveModel {
         lay.n_nodes += 1;
         let lips = lay.duct(tube::FIRST_PHARYNX_SECTION..=tube::LAST_MOUTH_SECTION, pharynx_bottom);
         let fossa_at = tube::FIRST_PHARYNX_SECTION + tube::FOSSA_COUPLING_SECTION;
-        lay.duct(tube::FIRST_FOSSA_SECTION..=tube::LAST_FOSSA_SECTION, lay.ends[fossa_at]);
+        let fossae = template.fossae().ducts();
+        for pocket in &fossae {
+            lay.duct(pocket.clone(), lay.ends[fossa_at]);
+        }
         let nostrils = lay.duct(tube::FIRST_NOSE_SECTION..=tube::LAST_NOSE_SECTION, lay.ends[tube::LAST_PHARYNX_SECTION]);
         let Laying { elements, mut n_nodes, first_element, last_element, ends, .. } = lay;
         let mut cavity = [0; tube::NUM_SINUS_SECTIONS];
@@ -1337,13 +1508,17 @@ impl PassiveModel {
             (tube::FIRST_TRACHEA_SECTION, tube::LAST_TRACHEA_SECTION),
             (tube::FIRST_PHARYNX_SECTION, tube::LAST_MOUTH_SECTION),
             (tube::FIRST_NOSE_SECTION, tube::LAST_NOSE_SECTION),
-            (tube::FIRST_FOSSA_SECTION, tube::LAST_FOSSA_SECTION),
-        ] {
+        ]
+        .into_iter()
+        .chain(fossae.iter().map(|pocket| (*pocket.start(), *pocket.end())))
+        {
             for i in a..b {
                 joins.push(Join { up: side(i, true), down: side(i + 1, false), recovery: TRACT_RECOVERY_COEFF, lagged: 0.0, branch: false });
             }
         }
-        joins.push(Join { up: side(fossa_at, true), down: side(tube::FIRST_FOSSA_SECTION, false), recovery: 1.0, lagged: 0.0, branch: true });
+        for pocket in &fossae {
+            joins.push(Join { up: side(fossa_at, true), down: side(*pocket.start(), false), recovery: 1.0, lagged: 0.0, branch: true });
+        }
         joins.push(Join { up: side(tube::LAST_PHARYNX_SECTION, true), down: side(tube::FIRST_NOSE_SECTION, false), recovery: 1.0, lagged: 0.0, branch: true });
         for n in 0..tube::NUM_SINUS_SECTIONS {
             let k = tube::FIRST_NOSE_SECTION + tube::SINUS_COUPLING_SECTION[n];
@@ -1359,7 +1534,8 @@ impl PassiveModel {
         let join_store: Vec<usize> = joins.iter().map(|jn| if jn.branch { NONE } else { stirred_after(jn.up.section).unwrap_or(NONE) }).collect();
         assert!((0..STIRRED_JOINS).all(|s| join_store.iter().filter(|&&j| j == s).count() == 1), "each stirred join's store one join's");
         let mut noise = TdsModel::new();
-        noise.options = options;
+        noise.options = Options { noise_rise_s: super::jet::JET_RISE_S, ..options };
+        noise.set_hisses(Some(super::jet::HissLaw::default()));
         noise.noise_as_jets();
         let (n_elements, n_joins) = (elements.len(), joins.len());
         let mut pressed: Vec<usize> = elements.iter().filter(|el| wall_moves(el.section)).flat_map(|el| el.nodes).filter(|&n| n != LUNGS && n != lips && n != nostrils).collect();
@@ -1394,6 +1570,7 @@ impl PassiveModel {
             joins,
             join_store,
             first_element,
+            pockets: fossae.iter().map(|pocket| *pocket.start()).collect(),
             last_element,
             trachea_top,
             pharynx_bottom,
@@ -1428,6 +1605,10 @@ impl PassiveModel {
             laid_n: vec![0.0; n_elements],
             stepped_n: vec![0.0; n_elements],
             laid_s: vec![0.0; n_elements],
+            laid_g: vec![0.0; n_elements],
+            surf_gives: vec![0.0; n_nodes],
+            laid_m: vec![0.0; n_elements],
+            surf_pressed: vec![0.0; n_nodes],
             stepped_s: vec![0.0; n_elements],
             again: vec![0.0; n_nodes],
             cut_again: vec![0.0; n_nodes],
@@ -1436,6 +1617,7 @@ impl PassiveModel {
             recounted: 0.0,
             hold: vec![0.0; n_nodes],
             held_at: vec![0.0; n_nodes],
+            yields: Vec::new(),
             pressed,
             press: vec![f64::INFINITY; n_nodes],
             articulators: [tube::Articulator::Other; NUM_SECTIONS],
@@ -1469,9 +1651,10 @@ impl PassiveModel {
             stores: vec![0.0; STORES],
             jet_terms: Vec::with_capacity(JET_KINDS),
             regions: Vec::with_capacity(STORES),
-            struck: vec![0; fe_edges / 2],
             strike: vec![[0.0; 2]; fe_edges / 2],
             struck_list: Vec::with_capacity(2 * JET_KINDS),
+            glottis_strike: Strike::default(),
+            jets_decayed: None,
             stir_lost: vec![(NONE, true, 0.0); STIRRED_JOINS],
             end_c: [0.0; 2],
             end_flow: [(0.0, true); 2],
@@ -1502,6 +1685,10 @@ impl PassiveModel {
             laid: vec![[u64::MAX; LAID_KEYS]; n_elements],
             fresh: vec![true; n_elements],
             relaid: vec![true; n_elements],
+            relined: vec![true; n_elements],
+            lined: vec![[f64::NAN; TRIPLE]; n_elements],
+            sizes: vec![[0.0; TRIPLE]; n_elements],
+            stands_within: 0.0,
             held_by: vec![[1.0; HELD_BY]; n_elements],
             least_j: 0.0,
             circ: vec![0.0; n_elements],
@@ -1520,12 +1707,18 @@ impl PassiveModel {
             vol_laid: vec![u64::MAX; n_nodes],
             wall_laid: vec![u64::MAX; n_edges - fe_edges],
             wall_surface: vec![0.0; n_edges - fe_edges],
+            wall_gives: vec![1.0; n_edges - fe_edges],
+            wall_pressed: vec![0.0; n_edges - fe_edges],
+            any_pressed: false,
             walls_stale: false,
             join_laid: vec![[u64::MAX; 2]; n_joins],
             join_c: vec![0.0; n_joins],
             join_length: vec![0.0; n_joins],
+            join_faces: vec![[MIN_AREA_CM2; PAIR]; n_joins],
+            join_back: vec![0.0; n_joins],
             sinus_laid: [[u64::MAX; 3]; tube::NUM_SINUS_SECTIONS],
             sinus_surf: [0.0; tube::NUM_SINUS_SECTIONS],
+            sampling: None,
         };
         m.set_rate(AUDIO_SAMPLING_RATE_HZ as f64);
         m
@@ -1540,6 +1733,13 @@ impl PassiveModel {
         (and the neutral shape with each parameter at either end of its range: the shortest its sections go by
         any one of them, so that a manner's larynx or lips, moved past its vowels' own, is carried too) */
     pub fn for_speaker(tract: &VocalTract, glottis: &Glottis2025, options: Options) -> (PassiveModel, usize) {
+        Self::for_postures(tract, glottis, options, true)
+    }
+
+    /**
+        Only the leapfrog needs the largest step count over all postures. Both solvers start with the same
+        final call on the neutral tube. That call also sets the model's initial rate, coefficients and glottis. */
+    pub(super) fn for_postures(tract: &VocalTract, glottis: &Glottis2025, options: Options, all: bool) -> (PassiveModel, usize) {
         let mut t = tract.clone();
         let tube_of = |t: &mut VocalTract, params: &[f64]| -> Tube {
             t.calculate(params);
@@ -1553,36 +1753,34 @@ impl PassiveModel {
         let mut g = glottis.clone();
         g.calc_geometry();
         let (lengths, _) = g.tube_data();
-        let mut shapes: Vec<Vec<f64>> = tract.shapes.iter().map(|(_, v)| v.to_vec()).collect();
-        for (i, p) in tract.param.iter().enumerate() {
-            for end in [p.min, p.max] {
-                let mut v = neutral.clone();
-                v[i] = end;
-                shapes.push(v);
-            }
-        }
         let mut most = 1;
-        for v in shapes.iter().chain(std::iter::once(&neutral)) {
-            let tube = tube_of(&mut t, v);
+        let mut include = |tube: &Tube| {
             let mut tds = TdsModel::new();
             tds.options = options;
-            tds.set_tube(&tube, false);
+            tds.set_tube(tube, false);
             let mut k = TubeCoefficients::default();
             tds.tube_coefficients(&mut k);
             most = most.max(model.steps_needed(&k, &lengths));
+        };
+        if all {
+            for (_, shape) in &tract.shapes {
+                include(&tube_of(&mut t, shape));
+            }
+            let mut limits = neutral.clone();
+            for (i, p) in tract.param.iter().enumerate() {
+                for end in [p.min, p.max] {
+                    limits[i] = end;
+                    include(&tube_of(&mut t, &limits));
+                }
+                limits[i] = neutral[i];
+            }
+            include(&tube_of(&mut t, &neutral));
+        } else {
+            include(&template);
         }
         (model, most)
     }
 
-    /// A widening's recovered fraction of Bernoulli's lossless recovery (borda_carnot; else 2.4's `fixed`).
-    fn recovered(&self, fixed: f64, narrow: f64, wide: f64) -> f64 {
-        if self.borda_carnot {
-            let r = narrow / wide;
-            2.0 * r / (1.0 + r)
-        } else {
-            fixed
-        }
-    }
 
     /**
         Which acoustics a renderer's key=value arguments ask (the owner, 16 November 2026, of VocalFork's and
@@ -1637,7 +1835,8 @@ impl PassiveModel {
         by a formula displaces), reattachment=0|1, borda=0|1 (Borda and Carnot's recovery, else 2.4's fixed fraction),
         branchflow=0|1 (the viscous branches stepped on their flows, without a division: `branch_flow`),
         noise=0|1 (the jets' noise), breath=jet|2.4 (the glottis's breath noise by its jet's own laws,
-        or by 2.4's rule, the default), account=0|1 (the energy's account kept), trace=FILE (each step's glottis written
+        or by 2.4's rule, the default), hisses=measured|ON_TEETH:ON_WALLS:STROUHAL (the mouth's and the nose's jets' noise
+        by their law's sizes, or by sizes of its own: jet::HissLaw), account=0|1 (the energy's account kept), trace=FILE (each step's glottis written
         there, for diagnosis: `Trace`),
         losses=zk|viscous|thermal|fitted|2.4 (the ducts' boundary layer as Zwikker and Kosten's law gives it, either half
         of it, 2.4's laws with their frequency left in -- the default -- or 2.4's laws), circumference=1|0 (Zwikker and
@@ -1646,8 +1845,12 @@ impl PassiveModel {
         name, or R its own resonance over 2.4's: `tissue_factors`), sinuswalls=measured|2.4 (the sinuses' walls as
         measured, the default, or the ducts': `sinus_walls_measured`), surfaces=S (the ducts' viscous loss law times S),
         still=0|1 (a section's measures equal in two frames taken as they are between them, else 2.4's weighing, the
-        default: tds::Options::still_sections), cores=N (its
-        step over so many cores, `cores`), help=1|eager|0|N (when the main thread steps a late part itself, `help`). A
+        default: tds::Options::still_sections), flesh=measured|laid|HZ (how its walls come to what is asked of them: tds::Options::
+        flesh_per_s), shapes=N (one of its frames in so many has its shape laid: tds::Options::shapes_every),
+        chance=N (whose noise its jets draw: tds::Options::noise_seed), cores=N (its
+        step over so many cores, `cores`), help=1|eager|0|N (when the main thread steps a late part itself, `help`),
+        step=sample|leapfrog (its network stepped once a sample, solved for that step -- the reduction, sampled.rs --, or
+        as many times a sample as its shortest element asks, the reference and the default). A
         trachea= lays the network out (layout_switches, before it is built): here it must be the one it was laid with. */
     /*
         (the air a wall displaces is always taken: the air's mass is what a node holds)
@@ -1691,12 +1894,16 @@ impl PassiveModel {
                 "borda" => self.borda_carnot = on,
                 "noise" => self.noise.options.generate_noise_sources = on,
                 "still" => self.noise.options.still_sections = on,
+                "flesh" => self.noise.options.flesh_per_s = if v == "laid" { 0.0 } else if v == "measured" { super::tissue::muscled_per_s() } else { std::f64::consts::TAU * v.parse::<f64>().unwrap_or_else(|_| panic!("flesh={v}: measured, laid or the pitch its walls ring at, Hz")) },
+                "shapes" => self.noise.options.shapes_every = Some(v.parse().ok().filter(|n| *n > 0).unwrap_or_else(|| panic!("shapes={v}: a whole number, one frame in so many"))),
+                "chance" => self.noise.options.noise_seed = v.parse().unwrap_or_else(|_| panic!("chance={v}: a whole number, whose noise it is")),
                 "aspiration" => {
                     let x: Vec<f64> = v.split(':').map(|x| x.parse().unwrap_or_else(|_| panic!("aspiration={v}: GAIN:CUTOFF_HZ[:RISE_MS]"))).collect();
                     let rise_ms = x.get(2).copied().unwrap_or(crate::v24::tds::NOISE_RISE_S * 1e3);
                     assert!(x.len() >= 2 && x.iter().all(|y| *y > 0.0 && y.is_finite()), "aspiration={v}: GAIN:CUTOFF_HZ[:RISE_MS], each over 0");
                     self.noise.set_aspiration(x[0], x[1], rise_ms * 1e-3);
                 }
+                "hisses" => self.noise.set_hisses(Some(super::jet::HissLaw::from_switch(v).unwrap_or_else(|e| panic!("{e}")))),
                 "breath" => self.noise.set_breath(if v == "2.4" { None } else { Some(crate::v24::jet::JetLaw::from_switch(v).unwrap_or_else(|e| panic!("{e}"))) }),
                 "tract" | "velocity" => assert!(k == "tract" && !on || k == "velocity" && on, "{k}={v}: the air's velocity is held as an area changes, the tract's and the glottis's alike (research/VOCAL_TRACT_PASSIVE_CORE.md, \"One mechanism\"); 2.4's flow held is not to be had"),
                 "branchflow" => self.branch_flow = on,
@@ -1714,6 +1921,10 @@ impl PassiveModel {
                 "surfaces" => {
                     self.surfaces = v.parse().ok().filter(|s: &f64| *s > 0.0 && s.is_finite()).unwrap_or_else(|| panic!("surfaces={v}: a factor on the ducts' viscous loss, over 0"));
                     self.laid.iter_mut().for_each(|key| *key = [u64::MAX; LAID_KEYS]);
+                }
+                "step" => {
+                    assert!(v == "sample" || v == "leapfrog", "step={v}: sample or leapfrog");
+                    self.set_sampled(v == "sample");
                 }
                 "tissue" => {
                     self.wall_tissue = tissue_factors(v);
@@ -1747,7 +1958,7 @@ impl PassiveModel {
         self.time_step = 1.0 / rate_hz;
         self.least_j = SOUND_VELOCITY_CGS * self.time_step * (ELEMENT_HIGHEST_SQUARED / LIMIT_SQUARED).sqrt();
         self.noise.set_rate(rate_hz);
-        self.reset_motion();
+        self.set_sampled(self.is_sampled());
     }
 
     /// Every content, flow, lag and source at rest; the noise's generator seeded again, as 2.4's.
@@ -1782,21 +1993,26 @@ impl PassiveModel {
             self.hold[n] = 0.0;
             self.held_at[n] = 0.0;
         }
+        self.yields.fill(0.0);
         self.glottis_taken = [0.0; 2];
         self.exchange_sunk = None;
         self.exchange_edge = None;
         self.stores.iter_mut().for_each(|x| *x = 0.0);
         self.jet_terms.clear();
         self.regions.clear();
-        for n in 0..self.struck_list.len() {
-            self.struck[self.struck_list[n]] = 0;
-        }
-        self.struck_list.clear();
+        self.jets_strike(&[], |_| true);
+        self.jets_decayed = None;
         self.stir_lost.iter_mut().for_each(|x| x.2 = 0.0);
         self.end_flow = [(0.0, true); 2];
         self.glottis_jet = 0.0;
         self.noise.reset_motion();
         self.started = false;
+        if let Some(mut step) = self.sampling.take() {
+            step.rest(self);
+            self.sampling = Some(step);
+            self.laid.fill([u64::MAX; LAID_KEYS]);
+            self.vol_laid.fill(u64::MAX);
+        }
         if let Some(a) = self.account.as_mut() {
             **a = EnergyAccount::default();
         }
@@ -2134,13 +2350,21 @@ impl PassiveModel {
 
     /**
         `hold_wall` at every moving node, their walls' strengths laid first: `lay_tract`'s last part, once every
-        node's compliance is laid. */
+        node's compliance is laid. Stepped a sample at a time the walls give way at each step (`yield_walls`), not here. */
     fn hold_walls(&mut self, k: &TubeCoefficients) {
         self.lay_press(k);
+        if !self.yields.is_empty() {
+            return;
+        }
         for i in 0..self.pressed.len() {
             let n = self.pressed[i];
             self.hold_wall(n);
         }
+    }
+
+    /// Stepped a sample at a time: the air each wall that has given way holds off its scored place (cm^3, less than nothing where it is held back), and the pressure it holds it at (dPa).
+    fn yielded(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
+        self.pressed.iter().zip(&self.yields).filter(|(_, air)| **air != 0.0).map(|(&n, &air)| (air, if air > 0.0 { self.press[n] } else { -WALL_PULL_OF_PRESS * self.press[n] }))
     }
 
     /**
@@ -2170,7 +2394,8 @@ impl PassiveModel {
         taken over what its node's own volume holds at that pressure. */
     fn walls_hold(&self) -> f64 {
         let stiffness = AMBIENT_DENSITY_CGS * SOUND_VELOCITY_CGS * SOUND_VELOCITY_CGS;
-        self.pressed.iter().map(|&n| self.held_at[n] * (self.q[n] - self.hold[n] - self.held_at[n] * self.vol[n] / stiffness)).sum()
+        let yielded: f64 = self.yielded().map(|(air, at)| at * air).sum();
+        yielded + self.pressed.iter().map(|&n| self.held_at[n] * (self.q[n] - self.hold[n] - self.held_at[n] * self.vol[n] / stiffness)).sum::<f64>()
     }
 
     /**
@@ -2179,7 +2404,7 @@ impl PassiveModel {
         at its strength's limit (`hold_wall`). */
     pub fn walls_yield(&self) -> (f64, f64) {
         let stiffness = AMBIENT_DENSITY_CGS * SOUND_VELOCITY_CGS * SOUND_VELOCITY_CGS;
-        let (mut off, mut back) = (0.0, 0.0);
+        let (mut off, mut back) = self.yielded().fold((0.0, 0.0), |(off, back), (air, _)| (off + air.max(0.0), back + (-air).max(0.0)));
         for &n in &self.pressed {
             let at = self.held_at[n];
             if at != 0.0 {
@@ -2192,6 +2417,12 @@ impl PassiveModel {
             }
         }
         (off, back)
+    }
+
+    /// The first element of a pocket beside the larynx, and the resistance that shuts it where the fossae are (2.4's, of a passage all but closed).
+    fn pocket_shut(&self, at: usize, k: &TubeCoefficients) -> (usize, f64) {
+        let section = self.pockets[at];
+        (self.first_element[section], EIGHT * AIR_VISCOSITY_CGS * k.length[section] * PI / (MIN_AREA_CM2 * MIN_AREA_CM2))
     }
 
     /**
@@ -2325,28 +2556,25 @@ impl PassiveModel {
         let dt = self.time_step;
         let rho = AMBIENT_DENSITY_CGS;
         let stiffness = rho * SOUND_VELOCITY_CGS * SOUND_VELOCITY_CGS;
-        for e in std::iter::once(self.glottis_edge).chain(self.neck) {
-            self.cpos[e] = 0.0;
-            self.cneg[e] = 0.0;
-        }
-        self.jpos.iter_mut().for_each(|x| *x = 0.0);
-        self.jneg.iter_mut().for_each(|x| *x = 0.0);
+        (self.cpos[self.glottis_edge], self.cneg[self.glottis_edge]) = (0.0, 0.0);
         let laws = self.viscous_layer as u64 | (self.thermal_layer as u64) << 1 | (self.own_circumference as u64) << 2 | (self.fitted_law as u64) << 3 | (self.branch_flow as u64) << 4 | (self.surfaces.to_bits() & !0x1F);
         for e in 0..self.elements.len() {
             let el = self.elements[e];
             let a = k.area[el.section].max(MIN_AREA_CM2);
             let j = k.length[el.section] / el.parts as f64 / 2.0;
             let airway = k.airway_wall[el.section] > 0.0;
-            let wall = if self.own_circumference || airway { k.shape[el.section].max(1.0) } else { 1.0 };
-            let (fitted_law, surfaces) = if airway { (false, 1.0) } else { (self.fitted_law, self.surfaces) };
+            let (wall, own) = wall_of(k, el.section, self.own_circumference, self.viscous_layer);
+            let (fitted_law, surfaces) = if own { (false, 1.0) } else { (self.fitted_law, self.surfaces) };
             let cut = k.cut_off[el.section].max(0.0);
             let anew = k.anew[el.section];
             let sent = k.sent[el.section] / el.parts as f64 / 2.0;
-            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws, cut.to_bits(), anew.to_bits(), sent.to_bits()];
+            let (gives, pressed_in) = (k.gives_more[el.section], k.pressed_in[el.section]);
+            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws, cut.to_bits(), anew.to_bits(), sent.to_bits(), gives.to_bits(), pressed_in.to_bits()];
             self.fresh[e] = self.laid[e] != key;
             if !self.fresh[e] {
                 continue;
             }
+            let lawful = self.laid[e][KEYED_LAWS] == key[KEYED_LAWS];
             if (tube::FIRST_TRACHEA_SECTION..=tube::LAST_TRACHEA_SECTION).contains(&el.section) {
                 assert!(airway == self.tree, "a network laid out with {} airways is given a tube with {}: its speaker's own (v24::tube::Airways)", if self.tree { "the measured" } else { "2.4's" }, if airway { "the measured" } else { "2.4's" });
             }
@@ -2356,7 +2584,7 @@ impl PassiveModel {
                     self.touched.push(n);
                 }
             }
-            self.circ[e] = 2.0 * (PI * (a + cut)).sqrt() * if airway { wall } else { 1.0 };
+            self.circ[e] = TWO * (PI * (a + cut)).sqrt() * if own { wall } else { 1.0 };
             if airway {
                 let (h, radius) = (k.airway_wall[el.section], (a / PI).sqrt() / wall);
                 let shell = |density: f64, modulus: f64, viscosity: f64| [density * h, viscosity * h / (radius * radius), modulus * h / (radius * radius)];
@@ -2376,15 +2604,31 @@ impl PassiveModel {
             self.laid_c[e] = cut;
             self.laid_n[e] = anew;
             self.laid_s[e] = sent;
+            self.laid_g[e] = gives;
+            self.laid_m[e] = pressed_in;
             self.laid_j[e] = j;
             self.laid[e] = key;
             self.relaid[e] = true;
             for q in 0..2 {
                 self.mu[2 * e + q] = j * rho / a;
             }
+            let (unit, tau) = match (self.viscous_layer, fitted_law) {
+                (true, true) => fitted_scale(a),
+                (true, false) => (PI * AIR_VISCOSITY_CGS / (a * a) * wall * wall, 0.0),
+                (false, _) => (0.0, 0.0),
+            };
+            let unit = unit * surfaces;
+            let lining = [a, j, wall];
+            if self.stands_within > 0.0 {
+                let stores = if fitted_law { unit * tau * a / rho } else { surfaces };
+                let steady = if self.viscous_layer { unit * DIFFUSIVE_A0 } else { viscous_per_length(a) };
+                self.sizes[e] = [stores * DIFFUSIVE_A.iter().sum::<f64>(), steady * a / rho, (ADIABATIC_CONSTANT - 1.0) * a * j / stiffness];
+                if lawful && near(self.lined[e], lining, self.stands_within) {
+                    continue;
+                }
+            }
+            (self.lined[e], self.relined[e]) = (lining, true);
             if self.viscous_layer {
-                let (unit, tau) = if fitted_law { fitted_scale(a) } else { (PI * AIR_VISCOSITY_CGS / (a * a) * wall * wall, 0.0) };
-                let unit = unit * surfaces;
                 self.r[2 * e] = j * unit * DIFFUSIVE_A0;
                 self.r[2 * e + 1] = self.r[2 * e];
                 let flow = self.branch_flow;
@@ -2397,11 +2641,14 @@ impl PassiveModel {
             }
         }
         if !self.noise.options.piriform_fossa {
-            let e = self.first_element[tube::FIRST_FOSSA_SECTION];
-            let shut = 8.0 * AIR_VISCOSITY_CGS * k.length[tube::FIRST_FOSSA_SECTION] * PI / (MIN_AREA_CM2 * MIN_AREA_CM2);
-            self.r[2 * e] += shut / 2.0;
-            self.r[2 * e + 1] += shut / 2.0;
-            self.laid[e] = [u64::MAX; LAID_KEYS];
+            for at in 0..self.pockets.len() {
+                let (e, shut) = self.pocket_shut(at, k);
+                self.r[2 * e] += shut / 2.0;
+                self.r[2 * e + 1] += shut / 2.0;
+                self.laid[e] = [u64::MAX; LAID_KEYS];
+                self.lined[e] = [f64::NAN; TRIPLE];
+                self.sizes[e][1] = self.r[2 * e] / self.mu[2 * e];
+            }
         }
         for n in 0..tube::NUM_SINUS_SECTIONS {
             let s = tube::FIRST_SINUS_SECTION + n;
@@ -2438,6 +2685,7 @@ impl PassiveModel {
             let (mut anew, mut anew_beside) = (0.0, 0.0);
             let mut surf_again = 0.0;
             let mut sent = 0.0;
+            let (mut gives, mut pressed_in) = (0.0, 0.0);
             let mut tissue = [[0.0; 4]; 2];
             for &(e, m) in &self.parts[self.parts_from[n]..self.parts_from[n + 1]] {
                 vol += GL_W[m] * self.laid_j[e] * self.laid_a[e];
@@ -2454,6 +2702,8 @@ impl PassiveModel {
                 let faces = facing_share(self.laid_a[e], self.laid_c[e]);
                 let faced = facing_share(self.stepped_a[e], self.stepped_c[e]);
                 surf += part * faces;
+                gives += part * faces * self.laid_g[e];
+                pressed_in += part * faces * self.laid_m[e];
                 turned += part * (faces - faced);
                 if planes != 0.0 {
                     surf_again += GL_W[m] * self.laid_j[e] * surface_again(self.circ[e], self.laid_a[e] + self.laid_c[e], planes) * faced;
@@ -2470,6 +2720,8 @@ impl PassiveModel {
             }
             self.vol[n] = vol;
             self.surf[n] = surf;
+            self.surf_gives[n] = gives;
+            self.surf_pressed[n] = pressed_in;
             self.surf_turned[n] = turned;
             self.node_tissue[n] = tissue;
             self.moved[n] = (if vented == 0.0 { (vol + cut) - (stood + cut_stood) } else { ((vol + cut) - (stood + cut_stood)) - vented }) - anew;
@@ -2504,6 +2756,8 @@ impl PassiveModel {
             if self.dirty[mid] {
                 self.vol[mid] += self.vol[end];
                 self.surf[mid] += self.surf[end];
+                self.surf_gives[mid] += self.surf_gives[end];
+                self.surf_pressed[mid] += self.surf_pressed[end];
                 self.surf_turned[mid] += self.surf_turned[end];
                 self.moved[mid] += self.moved[end];
                 self.cut_vol[mid] += self.cut_vol[end];
@@ -2515,6 +2769,8 @@ impl PassiveModel {
                 self.vol_stood[mid] += self.vol_stood[end];
                 self.vol[end] = 0.0;
                 self.surf[end] = 0.0;
+                self.surf_gives[end] = 0.0;
+                self.surf_pressed[end] = 0.0;
                 self.surf_turned[end] = 0.0;
                 self.moved[end] = 0.0;
                 self.cut_vol[end] = 0.0;
@@ -2564,7 +2820,8 @@ impl PassiveModel {
             }
         }
         let thermal = self.thermal_live();
-        if thermal || self.node_y_live {
+        let corrected = self.stands_within == 0.0;
+        if corrected && (thermal || self.node_y_live) {
             self.node_y.iter_mut().for_each(|x| *x = 0.0);
             self.node_y_live = thermal;
         }
@@ -2572,8 +2829,11 @@ impl PassiveModel {
             let gamma1 = ADIABATIC_CONSTANT - 1.0;
             let diffusivity = HEAT_CONDUCTION_CGS / (rho * SPECIFIC_HEAT_CGS);
             for (e, el) in self.elements.iter().enumerate() {
-                let airway = self.airway_wall[e].is_some();
-                if !self.thermal_layer && !airway {
+                if !corrected && !(self.fresh[e] && self.relined[e]) {
+                    continue;
+                }
+                let (wall, own) = wall_of(k, el.section, self.own_circumference, self.viscous_layer);
+                if !self.thermal_layer && !own {
                     if self.fresh[e] {
                         self.ty[3 * e..3 * e + 3].iter_mut().for_each(|y| *y = 0.0);
                     }
@@ -2582,7 +2842,6 @@ impl PassiveModel {
                 if self.fresh[e] {
                     let a = k.area[el.section].max(MIN_AREA_CM2);
                     let j = k.length[el.section] / el.parts as f64 / 2.0;
-                    let wall = if self.own_circumference || airway { k.shape[el.section].max(1.0) } else { 1.0 };
                     let radiating = self.radiating.iter().any(|&(r, _)| r == e);
                     for m in 0..3 {
                         let length = if el.nodes[m] == LUNGS || (radiating && m == 2) {
@@ -2603,7 +2862,7 @@ impl PassiveModel {
                     }
                 }
                 for m in 0..3 {
-                    if self.ty[3 * e + m] != 0.0 {
+                    if corrected && self.ty[3 * e + m] != 0.0 {
                         self.node_y[el.nodes[m]] += self.ty[3 * e + m];
                     }
                 }
@@ -2618,7 +2877,10 @@ impl PassiveModel {
             let (i, to) = (e - self.fe_edges, self.edges[e - self.fe_edges].to);
             let surface = self.surf[n].max(MIN_AREA_CM2);
             let again = self.surf_again[n];
-            if self.wall_laid[i] != surface.to_bits() || again != 0.0 {
+            let gives = 1.0 + self.surf_gives[n] / surface;
+            let pressed = self.surf_pressed[n] / surface;
+            let anew = std::mem::replace(&mut self.wall_pressed[i], pressed) != pressed;
+            if self.wall_laid[i] != surface.to_bits() || self.wall_gives[i] != gives || again != 0.0 || anew {
                 self.wall_laid[i] = surface.to_bits();
                 let tissue = self.node_tissue[n];
                 if tissue[0][0] > 0.0 {
@@ -2635,9 +2897,10 @@ impl PassiveModel {
                 if was > 0.0 && (was != surface || again != 0.0) {
                     carry_surface(surface, was, self.surf_turned[n], again, n, to, e, &mut self.q, &mut self.q_prev, &mut self.used, &mut self.pi);
                 }
+                carry_tension(gives / std::mem::replace(&mut self.wall_gives[i], gives), to, &mut self.q, &mut self.q_prev);
                 self.mu[e] = mass / surface;
-                self.r[e] = damping / surface;
-                self.mp[to] = surface / stiffness;
+                self.r[e] = (damping + slows(pressed)) / surface;
+                self.mp[to] = surface / stiffness * gives;
                 self.own[to] = self.mp[to] + 0.5 * dt * self.node_y[to];
             }
         }
@@ -2651,11 +2914,11 @@ impl PassiveModel {
             self.r[e] = 0.0;
             self.resistance[w] = resistance;
         }
-        if thermal {
+        if thermal && corrected {
             for ((own, &mp), &y) in self.own.iter_mut().zip(&self.mp).zip(&self.node_y) {
                 *own = mp + 0.5 * dt * y;
             }
-        } else {
+        } else if corrected {
             for &n in &self.touched {
                 self.own[n] = self.mp[n] + 0.5 * dt * self.node_y[n];
             }
@@ -2664,25 +2927,24 @@ impl PassiveModel {
             self.dirty[n] = false;
         }
         self.touched.clear();
+        self.any_pressed = self.wall_pressed.iter().any(|&by| by != 0.0);
         self.hold_walls(k);
+    }
+
+    /// The walls' own muscles' pressure laid on their edges' drives (`wall_pressed`): inward, against the air's.
+    fn press_walls(&mut self) {
+        if self.any_pressed {
+            self.force[self.fe_edges..].iter_mut().zip(&self.wall_pressed).for_each(|(drive, by)| *drive += by);
+        }
+    }
+
+    /// What the walls' muscles gave them over the step just solved (erg; `press_walls`).
+    fn muscles_gave(&self) -> f64 {
+        if self.any_pressed { -self.time_step * self.wall_pressed.iter().zip(&self.um[self.fe_edges..]).map(|(by, u)| by * u).sum::<f64>() } else { 0.0 }
     }
 
     /// `lay`'s second part: the glottis's edge from its sections as set, the joins, the noise and the sinks.
     /*
-        The joins: a jet's loss past a widening, on the flow issuing from the narrower side, the way it widens.
-
-        (its coefficient, and the length its jet reattaches over, kept while its two areas stand)
-
-        (where the whole is recovered nothing is lost)
-
-        (the jet's flow as last stepped: its element's mean, a neck's own)
-
-        (as far as the jet has reattached -- at once where reattachment is not asked, as 2.4 recovers)
-
-        (where its jet is stirred, what it loses there, for its turbulence: `stores`)
-
-        (on an element's mean flow, the whole loss; on a neck, its own flow)
-
         The noise, stepped from the last step's flows: its jets' turbulence, laid as the step is taken
         (step_laid, `jets_terms`), never a source (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism").
 
@@ -2694,23 +2956,76 @@ impl PassiveModel {
         what they say they displaced over the step, from the node each part of it is taken from) */
     fn lay_rest(&mut self, k: &TubeCoefficients, noise: Option<&TubeCoefficients>) {
         let dt = self.time_step;
-        let rho = AMBIENT_DENSITY_CGS;
         self.lay_glottis(k);
+        self.lay_widenings(k);
+        self.lay_joins(k);
         let (l1, l2, a1, a2) = (self.glottis.0[0], self.glottis.0[1], self.glottis.1[0], self.glottis.1[1]);
+        self.f.iter_mut().for_each(|x| *x = 0.0);
+        if let Some(n) = noise {
+            self.noise.step_noise(n);
+        }
+        let glottis_volume = l1 * a1 + l2 * a2;
+        let started = self.started;
+        for (f, moved) in self.f[1..].iter_mut().zip(self.moved[1..].iter_mut()) {
+            if *moved != 0.0 {
+                if started {
+                    *f += *moved / dt;
+                }
+                *moved = 0.0;
+            }
+        }
+        if let Some([below, above]) = self.exchange_sunk.take() {
+            self.f[self.trachea_top] += below / dt;
+            self.f[self.pharynx_bottom] += above / dt;
+        } else if self.started && self.folds_displace {
+            let half = HALF * (glottis_volume - self.glottis_volume) / dt;
+            self.f[self.trachea_top] += half;
+            self.f[self.pharynx_bottom] += half;
+        }
+        self.glottis_volume = glottis_volume;
+        self.f[self.pharynx_bottom] -= self.injected;
+    }
+
+    /**
+        Each join as the tube lies: its two sections' areas, its loss's coefficient and the length its jet reattaches over,
+        both kept while the areas stand, and what of the loss it gives back. */
+    fn lay_widenings(&mut self, k: &TubeCoefficients) {
+        let rho = AMBIENT_DENSITY_CGS;
+        for (n, jn) in self.joins.iter().enumerate() {
+            let (au, ad) = (k.area[jn.up.section].max(MIN_AREA_CM2), k.area[jn.down.section].max(MIN_AREA_CM2));
+            let key = [au.to_bits(), ad.to_bits()];
+            if self.join_laid[n] != key {
+                self.join_laid[n] = key;
+                self.join_faces[n] = [au, ad];
+                self.join_c[n] = 0.5 * rho * expansion(au.min(ad), au.max(ad));
+                self.join_length[n] = REATTACHMENT_STEP_HEIGHTS * ((au.max(ad) / PI).sqrt() - (au.min(ad) / PI).sqrt());
+            }
+            self.join_back[n] = jn.given_back(self.borda_carnot, k);
+        }
+    }
+
+    /**
+        The joins and the open ends, for a step (`lay_rest`'s), laid by `lay_widenings`: a jet's loss past a widening, on the
+        flow issuing from the narrower side, the way it widens. */
+    /*
+        (where the whole is recovered nothing is lost)
+
+        (the jet's flow as last stepped: its element's mean, a neck's own)
+
+        (as far as the jet has reattached -- at once where reattachment is not asked, as 2.4 recovers)
+
+        (where its jet is stirred, what it loses there, for its turbulence: `stores`)
+
+        (on an element's mean flow, the whole loss; on a neck, its own flow) */
+    fn lay_joins(&mut self, k: &TubeCoefficients) {
+        self.neck.iter().for_each(|&e| (self.cpos[e], self.cneg[e]) = (0.0, 0.0));
+        self.jpos.iter_mut().chain(&mut self.jneg).for_each(|x| *x = 0.0);
         for (n, jn) in self.joins.iter().enumerate() {
             let store = self.join_store[n];
             if store != NONE {
                 self.stir_lost[store].2 = 0.0;
             }
-            let (au, ad) = (k.area[jn.up.section].max(MIN_AREA_CM2), k.area[jn.down.section].max(MIN_AREA_CM2));
-            let key = [au.to_bits(), ad.to_bits()];
-            if self.join_laid[n] != key {
-                self.join_laid[n] = key;
-                self.join_c[n] = 0.5 * rho * expansion(au.min(ad), au.max(ad));
-                self.join_length[n] = REATTACHMENT_STEP_HEIGHTS * ((au.max(ad) / PI).sqrt() - (au.min(ad) / PI).sqrt());
-            }
-            let c = self.join_c[n];
-            let fraction = self.recovered(jn.recovery, au.min(ad), au.max(ad));
+            let ([au, ad], c, fraction) = (self.join_faces[n], self.join_c[n], self.join_back[n]);
             if fraction >= 1.0 || c <= 0.0 {
                 continue;
             }
@@ -2731,30 +3046,6 @@ impl PassiveModel {
         for w in 0..2 {
             self.lay_end(k, w);
         }
-        self.f.iter_mut().for_each(|x| *x = 0.0);
-        if let Some(n) = noise {
-            self.noise.step_noise(n);
-        }
-        let glottis_volume = l1 * a1 + l2 * a2;
-        let started = self.started;
-        for (f, moved) in self.f[1..].iter_mut().zip(self.moved[1..].iter_mut()) {
-            if *moved != 0.0 {
-                if started {
-                    *f += *moved / dt;
-                }
-                *moved = 0.0;
-            }
-        }
-        if let Some([below, above]) = self.exchange_sunk.take() {
-            self.f[self.trachea_top] += below / dt;
-            self.f[self.pharynx_bottom] += above / dt;
-        } else if self.started && self.folds_displace {
-            let half = 0.5 * (glottis_volume - self.glottis_volume) / dt;
-            self.f[self.trachea_top] += half;
-            self.f[self.pharynx_bottom] += half;
-        }
-        self.glottis_volume = glottis_volume;
-        self.f[self.pharynx_bottom] -= self.injected;
     }
 
     /**
@@ -2808,8 +3099,10 @@ impl PassiveModel {
         (the length its turbulence decays over: its reattachment's, or where its jet does not widen that way,
         the scale of its own radius, as into the open air)
 
-        (the joins after sections `lo` up to `hi`, the one after `hi` by `across` -- the share struck past
-        it -- and the open end's where `end`)
+        (the `joins` its air goes over, the one `farthest` from its passage by `across` -- the share struck past
+        it --, and the open end's where `end`: from the passage out, or, drawn in, as far behind it as it strikes, and
+        never through a passage behind that, whose own closure would be taken to have lost what this one does. Of jets
+        that go over one join, each has it while its air goes that one's way)
 
         (each store's steady energy at the law's flow F, over F^2: its loss's coefficient where that flow
         issues from its narrower side, times its decay's time at that flow -- its length over its speed --,
@@ -2865,19 +3158,22 @@ impl PassiveModel {
                 let share = if walls_too { 0.5 } else { 1.0 };
                 (share * c * flow * flow * narrow * length, share)
             } else if let Some((first, last, open)) = duct_of(jet.narrowest) {
-                let forward = jet.speed >= 0.0;
+                let forward = jet.speed >= 0.0 && !draws_in(jet.kind);
                 let struck_at = jet.strikes[0].0;
-                let (lo, hi, across, end) = if !forward {
-                    (first, jet.narrowest, 0.0, false)
+                let past_it = if jet.strike_count > 1 { jet.strikes[1].1 } else { 0.0 };
+                let (joins, (farthest, across), end) = if draws_in(jet.kind) {
+                    (struck_at.max(first + 1) - 1..jet.narrowest, (struck_at.max(first + 1) - 1, past_it), false)
+                } else if !forward {
+                    (0..0, (NONE, 0.0), false)
                 } else if jet.kind != LIPS_JET && struck_at > jet.narrowest {
-                    (jet.narrowest, struck_at, if jet.strike_count > 1 { jet.strikes[1].1 } else { 0.0 }, false)
+                    (jet.narrowest..struck_at + 1, (struck_at, past_it), false)
                 } else {
-                    (jet.narrowest, last, 0.0, open)
+                    (jet.narrowest..last + 1, (last, 0.0), open)
                 };
                 let mut steady = 0.0;
-                for i in lo..=hi {
-                    let Some(s) = stirred_after(i) else { continue };
-                    let share = if i < hi { 1.0 } else { across }.min(1.0 - claimed[s]);
+                for i in joins {
+                    let Some(s) = stirred_after(i).filter(|_| draws_in(jet.kind) == (self.flows[NUM_BRANCH_CURRENTS + i] < 0.0)) else { continue };
+                    let share = if i == farthest { across } else { 1.0 }.min(1.0 - claimed[s]);
                     if share <= 0.0 {
                         continue;
                     }
@@ -2886,7 +3182,8 @@ impl PassiveModel {
                     let (au, ad) = (area(i), area(i + 1));
                     if ad != au && (ad > au) == forward {
                         let (narrow, wide) = (au.min(ad), au.max(ad));
-                        let (c, length, _) = past(narrow, wide, self.recovered(TRACT_RECOVERY_COEFF, narrow, wide));
+                        let room = if forward { k.room[i] } else { 1.0 };
+                        let (c, length, _) = past(narrow, wide, given_back(self.borda_carnot, TRACT_RECOVERY_COEFF, room, narrow, wide));
                         steady += share * c * narrow * length;
                     }
                 }
@@ -2910,6 +3207,9 @@ impl PassiveModel {
             for (to, &(section, share)) in strikes.iter_mut().zip(&jet.strikes[..jet.strike_count]) {
                 *to = (self.first_element[section], share * held);
             }
+            if jet.kind == GLOTTIS_WALL_JET {
+                strikes[0] = (WITHIN_GLOTTIS, held);
+            }
             self.jet_terms.push(JetTerm { kind: jet.kind, gamma, held, strikes, region: (from, self.regions.len()), glottal });
         }
         for g in 0..2 {
@@ -2923,42 +3223,57 @@ impl PassiveModel {
 
     /**
         This step's jets laid on the elements they strike in (`jets_terms`' terms; a part's own, on several cores:
-        `owned`), last step's marks cleared: each struck element its jet, its coupling, and its share of the energy its
-        jet draws on. An element is struck by one jet, the first to ask: another's share there keeps its energy. */
+        `owned`), last step's cleared: an element struck by several, as the lips by what comes from between them and by what
+        the tongue sends there, takes them all. Within the glottis one alone strikes, the walls'. */
     pub(crate) fn jets_strike(&mut self, terms: &[JetTerm], owned: impl Fn(usize) -> bool) {
         for n in 0..self.struck_list.len() {
-            self.struck[self.struck_list[n]] = 0;
+            self.strike[self.struck_list[n]] = [0.0; PAIR];
         }
         self.struck_list.clear();
-        for t in terms {
-            if t.gamma == 0.0 {
+        self.glottis_strike = Strike::default();
+        for (e, strike) in terms.iter().flat_map(JetTerm::strikes).filter_map(|(_, e, strike)| owned(e).then_some((e, strike))) {
+            if e == WITHIN_GLOTTIS {
+                self.glottis_strike = strike;
                 continue;
             }
-            for &(e, held) in &t.strikes {
-                if e == NONE || held == 0.0 || !owned(e) || self.struck[e] != 0 {
-                    continue;
-                }
-                self.struck[e] = t.kind as u8 + 1;
-                self.strike[e] = [t.gamma, held];
+            if self.strike[e] == [0.0; PAIR] {
                 self.struck_list.push(e);
             }
+            let (resists, pushes) = strike.terms(self.time_step);
+            self.strike[e][0] += resists;
+            self.strike[e][1] += pushes;
         }
+    }
+
+    /// This step's jets laid and struck, on one core (`jets_terms`, `jets_strike`). -> what of their turbulence decayed (erg).
+    pub(super) fn lay_jets(&mut self, k: &TubeCoefficients) -> f64 {
+        let decayed = self.jets_terms(k);
+        let terms = std::mem::take(&mut self.jet_terms);
+        self.jets_strike(&terms, |_| true);
+        self.jet_terms = terms;
+        decayed
     }
 
     /**
         What the strikes did, for `jets_settle`: by the jet's kind, each of its two strikes in an element of the
-        caller's (`owned`), whether it was made (1) and the energy its share then held. */
-    pub(crate) fn jets_struck(&self, terms: &[JetTerm], owned: impl Fn(usize) -> bool) -> [[f64; 4]; JET_KINDS] {
+        caller's (`owned`), whether it was made (1) and the energy its share holds after the step: by the element's mean flow
+        over it, and by how far its square lies about that in the mean over the step's stages (`flowed`; the glottis's
+        edge's own flow within it). */
+    pub(crate) fn jets_struck(&self, terms: &[JetTerm], owned: impl Fn(usize) -> bool, flowed: impl Fn(usize) -> [f64; PAIR]) -> [[f64; QUADRUPLE]; JET_KINDS] {
         let mut struck = [[0.0; 4]; JET_KINDS];
         for t in terms {
-            for (i, &(e, _)) in t.strikes.iter().enumerate() {
-                if e != NONE && owned(e) && usize::from(self.struck[e]) == t.kind + 1 {
-                    struck[t.kind][2 * i] = 1.0;
-                    struck[t.kind][2 * i + 1] = self.strike[e][1];
-                }
+            for (i, e, strike) in t.strikes().filter(|&(_, e, _)| owned(e)) {
+                let [mean, apart] = if e == WITHIN_GLOTTIS { [self.um[self.glottis_edge], 0.0] } else { flowed(e) };
+                struck[t.kind][2 * i] = 1.0;
+                struck[t.kind][2 * i + 1] = strike.after(mean, self.time_step) + TWO * strike.held * (strike.gamma * self.time_step).powi(2) * apart;
             }
         }
         struck
+    }
+
+    /// An element's mean flow over the step just taken, its square about that none: a step of one stage's (`jets_struck`).
+    pub(crate) fn element_flowed(&self, e: usize) -> [f64; PAIR] {
+        [HALF * (self.um[2 * e] + self.um[2 * e + 1]), 0.0]
     }
 
     /**
@@ -3225,8 +3540,7 @@ impl PassiveModel {
         let mut damping = [0.0; 3];
         let last_mean = 0.5 * (self.u[idx[0]] + self.u[idx[1]]);
         let joined = if last_mean >= 0.0 { self.jpos[e] } else { self.jneg[e] } * last_mean.abs();
-        let strike = (self.struck[e] != 0).then(|| Strike { gamma: self.strike[e][0], held: self.strike[e][1] });
-        let (struck_r, struck_p) = strike.map_or((0.0, 0.0), |s| s.terms(dt));
+        let [resists, pushes] = self.strike[e];
         for i in 0..3 {
             let (m, u0) = (self.mu[idx[i]], self.u[idx[i]]);
             let mut psi = 0.0;
@@ -3239,9 +3553,7 @@ impl PassiveModel {
                     psi = p;
                     b[i] += drive;
                 }
-                if strike.is_some() {
-                    b[i] -= 0.5 * struck_p;
-                }
+                b[i] -= HALF * pushes;
             } else {
                 b[i] = 2.0 * m * u0 / dt;
             }
@@ -3249,9 +3561,7 @@ impl PassiveModel {
                 a[i][j] = res * d[i] * d[j];
                 if i < 2 && j < 2 {
                     a[i][j] += 0.25 * joined;
-                    if strike.is_some() {
-                        a[i][j] += 0.5 * struck_r;
-                    }
+                    a[i][j] += HALF * resists;
                 }
             }
             a[i][i] += 2.0 * m / dt + damping[i] + psi;
@@ -3276,9 +3586,6 @@ impl PassiveModel {
         let through = d[0] * um[0] + d[1] * um[1] - um[2];
         self.end_pressure[w] = res * through;
         let mean = 0.5 * (um[0] + um[1]);
-        if let Some(s) = strike {
-            self.strike[e][1] = s.after(mean, dt);
-        }
         self.end_flow[w] = (last_mean.abs() * mean * mean, last_mean >= 0.0);
         let mut losses = res * through * through + joined * mean * mean;
         for i in 0..3 {
@@ -3436,6 +3743,10 @@ impl PassiveModel {
     /// One step from its tube's coefficients (the glottis's sections and the lungs' pressure set): the flows radiated.
     // (`lay`'s two parts, each counted on a sampled step where built to count: src/tally.rs)
     pub fn proceed_time_step_with(&mut self, k: &TubeCoefficients) -> Radiated {
+        if self.is_sampled() {
+            self.begin_sampled(k);
+            return self.end_sampled(k);
+        }
         let dt = self.time_step;
         let monitor = self.account.is_some();
         let before = if monitor && self.started { self.energy() } else { 0.0 };
@@ -3461,10 +3772,14 @@ impl PassiveModel {
         nodes move with the edge's inertance (`GlottisAir::heat`). */
     /*
         (the noise stepped now, from the last step's flows and the glottis as last laid, a step behind where
-        `lay` steps it)
+        `lay` steps it, and its jets laid with it: the walls' noise pushes within the glottis, on the flow the folds'
+        step finds)
 
         (the correction's terms at the glottis's two nodes with the edge as last laid, and its own part taken out) */
     pub fn begin_exchange(&mut self, k: &TubeCoefficients) -> GlottisAir {
+        if self.is_sampled() {
+            return self.begin_sampled(k);
+        }
         let dt = self.time_step;
         let monitor = self.account.is_some();
         self.exchange_before = if monitor && self.started { self.energy() } else { 0.0 };
@@ -3473,6 +3788,7 @@ impl PassiveModel {
         }
         self.lay_tract(k);
         self.noise.step_noise(k);
+        self.jets_decayed = Some(self.lay_jets(k));
         self.correct(true);
         let (a, b, g) = (self.trachea_top, self.pharynx_bottom, self.glottis_edge);
         let (w, d) = (1.0 / self.mu[g], self.p[b] - self.p[a]);
@@ -3492,6 +3808,8 @@ impl PassiveModel {
             thermal: if thermal { [self.node_y[a], self.node_y[b]] } else { [0.0; 2] },
             taken: if thermal { self.glottis_taken } else { [0.0; 2] },
             warmed: 0.0,
+            struck: on_an_edge(self.glottis_strike, dt),
+            nodes: None,
         };
         air.warmed = air.heat(air.corrected(w));
         air
@@ -3512,9 +3830,13 @@ impl PassiveModel {
     pub fn end_exchange(&mut self, k: &TubeCoefficients, sunk: [f64; 2], edge: GlottisStep, books: [f64; 8]) -> Radiated {
         self.exchange_sunk = Some(sunk);
         self.exchange_edge = Some(edge);
-        self.lay_rest(k, None);
         let kept = self.account.as_ref().map(|a| (a.volumes, a.geometry));
-        let radiated = self.step_laid(k, self.exchange_before);
+        let radiated = if self.is_sampled() {
+            self.end_sampled(k)
+        } else {
+            self.lay_rest(k, None);
+            self.step_laid(k, self.exchange_before)
+        };
         if let (Some(a), Some((volumes, geometry))) = (self.account.as_mut(), kept) {
             let [folds, lost, onto_folds, onto_air, exchanged, residual, lost_beyond, escaped] = books;
             let tract = a.volumes - volumes + a.geometry - geometry + exchanged + lost_beyond - onto_air;
@@ -3574,20 +3896,66 @@ impl PassiveModel {
         }
     }
 
+    /// All of `current` for a serial step. Each duct section gives its branch and its exit together.
+    fn collect_flows(&mut self) {
+        let (branch, out) = self.flows.split_at_mut(NUM_BRANCH_CURRENTS);
+        let pairs = self.u.as_chunks::<PAIR>().0;
+        let trachea = tube::FIRST_TRACHEA_SECTION..tube::FIRST_GLOTTIS_SECTION;
+        let ducts = tube::FIRST_PHARYNX_SECTION..tube::FIRST_SINUS_SECTION;
+        for s in trachea.chain(ducts) {
+            let [a, b] = pairs[self.first_element[s]];
+            let [c, d] = pairs[self.last_element[s]];
+            branch[s] = HALF * (a + b);
+            out[s] = D[0][2] * c + D[1][2] * d;
+        }
+        let glottis = self.u[self.glottis_edge];
+        branch[tube::FIRST_GLOTTIS_SECTION..=tube::FIRST_PHARYNX_SECTION].fill(glottis);
+        out[tube::FIRST_GLOTTIS_SECTION..tube::FIRST_PHARYNX_SECTION].fill(glottis);
+        for (s, &neck) in (tube::FIRST_SINUS_SECTION..NUM_SECTIONS).zip(&self.neck) {
+            (branch[s], out[s]) = (self.u[neck], self.u[neck]);
+        }
+        for (w, end) in [tube::LAST_MOUTH_SECTION, tube::LAST_NOSE_SECTION].into_iter().enumerate() {
+            let flow = self.u[self.radiation[w]];
+            let i = NUM_SECTIONS + PAIR * w;
+            (branch[i], branch[i + 1]) = (out[end] - flow, flow);
+        }
+    }
+
+    /**
+        The air's velocity held where element `el` was laid anew (`held_by`): its momenta by its stretch, its viscous
+        branches' flows by its widening and their momenta those flows' on the branches as now laid; and where a
+        contact cut some of its passage off, the thermal layer's charges gone with the air they lay in. */
+    fn hold_air(&mut self, el: usize) {
+        self.relaid[el] = false;
+        let [stretch, widening, moving, kept] = self.held_by[el];
+        for e in [2 * el, PAIR * el + 1] {
+            self.pi[e] *= stretch * moving;
+            if self.viscous_layer {
+                for i in 0..DIFFUSIVE_N {
+                    self.vflow[e][i] *= widening * moving;
+                    self.vmom[e][i] = self.branches[el].l[i] * self.vflow[e][i];
+                }
+            }
+        }
+        if kept != 1.0 {
+            for share in 3 * el..TRIPLE * el + TRIPLE {
+                for level in [&mut self.ts[share], &mut self.ts_prev[share]] {
+                    level.iter_mut().for_each(|charge| *charge *= kept);
+                }
+            }
+        }
+    }
+
     /**
         A step once laid: the momenta held or put back, the pressures corrected, the flows and the contents stepped,
         the account kept; `before` the energy before it was laid. */
     /*
         (its parts each counted on a sampled step, where built to count: src/tally.rs)
 
-        The air's velocity held where an element was laid anew (`held_by`): its momenta by its stretch, its
-        viscous branches' flows by its widening and their momenta those flows' on the branches as now laid. The
-        glottis's edge's momentum stands as it is: its velocity held too.
+        (the glottis's edge's momentum stands as it is where it is laid anew: its velocity held too)
 
         (an element shorter than the step carries is refused before it is stepped: its energy would no longer
         be bounded below, and what follows no longer the model's)
-
-        (where a contact cut some of its passage off, the thermal layer's charges gone with the air they lay in)
 
         The jets' turbulence for the step (`jets_terms`, from the noise as `lay` stepped it), laid on the elements it
         strikes; what of it decayed as the step began a loss, no part of the geometry's work.
@@ -3630,7 +3998,8 @@ impl PassiveModel {
 
         (the joins' loss on the mean)
 
-        (the glottis's edge's own step, where the folds' step made it with theirs: taken as given)
+        (the glottis's edge's own step, where the folds' step made it with theirs: taken as given; made here, what strikes
+        within it pushes it)
 
         (a jet's loss: never negative, so the root is real)
 
@@ -3652,29 +4021,7 @@ impl PassiveModel {
 
         (e0 is at this step's masses: the geometry's change of them already in it; `rest` its other part)
 
-        (the sinks laid again from 0 each step: this step's kept whole)
-
-        the recovered pressures, toward what the joins' flows now ask, as the jet reattaches
-
-        (the jet's flow: through the narrower section, whence it issues -- its element's mean, never its two
-        nodes' extrapolation, which its internal mode would swell; nor the wider side's, which the recovery
-        itself drives, so that a recovery taken from it would feed itself, without bound where a closing
-        constriction makes its coefficient enormous. At a branch, the branch's own flow.)
-
-        (its coefficient and its jet's length as this step's `lay` kept them)
-
-        (at the speed of the jet now, or -- where it has slowed or stopped -- of the jet whose recovery is
-        still held, its fluid passing the reattachment on: no jet, no recovery, once its last has passed)
-
-        the flows the noise takes: 2.4's branch currents, then each section's out through its exit face (`current`)
-
-        (the tract's least passage above the glottis and the velic port, and the way each one's sound and
-        the glottis's goes to the lips and to the nostrils: from the middle of its section, or from the
-        glottis, through the sections between -- the nose's way branching at the pharynx's end -- and none,
-        NaN, where a section on it is shut)
-
-        (a shut passage's sound leaves its closure's two faces: toward the lips from its frontmost shut
-        section, toward the velum from its rearmost) */
+        (the sinks laid again from 0 each step: this step's kept whole) */
     fn step_laid(&mut self, k: &TubeCoefficients, before: f64) -> Radiated {
         let dt = self.time_step;
         let monitor = self.account.is_some();
@@ -3683,31 +4030,11 @@ impl PassiveModel {
             if !self.relaid[el] {
                 continue;
             }
-            self.relaid[el] = false;
             let j = self.laid_j[el];
             assert!(j >= self.least_j, "section {}'s element is {:.4} cm long, shorter than a step of 1/{:.0} s carries ({:.4} cm): the tract asks {} steps a sample or more (oversampling=)", self.elements[el].section, 2.0 * j, self.rate_hz, 2.0 * self.least_j, ((self.least_j / j) * self.rate_hz / AUDIO_SAMPLING_RATE_HZ as f64).ceil());
-            let [stretch, widening, moving, kept] = self.held_by[el];
-            for e in [2 * el, 2 * el + 1] {
-                self.pi[e] *= stretch * moving;
-                if self.viscous_layer {
-                    for i in 0..DIFFUSIVE_N {
-                        self.vflow[e][i] *= widening * moving;
-                        self.vmom[e][i] = self.branches[el].l[i] * self.vflow[e][i];
-                    }
-                }
-            }
-            if kept != 1.0 {
-                for share in 3 * el..3 * el + 3 {
-                    for level in [&mut self.ts[share], &mut self.ts_prev[share]] {
-                        level.iter_mut().for_each(|charge| *charge *= kept);
-                    }
-                }
-            }
+            self.hold_air(el);
         }
-        let decayed = self.jets_terms(k);
-        let terms = std::mem::take(&mut self.jet_terms);
-        self.jets_strike(&terms, |_| true);
-        self.jet_terms = terms;
+        let decayed = self.jets_decayed.take().unwrap_or_else(|| self.lay_jets(k));
         let geometry = if monitor && self.started { self.energy() - before + decayed } else { 0.0 };
         let mut rest = 0.0;
         let e0 = if monitor { self.energy() } else { 0.0 };
@@ -3752,6 +4079,7 @@ impl PassiveModel {
         counted.end(Piece::Correct, 0);
         let counted = Bracket::begin();
         Self::apply_b(&self.elements, &self.edges, &self.walls, self.fe_edges, &self.pt, &mut self.force);
+        self.press_walls();
         counted.end(Piece::Force, 0);
         let counted = Bracket::begin();
         let decayed = if monitor && self.started { decayed } else { 0.0 };
@@ -3766,16 +4094,10 @@ impl PassiveModel {
             let g0 = 2.0 * m * self.u[e0] / dt - self.force[e0] + h0;
             let g1 = 2.0 * m * self.u[e1] / dt - self.force[e1] + h1;
             let sum = g0 + g1;
-            let strike = (self.struck[el] != 0).then(|| Strike { gamma: self.strike[el][0], held: self.strike[el][1] });
-            let (with, drive) = strike.map_or((beta, sum), |s| {
-                let (w, p) = s.terms(dt);
-                (beta + w, sum - p)
-            });
+            let [resists, pushes] = self.strike[el];
+            let (with, drive) = (beta + resists, sum - pushes);
             let c = if drive >= 0.0 { self.jpos[el] } else { self.jneg[el] };
             let mean = centred(drive, with, self.jpos[el], self.jneg[el]);
-            if let Some(s) = strike {
-                self.strike[el][1] = s.after(mean, dt);
-            }
             let half_drop = 0.5 * c * mean.abs() * mean;
             let delta = 0.5 * (g0 - g1) / beta;
             for (e, sign) in [(e0, 1.0), (e1, -1.0)] {
@@ -3816,8 +4138,9 @@ impl PassiveModel {
                 continue;
             }
             let (m, u0) = (self.mu[e], self.u[e]);
-            let g = 2.0 * m * u0 / dt - self.force[e];
-            let beta = 2.0 * m / dt + self.r[e];
+            let [resists, pushes] = if e == self.glottis_edge { on_an_edge(self.glottis_strike, dt) } else { [0.0; PAIR] };
+            let g = TWO * m * u0 / dt - (self.force[e] + pushes);
+            let beta = TWO * m / dt + (self.r[e] + resists);
             let c = if g >= 0.0 { self.cpos[e] } else { self.cneg[e] };
             let um = 2.0 * g / (beta + (beta * beta + 4.0 * c * g.abs()).sqrt());
             self.um[e] = um;
@@ -3832,7 +4155,7 @@ impl PassiveModel {
             losses += dt * self.radiate(w);
         }
         self.glottis_jet = given.map_or_else(|| self.glottis_jet_lost(), |(_, edge)| edge.jet);
-        let struck = self.jets_struck(&self.jet_terms, |_| true);
+        let struck = self.jets_struck(&self.jet_terms, |_| true, |e| self.element_flowed(e));
         let mut fed = [0.0; STORES];
         for (s, f) in fed[..GLOTTIS_STORES].iter_mut().enumerate() {
             *f += self.store_fed(s);
@@ -3886,12 +4209,13 @@ impl PassiveModel {
         if monitor {
             let lungs: f64 = self.elements.iter().enumerate().filter(|(_, el)| el.nodes[0] == LUNGS).map(|(e, _)| -dt * self.lungs * (D[0][0] * self.um[2 * e] + D[1][0] * self.um[2 * e + 1])).sum();
             let e1 = self.energy();
+            let muscles = self.muscles_gave();
             let a = self.account.as_mut().unwrap();
-            let residual = e1 - e0 - rest + losses - lungs - volumes;
+            let residual = e1 - e0 - rest + losses - lungs - volumes - muscles;
             a.energy = e1;
             a.losses += losses + decayed;
             a.lungs += lungs;
-            a.volumes += volumes;
+            a.volumes += volumes + muscles;
             a.geometry += geometry + rest;
             a.recounted += std::mem::take(&mut self.recounted);
             a.peak = a.peak.max(e1.abs());
@@ -3909,6 +4233,37 @@ impl PassiveModel {
         std::mem::swap(&mut self.f_prev, &mut self.f);
         self.started = true;
         counted.end(Piece::Nodes, 0);
+        let skin = if self.noise.options.radiation_from_skin { self.skin_walls.iter().fold(0.0, |skin, &e| skin + self.u[e]) } else { 0.0 };
+        self.pass_on(k, skin)
+    }
+
+    /**
+        What follows a step however it was taken (`step_laid`; a sample-long one's, `end_sampled`): the joins'
+        recovery and the flows the noise takes, the flows radiated (`skin`: the walls'), the trace. */
+    /*
+        the recovered pressures, toward what the joins' flows now ask, as the jet reattaches
+
+        (the jet's flow: through the narrower section, whence it issues -- its element's mean, never its two
+        nodes' extrapolation, which its internal mode would swell; nor the wider side's, which the recovery
+        itself drives, so that a recovery taken from it would feed itself, without bound where a closing
+        constriction makes its coefficient enormous. At a branch, the branch's own flow.)
+
+        (its coefficient and its jet's length as this step's `lay` kept them)
+
+        (at the speed of the jet now, or -- where it has slowed or stopped -- of the jet whose recovery is
+        still held, its fluid passing the reattachment on: no jet, no recovery, once its last has passed)
+
+        the flows the noise takes: 2.4's branch currents, then each section's out through its exit face (`current`)
+
+        (the tract's least passage above the glottis and the velic port, and the way each one's sound and
+        the glottis's goes to the lips and to the nostrils: from the middle of its section, or from the
+        glottis, through the sections between -- the nose's way branching at the pharynx's end -- and none,
+        NaN, where a section on it is shut)
+
+        (a shut passage's sound leaves its closure's two faces: toward the lips from its frontmost shut
+        section, toward the velum from its rearmost) */
+    fn pass_on(&mut self, k: &TubeCoefficients, skin: f64) -> Radiated {
+        let dt = self.time_step;
         let counted = Bracket::begin();
         for (n, jn) in self.joins.iter_mut().enumerate() {
             let flow_at = |s: &Side| -> f64 {
@@ -3918,28 +4273,20 @@ impl PassiveModel {
                     0.5 * (self.u[s.edge] + self.u[s.edge + 1])
                 }
             };
-            let (au, ad) = (k.area[jn.up.section].max(MIN_AREA_CM2), k.area[jn.down.section].max(MIN_AREA_CM2));
+            let ([au, ad], c, fraction) = (self.join_faces[n], self.join_c[n], self.join_back[n]);
             let flow = if jn.branch || ad < au { flow_at(&jn.down) } else { flow_at(&jn.up) };
-            let (an, aw) = (au.min(ad), au.max(ad));
-            let c = self.join_c[n];
-            let fraction = if self.borda_carnot { 2.0 * (an / aw) / (1.0 + an / aw) } else { jn.recovery };
+            let an = au.min(ad);
             let length = if self.reattachment { self.join_length[n] } else { 0.0 };
             reattach(&mut jn.lagged, dt, length, an, ad > au, fraction * c, flow);
         }
         counted.end(Piece::Joins, 0);
         let counted = Bracket::begin();
-        for i in 0..TAKEN_FLOWS {
-            self.flows[i] = self.current(i);
-        }
+        self.collect_flows();
         self.noise.take_flows(&self.flows, self.openings);
         let (mouth, nostrils) = (self.flows[NUM_BRANCH_CURRENTS + tube::LAST_MOUTH_SECTION], self.flows[NUM_BRANCH_CURRENTS + tube::LAST_NOSE_SECTION]);
-        let mut skin = 0.0;
-        if self.noise.options.radiation_from_skin {
-            for &e in &self.skin_walls {
-                skin += self.u[e];
-            }
-        }
         counted.end(Piece::Flows, 0);
+        let open = (tube::FIRST_PHARYNX_SECTION..=tube::LAST_MOUTH_SECTION).filter(|&i| k.area[i] > MIN_AREA_CM2);
+        let thinnest = if matches!(self.trace.0, Some(Sink::Breath(_))) { open.map(|i| self.section_pressure(i)).fold(f64::INFINITY, f64::min) } else { 0.0 };
         match self.trace.0.as_mut() {
             None => {}
             Some(Sink::File(file)) => {
@@ -3953,27 +4300,40 @@ impl PassiveModel {
                     (parts.iter().flat_map(|r| r.clone()).map(|i| k.length[i]).sum::<f64>() + from.map_or(0.0, |i| 0.5 * k.length[i])) / SOUND_VELOCITY_CGS
                 };
                 let (mouth_s, nose_s) = (tube::FIRST_MOUTH_SECTION..tube::LAST_MOUTH_SECTION + 1, tube::FIRST_NOSE_SECTION..tube::LAST_NOSE_SECTION + 1);
-                let duct = tube::FIRST_PHARYNX_SECTION..=tube::LAST_MOUTH_SECTION;
-                let least = duct.clone().fold(tube::FIRST_PHARYNX_SECTION, |j, i| if k.area[i] < k.area[j] { i } else { j });
+                let (least, back, front) = narrowest(k);
+                if let Some(kept) = &mut self.trace.1 {
+                    kept.passage(shut(least).then_some((back, front)));
+                }
                 let glottis_ways = [along(&[tube::FIRST_PHARYNX_SECTION..mouth_s.end], None), along(&[tube::FIRST_PHARYNX_SECTION..mouth_s.start, nose_s.clone()], None)];
-                let (mut back, mut front) = (least, least);
-                while shut(least) && back > *duct.start() && shut(back - 1) {
-                    back -= 1;
-                }
-                while shut(least) && front < *duct.end() && shut(front + 1) {
-                    front += 1;
-                }
                 let behind = if back < mouth_s.start { front + 1..mouth_s.start } else { mouth_s.start..back };
                 let passage_ways = [along(&[front + 1..mouth_s.end], Some(front)), along(&[behind, nose_s.clone()], Some(if back < mouth_s.start { front } else { back }))];
                 let port = tube::FIRST_NOSE_SECTION;
                 let port_ways = [along(&[mouth_s.clone()], Some(port)), along(&[port + 1..nose_s.end], Some(port))];
                 let turbulence: f64 = self.stores[..GLOTTIS_STORES].iter().sum();
-                let values: [f64; TRACE_VALUES] = [self.glottis.1[0], self.glottis.1[1], self.u[self.glottis_edge], mouth + nostrils + skin, breath.0, breath.1, self.folds_contact_cm2, k.area[least], passage_ways[0], glottis_ways[0], turbulence, k.area[port], passage_ways[1], glottis_ways[1], port_ways[0], port_ways[1]];
+                let values: [f64; TRACE_VALUES] = [self.glottis.1[0], self.glottis.1[1], self.u[self.glottis_edge], mouth + nostrils + skin, breath.0, breath.1, self.folds_contact_cm2, k.area[least], passage_ways[0], glottis_ways[0], turbulence, k.area[port], passage_ways[1], glottis_ways[1], port_ways[0], port_ways[1], self.p[self.trachea_top], self.p[self.pharynx_bottom]];
                 for v in values {
                     file.write_all(&v.to_le_bytes()).expect("the trace written");
                 }
             }
-            Some(Sink::Flow(kept)) => kept.push(self.u[self.glottis_edge]),
+            Some(Sink::Pulses { flow, contact }) => {
+                flow.push(self.u[self.glottis_edge]);
+                contact.push(self.folds_contact_cm2);
+            }
+            Some(Sink::Breath(kept)) => {
+                let (least, _, front) = narrowest(k);
+                kept.push(Breath {
+                    flow: self.u[self.glottis_edge],
+                    out: mouth + nostrils + skin,
+                    under: self.p[self.trachea_top],
+                    over: self.p[self.pharynx_bottom],
+                    gap: self.glottis.1[0].min(self.glottis.1[1]),
+                    contact: self.folds_contact_cm2,
+                    least: k.area[least],
+                    from_lips_cm: HALF * k.length[front] + k.length[front + 1..=tube::LAST_MOUTH_SECTION].iter().sum::<f64>(),
+                    thinnest,
+                    port: k.area[tube::FIRST_NOSE_SECTION],
+                });
+            }
         }
         Radiated { mouth, nostrils, skin, total: mouth + nostrils + skin }
     }
@@ -4292,6 +4652,22 @@ pub(crate) fn carry_surface(surface: f64, was: f64, turned: f64, again: f64, n: 
 }
 
 /**
+    A wall whose tissue gives `by` times what it did, its surface standing (research/VOCALWIND_DEEPER_MODELS.md, 7, *A wall
+    gives as its tissue was measured to*): the content of its spring, its node `to`. A muscle that tenses takes hold of the
+    tissue where it stands: what it adds presses on nothing until the wall moves on, so the spring's pressure is what it was,
+    its content by the factor, now and a step before by the same air -- the flow between the two as it was. One that slackens
+    lets go, and the pressure falls with it, the wall where it stood. Either way what the wall holds only falls: what a muscle
+    does here gives the air nothing. */
+#[inline]
+pub(crate) fn carry_tension(by: f64, to: usize, q: &mut [f64], q_prev: &mut [f64]) {
+    if by < 1.0 {
+        let back = (1.0 - by) * q[to];
+        q[to] -= back;
+        q_prev[to] -= back;
+    }
+}
+
+/**
     A wall counted again as its planes' own motion makes its surface `by` times what it was (`PassiveModel::
     surf_again`): node `n`'s wall, its edge `e` and its spring's node `to`. More of the same wall or less, as it
     stood: its displacement and its velocity as they were -- the spring's contents, now and a step before, and
@@ -4384,6 +4760,20 @@ pub(crate) fn recounted_shares(passage_was: f64, passage: f64, beside_was: f64, 
 }
 
 /**
+    Of a node's content, what is counted in with `again` cm^3 of its passage's volume (out, where negative), its volume
+    `stood` before anything changed it and `vol` now (`count_again`). */
+#[inline]
+pub(crate) fn counted_share(again: f64, stood: f64, vol: f64) -> f64 {
+    if again < 0.0 {
+        again / (vol - again)
+    } else if stood > 0.0 {
+        again / stood
+    } else {
+        0.0
+    }
+}
+
+/**
     `PassiveModel::count_again`'s work at node `n`, for one core's step and a part's of several: `again` cm^3 of
     its passage's volume counted again (out, where negative), its volume `stood` before anything changed it and
     `vol` now, and the pressure its wall holds it at where the wall is at its strength's limit (`held_at`; 0 where
@@ -4403,13 +4793,7 @@ pub(crate) fn count_again(n: usize, again: f64, stood: f64, vol: f64, held_at: f
         hold[n] -= by;
         return by;
     }
-    let by = if again < 0.0 {
-        q[n] * (again / (vol - again))
-    } else if stood > 0.0 {
-        q[n] * (again / stood)
-    } else {
-        0.0
-    };
+    let by = q[n] * counted_share(again, stood, vol);
     q[n] += by;
     q_prev[n] += by;
     by
@@ -5041,7 +5425,7 @@ mod tests {
         The fitted law's size and scale are 2.4's two laws: U a_0 its DC law, the resistance as the frequency goes to
         nought, and 2 U sqrt(tau) its AC law's K (K sqrt(j w), R_ac (A_ref / A) sqrt(f) in its real part), from a
         closure's area to a wide mouth's -- the scale held at the representation's reach in a section wider than some
-        3 cm^2, and the elements laid with them. */
+        3 cm^2, and the elements laid with them but the nose's, whose losses are its own measured wall's (`wall_of`). */
     // (2.4's shut fossa's inlet has its resistance added: `lay`)
     #[test]
     fn the_fitted_laws_size_and_scale_are_24s_laws() {
@@ -5069,6 +5453,9 @@ mod tests {
             let a = k.area[el.section].max(MIN_AREA_CM2);
             let j = k.length[el.section] / el.parts as f64 / 2.0;
             let (u, tau) = fitted_scale(a);
+            if wall_of(&k, el.section, model.own_circumference, model.viscous_layer).1 {
+                continue;
+            }
             if model.laid[e] != [u64::MAX; LAID_KEYS] {
                 assert!((model.r[2 * e] / (j * u * DIFFUSIVE_A0) - 1.0).abs() < 1e-12);
             }
@@ -5089,14 +5476,17 @@ mod tests {
         running, beyond what its volume grew by between them (`twice`: the lesser of the two over that growth -- a
         node is held from its second step past its limit, both its contents against the compliance of the step
         being laid, `PassiveModel::wall_turn`, so that a node whose volume has grown may stand past it by as much);
-        and the volume the run's walls have swept (`swept`, cm^3: every section's change, either way). */
+        and the volume the run's walls have swept (`swept`, cm^3: every section's change, either way). `every`: how
+        many steps each tube it is given stands for, one but where it is stepped a sample at a time; `left` those of the last still to come. */
     #[derive(Clone)]
-    struct Pressed {
+    pub(in crate::v24::passive) struct Pressed {
         tube: Tube,
         tds: TdsModel,
         k: TubeCoefficients,
         model: PassiveModel,
         rate: f64,
+        every: usize,
+        left: usize,
         run: usize,
         wide: Vec<f64>,
         side: Vec<f64>,
@@ -5117,7 +5507,7 @@ mod tests {
     const HELD_PAST: f64 = 2e-3;
 
     impl Pressed {
-        fn new(lungs: f64, bounded: bool) -> Pressed {
+        pub fn new(lungs: f64, bounded: bool) -> Pressed {
             let mut tube = Tube::new();
             for section in tube.section[RUN_FIRST..RUN_FIRST + RUN].iter_mut() {
                 section.articulator = tube::Articulator::Tongue;
@@ -5148,7 +5538,17 @@ mod tests {
                 model.press_stale = true;
             }
             let (side, stood) = (vec![0.0; model.q.len()], vec![0.0; model.q.len()]);
-            Pressed { tube, tds, k, model, rate, run, wide, side, stood, once: 0.0, twice: 0.0, swept: 0.0 }
+            Pressed { tube, tds, k, model, rate, every: 1, left: 0, run, wide, side, stood, once: 0.0, twice: 0.0, swept: 0.0 }
+        }
+
+        /// The same stepped a sample at a time (`PassiveModel::set_sampled`), each tube laid for `every` steps.
+        pub fn sampled(mut self, every: usize) -> Pressed {
+            self.rate = AUDIO_SAMPLING_RATE_HZ as f64;
+            self.model.set_rate(self.rate);
+            self.tds.set_rate(self.rate);
+            self.model.set_sampled(true);
+            self.every = every;
+            self
         }
 
         /// The run's section `i` at `open` of its width (never under the least area), its volume with it.
@@ -5201,8 +5601,12 @@ mod tests {
             A step with the tube as set: the flow radiated; the account's identity and its ceiling held; and what
             the step was laid with, against the walls' strengths, kept. */
         fn step(&mut self) -> f64 {
-            self.tds.set_tube(&self.tube, false);
-            self.tds.tube_coefficients(&mut self.k);
+            if self.left == 0 {
+                self.tds.set_tube(&self.tube, false);
+                self.tds.tube_coefficients(&mut self.k);
+            }
+            self.k.stands = if self.left == 0 { self.every } else { 0 };
+            self.left = if self.left == 0 { self.every } else { self.left } - 1;
             let sounded = self.model.proceed_time_step_with(&self.k).total;
             assert!(sounded.is_finite(), "the flow radiated {sounded}");
             let a = self.model.account.as_ref().unwrap();
@@ -5256,8 +5660,7 @@ mod tests {
         between them shut on the air left there within 5 ms, held 5 ms, all opened again within 10 ms and left open
         15 ms; the lungs at `lungs` dPa. The identity held to rounding throughout. */
     // (the walls standing still: shut, from 10 to 15 ms, and open, from 25 ms -- a margin about each)
-    fn squeeze(bounded: bool, lungs: f64) -> Squeezed {
-        let mut p = Pressed::new(lungs, bounded);
+    fn squeeze(mut p: Pressed) -> Squeezed {
         let strength = wall_strength("men");
         let strongest = strength.tongue_back.max(strength.tongue_front);
         let n = (SQUEEZE_S * p.rate) as usize;
@@ -5284,7 +5687,7 @@ mod tests {
             was = (energy, work);
         }
         let a = p.model.account.as_ref().unwrap().clone();
-        assert!(a.worst_residual <= 1e-9 * a.peak, "bounded {bounded}, the lungs at {lungs}: the identity's worst residual a step {:.2e} of its peak", a.worst_residual / a.peak);
+        assert!(a.worst_residual <= 1e-9 * a.peak, "the identity's worst residual a step {:.2e} of its peak", a.worst_residual / a.peak);
         Squeezed { p, most, stood_off, held, work: work_most, over, rise, rises, peak: a.peak }
     }
 
@@ -5305,10 +5708,10 @@ mod tests {
         let strength = wall_strength("men");
         let (weakest, strongest) = (strength.tongue_back.min(strength.tongue_front), strength.tongue_back.max(strength.tongue_front));
         let stiffness = AMBIENT_DENSITY_CGS * SOUND_VELOCITY_CGS * SOUND_VELOCITY_CGS;
-        let free = squeeze(false, 8_000.0);
+        let free = squeeze(Pressed::new(8_000.0, false));
         assert!(free.most > 3.0 * strongest && free.stood_off == 0.0, "walls of no limit press the air shut in to {:.3e} dPa, a tongue's {strongest:.3e}", free.most);
         for lungs in [0.0, 8_000.0, 24_000.0] {
-            let s = squeeze(true, lungs);
+            let s = squeeze(Pressed::new(lungs, true));
             assert!(s.p.twice <= 1.0 + HELD_PAST, "the lungs at {lungs}: a node stood at {} of its wall's strength on two steps running", s.p.twice);
             assert!(s.most > 0.99 * weakest, "the lungs at {lungs}: the air shut in pressed to its wall's limit: {:.3e} dPa at the most", s.most);
             assert!(s.stood_off > 0.1 && s.held > 0.0, "the lungs at {lungs}: the walls stood off their score by {:.3e} cm3 at the most, holding {:.3e} erg", s.stood_off, s.held);
@@ -5345,46 +5748,50 @@ mod tests {
         (the walls still: the last throw begun before THROWN_MS and the one to wide after it are both over) */
     #[test]
     fn walls_thrown_about_at_random_stay_in_the_account() {
+        for (seed, lungs) in [(1, 0.0), (2, 24_000.0), (3, 8_000.0), (4, 0.0)] {
+            thrown(Pressed::new(lungs, true), seed, lungs);
+        }
+    }
+
+    /// `walls_thrown_about_at_random_stay_in_the_account`'s throws of a tube's walls, under the lungs' `lungs` dPa, and its judgement of them.
+    pub(in crate::v24::passive) fn thrown(mut p: Pressed, seed: u32, lungs: f64) {
         const THROWN_MS: f64 = 130.0;
         const LEFT_MS: f64 = 20.0;
         const THROW_MS: (f64, f64) = (1.0, 4.0);
         const SLIT: f64 = 0.03;
         let strength = wall_strength("men");
         let strongest = strength.tongue_back.max(strength.tongue_front);
-        for (seed, lungs) in [(1u32, 0.0), (2, 24_000.0), (3, 8_000.0), (4, 0.0)] {
-            let mut p = Pressed::new(lungs, true);
-            let mut rng = crate::rng::Mt19937::new(seed);
-            let mut throws = [(1.0f64, 1.0f64, 0.0f64, 0.0f64); RUN];
-            let n = (1e-3 * (THROWN_MS + LEFT_MS) * p.rate) as usize;
-            let (mut was, mut rise, mut stood_off, mut over) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
-            for i in 0..n {
-                let t = 1e3 * i as f64 / p.rate;
-                for s in 0..RUN {
-                    if t >= throws[s].3 {
-                        let to = if t < THROWN_MS { [0.0, 0.0, SLIT, 1.0][(4.0 * rng.canonical()) as usize] } else { 1.0 };
-                        throws[s] = (throws[s].1, to, t, t + THROW_MS.0 + (THROW_MS.1 - THROW_MS.0) * rng.canonical());
-                    }
-                    let (from, to, begun, over) = throws[s];
-                    p.set(s, to + (from - to) * closing(t, begun, over));
+        let mut rng = crate::rng::Mt19937::new(seed);
+        let mut throws = [(1.0f64, 1.0f64, 0.0f64, 0.0f64); RUN];
+        let n = (1e-3 * (THROWN_MS + LEFT_MS) * p.rate) as usize;
+        let (mut was, mut rise, mut stood_off, mut over) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        for i in 0..n {
+            let t = 1e3 * i as f64 / p.rate;
+            for s in 0..RUN {
+                if t >= throws[s].3 {
+                    let to = if t < THROWN_MS { [0.0, 0.0, SLIT, 1.0][(4.0 * rng.canonical()) as usize] } else { 1.0 };
+                    throws[s] = (throws[s].1, to, t, t + THROW_MS.0 + (THROW_MS.1 - THROW_MS.0) * rng.canonical());
                 }
-                p.step();
-                stood_off = stood_off.max(p.model.walls_yield().0);
-                let a = p.model.account.as_ref().unwrap();
-                let energy = a.energy;
-                over = over.max((a.volumes + a.geometry) / (strongest * p.swept));
-                if t > THROWN_MS + 2.0 * THROW_MS.1 + STILL_MARGIN_MS {
-                    rise = rise.max(energy - was);
-                }
-                was = energy;
+                let (from, to, begun, over) = throws[s];
+                p.set(s, to + (from - to) * closing(t, begun, over));
             }
-            let a = p.model.account.as_ref().unwrap().clone();
-            assert!(a.worst_residual <= 1e-9 * a.peak, "seed {seed}: the identity's worst residual a step {:.2e} of its peak", a.worst_residual / a.peak);
-            assert!(stood_off > 0.1, "seed {seed}: the throws took the walls to their limit: stood off by {stood_off:.3e} cm3 at the most");
-            assert!(over <= 1.0, "seed {seed}: the walls' work came to {over} of their strength over the volume they had swept");
-            assert_eq!(p.model.walls_yield(), (0.0, 0.0), "seed {seed}");
-            if lungs == 0.0 {
-                assert!(rise <= 1e-9 * a.peak, "seed {seed}: nothing given, the walls still, the energy rose by {rise:.3e} erg in a step");
+            p.step();
+            stood_off = stood_off.max(p.model.walls_yield().0);
+            let a = p.model.account.as_ref().unwrap();
+            let energy = a.energy;
+            over = over.max((a.volumes + a.geometry) / (strongest * p.swept));
+            if t > THROWN_MS + 2.0 * THROW_MS.1 + STILL_MARGIN_MS {
+                rise = rise.max(energy - was);
             }
+            was = energy;
+        }
+        let a = p.model.account.as_ref().unwrap().clone();
+        assert!(a.worst_residual <= 1e-9 * a.peak, "seed {seed}: the identity's worst residual a step {:.2e} of its peak", a.worst_residual / a.peak);
+        assert!(stood_off > 0.1, "seed {seed}: the throws took the walls to their limit: stood off by {stood_off:.3e} cm3 at the most");
+        assert!(over <= 1.0, "seed {seed}: the walls' work came to {over} of their strength over the volume they had swept");
+        assert_eq!(p.model.walls_yield(), (0.0, 0.0), "seed {seed}");
+        if lungs == 0.0 {
+            assert!(rise <= 1e-9 * a.peak, "seed {seed}: nothing given, the walls still, the energy rose by {rise:.3e} erg in a step");
         }
     }
 
@@ -5454,7 +5861,7 @@ mod tests {
         assert_eq!(p.model.lungs, -LUNGS_PULL_OF_PRESS * most);
         p.model.set_pressure_source(8_000.0, trachea);
         assert_eq!(p.model.lungs, 8_000.0);
-        let s = squeeze(true, f64::MAX);
+        let s = squeeze(Pressed::new(f64::MAX, true));
         assert!(s.p.twice <= 1.0 + HELD_PAST, "a node stood at {} of its wall's strength on two steps running", s.p.twice);
         assert!(s.most.is_finite() && s.stood_off > 0.0, "the greatest pressure {} dPa, the walls stood off {} cm3", s.most, s.stood_off);
     }
@@ -5722,13 +6129,13 @@ mod tests {
         sides alone go through their range until a section's passage leaps with every whole standing: a contact's
         cut, found by halving to a 200,000th of the range. The engine -- the breath at 8,000 dPa under an open
         glottis, its flow settled on the tube before the leap -- is taken to the tube after it within one frame of
-        the voice's, and its flow at the lips set against a still run's from the same state: once as the geometry
-        gives the two tubes, the passage's leap with as much more cut off beside it, and once with the same
+        the voice's, and its flow at the lips set against a still run's from the same state: once as the passage's leap
+        with as much more cut off beside it, every whole held to what it was before the leap -- the geometry's own move by up
+        to 1e-4 cm2 across it, whose work is of the size of a small cut's --, and once with the same
         passages and nothing said cut off, the leap then the walls' closing, as every leap was until 5 December
         2026. As the walls' closing, the air swept sends the flow past anywhere it comes to rest by more than a
-        hundredth of itself (measured, 1.5 to 3.3 percent: the tick heard). As a cut it leaves by under a
-        thousandth (measured, 0.5 to 2.5 in 10,000: a passage a little narrower, and no more); the walls, which
-        move by a 200,000th of the sides' range, do under a tenth of the work (measured, under a hundredth); and
+        hundredth of itself (measured, 10 and 12 percent, and 250 of a passage shut: the tick heard). As a cut it leaves by under a
+        thousandth; the walls do none of the work (measured, under 1e-8 erg); and
         the account's identity holds to rounding.
 
         The tongue's tip meeting a cutting plane is tried the same way, under JD2's two o's: the plane has the
@@ -5740,7 +6147,10 @@ mod tests {
 
         The steps of the tongue's sides across their range, and how often a step with a leap in it is halved; a
         passage's leap, and how far a whole may move across one and be said to stand (cm2: the sides' own
-        motion in the last of the halvings moves one by under a tenth of that); and how many cuts are tried.
+        motion in the last of the halvings moves one by under a tenth of that; ten times as far, and what the
+        walls truly move is of the size a cut is held to); and how many cuts are tried. (Three: fewer postures have
+        one since every edge is found where it lies. A fourth, of 0.06 cm2 in an open vowel, has its walls do 0.04 erg
+        where their closing does 0.12, both of the size of what the walls truly move there.)
 
         The flow's settling before; the time it is watched after the frame; and the last of that, over which
         where it has come to rest is taken (ms).
@@ -5779,17 +6189,17 @@ mod tests {
         let speaker = crate::v24::speaker::Speaker::read(&file).unwrap();
         const LUNGS_DPA: f64 = 8000.0;
         const STEPS: usize = 48;
-        const HALVINGS: usize = 12;
+        const HALVINGS: usize = 16;
         const LEAP_CM2: f64 = 0.05;
-        const STANDS_CM2: f64 = 1e-3;
-        const CUTS: usize = 4;
+        const STANDS_CM2: f64 = 1e-4;
+        const CUTS: usize = 3;
         const SETTLE_MS: f64 = 40.0;
         const HOLD_MS: f64 = 20.0;
         const REST_MS: f64 = 1.0;
         const CUT_LEAVES: f64 = 1e-3;
         const WALLS_LEAVE: f64 = 1e-2;
-        const CUT_WORKS: f64 = 0.1;
-        const TIPS: usize = 2;
+        const CUT_WORKS: f64 = 1e-6;
+        const TIPS: usize = 1;
         const TIP_LEAP_CM2: f64 = 1.0;
         const TIP_STANDS_CM2: f64 = 0.05;
         const TIP_LEAVES: f64 = 1e-3;
@@ -5881,8 +6291,13 @@ mod tests {
             t.section.iter_mut().for_each(|s| s.cut_off_cm2 = 0.0);
             t
         };
+        let alone = |a: &Tube, b: &Tube| {
+            let mut t = b.clone();
+            mouth.clone().for_each(|k| t.section[k].cut_off_cm2 = (whole(a, k) - b.section[k].area_cm2).max(0.0));
+            t
+        };
         for (name, a, b, i) in &found {
-            let (steady, cut, cut_work) = run(a, b);
+            let (steady, cut, cut_work) = run(a, &alone(a, b));
             let (_, wall, wall_work) = run(&walls(a), &walls(b));
             eprintln!("{name}: a section's passage {:.3} to {:.3} cm2, the air beside it {:.3} to {:.3}; the flow at the lips {steady:.1} cm3/s, sent past its rest by {cut:.3} as a cut and by {wall:.2} as the walls' closing; the walls' work {cut_work:.2e} and {wall_work:.2e} erg", a.section[*i].area_cm2, b.section[*i].area_cm2, a.section[*i].cut_off_cm2, b.section[*i].cut_off_cm2);
             assert!(cut <= CUT_LEAVES * steady, "{name}: a contact's cut sent the flow at the lips, {steady} cm3/s, {cut} past where it came to rest");
@@ -5898,6 +6313,130 @@ mod tests {
             assert!(cut <= TIP_LEAVES * steady, "{name}: the tongue's tip meeting a cutting plane sent the flow at the lips, {steady} cm3/s, {cut} past where it came to rest");
             assert!(wall >= WALLS_LEAVE * steady, "{name}: the same leap as the walls' closing was to send the flow, {steady} cm3/s, more than {wall} past its rest");
         }
+    }
+
+    /**
+        A tense wall takes in less of the air shut in behind a closure than a slack one, so that less goes on through the
+        glottis; and tensing or slackening it under that air gives the air nothing (`carry_tension`): the identity holds
+        to rounding, the walls' motion's work is nil, and what the laying anew gave is less than nothing. Stepped at the
+        rate the physics asks, and a sample at a time. */
+    #[test]
+    fn a_tense_wall_takes_in_less_and_tensing_gives_nothing() {
+        const LUNGS_DPA: f64 = 8000.0;
+        const SHUT_S: f64 = 0.080;
+        const TURNS_S: f64 = 0.016;
+        const TENSE: f64 = -0.7;
+        const SLACK: f64 = 1.5;
+        for sampled in [false, true] {
+            let shut = |gives: &dyn Fn(f64) -> f64| {
+                let mut p = Pressed::new(LUNGS_DPA, true);
+                p = if sampled { p.sampled(1) } else { p };
+                (0..RUN).for_each(|i| p.set(i, 0.0));
+                for step in 0..(SHUT_S * p.rate) as usize {
+                    let gives = gives(step as f64 / p.rate);
+                    p.tube.section[tube::FIRST_PHARYNX_SECTION..RUN_FIRST].iter_mut().for_each(|s| s.gives_more = gives);
+                    p.step();
+                }
+                p.model.account.take().unwrap()
+            };
+            let [tense, own, slack] = [TENSE, 0.0, SLACK].map(|gives| shut(&|_| gives).lungs / LUNGS_DPA);
+            eprintln!("sampled {sampled}: {tense:.2} cm3 through the glottis behind a closure with tense walls, {own:.2} with VocalTractLab's, {slack:.2} with slack");
+            assert!(tense < 0.9 * own && own < 0.9 * slack, "{tense} cm3 taken in tense, {own} as VocalTractLab's, {slack} slack");
+            let turning = shut(&|t| TENSE + (SLACK - TENSE) * closing((t % TURNS_S - 0.5 * TURNS_S).abs(), 0.0, 0.5 * TURNS_S));
+            assert!(turning.worst_residual <= 1e-9 * turning.peak, "the identity's worst residual a step {:.2e} of its peak", turning.worst_residual / turning.peak);
+            assert!(turning.volumes.abs() <= 1e-9 * turning.peak, "the walls stood, and did {:.3e} erg of work", turning.volumes);
+            assert!(turning.geometry < 0.0, "tensing and slackening gave the air {:.3e} erg", turning.geometry);
+        }
+    }
+
+    /**
+        Muscles that press some of the walls in on air shut in from both sides bring it to the pressure they press with, but
+        for what the air and the walls beside the larynx yield, each by how far it gives; let go, they leave it as it was;
+        and all they give is counted (`press_walls`): the identity holds to rounding, with nothing given by the lungs.
+        Stepped at the rate the physics asks, and a sample at a time. */
+    #[test]
+    fn muscles_that_press_the_walls_in_press_the_air_and_are_counted() {
+        const PRESS_DPA: f64 = 29_400.0;
+        const EACH_S: f64 = 0.120;
+        let mut by_each = None;
+        for sampled in [false, true] {
+            let mut p = Pressed::new(0.0, true);
+            p = if sampled { p.sampled(1) } else { p };
+            p.model.set_glottis_sections(&[0.15, 0.15], &[tube::MIN_AREA_CM2; 2]);
+            (0..RUN).for_each(|i| p.set(i, 0.0));
+            let hold = |p: &mut Pressed, presses: bool| {
+                for step in 0..(EACH_S * p.rate) as usize {
+                    let left = closing(step as f64 / p.rate, 0.0, 0.25 * EACH_S);
+                    let by = PRESS_DPA * if presses { 1.0 - left } else { left };
+                    p.tube.section[tube::FIRST_PHARYNX_SECTION..RUN_FIRST].iter_mut().for_each(|s| s.pressed_in_dpa = by);
+                    p.step();
+                }
+                p.model.p[p.model.pharynx_bottom]
+            };
+            let air = hold(&mut p, true);
+            let m = &p.model;
+            let presses = |e: usize| (m.wall_pressed[e], m.mp[m.edges[e].to]);
+            let shut_in: f64 = (0..m.p.len()).filter(|&n| m.p[n] > HALF * air).map(|n| m.mp[n]).sum();
+            let (by, gives) = (m.walls.first..m.walls.first + m.walls.from.len()).map(presses).filter(|(dpa, _)| *dpa > 0.0).fold((0.0, shut_in), |(by, gives), (dpa, c)| (by + dpa * c, gives + c));
+            let by_each = *by_each.get_or_insert(by / gives);
+            let let_go = hold(&mut p, false);
+            let a = p.model.account.take().unwrap();
+            eprintln!("sampled {sampled}: pressed, the air comes to {air:.0} dPa, {by_each:.0} by what each wall gives; let go, to {let_go:.0}; {:.0} erg given, {:.0} lost, {:.0} held", a.volumes, a.losses, a.energy);
+            assert!((air - by_each).abs() < 0.01 * PRESS_DPA && let_go.abs() < 0.01 * PRESS_DPA, "pressed to {air} for {by_each}, let go to {let_go} dPa");
+            assert!(a.worst_residual <= 1e-9 * a.peak, "the identity's worst residual a step {:.2e} of its peak", a.worst_residual / a.peak);
+            assert!(a.volumes > 0.0 && a.lungs.abs() <= 1e-9 * a.peak, "the muscles gave {:.3e} erg, the lungs {:.3e}", a.volumes, a.lungs);
+        }
+    }
+
+    /**
+        Air let in, through a passage a twentieth of its section wide, to what muscles have drawn out between it and a mouth shut behind,
+        hisses there: its jet's turbulence is what it lost itself on its own way in, none of the shut way's behind it, and its push has
+        nine tenths of the size its law asks (reckoned over that way too, what it should have lost came to a thousand times what
+        it had, and it pushed a thousandth as hard); all of it the muscles' giving, the identity held to rounding. */
+    #[test]
+    fn what_muscles_draw_in_hisses_by_what_it_has_lost() {
+        const PULL_DPA: f64 = -98_000.0;
+        const DRAWN_S: f64 = 0.080;
+        const LET_IN_S: f64 = 0.012;
+        const LEAK: f64 = 0.05;
+        let (back, front) = (RUN_FIRST, RUN_FIRST + RUN - 1);
+        let own: Vec<usize> = (back + 1..front).filter_map(stirred_after).collect();
+        let let_in = |noise: &str| -> (Vec<f64>, Vec<f64>) {
+            let mut p = Pressed::new(0.0, true).sampled(1);
+            p.model.take_switches(&["hisses=measured".into(), noise.into()]);
+            p.tds.set_hisses(p.model.noise.options.hisses);
+            p.model.set_glottis_sections(&[0.15, 0.15], &[tube::MIN_AREA_CM2; 2]);
+            [0, RUN - 1].into_iter().for_each(|i| p.set(i, 0.0));
+            let (mut heard, mut shares) = (Vec::new(), Vec::new());
+            for step in 0..((DRAWN_S + LET_IN_S) * p.rate) as usize {
+                let t = step as f64 / p.rate;
+                let by = PULL_DPA * (1.0 - closing(t, 0.0, HALF * DRAWN_S));
+                p.tube.section[back + 1..front].iter_mut().for_each(|s| s.pressed_in_dpa = by);
+                if t >= DRAWN_S {
+                    p.set(RUN - 1, LEAK);
+                }
+                let out = p.step();
+                if t < DRAWN_S {
+                    continue;
+                }
+                heard.push(out);
+                let let_in = p.model.noise.jets_now().iter().filter(|jet| draws_in(jet.kind) && jet.narrowest == front);
+                for (jet, term) in let_in.filter_map(|jet| Some((jet, p.model.jet_terms.iter().find(|term| term.kind == jet.kind && term.held > 0.0)?))) {
+                    assert!(p.model.regions[term.region.0..term.region.1].iter().all(|(s, _)| own.contains(s)), "{:?} of {own:?}", &p.model.regions[term.region.0..term.region.1]);
+                    shares.push(if jet.sample == 0.0 { 1.0 } else { TWO * term.gamma * term.held / jet.sample });
+                }
+            }
+            let a = p.model.account.as_ref().unwrap();
+            assert!(a.worst_residual <= 1e-9 * a.peak, "the identity's worst residual a step {:.2e} of its peak", a.worst_residual / a.peak);
+            assert!(a.volumes > 0.0 && a.lungs.abs() <= 1e-9 * a.peak, "the muscles gave {:.3e} erg, the lungs {:.3e}", a.volumes, a.lungs);
+            (heard, shares)
+        };
+        let [(hissed, shares), (still, _)] = ["noise=1", "noise=0"].map(let_in);
+        let rough = |x: &mut dyn Iterator<Item = f64>| x.map(|v| v * v).sum::<f64>().sqrt();
+        let hiss = rough(&mut hissed.iter().zip(&still).map(|(a, b)| a - b));
+        let whole = shares.iter().sum::<f64>() / shares.len() as f64;
+        eprintln!("the hiss {hiss:.1} of the pop's {:.1}; {} jets' pushes {whole:.3} of what is asked", rough(&mut still.iter().copied()), shares.len());
+        assert!(whole > 0.9 && hiss > 0.0);
     }
 
     /**

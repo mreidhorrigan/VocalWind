@@ -326,6 +326,15 @@ impl Span {
             self.sinuses
         }
     }
+
+    /// Whether what a jet strikes at `e` (`JetTerm`) is its own.
+    fn struck(&self, e: usize) -> bool {
+        if e == WITHIN_GLOTTIS {
+            self.glottis
+        } else {
+            self.elements.contains(&e)
+        }
+    }
 }
 
 /**
@@ -622,18 +631,19 @@ impl PassiveModel {
         let (fresh, laid, relaid, held_by) = (&mut self.fresh[own.clone()], &mut self.laid[own.clone()], &mut self.relaid[own.clone()], &mut self.held_by[own.clone()]);
         let (circ, laid_a, laid_j) = (&mut self.circ[own.clone()], &mut self.laid_a[own.clone()], &mut self.laid_j[own.clone()]);
         let (laid_c, laid_n) = (&mut self.laid_c[own.clone()], &mut self.laid_n[own.clone()]);
-        let laid_s = &mut self.laid_s[own.clone()];
+        let (laid_s, laid_g, laid_m) = (&mut self.laid_s[own.clone()], &mut self.laid_g[own.clone()], &mut self.laid_m[own.clone()]);
         let (mu, r, branches) = (pairs_mut(&mut self.mu[2 * own.start..2 * own.end], n), pairs_mut(&mut self.r[2 * own.start..2 * own.end], n), &mut self.branches[own.clone()]);
         let (dirty, touched) = (&mut self.dirty, &mut self.touched);
         for i in 0..n {
             let el = elements[i];
             let a = k.area[el.section].max(MIN_AREA_CM2);
             let j = k.length[el.section] / el.parts as f64 / 2.0;
-            let wall = if own_circumference { k.shape[el.section].max(1.0) } else { 1.0 };
+            let (wall, own) = wall_of(k, el.section, own_circumference, viscous_layer);
             let cut = k.cut_off[el.section].max(0.0);
             let anew = k.anew[el.section];
             let sent = k.sent[el.section] / el.parts as f64 / 2.0;
-            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws, cut.to_bits(), anew.to_bits(), sent.to_bits()];
+            let (gives, pressed_in) = (k.gives_more[el.section], k.pressed_in[el.section]);
+            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws, cut.to_bits(), anew.to_bits(), sent.to_bits(), gives.to_bits(), pressed_in.to_bits()];
             fresh[i] = laid[i] != key;
             if !fresh[i] {
                 continue;
@@ -644,7 +654,7 @@ impl PassiveModel {
                     touched.push(node);
                 }
             }
-            circ[i] = 2.0 * (PI * (a + cut)).sqrt();
+            circ[i] = 2.0 * (PI * (a + cut)).sqrt() * if own { wall } else { 1.0 };
             let passed = passed_between(laid_a[i], a, laid_c[i], cut);
             let (grown, shrunk) = recounted_shares(laid_a[i], a, laid_c[i], cut, anew - laid_n[i]);
             let by = if laid_j[i] > 0.0 { [j / laid_j[i], a / laid_a[i], moving_share(a, -passed) * grown, kept_share(laid_a[i], passed) * shrunk] } else { [1.0; HELD_BY] };
@@ -653,12 +663,15 @@ impl PassiveModel {
             laid_c[i] = cut;
             laid_n[i] = anew;
             laid_s[i] = sent;
+            laid_g[i] = gives;
+            laid_m[i] = pressed_in;
             laid_j[i] = j;
             laid[i] = key;
             relaid[i] = true;
             let m = j * rho / a;
             mu[i] = [m, m];
             if viscous_layer {
+                let (fitted_law, surfaces) = if own { (false, 1.0) } else { (fitted_law, surfaces) };
                 let (unit, tau) = if fitted_law { fitted_scale(a) } else { (PI * AIR_VISCOSITY_CGS / (a * a) * wall * wall, 0.0) };
                 let unit = unit * surfaces;
                 let resistance = j * unit * DIFFUSIVE_A0;
@@ -673,11 +686,12 @@ impl PassiveModel {
             let el = self.elements[e];
             let a = k.area[el.section].max(MIN_AREA_CM2);
             let j = k.length[el.section] / el.parts as f64 / 2.0;
-            let wall = if self.own_circumference { k.shape[el.section].max(1.0) } else { 1.0 };
+            let (wall, own) = wall_of(k, el.section, self.own_circumference, self.viscous_layer);
             let cut = k.cut_off[el.section].max(0.0);
             let anew = k.anew[el.section];
             let sent = k.sent[el.section] / el.parts as f64 / 2.0;
-            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws | HALO, cut.to_bits(), anew.to_bits(), sent.to_bits()];
+            let (gives, pressed_in) = (k.gives_more[el.section], k.pressed_in[el.section]);
+            let key = [a.to_bits(), j.to_bits(), wall.to_bits(), dt.to_bits(), laws | HALO, cut.to_bits(), anew.to_bits(), sent.to_bits(), gives.to_bits(), pressed_in.to_bits()];
             if self.laid[e] == key {
                 continue;
             }
@@ -687,21 +701,24 @@ impl PassiveModel {
                     self.touched.push(n);
                 }
             }
-            self.circ[e] = 2.0 * (PI * (a + cut)).sqrt();
+            self.circ[e] = 2.0 * (PI * (a + cut)).sqrt() * if own { wall } else { 1.0 };
             self.laid_a[e] = a;
             self.laid_c[e] = cut;
             self.laid_n[e] = anew;
             self.laid_s[e] = sent;
+            self.laid_g[e] = gives;
+            self.laid_m[e] = pressed_in;
             self.laid_j[e] = j;
             self.laid[e] = key;
         }
         if !self.noise.options.piriform_fossa {
-            let e = self.first_element[tube::FIRST_FOSSA_SECTION];
-            if own.contains(&e) {
-                let shut = 8.0 * AIR_VISCOSITY_CGS * k.length[tube::FIRST_FOSSA_SECTION] * PI / (MIN_AREA_CM2 * MIN_AREA_CM2);
-                self.r[2 * e] += shut / 2.0;
-                self.r[2 * e + 1] += shut / 2.0;
-                self.laid[e] = [u64::MAX; LAID_KEYS];
+            for at in 0..self.pockets.len() {
+                let (e, shut) = self.pocket_shut(at, k);
+                if own.contains(&e) {
+                    self.r[2 * e] += shut / 2.0;
+                    self.r[2 * e + 1] += shut / 2.0;
+                    self.laid[e] = [u64::MAX; LAID_KEYS];
+                }
             }
         }
         if cfg!(feature = "tally") {
@@ -809,6 +826,8 @@ impl PassiveModel {
         let (laid_s, stepped_s) = (&self.laid_s[..], &mut self.stepped_s[..]);
         let (again, cut_again, vol_stood) = (&mut self.again[..], &mut self.cut_again[..], &mut self.vol_stood[..]);
         let surf_again = &mut self.surf_again[..];
+        let (laid_g, surf_gives) = (&self.laid_g[..], &mut self.surf_gives[..]);
+        let (laid_m, surf_pressed) = (&self.laid_m[..], &mut self.surf_pressed[..]);
         for &n in touched {
             let (mut v, mut s) = (0.0, 0.0);
             let mut stood = 0.0;
@@ -817,6 +836,7 @@ impl PassiveModel {
             let (mut anew, mut anew_beside) = (0.0, 0.0);
             let mut wall_again = 0.0;
             let mut sent = 0.0;
+            let (mut gives, mut pressed_in) = (0.0, 0.0);
             for &(e, m) in &parts[parts_from[n]..parts_from[n + 1]] {
                 v += GL_W[m] * laid_j[e] * laid_a[e];
                 stood += GL_W[m] * laid_j[e] * stepped_a[e];
@@ -832,6 +852,8 @@ impl PassiveModel {
                 let faces = facing_share(laid_a[e], laid_c[e]);
                 let faced = facing_share(stepped_a[e], stepped_c[e]);
                 s += part * faces;
+                gives += part * faces * laid_g[e];
+                pressed_in += part * faces * laid_m[e];
                 turned += part * (faces - faced);
                 if planes != 0.0 {
                     wall_again += GL_W[m] * laid_j[e] * surface_again(circ[e], laid_a[e] + laid_c[e], planes) * faced;
@@ -839,6 +861,8 @@ impl PassiveModel {
             }
             vol[n] = v;
             surf[n] = s;
+            surf_gives[n] = gives;
+            surf_pressed[n] = pressed_in;
             surf_turned[n] = turned;
             moved[n] = (if vented == 0.0 { (v + cut) - (stood + was) } else { ((v + cut) - (stood + was)) - vented }) - anew;
             if sent != 0.0 {
@@ -875,6 +899,8 @@ impl PassiveModel {
             if dirty[mid] {
                 vol[mid] += vol[end];
                 surf[mid] += surf[end];
+                surf_gives[mid] += surf_gives[end];
+                surf_pressed[mid] += surf_pressed[end];
                 surf_turned[mid] += surf_turned[end];
                 moved[mid] += moved[end];
                 cut_vol[mid] += cut_vol[end];
@@ -886,6 +912,8 @@ impl PassiveModel {
                 vol_stood[mid] += vol_stood[end];
                 vol[end] = 0.0;
                 surf[end] = 0.0;
+                surf_gives[end] = 0.0;
+                surf_pressed[end] = 0.0;
                 surf_turned[end] = 0.0;
                 moved[end] = 0.0;
                 cut_vol[end] = 0.0;
@@ -944,19 +972,24 @@ impl PassiveModel {
             let (i, to) = (e - fe_edges, edges[e - fe_edges].to);
             let surface = surf[n].max(MIN_AREA_CM2);
             let again = surf_again[n];
-            if wall_laid[i] != surface.to_bits() || again != 0.0 {
+            let gives = 1.0 + surf_gives[n] / surface;
+            let pressed = surf_pressed[n] / surface;
+            let anew = std::mem::replace(&mut self.wall_pressed[i], pressed) != pressed;
+            if wall_laid[i] != surface.to_bits() || self.wall_gives[i] != gives || again != 0.0 || anew {
                 wall_laid[i] = surface.to_bits();
                 let (mass, damping, stiffness) = tissue_per_area(measured && cavity.contains(&n), sinus_mass_factor, tissue);
                 let was = std::mem::replace(&mut self.wall_surface[i], surface);
                 if was > 0.0 && (was != surface || again != 0.0) {
                     super::carry_surface(surface, was, surf_turned[n], again, n, to, e, &mut self.q, &mut self.q_prev, &mut self.used, &mut self.pi);
                 }
+                super::carry_tension(gives / std::mem::replace(&mut self.wall_gives[i], gives), to, &mut self.q, &mut self.q_prev);
                 mu[e] = mass / surface;
-                r[e] = damping / surface;
-                mp[to] = surface / stiffness;
+                r[e] = (damping + slows(pressed)) / surface;
+                mp[to] = surface / stiffness * gives;
                 own[to] = mp[to] + half_step * node_y[to];
             }
         }
+        self.any_pressed = self.wall_pressed.iter().any(|&by| by != 0.0);
         for &w in &span.radiating {
             let e = self.radiation[w];
             let (resistance, inductance) = match self.radiation_law {
@@ -996,7 +1029,7 @@ impl PassiveModel {
                 self.join_length[n] = REATTACHMENT_STEP_HEIGHTS * ((au.max(ad) / PI).sqrt() - (au.min(ad) / PI).sqrt());
             }
             let c = self.join_c[n];
-            let fraction = self.recovered(jn.recovery, au.min(ad), au.max(ad));
+            let fraction = jn.given_back(self.borda_carnot, k);
             if fraction >= 1.0 || c <= 0.0 {
                 continue;
             }
@@ -1031,7 +1064,7 @@ impl PassiveModel {
         for r in &span.node_runs {
             self.f[r.clone()].fill(0.0);
         }
-        self.jets_strike(terms, |e| span.elements.contains(&e));
+        self.jets_strike(terms, |e| span.struck(e));
         let ((l1, l2), (a1, a2)) = ((self.glottis.0[0], self.glottis.0[1]), (self.glottis.1[0], self.glottis.1[1]));
         let glottis_volume = l1 * a1 + l2 * a2;
         let started = self.started;
@@ -1249,7 +1282,7 @@ impl PassiveModel {
         }
     }
 
-    /// A part's corrected pressures (`correct`'s second half), the lungs' held, and its edges' drives from them.
+    /// A part's corrected pressures (`correct`'s second half), the lungs' held, and its edges' drives from them, its walls' own muscles' with them (`press_walls`).
     /*
         (the glottis's two nodes together, where they share a compliance -- `correct`'s: both the glottis's part's
         own, no other part's element at either) */
@@ -1274,6 +1307,13 @@ impl PassiveModel {
             self.pt[LUNGS] = self.lungs;
         }
         self.part_b(span, true);
+        if self.any_pressed {
+            let (drives, by) = (self.fe_edges + self.walls.first, self.walls.first);
+            for (r, _) in &span.wall_windows {
+                let pressed = &self.wall_pressed[by + r.start..by + r.end];
+                self.force[drives + r.start..drives + r.end].iter_mut().zip(pressed).for_each(|(drive, by)| *drive += by);
+            }
+        }
     }
 
     /**
@@ -1283,7 +1323,7 @@ impl PassiveModel {
         (each element's two edges a pair, every array cut to the part's elements: no bound checked an element --
         the arithmetic proceed_time_step_with's, edge by edge, as before)
 
-        (a jet's turbulence striking here, as on one core: its push on the mean, and what it holds after)
+        (what strikes here, as on one core: its push on the mean)
 
         (the walls' edges as their runs, two at a time where neither is in a block: each lane an edge's arithmetic
         in its order, as one at a time -- the compiler free to take the two together; the same bytes) */
@@ -1295,7 +1335,7 @@ impl PassiveModel {
         let (u, um, pi) = (pairs_mut(&mut self.u[edges.clone()], n), pairs_mut(&mut self.um[edges.clone()], n), pairs_mut(&mut self.pi[edges.clone()], n));
         let (vmom, vflow) = (pairs_mut(&mut self.vmom[edges.clone()], n), pairs_mut(&mut self.vflow[edges.clone()], n));
         let (jpos, jneg, branches) = (&self.jpos[own.clone()], &self.jneg[own.clone()], &self.branches[own.clone()]);
-        let (struck, strike) = (&self.struck[own.clone()], &mut self.strike[own.clone()]);
+        let strike = &self.strike[own.clone()];
         for k in 0..n {
             if block[k][0] {
                 continue;
@@ -1312,16 +1352,10 @@ impl PassiveModel {
             let g0 = 2.0 * m * u[k][0] / dt - force[k][0] + h0;
             let g1 = 2.0 * m * u[k][1] / dt - force[k][1] + h1;
             let sum = g0 + g1;
-            let hit = (struck[k] != 0).then(|| Strike { gamma: strike[k][0], held: strike[k][1] });
-            let (with, drive) = hit.map_or((beta, sum), |s| {
-                let (w, p) = s.terms(dt);
-                (beta + w, sum - p)
-            });
+            let [resists, pushes] = strike[k];
+            let (with, drive) = (beta + resists, sum - pushes);
             let c = if drive >= 0.0 { jpos[k] } else { jneg[k] };
             let mean = drive / (with + (with * with + c * drive.abs()).sqrt());
-            if let Some(s) = hit {
-                strike[k][1] = s.after(mean, dt);
-            }
             let delta = 0.5 * (g0 - g1) / beta;
             let centred = [1.0, -1.0].map(|sign| mean + sign * delta);
             if viscous && flow {
@@ -1344,7 +1378,8 @@ impl PassiveModel {
                 continue;
             }
             let (m, u0) = (self.mu[e], self.u[e]);
-            let one = lumped_flow(dt, m, u0, self.force[e], self.r[e], self.cpos[e], self.cneg[e]);
+            let [resists, pushes] = if e == self.glottis_edge { on_an_edge(self.glottis_strike, dt) } else { [0.0; 2] };
+            let one = lumped_flow(dt, m, u0, self.force[e] + pushes, self.r[e] + resists, self.cpos[e], self.cneg[e]);
             self.um[e] = one;
             let u1 = 2.0 * one - u0;
             self.pi[e] = m * u1;
@@ -1405,7 +1440,7 @@ impl PassiveModel {
             self.glottis_jet = self.glottis_jet_lost();
             jets.glottis = self.glottis_jet;
         }
-        jets.struck = self.jets_struck(terms, |e| span.elements.contains(&e));
+        jets.struck = self.jets_struck(terms, |e| span.struck(e), |e| self.element_flowed(e));
         for (f, &s) in jets.fed.iter_mut().zip(&span.stirred) {
             *f = self.store_fed(s);
         }
@@ -1467,9 +1502,9 @@ impl PassiveModel {
             };
             let (au, ad) = (k.area[jn.up.section].max(MIN_AREA_CM2), k.area[jn.down.section].max(MIN_AREA_CM2));
             let flow = if jn.branch || ad < au { flow_at(&jn.down) } else { flow_at(&jn.up) };
-            let (an, aw) = (au.min(ad), au.max(ad));
+            let an = au.min(ad);
             let c = self.join_c[n];
-            let fraction = if self.borda_carnot { 2.0 * (an / aw) / (1.0 + an / aw) } else { jn.recovery };
+            let fraction = jn.given_back(self.borda_carnot, k);
             let target = if ad > au && flow > 0.0 {
                 -fraction * c * flow * flow
             } else if au > ad && flow < 0.0 {
@@ -2286,6 +2321,8 @@ impl Crew {
             }
             for &i in &span.walls {
                 main.wall_surface[main.walls.first + i] = m.wall_surface[main.walls.first + i];
+                main.wall_gives[main.walls.first + i] = m.wall_gives[main.walls.first + i];
+                main.wall_pressed[main.walls.first + i] = m.wall_pressed[main.walls.first + i];
             }
             let own = span.elements.clone();
             for e in (2 * own.start..2 * own.end).chain(span.lumped.iter().copied()).chain(span.walls.iter().map(|&i| wall_first + i)) {
@@ -2302,6 +2339,7 @@ impl Crew {
                 main.joins[j].lagged = m.joins[j].lagged;
             }
         }
+        main.any_pressed = main.wall_pressed.iter().any(|&by| by != 0.0);
     }
 }
 

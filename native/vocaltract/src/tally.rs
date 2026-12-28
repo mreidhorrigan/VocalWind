@@ -5,145 +5,11 @@
     SAMPLED, each named piece of it is bracketed by its thread's own counts (src/counters.rs: the instructions it retired
     and the cycles it ran, on each kind of core), and an empty bracket beside them gives what a bracket itself costs, to
     be taken off; on every step, each wait's spins are summed. The sums are kept by piece and by part of the network,
-    read and cleared by vtl-stream's `counted`. A sampled step's pieces are slower by their brackets, so its waits are
+    read and cleared by vtl-stream's `counted` or a cost example. The importing crate supplies its pieces in `counted`. A sampled step's pieces are slower by their brackets, so its waits are
     not counted by bracket (the threads' totals and the spins tell them). Without the feature every bracket is nothing,
     the code as it was; with it, none of the model's arithmetic changes: the same bytes. */
 
-/**
-    A step's pieces: the acoustics' thread's own; a part's four stages, whoever steps them; the waits; one core's.
-
-    `Empty`: An empty bracket: what a bracket costs.
-
-    `Front`: The step's record waited for from the front's thread (src/v24/pipeline.rs), and then copied for the crew.
-
-    `GlottisFrom`: The glottis's step before the acoustics' and after it (synth.rs glottis_from, glottis_after).
-
-    `Take`: The noise given the step before's branch currents (each smoothed: TdsModel::take_flows), then its sources stepped
-    and posted for the parts.
-
-    `Laid`: A part's stages (passive/parallel.rs).
-
-    `WaitLaid`: What the acoustics' thread waits on, by spins: its neighbours' terms, their flows, the parts' currents, their
-    outputs; and a worker's waits: for the step's record, and for each stage it could take (to lay, to correct, to
-    solve, to finish).
-
-    `RelaidMoving`: A part's elements laid anew, counted (as a wait's spins) each time its elements are laid: of the pharynx and
-    the mouth, and the others.
-
-    `LayTract`: One core's step: the tract laid, the rest laid (the glottis's edge, the joins, the noise's sources), and the
-    step on what is laid, in its parts (PassiveModel::step_laid).
-
-    `PartLay`: A part's stages in their pieces (passive/parallel.rs laid, corrected, solved, finished): its tract laid, its
-    flows held, its drives, its terms posted and scattered; theirs read and gathered, its pressures corrected; the
-    noise added, its flows solved, posted, its currents, its flows scattered, the next step's elements laid ahead;
-    theirs read and gathered, its nodes stepped, its outputs. */
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Piece {
-    Empty,
-    Front,
-    Record,
-    GlottisFrom,
-    GlottisAfter,
-    Take,
-    Noise,
-    Laid,
-    Corrected,
-    Solved,
-    Finished,
-    WaitLaid,
-    WaitSolved,
-    WaitCurrents,
-    WaitTotal,
-    WaitReady,
-    WaitToLay,
-    WaitToCorrect,
-    WaitToSolve,
-    WaitToFinish,
-    RelaidMoving,
-    RelaidStill,
-    LayTract,
-    LayRest,
-    Held,
-    Correct,
-    Force,
-    Elements,
-    Lumped,
-    Nodes,
-    Joins,
-    Flows,
-    PartLay,
-    PartHold,
-    PartTmp,
-    PostTerms,
-    ScatterTerms,
-    ReadTerms,
-    GatherTerms,
-    PartForce,
-    PartNoise,
-    PartSolve,
-    PostFlows,
-    PartCurrents,
-    ScatterFlows,
-    LayAhead,
-    ReadFlows,
-    GatherFlows,
-    PartFinish,
-    Outputs,
-}
-
-/// Every piece, in order, with its name as `counted` writes it.
-pub const PIECES: [(Piece, &str); 50] = [
-    (Piece::Empty, "empty"),
-    (Piece::Front, "front"),
-    (Piece::Record, "record"),
-    (Piece::GlottisFrom, "glottis_from"),
-    (Piece::GlottisAfter, "glottis_after"),
-    (Piece::Take, "take"),
-    (Piece::Noise, "noise"),
-    (Piece::Laid, "laid"),
-    (Piece::Corrected, "corrected"),
-    (Piece::Solved, "solved"),
-    (Piece::Finished, "finished"),
-    (Piece::WaitLaid, "wait_laid"),
-    (Piece::WaitSolved, "wait_solved"),
-    (Piece::WaitCurrents, "wait_currents"),
-    (Piece::WaitTotal, "wait_total"),
-    (Piece::WaitReady, "wait_ready"),
-    (Piece::WaitToLay, "wait_to_lay"),
-    (Piece::WaitToCorrect, "wait_to_correct"),
-    (Piece::WaitToSolve, "wait_to_solve"),
-    (Piece::WaitToFinish, "wait_to_finish"),
-    (Piece::RelaidMoving, "relaid_moving"),
-    (Piece::RelaidStill, "relaid_still"),
-    (Piece::LayTract, "lay_tract"),
-    (Piece::LayRest, "lay_rest"),
-    (Piece::Held, "held"),
-    (Piece::Correct, "correct"),
-    (Piece::Force, "force"),
-    (Piece::Elements, "elements"),
-    (Piece::Lumped, "lumped"),
-    (Piece::Nodes, "nodes"),
-    (Piece::Joins, "joins"),
-    (Piece::Flows, "flows"),
-    (Piece::PartLay, "part_lay"),
-    (Piece::PartHold, "part_hold"),
-    (Piece::PartTmp, "part_tmp"),
-    (Piece::PostTerms, "post_terms"),
-    (Piece::ScatterTerms, "scatter_terms"),
-    (Piece::ReadTerms, "read_terms"),
-    (Piece::GatherTerms, "gather_terms"),
-    (Piece::PartForce, "part_force"),
-    (Piece::PartNoise, "part_noise"),
-    (Piece::PartSolve, "part_solve"),
-    (Piece::PostFlows, "post_flows"),
-    (Piece::PartCurrents, "part_currents"),
-    (Piece::ScatterFlows, "scatter_flows"),
-    (Piece::LayAhead, "lay_ahead"),
-    (Piece::ReadFlows, "read_flows"),
-    (Piece::GatherFlows, "gather_flows"),
-    (Piece::PartFinish, "part_finish"),
-    (Piece::Outputs, "outputs"),
-];
+pub use crate::counted::{Piece, PIECES};
 
 /// The parts counted apart: the crew's most (parallel.rs RING - 1), and one more.
 pub const PARTS: usize = 8;
@@ -208,6 +74,42 @@ impl Bracket {
     }
 }
 
+/// A local comparison of every sample bit, for runs built with the same Rust toolchain.
+#[cfg(feature = "tally")]
+pub fn sample_bits(out: &[f64]) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut samples = DefaultHasher::new();
+    for x in out {
+        x.to_bits().hash(&mut samples);
+    }
+    samples.finish()
+}
+
+/// Every call, for work done once a frame or less often.
+#[inline(always)]
+pub fn whole<T>(piece: Piece, f: impl FnOnce() -> T) -> T {
+    let counted = Bracket::at(0);
+    let result = f();
+    counted.end(piece, 0);
+    result
+}
+
+/// This thread's next plane, independent of the acoustics step on the same thread.
+#[inline(always)]
+pub fn cut() -> u64 {
+    #[cfg(feature = "tally")]
+    {
+        on::CUTS.with(|n| {
+            n.set(n.get() + 1);
+            n.get()
+        })
+    }
+    #[cfg(not(feature = "tally"))]
+    {
+        0
+    }
+}
+
 /// This thread is at step `step` (counted from 1 by whoever steps it): whether it is sampled.
 #[inline(always)]
 pub fn at(step: u64) -> bool {
@@ -239,6 +141,24 @@ pub fn step() -> bool {
     {
         false
     }
+}
+
+/// The input to a serial step. Enclosing minus Empty measures the extra cost per nested bracket in a parent.
+#[inline(always)]
+pub fn input() -> Bracket {
+    if step() {
+        let counted = Bracket::begin();
+        empty(0);
+        counted.end(Piece::Enclosing, 0);
+    }
+    Bracket::begin()
+}
+
+/// Leave a sampled step before the same thread works on other instruments.
+#[inline(always)]
+pub fn finish_step() {
+    #[cfg(feature = "tally")]
+    on::NOW.with(|n| n.set(false));
 }
 
 /// An empty bracket at this thread's step where it is sampled, for `part`; and at step `step`.
@@ -296,6 +216,7 @@ mod on {
 
     thread_local! {
         pub static NOW: Cell<bool> = const { Cell::new(false) };
+        pub static CUTS: Cell<u64> = const { Cell::new(0) };
         pub static STEPS: Cell<u64> = const { Cell::new(0) };
     }
 
@@ -414,14 +335,16 @@ mod tests {
                 x = x * 1.000_000_1 + (i & 1) as f64 * 1e-9;
             }
             assert!(x > 1.0);
-            b.end(Piece::Laid, part);
+            b.end(Piece::Enclosing, part);
+            empty(part);
+            finish_step();
             empty(part);
         }
         let read = json();
-        assert!(read.contains(&format!("\"piece\":\"laid\",\"part\":{part},\"n\":2,")), "{read}");
+        assert!(read.contains(&format!("\"piece\":\"enclosing\",\"part\":{part},\"n\":2,")), "{read}");
         assert!(read.contains(&format!("\"piece\":\"empty\",\"part\":{part},\"n\":2,")), "{read}");
         let again = json();
-        assert!(!mine(&again, "laid") && !mine(&again, "empty"), "cleared once read: {again}");
+        assert!(!mine(&again, "enclosing") && !mine(&again, "empty"), "cleared once read: {again}");
     }
 
     // (none; 1 to 3; 4 to 15; ...; the last bin all from 4^(SPREAD - 2) up)

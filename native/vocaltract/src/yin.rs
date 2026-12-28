@@ -4,7 +4,7 @@
     function over a 1/60 s window (de Cheveigne & Kawahara 2002, JASA 111(4), doi:10.1121/1.1458024), its dips the pitch
     candidates (each refined by a parabola) beside an unvoiced one, and the cheapest path through them all (each
     candidate's cost its dip, an octave's jump 2, a voicing change by the level's change), read every 10 ms. Each
-    expression in the C++'s order; its rate a parameter, where VocalTractLab's is fixed at 48 kHz (its every constant made
+    expression in the C++'s order but the difference function's sums (`apart`); its rate a parameter, where VocalTractLab's is fixed at 48 kHz (its every constant made
     from it). A sample is read past either end of the signal by wrapping, as Signal::getValue reads it -- but an index of
     exactly minus its length, which the C++ makes its length (one past its end), made 0. */
 use crate::iir::IirFilter;
@@ -34,6 +34,19 @@ pub struct Yin {
     hann: Vec<f64>,
     filter: IirFilter,
     frames: Vec<Frame>,
+}
+
+/// The sum of the squares of the differences between two windows of a signal, taken in lanes the processor adds side by side: it is nearly all of the estimator's work.
+fn apart(one: &[f64], other: &[f64]) -> f64 {
+    const LANES: usize = 8;
+    let square = |(a, b): (&f64, &f64)| (a - b) * (a - b);
+    let (ones, others) = (one.chunks_exact(LANES), other.chunks_exact(LANES));
+    let rest: f64 = ones.remainder().iter().zip(others.remainder()).map(square).sum();
+    let mut sums = [0.0; LANES];
+    for (a, b) in ones.zip(others) {
+        sums.iter_mut().zip(a.iter().zip(b)).for_each(|(sum, pair)| *sum += square(pair));
+    }
+    rest + sums.iter().sum::<f64>()
 }
 
 impl Yin {
@@ -86,13 +99,8 @@ impl Yin {
                 frame[k] = value(center - il as i64 + k as i64);
             }
             for tau in 0..il {
-                let mut sum = 0.0;
                 let start = (il - 1 - tau) / 2;
-                for k in 0..il {
-                    let d = frame[start + k] - frame[start + k + tau];
-                    sum += d * d;
-                }
-                df[tau] = sum;
+                df[tau] = apart(&frame[start..start + il], &frame[start + tau..start + tau + il]);
             }
             ndf[0] = 1.0;
             let mut sum = 0.0;
@@ -288,6 +296,36 @@ impl Yin {
             0.0
         } else {
             1.0 / t0
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /** The windows' distance is the plain sum's, whatever is left past the last whole lanes; and a tone of four partials that rises an octave is followed to a tenth of a semitone. */
+    #[test]
+    fn a_rising_tone_is_followed() {
+        const RATE: f64 = 16000.0;
+        const LASTS_S: f64 = 0.6;
+        let window: Vec<f64> = (0..300).map(|i| (0.37 * i as f64).sin() + 0.01 * i as f64).collect();
+        for n in [0, 1, 7, 8, 133] {
+            let plain: f64 = (0..n).map(|i| (window[i] - window[i + 160]).powi(2)).sum();
+            assert!((apart(&window[..n], &window[160..160 + n]) - plain).abs() <= 1e-12 * plain, "{n}");
+        }
+        let hz = |t: f64| 100.0 * 2f64.powf(t / LASTS_S);
+        let mut phase = 0.0;
+        let tone: Vec<f64> = (0..(RATE * LASTS_S) as usize)
+            .map(|i| {
+                phase += 2.0 * std::f64::consts::PI * hz(i as f64 / RATE) / RATE;
+                8000.0 * (1..=4).map(|k| (k as f64 * phase).sin() / k as f64).sum::<f64>()
+            })
+            .collect();
+        let found = Yin::new(RATE).f0(&tone);
+        for (i, f0) in found.iter().enumerate().skip(4).take(found.len() - 8) {
+            let asked = hz(i as f64 * TIME_STEP_S);
+            assert!((12.0 * (f0 / asked).log2()).abs() < 0.1, "{f0} Hz for {asked} at {i}");
         }
     }
 }

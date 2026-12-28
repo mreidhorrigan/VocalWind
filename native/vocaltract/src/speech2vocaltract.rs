@@ -11,13 +11,12 @@
     the archives). Every phone lasts 0.1 s, so each is where it falls in its sentence's frames, with no alignment made. */
 use crate::npy;
 use crate::segments;
-use crate::tract;
+use crate::v24::tract;
+pub use crate::v24::tract::PARAM_NAMES;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The parameters' names in VocalTractLab's order (tract::HX ... tract::TS3).
-pub const PARAM_NAMES: [&str; tract::NUM_PARAMS] = ["HX", "HY", "JX", "JA", "LP", "LD", "VS", "VO", "TCX", "TCY", "TTX", "TTY", "TBX", "TBY", "TRX", "TRY", "TS1", "TS2", "TS3"];
 
 /// A published work the corpus comes from.
 #[derive(Clone, Debug, Deserialize)]
@@ -297,7 +296,7 @@ impl Spec {
         The symbols a transcription is read in: the speaker's vowels and consonants, its diphthongs that are one phone,
         and the corpus's own, longest first. */
     pub fn alphabet(&self) -> Vec<String> {
-        let mut out: Vec<String> = segments::single_phones().map(str::to_string).collect();
+        let mut out: Vec<String> = segments::single_phones().filter(|s| own(s)).map(str::to_string).collect();
         out.extend(self.speaker_diphthongs.iter().cloned());
         out.extend(self.symbols.iter().filter(|s| !s.redefines).map(|s| s.sampa.clone()));
         out.sort_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
@@ -371,7 +370,7 @@ impl Spec {
 }
 
 /**
-    A speaker's shapes as found from a corpus (src/speaker_fit.rs): each replaces the speaker's shape of its name, or is
+    A speaker's shapes as found from a corpus (research/vocaltract-23-archive): each replaces the speaker's shape of its name, or is
     added to them. `params` are the corpus's kept parameters in the spec's order; `sides` (TS1-3, which no frame holds) are
     taken from the shape named in `sides_from`.
 
@@ -410,28 +409,6 @@ pub struct FoundSpeaker {
 impl FoundSpeaker {
     pub fn read(path: &Path) -> Result<FoundSpeaker, String> {
         serde_json::from_str(&std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))
-    }
-
-    /// The shapes put into a tract: each replacing the one of its name, or added.
-    pub fn apply(&self, vt: &mut tract::VocalTract) -> Result<(), String> {
-        let kept: Vec<usize> = self.params.iter().map(|p| PARAM_NAMES.iter().position(|q| q == p).ok_or_else(|| format!("{p} is not a parameter"))).collect::<Result<_, _>>()?;
-        for s in &self.shapes {
-            if s.params.len() != kept.len() {
-                return Err(format!("shape {}: {} parameters of {}", s.name, s.params.len(), kept.len()));
-            }
-            let mut v = vt.shape(&s.name).unwrap_or([0.0; tract::NUM_PARAMS]);
-            for (&k, &x) in kept.iter().zip(&s.params) {
-                v[k] = x;
-            }
-            v[tract::TS1] = s.sides[0];
-            v[tract::TS2] = s.sides[1];
-            v[tract::TS3] = s.sides[2];
-            match vt.shapes.iter_mut().find(|(n, _)| *n == s.name) {
-                Some((_, old)) => *old = v,
-                None => vt.shapes.push((s.name.clone(), v)),
-            }
-        }
-        Ok(())
     }
 }
 
@@ -531,18 +508,17 @@ impl Corpus {
     }
 }
 
-/// The corpus's own sounds' source in languages/phones.json.
-const SOURCE: &str = "speech2vocaltract";
+/// VocalTractLab's speakers' own sounds' source in languages/phones.json.
+const SPEAKERS: &str = "vocaltractlab-german";
 
-/// One of the speaker's own phones (VocalTractLab's), not one learned from the corpus.
+/// One of the speaker's own phones, VocalTractLab's: none learned from the corpus, made from a vowel space, of the IPA's chart or made by a mark.
 fn own(s: &str) -> bool {
-    crate::inventory::phone(s).is_some_and(|p| p.source != SOURCE)
+    crate::inventory::phone(s).is_some_and(|p| p.source == SPEAKERS) && crate::inventory::inventory().unmarked(s).is_none()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gestural::{GesturalScore, LUNG_PRESSURE, TONGUE_TIP};
 
     fn spec() -> Spec {
         Spec::read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("languages/speech2vocaltract.json")).unwrap()
@@ -605,116 +581,6 @@ mod tests {
             ("\"diphthong_targets\": {", "\"diphthong_targets\": {\"ei\": [\"e\", \"i\"], "),
         ] {
             assert!(text.contains(from) && Spec::parse(&text.replacen(from, to, 1)).is_err(), "{to}");
-        }
-    }
-
-    /*
-        (The speech2vocaltract speaker, JD3, where VocalTractLab's sources are; skipped elsewhere.)
-
-        At a sentence's end the lungs' pressure falls 120 ms before the last phone ends, over 170 ms: 50 ms past the
-        pause symbol, as the corpus's frames run (an empty segment's end, 50 ms before it, made them 2 or 3 short).
-        (/1/ is no phone of the inventory's; /{/ is one, a vowel, and is made none all the same.)
-
-        At its start, a fricative after one is not the first phone: its tongue's gesture begins 72 ms before it, not at 0. */
-    #[test]
-    fn a_pause_symbol_is_still_a_phone_to_the_breath() {
-        let Some(home) = std::env::var_os("HOME") else { return };
-        let file = Path::new(&home).join("Library/Application Support/Musebots/synthesis/vocaltractlab-src/resources/JD3.speaker");
-        let Ok(text) = std::fs::read_to_string(&file) else {
-            eprintln!("skipped: no {}", file.display());
-            return;
-        };
-        let root = crate::xml::parse(&text).unwrap();
-        let mut vt = crate::tract::VocalTract::from_xml(root.child("vocal_tract_model").unwrap()).unwrap();
-        let s = spec();
-        let extra = s.extra();
-        assert!(s.symbol("{").unwrap().pause && extra.gestureless.iter().any(|g| g == "{"));
-        let made = |phones: &[&str], extra: &segments::Extra, vt: &mut crate::tract::VocalTract| {
-            let mut score = GesturalScore::new();
-            score.from_segments_with(&s.segments(&phones.iter().map(|p| p.to_string()).collect::<Vec<_>>()), vt, extra);
-            score
-        };
-        let end = made(&["a", "l", "1"], &extra, &mut vt);
-        assert!((end.seq[LUNG_PRESSURE].duration_s() - 0.35).abs() < 1e-9, "{}", end.seq[LUNG_PRESSURE].duration_s());
-        assert_eq!(made(&["a", "l", "{"], &extra, &mut vt).seq[LUNG_PRESSURE].duration_s(), end.seq[LUNG_PRESSURE].duration_s());
-        let empty = made(&["a", "l", "1"], &segments::Extra::default(), &mut vt);
-        assert!((empty.seq[LUNG_PRESSURE].duration_s() - 0.25).abs() < 1e-9);
-        let start = made(&["{", "s", "a"], &extra, &mut vt);
-        let first = &start.seq[TONGUE_TIP].gestures[0];
-        assert!(first.s_val.is_empty() && (first.duration_s - (0.1 - 0.072)).abs() < 1e-9, "{first:?}");
-        assert_eq!(made(&["1", "s", "a"], &segments::Extra::default(), &mut vt).seq[TONGUE_TIP].gestures[0].s_val, "tt-alveolar-fricative");
-    }
-
-    /// JD3 with the found speaker's shapes, and the corpus, where they are (the trunk Mac); None elsewhere.
-    fn found_speaker_and_corpus() -> Option<(crate::tract::VocalTract, Corpus)> {
-        let home = std::env::var_os("HOME")?;
-        let file = Path::new(&home).join("Library/Application Support/Musebots/synthesis/vocaltractlab-src/resources/JD3.speaker");
-        let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let folder = corpus_folder().ok()?;
-        let (Ok(text), true) = (std::fs::read_to_string(&file), folder.is_dir()) else {
-            eprintln!("skipped: no {} or no {}", file.display(), folder.display());
-            return None;
-        };
-        let root = crate::xml::parse(&text).unwrap();
-        let mut vt = crate::tract::VocalTract::from_xml(root.child("vocal_tract_model").unwrap()).unwrap();
-        FoundSpeaker::read(&crate_dir.join("languages/speech2vocaltract-speaker.json")).unwrap().apply(&mut vt).unwrap();
-        Some((vt, Corpus::open(&crate_dir.join("languages/speech2vocaltract.json"), &folder).unwrap()))
-    }
-
-    /// The largest of a sentence's frames' differences from the corpus's, its phones made as given.
-    fn largest(vt: &crate::tract::VocalTract, corpus: &Corpus, language: &str, index: usize, made_as: &[String], extra: &segments::Extra) -> f64 {
-        let s = &corpus.spec;
-        let fit = crate::speaker_fit::Fit { kept: s.param_indices(), every: s.frames.kept_every, unknowns: Vec::new(), threads: 1, step: 1e-5 };
-        let item = crate::speaker_fit::Item { segments: s.segments(made_as), frames: corpus.frames(language, index).unwrap() };
-        let made = fit.make(std::slice::from_ref(&item), vt, extra);
-        let (r, same) = fit.residuals(&item, &made[0], vt);
-        assert!(same);
-        r.iter().fold(0f64, |a, x| a.max(x.abs()))
-    }
-
-    /*
-        (korean 658 /m u r i t_> A k t_> A t_> M t_h E j o/ through JD3 and the found speaker's shapes.)
-
-        Its /r/ the speaker's /l/, its fortis plosives' closures ending 10 ms into the next phone, its aspirated
-        plosives' at the middle of their own: the corpus's frames to their printed digits.
-
-        The speaker's own /r/, or the fortis plosives by their base's rule, far from them. */
-    #[test]
-    fn korean_is_made_as_its_frames_show() {
-        let Some((vt, corpus)) = found_speaker_and_corpus() else { return };
-        let s = &corpus.spec;
-        let phones = s.phones(&corpus.transcriptions("korean").unwrap()[658].1).unwrap();
-        let largest = |made_as: &[String], extra: &segments::Extra| largest(&vt, &corpus, "korean", 658, made_as, extra);
-        let extra = s.extra();
-        assert_eq!(extra.plosive("t_>"), Some(("t", Some(-0.010))));
-        let korean = s.made_as("korean", &phones).unwrap();
-        assert!(largest(&korean, &extra) < 2e-5, "{}", largest(&korean, &extra));
-        assert!(largest(&phones, &extra) > 0.5);
-        let mut base = extra.clone();
-        base.plosives.iter_mut().filter(|p| p.0 == "t_>").for_each(|p| p.2 = None);
-        assert!(largest(&korean, &base) > 0.1);
-    }
-
-    /*
-        Each sentence exact at the spec's onset time and one step from it the other way not: english 151 from /b/'s
-        16.7 ms, 3497 up to it; english 3531 at /d/'s 17.5 ms alone; english 666 from /g/'s 36.8 ms, portuguese 3538 up
-        to it. */
-    #[test]
-    fn voiced_plosives_release_as_the_frames_show() {
-        let Some((vt, corpus)) = found_speaker_and_corpus() else { return };
-        let s = &corpus.spec;
-        let extra = s.extra();
-        assert_eq!((extra.plosive("b"), extra.plosive("d"), extra.plosive("g")), (Some(("b", Some(0.0167))), Some(("d", Some(0.0175))), Some(("g", Some(0.0368)))));
-        for (language, index, plosive, off) in [("english", 151, "b", [0.0166].as_slice()), ("english", 3497, "b", &[0.0168]), ("english", 3531, "d", &[0.01725, 0.01775]), ("english", 666, "g", &[0.0367]), ("portuguese", 3538, "g", &[0.0369])] {
-            let phones = s.made_as(language, &s.phones(&corpus.transcriptions(language).unwrap()[index].1).unwrap()).unwrap();
-            let at = largest(&vt, &corpus, language, index, &phones, &extra);
-            assert!(at < 2e-5, "{language} {index}: {at}");
-            for &v in off {
-                let mut moved = extra.clone();
-                moved.plosives.iter_mut().filter(|p| p.0 == plosive).for_each(|p| p.2 = Some(v));
-                let by = largest(&vt, &corpus, language, index, &phones, &moved);
-                assert!(by > 1e-3, "{language} {index} at {v}: {by}");
-            }
         }
     }
 }

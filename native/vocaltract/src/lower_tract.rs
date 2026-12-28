@@ -15,7 +15,7 @@
 use crate::blend::{is_vowel_shape, vowel_rounding};
 use crate::carry::{reasonable_bounds, resonances_fine};
 use crate::geometry::{p2, P2};
-use crate::speaker_fit::cholesky_solve;
+use crate::cholesky::cholesky_solve;
 use crate::v24::tract::{VocalTract, HY, LOWER_COVER, NUM_LOWER_COVER_POINTS, NUM_PARAMS, NUM_UPPER_COVER_POINTS, TCX, TCY, TRX, TRY, UPPER_COVER};
 use serde::Deserialize;
 use std::collections::BTreeMap;

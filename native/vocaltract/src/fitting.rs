@@ -98,7 +98,7 @@ pub fn tube_of(sections: &[Section]) -> Tube {
     let s = resample(sections, NUM_PHARYNX_MOUTH_SECTIONS);
     let total: f64 = s.iter().map(|x| x[0]).sum();
     let mut tube = Tube::new();
-    tube.init_static_sections(v24::tube::Airways::Duct, v24::tube::DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM, v24::tube::DEFAULT_NASAL_CAVITY_LENGTH_CM, v24::tube::DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, PRINTED_FOSSA_CM3);
+    tube.init_static_sections(v24::tube::Airways::Duct, v24::tube::DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM, v24::tube::DEFAULT_NASAL_CAVITY_LENGTH_CM, v24::tube::Fossae::Horn(v24::tube::Pocket { length_cm: v24::tube::DEFAULT_PIRIFORM_FOSSA_LENGTH_CM, volume_cm3: PRINTED_FOSSA_CM3 }));
     let lengths: Vec<f64> = s.iter().map(|x| x[0]).collect();
     let areas: Vec<f64> = s.iter().map(|x| x[1]).collect();
     tube.set_pharynx_mouth_sections(&lengths, &areas, &[Articulator::Other; NUM_PHARYNX_MOUTH_SECTIONS]);
@@ -441,7 +441,7 @@ pub fn read_wav(path: &str) -> Result<(Vec<f64>, f64), String> {
 }
 
 /// A radix-2 FFT in place (its length a power of two).
-fn fft(re: &mut [f64], im: &mut [f64]) {
+pub(crate) fn fft(re: &mut [f64], im: &mut [f64]) {
     let n = re.len();
     let mut j = 0;
     for i in 1..n {

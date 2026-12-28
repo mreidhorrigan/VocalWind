@@ -754,15 +754,19 @@ impl TlModel {
             self.radiation_characteristic[i] = Self::radiation_characteristic_at(omega);
         }
         let at = |section: usize, line: usize| section * TL_MOST_LINES + line;
+        let pockets = self.tube.fossae().ducts();
         for i in 0..self.num_freq {
             let omega = self.discrete_omega[i];
-            let mut k = Matrix2x2::UNIT;
-            for s in tube::FIRST_FOSSA_SECTION..=tube::LAST_FOSSA_SECTION {
-                k *= self.section_matrix(omega, s);
-                self.matrix_product[at(s, i)] = k;
+            let mut beside = Vec::with_capacity(pockets.len());
+            for pocket in &pockets {
+                let mut k = Matrix2x2::UNIT;
+                for s in pocket.clone() {
+                    k *= self.section_matrix(omega, s);
+                    self.matrix_product[at(s, i)] = k;
+                }
+                beside.push(1.0 / (k.a / k.c));
             }
-            let fossa_input_impedance = k.a / k.c;
-            k = Matrix2x2::UNIT;
+            let mut k = Matrix2x2::UNIT;
             for s in tube::FIRST_TRACHEA_SECTION..=tube::LAST_PHARYNX_SECTION {
                 if s > tube::FIRST_PHARYNX_SECTION && s <= tube::LAST_MOUTH_SECTION && self.options.inner_length_corrections {
                     let mut m = Matrix2x2::UNIT;
@@ -772,9 +776,11 @@ impl TlModel {
                 k *= self.section_matrix(omega, s);
                 self.matrix_product[at(s, i)] = k;
                 if s == tube::FIRST_PHARYNX_SECTION + tube::FOSSA_COUPLING_SECTION && self.options.piriform_fossa {
-                    let mut m = Matrix2x2::UNIT;
-                    m.c = 1.0 / fossa_input_impedance;
-                    k *= m;
+                    for &admittance in &beside {
+                        let mut m = Matrix2x2::UNIT;
+                        m.c = admittance;
+                        k *= m;
+                    }
                 }
             }
             k = Matrix2x2::UNIT;

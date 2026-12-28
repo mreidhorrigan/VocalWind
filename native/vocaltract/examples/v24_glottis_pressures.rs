@@ -142,7 +142,7 @@ fn run(speaker: &Speaker, vowel: &str, network: Network, controls: &[f64], dpa: 
             let apart = laid.map_or(apart, |s| s[step].apart);
             out.push(Step { lengths, areas, lungs, pressure, displacement, apart, flow });
         }
-        synth.stepper.finish(&tube, &g);
+        synth.stepper.finish();
     }
     out
 }

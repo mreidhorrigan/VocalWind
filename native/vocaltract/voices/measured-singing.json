@@ -7,6 +7,14 @@
   "f0_mean_hz": {"men": 120, "women": 190},
   "softest_over_threshold": 1.5
  },
+ "loudness": {
+  "about": "How loud untrained speakers are at a lung pressure: their level `cm` before their mouths at `cm_h2o`, and how much more for each doubling of it (dB), men's and women's, on [pae] at four pitches, which made no significant difference; measured between a [p]'s pressure and its vowel. At a low pitch nobody gets so loud: `sulter1995`, each group's `max`.",
+  "source": "S. Björklund & J. Sundberg 2016, \"Relationship Between Subglottal Pressure and Sound Pressure Level in Untrained Voices\", J Voice 30(1), 15-20, doi:10.1016/j.jvoice.2015.03.006: its abstract, 15 men and 16 women, the two sexes' differences significant",
+  "cm": 30,
+  "cm_h2o": 10,
+  "men": {"db": 80.0, "doubled_db": 9.3},
+  "women": {"db": 78.1, "doubled_db": 11.1}
+ },
  "register": {
   "about": "The second laryngeal mechanism (M2: falsetto, head voice) as measured, laid on the sung folds at a register share from M1 (0) to M2 (1), every share between (research/VOCALWIND_DEEPER_MODELS.md, 1.12; src/v24/glottis.rs SecondMechanism): `openByPitch` M2's open quotient against the pitch, each group's, the same at every level; `contact` and `contactSpread` seven operatic men's contact quotient pooled over their pitches and its spread over their notes (`contactSource`), the law until 26 November 2026, now a check on it -- the men's law lies under their mean, by 0.05 at 262 Hz to 0.13 at 523 Hz, within their notes' two standard deviations (their tenors' did not move with the pitch, their baritones' fell); `thickness` one soprano's folds' medial thickness in chest and in head voice (mm) at the pitches she sang them (Hz), the register's own thinning read beside each body's own rule for the pitch.",
   "contact": 0.224,

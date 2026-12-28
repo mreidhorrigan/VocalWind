@@ -90,7 +90,7 @@
     }
   ],
   "symbols": [
-    {"sampa": "{", "ipa": "æ", "kind": "vowel", "description": "open front unrounded (VocalWind's own /{/ a vowel made from a speaker's vowel space, languages/phones.json)", "redefines": true, "languages": ["english", "portuguese"], "origin": "table 2", "pause": true, "made_found": "a pause: with it so, 568 of English's 593 sentences that have it and 1,072 of Portuguese's 1,147 come out exact (the rest at other phones); table 2's shape was not what their engine made"},
+    {"sampa": "{", "ipa": "æ", "kind": "vowel", "description": "open front unrounded (VocalWind's own /{/ a vowel made from a speaker's vowel space, languages/phones.json)", "languages": ["english", "portuguese"], "origin": "table 2", "pause": true, "made_found": "a pause: with it so, 568 of English's 593 sentences that have it and 1,072 of Portuguese's 1,147 come out exact (the rest at other phones); table 2's shape was not what their engine made"},
     {"sampa": "1", "ipa": "ɨ", "kind": "vowel", "description": "close central rounded (so the table; its IPA is unrounded)", "languages": ["english"], "origin": "table 2", "pause": true, "made_found": "a pause: with it so, 179 of English's 200 sentences that have it come out exact"},
     {"sampa": "1:", "ipa": "ɨː", "kind": "vowel", "description": "long close central rounded (so the table)", "languages": ["english"], "origin": "table 2"},
     {"sampa": "V", "ipa": "ʌ", "kind": "vowel", "description": "open-mid back unrounded", "languages": ["english", "korean"], "origin": "table 2"},

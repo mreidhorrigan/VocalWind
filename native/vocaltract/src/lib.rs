@@ -2,35 +2,49 @@
     VocalTractLab in Rust (docs/VOCAL_TRACT.md): the articulatory synthesizer of Peter Birkholz (TU Dresden), its backend
     ported part for part and held to it sample for sample (test/audio/vocaltract.test.mjs).
       constants, rng, iir  -- its constants, its noise's generator as libc++ draws it, its recursive filters
+      chance               -- the passive core's noise, by whose it is and when, and by nothing drawn before it
       counters             -- what work costs, counted by the processor: instructions and cycles a thread ran, by core
-      tube                 -- the branched tube: trachea, glottis, pharynx and mouth, nose and sinuses, piriform fossae
-      glottis              -- the geometric glottis: the folds' motion at F0 into the glottis's two sections
-      tds                  -- the tube's acoustics in the time domain, each sample
-      synth                -- frames interpolated into samples: the glottis and the tube together, the radiated sound
-      xml, speaker         -- speaker files
+      v24/tube                 -- the branched tube: trachea, glottis, pharynx and mouth, nose and sinuses, piriform fossae
+      v24/glottis              -- the geometric glottis: the folds' motion at F0 into the glottis's two sections
+      v24/tds                  -- the tube's acoustics in the time domain, each sample
+      v24/synth                -- frames interpolated into samples: the glottis and the tube together, the radiated sound
+      xml, v24/speaker         -- speaker files
       geometry, splines, surface -- points, lines, curves, triangle meshes cut by planes
-      tract, tongue, sections    -- the vocal tract's geometry: surfaces, tongue, center line, cross-sections, tube
+      v24/{tract, tongue, sections}    -- the vocal tract's geometry: surfaces, tongue, center line, cross-sections, tube
       live                 -- the geometry made ahead on other cores, the tube stepped on one: real time
       stream               -- the voice played live: its controls approached frame by frame, its samples made as asked
       yin                  -- VocalTractLab 2.4's F0 estimator: YIN's candidates and the cheapest path through them
-      v24                  -- VocalTractLab 2.4, beside 2.3 (the rest): what it changed, ported and held to it
+      v24                  -- VocalTractLab 2.4 and VocalWind, using the same tract
       sing                 -- notes at any pitch, vowels and pressures into frames: the tract sung
       gestural             -- the gestural score: gestures on eight tiers into targets, curves and frames
       inventory, rules     -- the phones every language shares (languages/phones.json: each by its IPA, its kind, its
-                              place and manner, its shapes and its own numbers) and the rules' numbers (rules-2.3.json,
-                              rules-2.4.json)
-      segments             -- phones (German SAMPA) and their durations into a gestural score, by VocalTractLab's rules
-      phones               -- IPA into that SAMPA, and the pause 2.4's rules begin a sequence with
+                              place and manner, its shapes and its own numbers) and the rules' numbers (rules-2.4.json)
+      segments             -- phones (German SAMPA) and durations for the gesture rules in v24/segments
+      phones, marks        -- IPA into that SAMPA, what each mark makes of the letter it is written on, and the pause
+                              2.4's rules begin a sequence with
+      made, airstreams     -- the shapes of the IPA's sounds a speaker's file has none of, made from its own; and what
+                              moves an ejective's, an implosive's or a click's air
+      hisses, parting      -- a hiss's passage, from people's flow and pressure; and how far, and when, folds the air moves
+                              are parted for a voiceless sound, read on the engine (voices/voice-returns.json)
       places               -- (not in a page) the trunk's places by their names, as scripts/lib/places.mjs finds them
       npy, speech2vocaltract -- NumPy's arrays read; the speech2vocaltract corpus (English, Korean, Brazilian Portuguese:
                               phones and the tract's parameters VocalTractLab made of them), described by languages/
-      speaker_fit          -- a speaker's shapes found from the frames VocalTractLab's rules made of them
-      carry                -- a 2.3 speaker's shape carried to a 2.4 speaker by its area function
+      cholesky             -- the symmetric linear solves used by several fits
+      carry                -- shapes carried by their area functions and checked by resonance
       blend                -- a singer's body weighed from any number of speakers' files (voices/speakers.json)
       vowel_space          -- every IPA vowel at its place on the chart, a speaker's shape there from its own vowels
                               (languages/vowel-space.json)
       espeak, ssml         -- (feature espeak) SSML read aloud: eSpeak NG's phones and timing, the score and its prosody
       f0_targets           -- a read contour's F0 targets: those whose approach on the engine passes nearest it
+      corpora, timing, accents, laws
+                           -- recorded speakers beside whom the reader is measured (languages/corpora.json); how they time
+                              each sound by its stress and its place (languages/timing.json), and how high each vowel
+                              stands (languages/accents.json); and the sums both are
+      measures             -- a spoken utterance read as the phonetics literature measures speech, recorded or the engine's
+      recorded             -- (feature espeak) a recorded sentence with the reader's own phones on it
+      still                -- the tract at rest: its resonances on the engine's network, held to a time
+      resonances           -- where a language's recorded speakers' resonances are heading in each voiced sound, and how
+                              they go there (languages/resonances.json), and where a body of its own size does
       fitting              -- the voice's fits: the tract's acoustics on its network in frequency against printed and
                               living tracts, its free parameters' ranges, a bounded search, one scoreboard (vtl-fit) */
 /**
@@ -79,48 +93,72 @@ pub fn home() -> &'static str {
 }
 
 mod airflow;
+mod cholesky;
 mod lowpass;
+pub mod accents;
+pub mod airstreams;
 pub mod blend;
 pub mod carry;
+pub mod chance;
+#[cfg(feature = "espeak")]
+pub mod chart;
 pub mod children;
 pub mod constants;
+pub mod corpora;
+#[path = "tally/voice.rs"]
+mod counted;
 pub mod counters;
 #[cfg(feature = "espeak")]
 pub mod espeak;
+pub mod environment;
 pub mod f0_targets;
 pub mod fitting;
 pub mod fold_law;
 pub mod geometry;
 pub mod gestural;
-pub mod glottis;
+pub mod heading;
+pub mod hisses;
+pub mod made;
 pub mod iir;
 pub mod inventory;
+pub mod laws;
+pub mod leans;
 pub mod live;
 pub mod lower_tract;
 pub mod manner;
+pub mod marks;
+pub mod measures;
+pub mod muscles;
+pub mod nasals;
 pub mod npy;
+#[cfg(feature = "espeak")]
+pub mod part;
+pub mod parting;
 pub mod phones;
+pub mod pieces;
+#[cfg(feature = "espeak")]
+pub mod recorded;
+pub mod resonances;
+pub mod still;
+pub mod rhythm;
 pub mod rng;
 pub mod rules;
+#[cfg(feature = "espeak")]
+pub mod scoreboard;
 pub mod segments;
-pub mod sections;
 pub mod sing;
 pub mod singers;
-pub mod speaker;
-pub mod speaker_fit;
+pub mod speaking;
 pub mod speech2vocaltract;
 pub mod stream;
 pub mod splines;
 #[cfg(feature = "espeak")]
 pub mod ssml;
 pub mod surface;
-pub mod synth;
 pub mod tally;
-pub mod tds;
-pub mod tongue;
-pub mod tract;
-pub mod tube;
+pub mod timing;
 pub mod v24;
 pub mod vowel_space;
+pub mod weights;
 pub mod xml;
 pub mod yin;
