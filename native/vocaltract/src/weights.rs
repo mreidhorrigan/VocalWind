@@ -14,6 +14,7 @@ use crate::children::OCTAVE_CENTS;
 use crate::inventory::{inventory, Kind};
 use crate::resonances::Three;
 use crate::environment::anywhere;
+use crate::pieces::{several, shared};
 use crate::segments::{said_shape, shape_said};
 use crate::cholesky::cholesky_solve;
 use crate::still::Still;
@@ -84,16 +85,10 @@ fn gone_between(tract: &VocalTract) -> BTreeSet<String> {
 pub fn found(tract: &VocalTract) -> Result<BTreeMap<String, f64>, String> {
     let s = &carry::settings().weights;
     let names: Vec<String> = gone_between(tract).into_iter().collect();
-    let threads = crate::pieces::workers(std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).max(1)).min(names.len().max(1)));
-    let shared = |each: &(dyn Fn(&mut On, usize) -> Vec<(usize, usize, f64)> + Sync)| -> Vec<(usize, usize, f64)> {
-        std::thread::scope(|scope| {
-            let of = |first: usize| (first..names.len()).step_by(threads);
-            let workers: Vec<_> = (0..threads).map(|first| scope.spawn(move || { let mut on = On::new(tract); of(first).flat_map(|i| each(&mut on, i)).collect::<Vec<_>>() })).collect();
-            workers.into_iter().flat_map(|w| w.join().expect("a body's weights")).collect()
-        })
-    };
+    let all: Vec<usize> = (0..names.len()).collect();
+    let of_each = |each: &(dyn Fn(&mut On, usize) -> Vec<(usize, usize, f64)> + Sync)| shared(several(all.len()), &all, || On::new(tract), |on, &i| each(on, i)).concat();
     let shape = |i: usize| tract.shape(&names[i]).expect("a shape of the body's");
-    let read = shared(&|on, i| on.cents(&shape(i)).map_or_else(Vec::new, |cents| (0..TRIPLE).map(|k| (i, k, cents[k])).collect()));
+    let read = of_each(&|on, i| on.cents(&shape(i)).map_or_else(Vec::new, |cents| (0..TRIPLE).map(|k| (i, k, cents[k])).collect()));
     let mut sounds: BTreeMap<usize, Sound> = BTreeMap::new();
     for (i, k, cents) in read {
         sounds.entry(i).or_insert_with(|| Sound { shape: shape(i), cents: [0.0; TRIPLE] }).cents[k] = cents;
@@ -102,7 +97,7 @@ pub fn found(tract: &VocalTract) -> Result<BTreeMap<String, f64>, String> {
     if against.is_empty() {
         return Err(format!("no shape of the body's to weigh its sounds against ({})", s.against.join(", ")));
     }
-    let halves = shared(&|on, i| {
+    let halves = of_each(&|on, i| {
         let Some(sound) = sounds.get(&i) else { return Vec::new() };
         against.iter().filter(|&&j| j != i).filter_map(|&j| Some((i, j, on.half_way(sound, &sounds[&j], s)?))).collect()
     });

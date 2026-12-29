@@ -21,6 +21,7 @@ use crate::carry;
 use crate::corpora::Performer;
 use crate::environment;
 use crate::inventory::{inventory, phone, Kind};
+use crate::pieces::{several, shared};
 use crate::resonances::{self, Three};
 use crate::segments::said_shape;
 use crate::still::Still;
@@ -525,20 +526,11 @@ fn vowels_made(voices: &Voices, synthesis: &str, roots: &mut [(String, Node, f64
     };
     let tracts = texts.iter().zip(&at).map(|(text, &i)| Speaker::parse(text).map(|s| mended(s.tract)).map_err(|e| format!("{}: {e}", roots[i].0))).collect::<Result<Vec<_>, _>>()?;
     let mut sounded = Vec::new();
-    let width = crate::pieces::workers(tracts.len()).max(1);
-    let mut tracts = tracts.into_iter();
-    let mut spaces = Vec::new();
-    while tracts.len() > 0 {
-        std::thread::scope(|scope| {
-            let threads: Vec<_> = tracts.by_ref().take(width).map(|mut tract| {
-                scope.spawn(move || {
-                    let sp = s.of_speaker(&mut tract);
-                    (tract, sp)
-                })
-            }).collect();
-            spaces.extend(threads.into_iter().map(|t| t.join().expect("a speaker's space")));
-        });
-    }
+    let spaces = shared(several(tracts.len()), &tracts, || (), |_, tract| {
+        let mut tract = tract.clone();
+        let sp = s.of_speaker(&mut tract);
+        (tract, sp)
+    });
     for ((tract, sp), &i) in spaces.into_iter().zip(&at) {
         sounded.push((tract, sp.map_err(|e| format!("{}: {e}", roots[i].0))?));
     }
@@ -665,37 +657,21 @@ struct Body {
 }
 
 /**
-    Each body's shapes brought to their goals (Sounded::heard, Sounded::said), each on a thread of its own, half the
-    machine's at most and within the scheduled limit, a thread with a copy of the bodies' tracts as it needs them; those brought before are not brought
-    again (BroughtBefore). */
+    Each body's shapes brought to their goals (Sounded::heard, Sounded::said), several at once (pieces::shared), a thread with
+    a copy of the bodies' tracts as it needs them; those brought before are not brought again (BroughtBefore). */
 fn bring(bodies: &[Body], asked: &[Vec<Goal>], before: &BroughtBefore) -> Result<Vec<Vec<Heard>>, String> {
     let keys: Vec<Vec<u64>> = asked.iter().zip(bodies).map(|(these, body)| these.iter().map(|goal| before.key(&body.given, goal)).collect()).collect();
     let jobs: Vec<(usize, usize)> = keys.iter().enumerate().flat_map(|(k, keys)| keys.iter().enumerate().filter(|(_, key)| before.get(**key).is_none()).map(move |(j, _)| (k, j))).collect();
-    let threads = crate::pieces::workers(std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).max(1)).min(jobs.len()));
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let done: Vec<((usize, usize), Result<Heard, String>)> = std::thread::scope(|scope| {
-        let (jobs, next) = (&jobs, &next);
-        let workers: Vec<_> = (0..threads)
-            .map(|_| {
-                scope.spawn(move || {
-                    let mut tracts = BTreeMap::new();
-                    let mut done = Vec::new();
-                    while let Some(&(k, j)) = jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                        let (body, (tract, still)) = (&bodies[k], tracts.entry(k).or_insert_with(|| (bodies[k].tract.clone(), Still::new(&bodies[k].tract, std::slice::from_ref(&bodies[k].tissue)))));
-                        let heard = match &asked[k][j] {
-                            Goal::Place(place) => body.sounded.heard(tract, *place),
-                            Goal::Sound(sound, begin) => body.sounded.said(tract, still, sound, begin),
-                        };
-                        done.push(((k, j), heard.map_err(|e| format!("{}: {e}", body.id))));
-                    }
-                    done
-                })
-            })
-            .collect();
-        workers.into_iter().flat_map(|w| w.join().expect("shapes brought")).collect()
+    let done = shared(several(jobs.len()), &jobs, BTreeMap::new, |tracts, &(k, j)| {
+        let (body, (tract, still)) = (&bodies[k], tracts.entry(k).or_insert_with(|| (bodies[k].tract.clone(), Still::new(&bodies[k].tract, std::slice::from_ref(&bodies[k].tissue)))));
+        let heard = match &asked[k][j] {
+            Goal::Place(place) => body.sounded.heard(tract, *place),
+            Goal::Sound(sound, begin) => body.sounded.said(tract, still, sound, begin),
+        };
+        heard.map_err(|e| format!("{}: {e}", body.id))
     });
     let mut now: BTreeMap<(usize, usize), Heard> = BTreeMap::new();
-    for ((k, j), heard) in done {
+    for (&(k, j), heard) in jobs.iter().zip(done) {
         let heard = heard?;
         before.keep(keys[k][j], &heard);
         now.insert((k, j), heard);

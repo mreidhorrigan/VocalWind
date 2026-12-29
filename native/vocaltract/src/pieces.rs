@@ -1,6 +1,7 @@
 /*!
     Long work on a voice cut into pieces -- its returns' sayings (parting.rs), the chart's (chart.rs) --, so many at once and each
     kept as it is done, so that work that comes to its time, or is stopped, goes on from there by the same command. */
+use musebots_registry::arithmetic::PAIR;
 use musebots_registry::units::SECONDS_PER_MINUTE;
 use serde::{de::DeserializeOwned, Serialize};
 use std::path::{Path, PathBuf};
@@ -14,6 +15,34 @@ pub(crate) fn workers(requested: usize) -> usize {
 
 fn bounded(requested: usize, budget: Option<&str>) -> usize {
     budget.and_then(|s| s.parse::<std::num::NonZeroUsize>().ok()).map_or(requested, |n| requested.min(n.get()))
+}
+
+/** Threads to share `jobs` among: half the machine's at most, and what a schedule permits. A browser's engine is told of one
+    processor, whatever there are: one is asked for each job there, and as many come as its page keeps ready (`shared`). */
+pub(crate) fn several(jobs: usize) -> usize {
+    let machine = std::thread::available_parallelism().ok().filter(|_| !cfg!(target_family = "wasm"));
+    workers(machine.map_or(jobs, |n| n.get().div_ceil(PAIR)).min(jobs))
+}
+
+/** What `make` makes of each asked, in the order asked, shared among up to `threads`, each with what `begin` gives it to work
+    on. The thread that asks works too, so that the work is done by as many as start, were it none but itself. */
+pub(crate) fn shared<A: Sync, W, S: Send>(threads: usize, asked: &[A], begin: impl Fn() -> W + Sync, make: impl Fn(&mut W, &A) -> S + Sync) -> Vec<S> {
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut on = begin();
+        let one = || {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            asked.get(at).map(|a| (at, make(&mut on, a)))
+        };
+        std::iter::from_fn(one).collect::<Vec<_>>()
+    };
+    let mut made: Vec<(usize, S)> = std::thread::scope(|scope| {
+        let others: Vec<_> = (1..threads).map_while(|_| std::thread::Builder::new().spawn_scoped(scope, &work).ok()).collect();
+        let own = work();
+        own.into_iter().chain(others.into_iter().flat_map(|other| other.join().unwrap_or_else(|why| std::panic::resume_unwind(why)))).collect()
+    });
+    made.sort_by_key(|(at, _)| *at);
+    made.into_iter().map(|(_, one)| one).collect()
 }
 
 /// How work is done: on so many threads; each piece kept in a folder where one is given; and until when, where it is not to run on.
@@ -49,7 +78,7 @@ impl Work {
         if let Some(folder) = &kept {
             std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         }
-        let half = || std::thread::available_parallelism().map_or(1, |n| n.get().div_ceil(musebots_registry::arithmetic::PAIR));
+        let half = || std::thread::available_parallelism().map_or(1, |n| n.get().div_ceil(PAIR));
         Ok(Work { workers: workers(number("threads")?.map_or_else(half, |n| n as usize)), until: number("minutes")?.map(|m| Instant::now() + Duration::from_secs_f64(m * SECONDS_PER_MINUTE)), kept })
     }
 
@@ -61,8 +90,7 @@ impl Work {
 
     /// The same of some of a longer row, each with its place in that.
     pub fn some<A: Sync, S: Send + Serialize + DeserializeOwned>(&self, what: &str, asked: &[(usize, A)], make: impl Fn(&A) -> Result<S, String> + Sync) -> Result<Vec<S>, String> {
-        let next = AtomicUsize::new(0);
-        let once = |(at, one): &(usize, A)| -> Result<S, String> {
+        let once = |_: &mut (), (at, one): &(usize, A)| -> Result<S, String> {
             let file = self.kept.as_ref().map(|folder| kept(folder, what, *at));
             if let Some(made) = file.as_deref().and_then(read) {
                 return Ok(made);
@@ -78,25 +106,14 @@ impl Work {
             }
             Ok(made)
         };
-        let one = || {
-            let at = next.fetch_add(1, Ordering::Relaxed);
-            asked.get(at).map(|a| (at, once(a)))
-        };
-        let mut made: Vec<(usize, Result<S, String>)> = std::thread::scope(|scope| {
-            let some: Vec<_> = (0..workers(self.workers.max(1))).map(|_| scope.spawn(|| std::iter::from_fn(one).collect::<Vec<_>>())).collect();
-            some.into_iter().flat_map(|w| w.join().unwrap_or_default()).collect()
-        });
-        made.sort_by_key(|(at, _)| *at);
-        if made.len() != asked.len() {
-            return Err(format!("{what}: not every piece was done"));
-        }
-        made.into_iter().map(|(_, s)| s).collect()
+        shared(workers(self.workers.max(1)), asked, || (), once).into_iter().collect()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::v24::tract::NUM_PARAMS;
 
     #[test]
     fn a_scheduler_can_limit_the_inner_workers_without_creating_extra_work() {
@@ -106,6 +123,20 @@ mod tests {
         for budget in [None, Some("0"), Some("invalid")] {
             assert_eq!(bounded(3, budget), 3);
         }
+    }
+
+    /** In the order asked, by one thread or several, and by the one that asks where no other is given it. */
+    #[test]
+    fn work_shared_is_done_whole_and_in_order_by_however_many_there_are() {
+        let asked: Vec<usize> = (0..NUM_PARAMS).collect();
+        let begun = AtomicUsize::new(0);
+        for threads in [0, 1, PAIR, asked.len()] {
+            begun.store(0, Ordering::Relaxed);
+            let made = shared(threads, &asked, || begun.fetch_add(1, Ordering::Relaxed), |_, one| one + one);
+            assert_eq!(made, asked.iter().map(|one| one + one).collect::<Vec<_>>());
+            assert!((1..=threads.max(1)).contains(&begun.load(Ordering::Relaxed)));
+        }
+        assert_eq!(shared(PAIR, &[], || (), |_, one: &usize| *one), Vec::<usize>::new());
     }
 
     #[test]

@@ -18,6 +18,7 @@
 use crate::corpora::of_tag;
 use crate::inventory::{self, inventory, language_file, phone, Along, Degree, Landmark, MadePlace, Spot};
 use crate::marks::{self, Moves};
+use crate::pieces::{several, shared};
 use crate::rules::rules24;
 use crate::segments::vowel_shape_on;
 use crate::v24::gestural::of_the_body;
@@ -563,10 +564,7 @@ pub fn held_in(on: &mut VocalTract, language: &str, name: &str, shape: Shape) ->
 /// A tract's own shapes, in every context, held where a language's speakers were measured holding them (`held`): those it could not, and why, left the speaker's.
 pub fn hold(tract: &mut VocalTract, language: &str) -> Vec<String> {
     let shapes: Vec<(usize, &Held)> = held(language).into_iter().flatten().flat_map(|(name, held)| CONTEXTS.map(|c| (format!("{name}({c})"), held))).filter_map(|(name, held)| Some((tract.shapes.iter().position(|(n, _)| *n == name)?, held))).collect();
-    let each: Vec<Result<Shape, String>> = std::thread::scope(|scope| {
-        let threads: Vec<_> = shapes.iter().map(|(at, held)| (tract.clone(), *at, *held)).map(|(mut on, at, held)| scope.spawn(move || { let own = on.shapes[at].1; held_there(&mut on, held, own) })).collect();
-        threads.into_iter().map(|t| t.join().expect("a shape held")).collect()
-    });
+    let each = shared(several(shapes.len()), &shapes, || (), |_, &(at, held)| held_there(&mut tract.clone(), held, tract.shapes[at].1));
     let mut not_held = Vec::new();
     for ((at, _), stands) in shapes.into_iter().zip(each) {
         match stands {
@@ -582,16 +580,17 @@ fn had(tract: &VocalTract, name: &str) -> bool {
     tract.shapes.iter().any(|(n, _)| n.split('(').next() == Some(name))
 }
 
-/// Every shape these phones are made with put among a tract's: a marked vowel's among its own vowels', the others as `lay` does, each on a thread of its own; and what of them it could not make.
+/// Every shape these phones are made with put among a tract's: a marked vowel's among its own vowels', the others as `lay` does, several at once; and what of them it could not make.
 pub fn lay_for<'a>(tract: &mut VocalTract, phones: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let phones: BTreeSet<&str> = phones.into_iter().collect();
     let mut not_made = lay_vowels(tract, &phones).unwrap_or_else(|why| vec![why]);
     let lacked = |name: &&str| MadeShape::named(name).is_some() && !had(tract, name);
     let names: BTreeSet<&str> = phones.into_iter().filter_map(phone).flat_map(|p| p.mouth_shapes()).filter(lacked).collect();
+    let names: Vec<&str> = names.into_iter().collect();
     let own = tract.shapes.len();
-    let each: Vec<Result<VocalTract, String>> = std::thread::scope(|scope| {
-        let threads: Vec<_> = names.into_iter().map(|name| (tract.clone(), name)).map(|(mut on, name)| scope.spawn(move || lay(&mut on, name).map(|()| on))).collect();
-        threads.into_iter().map(|t| t.join().expect("a shape made")).collect()
+    let each = shared(several(names.len()), &names, || (), |_, name| {
+        let mut on = tract.clone();
+        lay(&mut on, name).map(|()| on)
     });
     for made in each {
         match made {
