@@ -28,8 +28,11 @@ use super::tds::MIN_AREA_CM2;
 use super::wedge::WEDGE_SLANT;
 use crate::xml::Node;
 use std::sync::OnceLock;
-use musebots_registry::arithmetic::{PAIR, TRIPLE, TWO};
+use musebots_registry::arithmetic::{PAIR, QUADRUPLE, TRIPLE, TWO};
 
+pub mod bilateral;
+pub mod exposure;
+pub mod longitudinal;
 mod folds;
 mod wedged;
 pub use folds::Folds;
@@ -146,9 +149,26 @@ pub struct Geometry {
     pub parts: Parts,
     pub openings: [f64; 2],
     pub least: f64,
+    pub rear_at_least: f64,
 }
 
 impl Geometry {
+    /** Express the hydraulic diameter as twice area over an
+    equivalent slit length. In a rear triangle of altitude L and
+    area A the half perimeter is A/L + hypot(L,A/L). For simultaneous
+    openings assume equal speeds and use the flow-weighted diameter.
+    The moving part retains the long-slit approximation. */
+    pub(super) fn jet_span(&self, rear_cm: Option<f64>) -> f64 {
+        let Some(length) = rear_cm else { return self.cord_length };
+        let area = self.least;
+        let rear = self.rear_at_least.min(area);
+        if area <= MIN_AREA_CM2 || rear <= 0. { return self.cord_length }
+        let half = rear / length;
+        let perimeter_half = half + length.hypot(half);
+        let front = area - rear;
+        area * area / (front * front / self.cord_length + rear * rear / perimeter_half)
+    }
+
     /// Whether the folds stand apart on both edges, the flow through more than the chink.
     pub fn apart(&self) -> bool {
         self.parts.open_length[0] > 0.0 && self.parts.open_length[1] > 0.0
@@ -301,6 +321,11 @@ pub struct Masses {
     pub asked_hz: f64,
     pub modal_rest: [f64; 2],
     pub measured: Option<MeasuredLaw>,
+    pub exposure: Option<Box<exposure::Exposure>>,
+    pub cover_memory: Option<Box<longitudinal::CoverMemory>>,
+    pub(super) bilateral: Option<Box<bilateral::Bilateral>>,
+    pub posterior_taper: f64,
+    pub(super) posterior_jet_cm: Option<f64>,
     body_before: f64,
     body_now: f64,
     pub paper_contact: bool,
@@ -314,9 +339,12 @@ pub struct Masses {
     kept: Option<Kept>,
     modes: Option<Moded>,
     pub unsettled: u64,
+    pub newton_steps: u64,
     pub pressed: [f64; 2],
     pub cushioned: [f64; 2],
     pub paced: bool,
+    pub(super) activation: Option<[[f64; PAIR]; QUADRUPLE]>,
+    pub(super) edge: [f64; PAIR],
     stood: Option<(f64, f64, f64)>,
     pace: Option<Pace>,
     flutter: f64,
@@ -509,6 +537,7 @@ impl Condensed {
     so that the passive core's inertance is the plate's, and no transfer and no squeezed air's mass. */
 #[derive(Clone, Copy, Debug)]
 struct Glottal {
+    contact: f64,
     light: f64,
     narrow: [f64; 2],
     film: [f64; 2],
@@ -531,6 +560,7 @@ pub struct Exchanged {
     pub sunk: [f64; 2],
     pub edge: GlottisStep,
     pub energy: f64,
+    pub initial: f64,
     pub lost: f64,
     pub muscles: [f64; 2],
     pub given: f64,
@@ -713,7 +743,7 @@ impl Laid {
             let plate = self.plate();
             let stored = plate.stored(y);
             let air = plate.air(y, self.wave, self.swing);
-            return Glottal { light: light_of(&stored), narrow: std::array::from_fn(|i| self.thickness[i] / stored.inertance[i]), film: air.share, transfer: [0.0; 2], added: [0.0; 3], plate: Some(air) };
+            return Glottal { contact: stored.contact, light: light_of(&stored), narrow: std::array::from_fn(|i| self.thickness[i] / stored.inertance[i]), film: air.share, transfer: [0.0; 2], added: [0.0; 3], plate: Some(air) };
         }
         let part = |i: usize| {
             let (area, slope) = self.area(i, y[i]);
@@ -740,6 +770,7 @@ impl Laid {
         let light = 1.0 / (whole1 + whole2);
         let (f1, f2) = (m1 * light, m2 * light);
         Glottal {
+            contact: 0.0,
             light,
             narrow: [n1, n2],
             film: [film1, film2],
@@ -837,7 +868,8 @@ impl Loss {
 
     (a place within it, by which of its losses are awake there)
 
-    (the root in the piece: the nearer to it of the two) */
+    (the rising root in the piece. If rounding loses it at a turn, bracket by the turns and bisect. Beyond
+    either extreme turn all active losses oppose the outward flow so g / lin bounds the root on that side.) */
 fn middle_flow(lin: f64, losses: &[Loss], g: f64) -> f64 {
     let awake = Loss::awake;
     let f = |y: f64| lin * y + losses.iter().filter(|l| awake(l, y)).map(|l| l.c * (y + l.with) * (y + l.with).abs()).sum::<f64>() - g;
@@ -854,45 +886,43 @@ fn middle_flow(lin: f64, losses: &[Loss], g: f64) -> f64 {
     } else {
         0.0
     };
-    let roots = roots_near(lin, losses, g, within);
-    let out = |r: f64| (low - r).max(r - high).max(0.0);
-    if out(roots[0]) <= out(roots[1]) {
-        roots[0]
-    } else {
-        roots[1]
+    if let Some(y) = rising_root(lin, losses, g, within).filter(|&y| y >= low && y <= high) {
+        return y;
+    }
+    let mut lo = if low.is_finite() { low } else { g / lin };
+    let mut hi = if high.is_finite() { high } else { g / lin };
+    loop {
+        let y = HALF * lo + HALF * hi;
+        if !(lo < y && y < hi) { return y; }
+        if f(y) < 0. { lo = y; } else { hi = y; }
     }
 }
 
-/// The roots of that function's quadratic, of the losses awake at the flow `within`.
+/** The flow has positive slope on every piece. Only the rising
+root can belong to this one. The piece extrapolated from a previous
+flow can have no real root at all. */
 #[inline(always)]
-fn roots_near(lin: f64, losses: &[Loss], g: f64, within: f64) -> [f64; PAIR] {
+fn rising_root(lin: f64, losses: &[Loss], g: f64, within: f64) -> Option<f64> {
     let (mut a, mut b, mut c) = (0.0, lin, -g);
     for l in losses.iter().filter(|l| l.awake(within)) {
         let way = if l.up { 1.0 } else { -1.0 };
         (a, b, c) = (a + way * l.c, b + way * 2.0 * l.c * l.with, c + way * l.c * l.with * l.with);
     }
     if a == 0.0 {
-        return [-c / b; PAIR];
+        return Some(-c / b);
     }
-    let disc = (b * b - 4.0 * a * c).max(0.0);
+    let disc = b * b - 4.0 * a * c;
+    if disc <= 0. { return None; }
     let q = -HALF * (b + b.signum() * disc.sqrt());
-    [q / a, if q != 0.0 { c / q } else { q / a }]
+    Some(if b.is_sign_negative() { q / a } else { c / q })
 }
 
-/**
-    `middle_flow`, looked for first where it was: where the same losses are awake at a root of the quadratic about the flow
-    `was`, that root is the function's own, which rises through nothing once. */
+/// Try the previous piece first. When the flow changes the active losses, locate the new piece at the turns.
 #[inline(always)]
 fn middle_flow_from(was: f64, lin: f64, losses: &[Loss], g: f64) -> f64 {
-    let alike = |y: f64| losses.iter().all(|l| l.awake(y) == l.awake(was));
-    let [one, other] = roots_near(lin, losses, g, was);
-    if alike(one) {
-        one
-    } else if alike(other) {
-        other
-    } else {
-        middle_flow(lin, losses, g)
-    }
+    rising_root(lin, losses, g, was)
+        .filter(|&y| losses.iter().all(|l| l.awake(y) == l.awake(was)))
+        .unwrap_or_else(|| middle_flow(lin, losses, g))
 }
 
 /**
@@ -933,9 +963,9 @@ fn over_move(from: f64, to: f64, moved: f64, slope: impl Fn() -> f64) -> f64 {
     (the corners: both before, the lower moved, the upper moved, both moved)
 
     (its own move with the other's place held before, then after) */
-fn shared_each<const M: usize>(f: impl Fn([f64; 2]) -> [f64; M], from: [f64; 2], to: [f64; 2], moved: [f64; 2]) -> [[f64; 2]; M] {
+fn shared_each<const M: usize>(f: impl Fn([f64; 2]) -> [f64; M], from: [f64; 2], to: [f64; 2], moved: [f64; 2], ends: [[f64; M]; 2]) -> [[f64; 2]; M] {
     let far = [moved[0].abs() > EXCHANGE_LEAST_MOVE_CM, moved[1].abs() > EXCHANGE_LEAST_MOVE_CM];
-    let corners = (far[0] || far[1]).then(|| [f(from), f([to[0], from[1]]), f([from[0], to[1]]), f(to)]);
+    let corners = (far[0] || far[1]).then(|| [ends[0], f([to[0], from[1]]), f([from[0], to[1]]), ends[1]]);
     let mut out = [[0.0; 2]; M];
     for i in 0..2 {
         let change: [f64; M] = match corners {
@@ -1388,7 +1418,8 @@ impl CycleReader {
 }
 
 /**
-    The pitch held (research/VOCALWIND_DEEPER_MODELS.md, 1.6): at each cycle's end PITCH_HOLD_GAIN of its error in cents
+    The pitch held (research/VOCALWIND_DEEPER_MODELS.md, 1.6). At each cycle's end take a share of its error in cents
+    (PITCH_HOLD_GAIN in the original control, bounded in real time on a calibrated muscle law)
     is taken off the pitch the tension law is told -- from where the folds stand, where their muscles have not yet
     brought them to the strain told (Masses::read_cycle) -- within PITCH_HOLD_MOST_CENTS of the pitch asked, once the
     voice has sung PITCH_HOLD_SETTLE_CYCLES; let go where it stops.
@@ -1397,6 +1428,17 @@ impl CycleReader {
 #[derive(Clone, Debug, Default)]
 pub struct PitchHold {
     pub cents: f64,
+}
+
+impl PitchHold {
+    /** With the calibrated muscles the cycle is an observation interval. Limit
+    the correction to a first-order response with the fastest antagonist's
+    measured half-force time. The strain's speed and acceleration still have
+    their own directional bounds. This motor controller omits
+    auditory delay. */
+    fn response(period_s: f64) -> f64 {
+        (1.0 - (-period_s / LAW_HALF_FORCE_S[0]).exp2()).min(PITCH_HOLD_GAIN)
+    }
 }
 
 /**
@@ -1664,7 +1706,7 @@ const HALF: f64 = 0.5;
 /// The two folds: one coordinate moves both, and their energy counts twice.
 const BOTH_FOLDS: f64 = 2.0;
 /// An incompressible tissue's modulus along a pull over its shear modulus.
-const MODULUS_OVER_SHEAR: f64 = 3.0;
+pub(super) const MODULUS_OVER_SHEAR: f64 = 3.0;
 /// An elastic tissue's modulus over its shear modulus, for each unit of one and its Poisson's ratio: E = 2 G (1 + nu).
 const MODULUS_PER_SHEAR: f64 = 2.0;
 
@@ -1707,22 +1749,28 @@ fn symmetric_eigenvectors(mut a: [[f64; 3]; 3]) -> ([f64; 3], [[f64; 3]; 3]) {
     ([a[0][0], a[1][1], a[2][2]], v)
 }
 
-/**
-    Three unknowns' linear system solved, its matrix symmetric and positive (the three masses' step): by elimination,
-    in the order given. */
-fn solve3(mut a: [[f64; 3]; 3], mut b: [f64; 3]) -> [f64; 3] {
-    for i in 0..3 {
-        for k in i + 1..3 {
+/** Small linear system, solved by elimination. Keep the given
+order on the positive three-mass step. Pivot when solving a
+possibly nonsymmetric Jacobian. */
+pub(super) fn solve_small<const N: usize>(mut a: [[f64; N]; N], mut b: [f64; N], pivot: bool) -> [f64; N] {
+    for i in 0..N {
+        if pivot {
+            let p = (i..N).max_by(|&j, &k| a[j][i].abs().total_cmp(&a[k][i].abs())).unwrap();
+            if a[p][i] == 0. || !a[p][i].is_finite() { return [f64::NAN; N] }
+            a.swap(i, p);
+            b.swap(i, p);
+        }
+        for k in i + 1..N {
             let share = a[k][i] / a[i][i];
-            for j in i..3 {
+            for j in i..N {
                 a[k][j] -= share * a[i][j];
             }
             b[k] -= share * b[i];
         }
     }
-    let mut x = [0.0; 3];
-    for i in (0..3).rev() {
-        x[i] = (b[i] - (i + 1..3).map(|j| a[i][j] * x[j]).sum::<f64>()) / a[i][i];
+    let mut x = [0.0; N];
+    for i in (0..N).rev() {
+        x[i] = (b[i] - (i + 1..N).map(|j| a[i][j] * x[j]).sum::<f64>()) / a[i][i];
     }
     x
 }
@@ -1868,8 +1916,13 @@ impl MeasuredLaw {
         covertissue=table): the paper's model whole, its masses' damping ratios the paper's own
         (LAW_COVER_MEASURED_DAMPING_RATIOS, with why), its tables made again. */
     pub fn with_the_cover_as_measured(mut self) -> MeasuredLaw {
-        let [lower, upper, body] = LAW_COVER_MEASURED_DAMPING_RATIOS;
-        (self.cover_measured, self.damping, self.body_damping) = (true, [lower, upper], body);
+        self.cover_measured = true;
+        self.with_damping(LAW_COVER_MEASURED_DAMPING_RATIOS)
+    }
+
+    fn with_damping(mut self, [lower, upper, body]: [f64; TRIPLE]) -> MeasuredLaw {
+        self.damping = [lower, upper];
+        self.body_damping = body;
         self.tabulate();
         self
     }
@@ -1881,10 +1934,8 @@ impl MeasuredLaw {
         for its upper mass, chosen for a cover that hangs on its body, would stop the pitch's own mode -- its tables
         made again. */
     pub fn strung_between_the_cartilages(mut self) -> MeasuredLaw {
-        let [lower, upper, body] = LAW_BODY_DAMPING_RATIOS;
-        (self.strung_to_wall, self.damping, self.body_damping) = (true, [lower, upper], body);
-        self.tabulate();
-        self
+        self.strung_to_wall = true;
+        self.with_damping(LAW_BODY_DAMPING_RATIOS)
     }
 
     /// How many times as long as the rules' man's folds are, that are `length_cm` long at rest.
@@ -1971,16 +2022,7 @@ impl MeasuredLaw {
         for k in 0..=LAW_REGISTER_STEPS {
             let register = k as f64 / LAW_REGISTER_STEPS as f64;
             let (ta, thinned) = (self.ta_at_register(register), self.thinned_at_register(register));
-            let (least, most) = self.strains_with(ta);
-            let steps = ((most - least) / LAW_TABLE_STEP).round().max(1.0) as usize;
-            let mut table: Vec<(f64, f64)> = Vec::new();
-            for i in 0..=steps {
-                let strain = least + (most - least) * i as f64 / steps as f64;
-                let hz = self.lowest_hz_with(strain, ta, thinned);
-                if table.last().is_none_or(|last| hz > last.1) {
-                    table.push((strain, hz));
-                }
-            }
+            let table = self.pitch_table(self.strains_with(ta), ta, thinned, false);
             self.tables.push(table);
         }
         let (deepest, toward) = self.thin_place(self.register_thinning);
@@ -2428,11 +2470,33 @@ impl MeasuredLaw {
         }
     }
 
+    /** Natural frequencies can fall as an initially compressed
+    fold lengthens. For calibrated sections use the continuous
+    rising branch that reaches full extension. Retaining each
+    successive record high from the compressed end would bridge
+    the whole valley with one interval of the inverse. Direct
+    muscle commands can still take the shorter lengths. */
+    fn pitch_table(&self, (least, most): (f64, f64), ta: f64, thinned: f64, rising: bool) -> Vec<(f64, f64)> {
+        let steps = ((most - least) / LAW_TABLE_STEP).round().max(1.0) as usize;
+        let mut table: Vec<(f64, f64)> = Vec::new();
+        for i in 0..=steps {
+            let strain = least + (most - least) * i as f64 / steps as f64;
+            let hz = self.lowest_hz_with(strain, ta, thinned);
+            if table.last().is_some_and(|last| hz <= last.1) {
+                if !rising { continue }
+                table.clear();
+            }
+            table.push((strain, hz));
+        }
+        table
+    }
+
     /**
         Each note's muscles laid (`muscles`): its table kept, and the tables it reads the strain in made -- at each of
         LAW_MUSCLE_STEPS even steps of the thyroarytenoid's activity from none to its whole, each strain from the
         least to the most the muscles reach at any activity of the lateral cricoarytenoid from none to its whole,
-        LAW_TABLE_STEP apart, with the folds' own frequency there, kept where it rises. */
+        LAW_TABLE_STEP apart, with the folds' own frequency there. The
+        measured and lumped sections keep a connected rising branch. */
     // (lumped from the section's modes: at each step of the thickness kept from all of it to the register's own)
     pub fn lay_muscles(&mut self, muscles: Muscles) {
         self.by_activity.clear();
@@ -2443,16 +2507,7 @@ impl MeasuredLaw {
             for k in 0..=LAW_MUSCLE_STEPS {
                 let ta = k as f64 / LAW_MUSCLE_STEPS as f64;
                 let (least, most) = (self.strain_of(0.0, ta, 1.0), self.strain_of(1.0, ta, 0.0));
-                let steps = ((most - least) / LAW_TABLE_STEP).round().max(1.0) as usize;
-                let mut table: Vec<(f64, f64)> = Vec::new();
-                for i in 0..=steps {
-                    let strain = least + (most - least) * i as f64 / steps as f64;
-                    let hz = self.lowest_hz_with(strain, ta, thinned);
-                    if table.last().is_none_or(|last| hz > last.1) {
-                        table.push((strain, hz));
-                    }
-                }
-                tables.push(table);
+                tables.push(self.pitch_table((least, most), ta, thinned, self.is_wedged() || self.is_sectioned()));
             }
             self.by_activity.push(tables);
         }
@@ -2550,6 +2605,11 @@ impl Masses {
             asked_hz: 0.0,
             modal_rest: [0.0; 2],
             measured: None,
+            exposure: None,
+            cover_memory: None,
+            bilateral: None,
+            posterior_taper: 0.,
+            posterior_jet_cm: None,
             body_before: 0.0,
             body_now: 0.0,
             paper_contact: false,
@@ -2563,10 +2623,13 @@ impl Masses {
             kept: None,
             modes: None,
             unsettled: 0,
+            newton_steps: 0,
             pressed: [f64::NEG_INFINITY; 2],
             cushioned: [f64::NEG_INFINITY; 2],
             paced: false,
             stood: None,
+            activation: None,
+            edge: [0.; PAIR],
             pace: None,
             flutter: 1.0,
             standing: None,
@@ -2618,6 +2681,58 @@ impl Masses {
         Some((modal, (1.0 + ta) / LAW_NODAL_SHARE, [lumped.together.mass / r, lumped.together.stiffness * r]))
     }
 
+    /** Titze and Story 2002, equations 55 and 62. Infer CT at the
+    calibrated target, then let individual commands displace that
+    target. The model keeps the net pull of LCA and opposing PCA.
+    It has no separate stiffness law for antagonist co-contraction. */
+    fn ct(strain: f64, ta: f64, lc: f64) -> f64 {
+        (strain + LAW_ELONGATION_GAIN * ta + LAW_ADDUCTORY_STRAIN * lc)
+            / (LAW_ELONGATION_GAIN * LAW_TORQUE_RATIO)
+    }
+
+    fn activities(&self, (strain, ta, lc): (f64, f64, f64)) -> [f64; QUADRUPLE] {
+        let ct = Self::ct(strain, ta, lc);
+        let base = [ct, ta, lc.max(0.), (-lc).max(0.)];
+        let active = self.activation.map_or(base, |command| std::array::from_fn(|k| {
+            let [w, y] = command[k];
+            ((1. - w.clamp(0., 1.)) * base[k] + y).clamp(0., 1.)
+        }));
+        self.bilateral.as_deref().map_or(active, |b| b.mean(active))
+    }
+
+    fn driven(&self, law: &MeasuredLaw, told: f64) -> (f64, f64, f64) {
+        let natural = law.at_note(self.asked_hz, told, self.register);
+        if self.activation.is_none() && !self.bilateral.as_ref().is_some_and(|b| b.commands()) { return natural; }
+        let [ct, ta, lca, pca] = self.activities(natural);
+        let lc = lca - pca;
+        (law.strain_of(ct, ta, lc), ta, lc)
+    }
+
+    /** Fraction of full medial height retained after stretching.
+    Vary the section without changing the note, register or their
+    calibration. The measured grid bounds an explicit request. */
+    fn edge_fraction(&self, law: &MeasuredLaw) -> f64 {
+        let base = law.thinned_at_register(self.register);
+        let [w, y] = self.edge;
+        if w == 0. && y == 0. { return base }
+        ((1. - w.clamp(0., 1.)) * base + y).clamp(SECTION_LEAST_THINNED, 1.)
+    }
+
+    pub(super) fn posture(&self) -> Option<super::passive::LaryngealPosture> {
+        let (law, pace) = (self.measured.as_ref()?, self.pace.as_ref()?);
+        let (_, ta, lc) = self.stood?;
+        let base = law.muscles.as_ref().map_or(law.lc, |map| map.at(self.asked_hz, self.register)[1]);
+        let [_, _, lca, pca] = self.activities((0., 0., base));
+        let activity = [Self::ct(pace.asked(), ta, lc), ta, lca, pca];
+        let edge_fraction = self.edge_fraction(law);
+        Some(super::passive::LaryngealPosture {
+            edge_fraction,
+            thickness_cm: edge_fraction * law.rest_thickness / (1. + LAW_THICKNESS_STRAIN * pace.strain),
+            hold_cents: self.hold.as_ref().map_or(0., |h| h.cents),
+            note_hz: self.asked_hz, register: self.register, activity, target: pace.asked(), strain: pace.strain,
+        })
+    }
+
     /**
         The law's note at the tension `q`: its strain and its thyroarytenoid's activity (MeasuredLaw::at_note, at the
         pitch asked, the pitch that tension stands for and the register) -- the posture the folds stand at, where it
@@ -2626,7 +2741,7 @@ impl Masses {
         if let Some((strain, ta, _)) = self.stood {
             return (strain, ta);
         }
-        let (strain, ta, _) = law.at_note(self.asked_hz, self.pitch_at(q), self.register);
+        let (strain, ta, _) = self.driven(law, self.pitch_at(q));
         (strain, ta)
     }
 
@@ -2637,7 +2752,7 @@ impl Masses {
         flutter, the pitch the tension `fluttered` stands for over the note's. */
     fn stand(&mut self, dt: f64, note: f64, fluttered: f64) {
         let (strain, ta, lc) = match self.measured.as_ref() {
-            Some(law) if self.paced => law.at_note(self.asked_hz, self.pitch_at(note), self.register),
+            Some(law) if self.paced => self.driven(law, self.pitch_at(note)),
             _ => return,
         };
         let strain = match self.pace.as_mut() {
@@ -2699,8 +2814,8 @@ impl Masses {
     pub fn rested(&self, rest: [f64; 2]) -> [f64; 2] {
         let Some(law) = self.measured.as_ref() else { return rest };
         let q = self.tension(self.told(self.asked_hz));
-        let (strain, ta, lc) = self.stood.unwrap_or_else(|| law.at_note(self.asked_hz, self.pitch_at(q), self.register));
-        let thickness = law.thinned_at_register(self.register) * law.rest_thickness / (1.0 + LAW_THICKNESS_STRAIN * strain);
+        let (strain, ta, lc) = self.stood.unwrap_or_else(|| self.driven(law, self.pitch_at(q)));
+        let thickness = self.edge_fraction(law) * law.rest_thickness / (1.0 + LAW_THICKNESS_STRAIN * strain);
         let laid = law.posture(ta, lc, thickness);
         [laid[0] + rest[0] - self.modal_rest[0], laid[1] + rest[1] - self.modal_rest[1]]
     }
@@ -2715,7 +2830,7 @@ impl Masses {
         stand at and its speed (strain a second; none where they are not paced), and the pressures under and over them
         (dPa). */
     pub fn traced(&self) -> [f64; TRACED_VALUES] {
-        let map = self.map.as_ref().map_or(0.0, |m| m.cents(self.asked_hz, self.lung_dpa, self.register, self.vowel));
+        let map = self.map.as_ref().map_or(0.0, |m| m.cents(self.asked_hz, self.lung_dpa.abs(), self.register, self.vowel));
         let (asked, stood, speed) = self.pace.as_ref().map_or((f64::NAN, f64::NAN, f64::NAN), |p| (p.asked(), p.strain, p.speed));
         let held = self.hold.as_ref().map_or(0.0, |h| h.cents);
         [self.told(self.asked_hz), map, held, asked, stood, speed, self.traced_dpa[0], self.traced_dpa[1]]
@@ -2732,7 +2847,7 @@ impl Masses {
         The pitch told for the pitch asked `f0` (Hz) with the hold at `held` cents: moved by the map's cents at the lung
         pressure, where it is set, and by `held`; else `f0` itself. */
     fn told_at(&self, f0: f64, held: f64) -> f64 {
-        let cents = self.map.as_ref().map_or(0.0, |m| m.cents(f0, self.lung_dpa, self.register, self.vowel)) + held;
+        let cents = self.map.as_ref().map_or(0.0, |m| m.cents(f0, self.lung_dpa.abs(), self.register, self.vowel)) + held;
         if cents != 0.0 {
             f0 * (cents / OCTAVE_CENTS).exp2()
         } else {
@@ -2750,34 +2865,38 @@ impl Masses {
         std::mem::take(&mut self.met)
     }
 
-    /**
-        Where the folds stand, as the hold that would tell it (cents): where their posture is paced and stands short of
-        the strain the law lays at the pitch told for `f0` -- their muscles still bringing them to it -- the least hold
-        at which the law lays the strain they stand at, the pitch they will sing once there, found by halving between
-        the hold's bounds (the law's strain never falls as the pitch told rises; the nearer bound where the strain lies
-        beyond them). None where they stand at the strain told, or are not paced: the hold is then where they stand. */
+    /** Where the folds stand, as a pitch correction in cents.
+    A compressed or fully extended fold may lie on a flat part of
+    the pitch-to-strain curve. When the previous posture is outside
+    today's reachable interval, find the closest reachable length.
+    Among equivalent commands use the one nearest zero correction.
+    A change of register need not send the hold to its octave limit. */
     fn standing_hold(&self, f0: f64) -> Option<f64> {
         let (law, (stood, _, _), held) = (self.measured.as_ref()?, self.stood?, self.hold.as_ref()?.cents);
-        let strain = |held: f64| law.at_note(self.asked_hz, self.pitch_at(self.tension(self.told_at(f0, held))), self.register).0;
-        if strain(held) == stood {
+        let strain = |held: f64| self.driven(law, self.pitch_at(self.tension(self.told_at(f0, held)))).0;
+        Self::correction_at(stood, held, strain)
+    }
+
+    fn correction_at(stood: f64, held: f64, strain: impl Fn(f64) -> f64) -> Option<f64> {
+        let now = strain(held);
+        if now == stood && (held == 0. || strain(held.signum() * PITCH_HOLD_MOST_CENTS) != stood) {
             return None;
         }
-        let (mut low, mut high) = (-PITCH_HOLD_MOST_CENTS, PITCH_HOLD_MOST_CENTS);
-        if strain(low) >= stood {
-            return Some(low);
-        }
-        if strain(high) < stood {
-            return Some(high);
-        }
+        let at_rest = strain(0.);
+        let up = stood > at_rest;
+        let mut end = if up { PITCH_HOLD_MOST_CENTS } else { -PITCH_HOLD_MOST_CENTS };
+        let reach = strain(end);
+        let target = if up { reach.min(stood) } else { reach.max(stood) };
+        if target == at_rest { return (held != 0.).then_some(0.) }
+        let mut begin = 0.;
         loop {
-            let middle = low + HALF * (high - low);
-            if middle <= low || middle >= high {
-                return Some(high);
-            }
-            if strain(middle) >= stood {
-                high = middle;
+            let middle = begin + HALF * (end - begin);
+            if middle == begin || middle == end { return (end != held).then_some(end) }
+            let at = strain(middle);
+            if (up && at >= target) || (!up && at <= target) {
+                end = middle;
             } else {
-                low = middle;
+                begin = middle;
             }
         }
     }
@@ -2792,12 +2911,17 @@ impl Masses {
         doi:10.23919/ACC.1989.4790464). Where the folds stand at the strain told, as before, to the bit. */
     // (no cycle for PITCH_HOLD_LOST_CYCLES of the pitch asked: the voice has stopped)
     fn read_cycle(&mut self, dt: f64, asked_hz: f64, f0: f64) {
+        let start = self.reader.crossed;
         let read = self.reader.step(self.now[0], self.before[0], self.steps as f64 * dt, dt, asked_hz);
         let taken = read.octaves.filter(|_| read.since_start as f64 > PITCH_HOLD_SETTLE_CYCLES);
         let standing = taken.and_then(|_| self.standing_hold(f0));
         if let Some(h) = self.hold.as_mut() {
             if let Some(octaves) = taken {
-                h.cents = (standing.unwrap_or(h.cents) - PITCH_HOLD_GAIN * OCTAVE_CENTS * octaves).clamp(-PITCH_HOLD_MOST_CENTS, PITCH_HOLD_MOST_CENTS);
+                let gain = match (start, self.reader.crossed) {
+                    (Some(a), Some(b)) if self.paced && self.measured.as_ref().is_some_and(|m| m.muscles.is_some()) => PitchHold::response(b - a),
+                    _ => PITCH_HOLD_GAIN,
+                };
+                h.cents = (standing.unwrap_or(h.cents) - gain * OCTAVE_CENTS * octaves).clamp(-PITCH_HOLD_MOST_CENTS, PITCH_HOLD_MOST_CENTS);
             }
             if read.stopped {
                 h.cents = 0.0;
@@ -2858,9 +2982,12 @@ impl Masses {
         self.kept = None;
         self.modes = None;
         self.unsettled = 0;
+        self.newton_steps = 0;
         self.pressed = [f64::NEG_INFINITY; 2];
         self.cushioned = [f64::NEG_INFINITY; 2];
         self.met = [0.0; 2];
+        self.activation = None;
+        self.edge = [0.; PAIR];
         (self.stood, self.pace, self.flutter) = (None, None, 1.0);
         self.standing = None;
         self.reader = CycleReader::default();
@@ -2871,16 +2998,7 @@ impl Masses {
 
     /// The tension Q at a pitch (getTensionParameter).
     pub fn tension(&self, f0: f64) -> f64 {
-        let mut f0_div_q = self.statics[F0_DIV_Q];
-        if f0_div_q < TRIANGULAR_LEAST_F0_DIV_Q_HZ {
-            f0_div_q = TRIANGULAR_LEAST_F0_DIV_Q_HZ;
-        }
-        let q = 1.0 + (f0 - self.statics[NATURAL_F0]) / f0_div_q;
-        if q < TRIANGULAR_LEAST_Q {
-            TRIANGULAR_LEAST_Q
-        } else {
-            q
-        }
+        super::tension(f0, self.statics[NATURAL_F0], self.statics[F0_DIV_Q], TRIANGULAR_LEAST_F0_DIV_Q_HZ, TRIANGULAR_LEAST_Q)
     }
 
     /**
@@ -2928,7 +3046,7 @@ impl Masses {
     pub fn length_and_thickness(&self, q: f64) -> (f64, [f64; 2]) {
         if let Some(law) = &self.measured {
             if law.is_wedged() {
-                return law.glottis_at(self.note_at(law, q).0, law.thinned_at_register(self.register));
+                return law.glottis_at(self.note_at(law, q).0, self.edge_fraction(law));
             }
             let cover = self.cover_at(law, q);
             return (cover.length, cover.thickness);
@@ -2970,7 +3088,7 @@ impl Masses {
         let (cord_length, lengths) = self.length_and_thickness(self.tension(f0));
         let parts = self.parts_at(f0, rest, self.laid());
         let areas = [parts.open_length[0] * parts.mean_open_width[0] + chink, parts.open_length[1] * parts.mean_open_width[1] + chink];
-        Geometry { lengths, areas, cord_length, parts, openings: areas, least: areas[0].min(areas[1]) }
+        Geometry { rear_at_least: 0., lengths, areas, cord_length, parts, openings: areas, least: areas[0].min(areas[1]) }
     }
 
     /**
@@ -3130,7 +3248,7 @@ impl Masses {
             let (rubbed, held) = (wall + tissue[0] + tissue[1], body.spring + spring[0] + spring[1]);
             a[2][2] = body.mass + damped * rubbed + sprung * held;
             b[2] = body.mass * (2.0 * at - at_prev) + damped * (rubbed * at_prev - tissue[0] * prev[0] - tissue[1] * prev[1]) - dt2 * (held * known[2] - spring[0] * known[0] - spring[1] * known[1]);
-            let next = solve3(a, b);
+            let next = solve_small(a, b, false);
             for i in 0..2 {
                 let area = parts.contact_length[i] * thickness[i];
                 if area > 0.0 {
@@ -3414,7 +3532,9 @@ impl Masses {
         let laid = Laid { cord, thickness, mass, spring, contact, coupling, stiffening, stiffens, rest, chink: chink_cm2.max(0.0), inlet: self.statics[INLET_LENGTH], outlet: self.statics[OUTLET_LENGTH], wave, swing: was, escape: self.wave && self.escape, plate: self.plate, body: bodied.map(|(body, _, (strung, _))| LaidBody { mass: body.mass, spring: body.spring, strung }) };
         let plate = laid.plate();
         let stood = laid.glottal(middle);
-        let kept = self.kept.unwrap_or_else(|| Kept { laid, air: stood, ends: [laid.volumes(x), laid.volumes(before)], energy: laid.energy(&stood, was, middle, [body_was, body_middle]) });
+        let first = self.kept.is_none();
+        let stood_at = laid.volumes(before);
+        let kept = self.kept.unwrap_or_else(|| Kept { laid, air: stood, ends: [laid.volumes(x), stood_at], energy: laid.energy(&stood, was, middle, [body_was, body_middle]) });
         let (rho, momentum) = (AMBIENT_DENSITY_CGS, air.momentum);
         let apart = self.damping_ratios();
         let closed: [f64; 2] = if laid.plate {
@@ -3507,8 +3627,8 @@ impl Masses {
             let transfer = g.transfer[0] * v[0] + g.transfer[1] * v[1];
             let mean_transfer = HALF * (transfer + transfer_was);
             let (held, flow_was) = (air.corrected(g.light), g.light * momentum);
+            let ends = if laid.plate || air.nodes.is_some() { laid.volumes(next) } else { [0.0; 2] };
             let met = air.nodes.map(|nodes| {
-                let ends = laid.volumes(next);
                 nodes.meet(g.light, 0.0, momentum, [ends[0] - kept.ends[0][0] - transfer * dt, ends[1] - kept.ends[0][1] + transfer * dt], [0.0; TRIPLE])
             });
             let inertia = met.map_or(TWO / (g.light * dt), |met| met.inertia);
@@ -3521,7 +3641,7 @@ impl Masses {
                 let edge = plate_edge(&halves, [half[0] / dt, half[1] / dt], inertia, driven);
                 let centred = edge.y + mean_transfer;
                 let ([below, above], after) = left(centred);
-                let walls = shared_each(|at| laid.volumes(at), before, next, whole);
+                let walls = shared_each(|at| laid.volumes(at), before, next, whole, [stood_at, ends]);
                 let [moving, touch] = shared_each(
                     |at| {
                         let stored = plate.stored(at);
@@ -3530,6 +3650,7 @@ impl Masses {
                     middle,
                     place,
                     half,
+                    [[-air.relaid(stood.light), stood.contact], [-air.relaid(g.light), g.contact]],
                 );
                 let cushion = [moving[0] + edge.react[0], moving[1] + edge.react[1]];
                 let aired = [below * walls[0][0] + above * walls[1][0] + cushion[0], below * walls[0][1] + above * walls[1][1] + cushion[1]];
@@ -3761,7 +3882,6 @@ impl Masses {
         }
         let (lost, reweighed) = (lost + booked.lost, reweighed + booked.reweighed);
         let onto_folds = -reweighed + booked.relaid + BOTH_FOLDS * (laid.stored(middle, body_middle) - kept.laid.stored(middle, body_middle));
-        let stood_at = laid.volumes(before);
         let onto_air = -HALF * (below * (stood_at[0] - kept.ends[1][0]) + above * (stood_at[1] - kept.ends[1][1])) + air.relaid(stood.light);
         let energy = laid.energy(&g, v, place, [body_v, body_place]) + booked.swung;
         let given = energy - kept.energy + lost + escaped - onto_folds;
@@ -3786,16 +3906,16 @@ impl Masses {
                 mean_contact_z: [0.0; 2],
             };
             let (openings, least) = g.plate.map_or((g.narrow, g.narrow[0].min(g.narrow[1])), |air| (air.ends, air.least));
-            Geometry { lengths: thickness, areas: g.narrow, cord_length: cord, parts, openings, least }
+            Geometry { rear_at_least: 0., lengths: thickness, areas: g.narrow, cord_length: cord, parts, openings, least }
         } else {
             let mut parts = Parts::default();
             for i in 0..2 {
                 [parts.open_length[i], parts.contact_length[i], parts.mean_open_width[i], parts.mean_contact_z[i]] = part_of(cord, rest[i], place[i]);
             }
             let areas = [laid.area(0, place[0]).0, laid.area(1, place[1]).0];
-            Geometry { lengths: thickness, areas, cord_length: cord, parts, openings: areas, least: areas[0].min(areas[1]) }
+            Geometry { rear_at_least: 0., lengths: thickness, areas, cord_length: cord, parts, openings: areas, least: areas[0].min(areas[1]) }
         };
-        Exchanged { geometry, sunk, edge, energy, lost, muscles: [onto_folds, onto_air], given, residual, beyond, rounds, escaped }
+        Exchanged { geometry, sunk, edge, energy, initial: if first { kept.energy } else { 0.0 }, lost, muscles: [onto_folds, onto_air], given, residual, beyond, rounds, escaped }
     }
 }
 
@@ -4047,6 +4167,147 @@ mod tests {
         assert!(m.strung_by_tension(q).0.iter().all(|k| *k > 0.0));
         let m = Masses { centred: true, measured: Some(hung.clone()), ..Masses::default() };
         assert_eq!(m.strung_by_tension(m.tension(300.0)), ([0.0; 2], 0.0));
+    }
+
+    /** A register supplies a usual thickness. It can also be held
+    while the height of the edge moves at fixed elongation. */
+    #[test]
+    fn edge_height_is_independent_of_the_length_command() {
+        for size in [LAW_WOMANS_REST_LENGTH_CM / LAW_REST_LENGTH_CM, 1.] {
+            let mut law = MeasuredLaw::for_size(size);
+            law.register_thinning = 0.42;
+            let mut m = Masses { register: 0.5, asked_hz: 220., measured: Some(law.clone()), ..Masses::default() };
+            let base = m.driven(&law, m.asked_hz);
+            let initial = m.edge_fraction(&law);
+            assert!((initial - 0.71).abs() < 1e-12);
+            m.edge = [1., 0.61];
+            assert_eq!(m.edge_fraction(&law), 0.61);
+            assert_eq!(base, m.driven(&law, m.asked_hz));
+            m.stood = Some(base);
+            m.pace = Some(Pace::at(base.0));
+            let active = m.posture().unwrap();
+            let h = law.rest_thickness / (1. + LAW_THICKNESS_STRAIN * base.0);
+            assert_eq!(active.register, 0.5);
+            assert!((active.thickness_cm - 0.61 * h).abs() < 1e-12);
+            m.edge = [0.5, 0.305];
+            assert!((m.edge_fraction(&law) - 0.66).abs() < 1e-12);
+            m.edge = [0., -1.];
+            assert_eq!(m.edge_fraction(&law), SECTION_LEAST_THINNED);
+            m.edge = [0., 1.];
+            assert_eq!(m.edge_fraction(&law), 1.);
+            m.reset_motion();
+            assert_eq!(m.edge_fraction(&law), initial);
+        }
+    }
+
+    /** Separate commands must meet the paper's elongation and
+    adduction rules together. Exercise the movement from calibrated
+    activation to its override and back on both size scales. */
+    #[test]
+    fn independent_intrinsic_pull_and_rest() {
+        for size in [1., 1. / 1.6] {
+            let law = MeasuredLaw::for_size(size).with_the_cover_as_measured().strung_between_the_cartilages();
+            let mut m = Masses { paced: true, measured: Some(law.clone()), asked_hz: 180., ..Masses::default() };
+            let pitch = m.pitch_at(m.tension(m.asked_hz));
+            let original = law.at_note(m.asked_hz, pitch, m.register);
+            assert_eq!(original, m.driven(&law, pitch));
+            m.activation = Some([[1., 0.4], [1., 0.3], [1., 0.6], [1., 0.1]]);
+            let (strain, ta, lc) = m.driven(&law, pitch);
+            assert!((strain - 0.08).abs() < 1e-14 && ta == 0.3 && lc == 0.5);
+            assert!(m.rested(m.modal_rest)[1].abs() < 1e-14);
+            m.activation.as_mut().unwrap()[3][1] += 0.25;
+            let (opened, _, _) = m.driven(&law, pitch);
+            assert!((opened - strain - 0.05).abs() < 1e-14);
+            assert!((m.rested(m.modal_rest)[1] - 0.125 * law.rest_length).abs() < 1e-14);
+            m.activation = Some([[0., 0.], [0., 0.], [0., 0.1], [0., 0.1]]);
+            assert!((m.driven(&law, pitch).0 - original.0).abs() < 1e-14);
+            m.activation = Some([[0.5, 0.2], [0.5, 0.15], [0.5, 0.3], [0.5, 0.05]]);
+            let midway = m.driven(&law, pitch);
+            assert!((midway.0 - (strain + original.0) * 0.5).abs() < 1e-14);
+            m.reset_motion();
+            assert_eq!(original, m.driven(&law, pitch));
+        }
+    }
+
+    #[test]
+    fn a_flat_strain_curve_keeps_the_nearest_effective_command() {
+        let limited = |x: f64| x.clamp(-73., 301.);
+        for (stood, held, effective) in [(-90., 10., -73.), (350., -50., 301.), (-73., -850., -73.), (301., 500., 301.), (50., 5., 50.)] {
+            let result = Masses::correction_at(stood, held, limited).unwrap();
+            assert_eq!(result, effective);
+            assert_eq!(limited(result), limited(stood));
+        }
+        assert_eq!(Masses::correction_at(-200., 30., |_| 12.), Some(0.));
+        assert_eq!(Masses::correction_at(-73., -73., limited), None);
+        assert_eq!(Masses::correction_at(3., 3., limited), None);
+    }
+
+    /** Both calibrated geometries can have a compressed branch.
+    On the lumped section also check that the previous interpolation
+    crossed a wider interval than one grid step. */
+    #[test]
+    fn lumped_pitch_inverse_keeps_adjacent_strains() {
+        for length in [1.1023, 1.4457] {
+            let mut law = MeasuredLaw::for_size(length / LAW_REST_LENGTH_CM).lumped_from_its_section();
+            law.lay_muscles(Muscles::parse("180:0:0.4:0.5:1:0.2:0.45").unwrap());
+            let mut sizes = [0.0_f64; 2];
+            for (thin, tables) in law.by_activity.iter().enumerate() {
+                for (k, table) in tables.iter().enumerate() {
+                    assert!(table.len() >= 2);
+                    let ta = k as f64 / LAW_MUSCLE_STEPS as f64;
+                    let thinned = 1. - thin as f64 * SECTION_THINNED_STEP;
+                    let range = (law.strain_of(0., ta, 1.), law.strain_of(1., ta, 0.));
+                    let old = law.pitch_table(range, ta, thinned, false);
+                    for (i, t) in [&old, table].into_iter().enumerate() {
+                        for span in t.windows(2) {
+                            assert!(span[1].1 > span[0].1);
+                            sizes[i] = sizes[i].max(span[1].0 - span[0].0);
+                        }
+                    }
+                }
+            }
+            eprintln!("lumped length {length} cm maximum strain steps {sizes:.6?}");
+            assert!(sizes[0] > LAW_TABLE_STEP && sizes[1] <= LAW_TABLE_STEP * (1. + 1e-10));
+        }
+    }
+
+    /** How far can an arbitrarily small change of requested pitch
+    move the inverse through the tissue table? Cover two intermediate
+    anatomies and chest and thinned postures, with the measured wedge. */
+    #[test]
+    fn measured_pitch_inverse_keeps_adjacent_strains() {
+        let mut largest: f64 = 0.;
+        for length in [1.1023, 1.4457] {
+            let mut law = MeasuredLaw::for_size(length / LAW_REST_LENGTH_CM).with_its_section_as_measured();
+            law.lay_muscles(Muscles::parse("180:0:0.4:0.5:1:0.2:0.45").unwrap());
+            let thinned = [0.375, 0.5].map(|ta| {
+                let range = (law.strain_of(0., ta, 1.), law.strain_of(1., ta, 0.));
+                law.pitch_table(range, ta, 0.5, true)
+            });
+            for (thin, tables) in law.by_activity.iter().enumerate() {
+                let mut widest = [0.; 5];
+                for (k, table) in tables.iter().enumerate() {
+                    let ta = k as f64 / LAW_MUSCLE_STEPS as f64;
+                    assert!(table.len() >= 2);
+                    for span in table.windows(2) {
+                        let [(x, a), (y, b)] = [span[0], span[1]];
+                        assert!(b > a && y > x);
+                        largest = largest.max(y - x);
+                        if y - x > widest[2] - widest[1] { widest = [ta, x, y, a, b]; }
+                    }
+                }
+                let (x, y) = (tables[3].first().unwrap(), tables[4].first().unwrap());
+                eprintln!("pitch table length {length} slice {thin} TA, strain pair, Hz pair {widest:.5?}, starts {x:.4?} {y:.4?}");
+            }
+            for table in thinned {
+                assert!(table.len() >= 2);
+                for span in table.windows(2) {
+                    largest = largest.max(span[1].0 - span[0].0);
+                    assert!(span[1].1 > span[0].1);
+                }
+            }
+        }
+        assert!(largest <= LAW_TABLE_STEP * (1. + 1e-10), "skipped a span of {largest:.5} strain");
     }
 
     /**
@@ -4677,7 +4938,7 @@ mod tests {
                     for &b in &swings {
                         let (from, to) = ([a, b], [b + 0.001, a - 0.002]);
                         let moved = [to[0] - from[0], to[1] - from[1]];
-                        let parts = shared_each(energies, from, to, moved);
+                        let parts = shared_each(energies, from, to, moved, [energies(from), energies(to)]);
                         let (before, after) = (energies(from), energies(to));
                         for j in 0..4 {
                             let (whole, shared) = (after[j] - before[j], parts[j][0] * moved[0] + parts[j][1] * moved[1]);
@@ -4726,6 +4987,12 @@ mod tests {
     // (within the rounding of its own largest term)
     #[test]
     fn the_edge_s_own_step_meets_its_equation() {
+        for direction in [-1., 1.] {
+            let loss = Loss { c: 1., with: direction, up: direction < 0. };
+            let previous = -2. * direction;
+            let y = middle_flow_from(previous, 1., &[loss], direction);
+            assert_eq!(y, direction, "a reversed jet must leave a piece with no real root");
+        }
         let value = |lin: f64, c0: f64, c1: [f64; 2], c2: f64, w: [f64; 2], y: f64| {
             let pos = |q: f64| if q > 0.0 { q * q } else { 0.0 };
             let neg = |q: f64| if q < 0.0 { -q * q } else { 0.0 };
@@ -4737,6 +5004,10 @@ mod tests {
                     for g in [-1.0e7, -3.0e3, -1.0, 0.0, 2.0e-3, 4.0e2, 9.0e8] {
                         let losses = [Loss { c: c0, with: w[0], up: false }, Loss { c: c1[0], with: 0.0, up: true }, Loss { c: c1[1], with: 0.0, up: false }, Loss { c: c2, with: -w[1], up: true }];
                         let y = middle_flow(lin, &losses, g);
+                        for was in [y, -y, w[1], -w[0]] {
+                            let near = middle_flow_from(was, lin, &losses, g);
+                            assert!((near - y).abs() <= 1e-9 * y.abs() + 1e-12, "{near} vs {y} from {was}");
+                        }
                         let left = value(lin, c0, c1, c2, w, y);
                         let largest = (lin * y).abs().max(c0 * (y + w[0]) * (y + w[0])).max(c1[0].max(c1[1]) * y * y).max(c2 * (y - w[1]) * (y - w[1])).max(g.abs());
                         assert!((left - g).abs() <= 1e-9 * largest + 1e-12, "lin {lin}, losses {c0} {c1:?} {c2}, walls {w:?}, drive {g}: the flow {y:e} leaves {:e}", left - g);
@@ -4799,6 +5070,15 @@ mod tests {
         }
         assert!((20..=40).contains(&crossings), "{crossings} swings in 0.2 s");
         assert!(peak_late < 0.001, "still {peak_late} cm after 0.15 s");
+    }
+
+    #[test]
+    fn a_pitch_correction_takes_the_same_time_at_different_pitches() {
+        for hz in [100.0, 200.0, 400.0] {
+            let cycles = hz * LAW_HALF_FORCE_S[0];
+            let remaining = (1.0 - PitchHold::response(1.0 / hz)).powf(cycles);
+            assert!((remaining - HALF).abs() < 1e-12, "{hz} Hz leaves {remaining}");
+        }
     }
 
     /**

@@ -301,6 +301,7 @@ pub struct LiveVoice {
     speaker_statics: Vec<f64>,
     engine: Engine,
     scoring: Box<Scoring>,
+    chart: Option<Box<crate::blend::Chart>>,
     walls: Option<[f64; NUM_MUSCLED]>,
     passive: Option<(Vec<String>, usize)>,
     phrases: Vec<Phrase>,
@@ -735,7 +736,6 @@ impl LiveVoice {
     #[allow(clippy::too_many_arguments)]
     pub fn sing_with(&mut self, at: f64, phones: &[(String, f64, u8)], openings: &[Option<(String, f64)>], f0: &[(f64, f64)], pressure: &[(f64, f64)], f0_tau_s: f64, flutter_percent: Option<f64>, folds: &Folds, breath_lead_s: Option<f64>) -> Result<(f64, f64, f64), String> {
         use crate::phones::RULES_REACH_24_S;
-        let scoring = &self.scoring;
         if phones.is_empty() || f0.is_empty() || pressure.is_empty() {
             return Err("a phrase: its phones, its F0 and its lung pressure".into());
         }
@@ -744,6 +744,10 @@ impl LiveVoice {
         if !numbers || !lines.iter().all(|line| line.iter().all(|p| p.0.is_finite() && p.1.is_finite())) {
             return Err("a phrase's times, lengths, pitches, pressures and breath's lead are numbers, the lead none under nothing: one of them is not".into());
         }
+        if self.chart.is_some() {
+            self.prepare(phones.iter().map(|p| p.0.as_str()).chain(openings.iter().flatten().map(|o| o.0.as_str())))?;
+        }
+        let scoring = &self.scoring;
         let reach = RULES_REACH_24_S + breath_lead_s.unwrap_or(0.0);
         let mut segments = vec![Segment { name: String::new(), duration_s: reach, labels: Vec::new() }];
         segments.extend(phones.iter().map(|(name, duration_s, stress)| Segment { name: name.clone(), duration_s: *duration_s, labels: vec![("stress".into(), stress.to_string())] }));
@@ -851,8 +855,8 @@ impl LiveVoice {
             }
         }
         if let Some(returns) = &scoring.returns {
-            let at = |s: f64| returns.at(pressed(pressure, s - reach) * laid.risen(s));
-            crate::parting::lay_folds(laid, &at, &mut curves, &scoring.glottis)?;
+            let at = |s: f64| pressed(pressure, s - reach) * laid.risen(s);
+            crate::parting::lay_folds(laid, returns, &at, &mut curves, &scoring.glottis, 1., |_| {})?;
         }
         crate::airstreams::lay(&laid.moved, &mut curves, tract);
         Ok(curves)
@@ -971,6 +975,7 @@ impl LiveVoice {
             speaker_statics,
             engine,
             scoring,
+            chart: None,
             walls: None,
             passive: None,
             phrases: Vec::new(),
@@ -1001,6 +1006,25 @@ impl LiveVoice {
             fold_law: None,
             jitter_share: None,
         }
+    }
+
+    pub fn set_chart(&mut self, chart: Option<Box<crate::blend::Chart>>) {
+        self.chart = chart;
+    }
+
+    /// Prepare a part's phones before its first pull. A complete file already has its unmarked chart.
+    pub fn prepare<'a>(&mut self, phones: impl Iterator<Item = &'a str>) -> Result<usize, String> {
+        let tract = &mut self.scoring.tract;
+        let before = tract.shapes.len();
+        if let Some(chart) = &mut self.chart {
+            chart.extend(phones, tract)?;
+        } else {
+            let missed = crate::made::lay_for(tract, phones);
+            if !missed.is_empty() {
+                return Err(missed.join(", "));
+            }
+        }
+        Ok(tract.shapes.len() - before)
     }
 
     pub fn shapes(&self) -> Vec<String> {
@@ -1073,25 +1097,24 @@ impl LiveVoice {
         statics
     }
 
-    /**
-        How softly its folds meet (cm; 0: 2.4's hard contact): Glottis2025::contact_cm, on 2.4's and VocalWind's glottis
-        as it is stepped and when its rate changes. */
-    pub fn set_contact(&mut self, cm: f64) -> bool {
+    /// Update the active glottis and the copy used on a change of rate.
+    fn update_glottis(&mut self, update: impl Fn(&mut v24::glottis::Glottis2025)) {
         let Engine { synth, auto, .. } = &mut self.engine;
-        synth.glottis.contact_cm = cm;
+        update(&mut synth.glottis);
         if let Some(a) = auto {
-            a.glottis.contact_cm = cm;
+            update(&mut a.glottis);
         }
+    }
+
+    /// Contact softness in cm. Zero gives VocalTractLab 2.4's hard contact.
+    pub fn set_contact(&mut self, cm: f64) -> bool {
+        self.update_glottis(|g| g.contact_cm = cm);
         true
     }
 
     /// A singer's open quotient by effort on its folds (None: 2.4's own): Glottis2025::sung, as `set_contact`.
     pub fn set_sung_folds(&mut self, law: Option<v24::glottis::SungFolds>) -> bool {
-        let Engine { synth, auto, .. } = &mut self.engine;
-        synth.glottis.sung = law;
-        if let Some(a) = auto {
-            a.glottis.sung = law;
-        }
+        self.update_glottis(|g| g.sung = law);
         true
     }
 
@@ -1268,16 +1291,19 @@ impl LiveVoice {
         }
         let want = if c.sounding { c.pressure_dpa } else { 0.0 };
         g[PRESSURE] = self.pressure_now.toward(want, c.ramp_s, dt);
-        let phase = (self.vibrato_phase + 2.0 * std::f64::consts::PI * c.vibrato_hz * dt) % (2.0 * std::f64::consts::PI);
-        if phase.is_finite() {
+        let phase = (self.vibrato_phase + std::f64::consts::TAU * c.vibrato_hz * dt) % std::f64::consts::TAU;
+        let vibrato = if c.vibrato_hz > 0.0 && phase.is_finite() && c.vibrato_cents.is_finite() {
             self.vibrato_phase = phase;
-        }
-        let vibrato = c.vibrato_cents / 100.0 * self.vibrato_phase.sin();
+            c.vibrato_cents / crate::parting::CENTS_ST * phase.sin()
+        } else {
+            self.vibrato_phase = 0.0;
+            0.0
+        };
         let pitch = self.phrases.iter().filter(|p| p.start > at).min_by(|a, b| a.start.total_cmp(&b.start)).map_or(c.pitch, |p| midi_of(p.first_hz));
         if first {
             self.pitch_now.hold(pitch);
         }
-        g[FREQUENCY] = hz(self.pitch_now.toward(pitch, F0_TIME_CONSTANT_S, dt) + if vibrato.is_finite() { vibrato } else { 0.0 });
+        g[FREQUENCY] = hz(self.pitch_now.toward(pitch, F0_TIME_CONSTANT_S, dt) + vibrato);
         (tract, g)
     }
 
@@ -1730,6 +1756,27 @@ mod tests {
         let (wind, held) = (sung(true), sung(false));
         assert!(power(&wind, g5) > 100.0 * power(&wind, 600.0), "VocalWind: {:.3e} at G5, {:.3e} at 600 Hz", power(&wind, g5), power(&wind, 600.0));
         assert!(power(&held, 600.0) > 100.0 * power(&held, g5), "2.4: {:.3e} at 600 Hz, {:.3e} at G5", power(&held, 600.0), power(&held, g5));
+    }
+
+    /// A physical larynx inherits no periodic pitch drive. Stopping explicit vibrato restores the unbent note.
+    #[test]
+    fn unmarked_pitch_and_explicit_vibrato() {
+        use crate::{blend, v24::{glottis::FLUTTER, masses::FLUTTER_HZ, setup, speaker::Speaker, tds::Solver}};
+        let file = blend::Voices::read(&blend::voices_file()).unwrap().file(&blend::synthesis_home(), "W02").unwrap();
+        let Ok(mut speaker) = Speaker::read(&file) else { assert!(!std::path::Path::new(&file).exists()); return };
+        let args = crate::parting::File::open().unwrap().settings;
+        setup::lay_body(&mut speaker, &args, &setup::masses_asked(&args).unwrap(), &file).unwrap();
+        assert!(speaker.glottis.shapes.iter().all(|(_, shape)| shape[FLUTTER] == 0.0));
+        let mut voice = super::LiveVoice::new24(speaker.tract, speaker.glottis, 1, Solver::Envelope, 1, 1);
+        let pitch = voice.step().1;
+        assert_eq!(pitch[FLUTTER], 0.0);
+        voice.controls.vibrato_cents = crate::parting::CENTS_ST;
+        voice.controls.vibrato_hz = FLUTTER_HZ[0];
+        assert!(voice.step().1[super::FREQUENCY] > pitch[super::FREQUENCY]);
+        for rate in [0.0, f64::NAN] {
+            voice.controls.vibrato_hz = rate;
+            assert_eq!(voice.step().1[super::FREQUENCY], pitch[super::FREQUENCY]);
+        }
     }
 
     /**

@@ -104,7 +104,7 @@ pub fn of_tag<'a, T>(languages: &'a BTreeMap<String, T>, tag: &str) -> Option<&'
     one alone does that the others do not is a habit, and said so more of the sounds are heard for what they are
     (research/VOCALWIND_LANGUAGES.md, "English"). A body's own sounds are one's, the one nearest its size
     (resonances.rs `on`). */
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Performer(Vec<(String, f64)>);
 
 impl Performer {
@@ -185,6 +185,16 @@ pub struct Recorded {
 
 fn text_of(path: &Path) -> Result<String, String> {
     std::fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Read one speaker's sentences for the speech and tuning tools, reporting skipped files.
+pub fn recorded(folder: &Path, name: &str, corpus: &Corpus, speaker: &str) -> Result<Vec<Recorded>, String> {
+    let (said, left) = match name {
+        "cmu-arctic" => arctic(&folder.join(name), corpus, speaker)?,
+        _ => return Err(format!("{name}: no reader of its files")),
+    };
+    left.iter().for_each(|why| eprintln!("left out: {why}"));
+    Ok(said)
 }
 
 /**

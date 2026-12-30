@@ -6,12 +6,30 @@
     (src/v24/segments.rs), compares it as text with the one 2.4 made and saved, and plays its own.
       cargo run --release --example v24_gestural_parity -- JD2.speaker score.ges frames.txt audio.f64
       cargo run --release --example v24_gestural_parity -- JD2.speaker phones.seg frames.txt audio.f64 made.ges */
-use musebots_vocaltract::segments::parse_segments;
+use musebots_vocaltract::gestural::VOWEL;
+use musebots_vocaltract::inventory::phone;
+use musebots_vocaltract::segments::{parse_segments, Segment};
 use musebots_vocaltract::v24::gestural::GesturalScore;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::synth::Synthesizer;
 use musebots_vocaltract::v24::tds::TdsModel;
 use std::time::Instant;
+
+/// How wide 2.4 opens the nose for each nasal (cm^2).
+const THEIR_NOSE_CM2: [(&str, f64); 3] = [("m", 0.3), ("n", 0.2), ("N", 0.3)];
+/// The least and the most time constant 2.4 gives a vowel's gesture (s), whose least it takes past the last of them. The voice's go further, as speakers' do (acoustics/tract.json `vowelTier`).
+const THEIR_VOWEL_TAU_S: [f64; 2] = [0.008, 0.020];
+
+/// Each nasal leant to 2.4's own opening. The voice opens each as it was measured (languages/phones.json), and what is compared here is the rules.
+fn nose_as_theirs(segments: &mut [Segment]) {
+    for segment in segments {
+        let ours = phone(&segment.name).and_then(|p| p.rules.v24.as_ref()).and_then(|rules| rules.velic_target);
+        let theirs = THEIR_NOSE_CM2.iter().find(|(name, _)| *name == segment.name);
+        if let (Some(ours), Some((_, theirs))) = (ours, theirs) {
+            segment.labels.push(("leans".into(), format!("noseWider:{}", (theirs / ours).log2())));
+        }
+    }
+}
 
 /*
     (2.4 as it is, its noise's speed not held under sound's; VTL_BOUND holds it so, as the tools do, to see that it
@@ -23,8 +41,10 @@ fn main() {
     let speaker = Speaker::read(&args[0]).expect("speaker");
     let mut tract = speaker.tract.clone();
     let text = if args[1].ends_with(".seg") {
-        let segs = parse_segments(&std::fs::read_to_string(&args[1]).expect("segments"));
+        let mut segs = parse_segments(&std::fs::read_to_string(&args[1]).expect("segments"));
+        nose_as_theirs(&mut segs);
         let mut made = GesturalScore::test();
+        [made.seq[VOWEL].min_tau_s, made.seq[VOWEL].max_tau_s] = THEIR_VOWEL_TAU_S;
         let t0 = Instant::now();
         made.from_segments(&segs, &mut tract);
         let ours = made.to_xml();
@@ -38,7 +58,8 @@ fn main() {
     } else {
         std::fs::read_to_string(&args[1]).expect("score")
     };
-    let (score, in_range) = GesturalScore::parse(&text).expect("a gestural score");
+    let (mut score, in_range) = GesturalScore::parse(&text).expect("a gestural score");
+    [score.seq[VOWEL].min_tau_s, score.seq[VOWEL].max_tau_s] = THEIR_VOWEL_TAU_S;
     let t0 = Instant::now();
     let frames = score.frames(&tract, &speaker.glottis);
     let theirs: Vec<Vec<f64>> = std::fs::read_to_string(&args[2]).expect("frames").lines().map(|l| l.split_whitespace().map(|x| x.parse().unwrap()).collect()).collect();

@@ -43,7 +43,7 @@ fn main() {
             let tube = t.tube();
             let r = resonances_fine(&tube, settings().top_hz);
             let front = &tube.area_cm2[tube.area_cm2.len() - FRONT_SECTIONS..];
-            (r.len() >= 2).then(|| format!("\"{name}\":{{\"hz\":{},\"lips\":{},\"front\":{}}}", pair(&r[..2]), shape[LD], areas(front)))
+            (r.len() >= 2).then(|| format!("{}:{{\"hz\":{},\"lips\":{},\"front\":{}}}", serde_json::Value::from(name.as_str()), pair(&r[..2]), shape[LD], areas(front)))
         })
         .collect();
     println!("{{{}}}", said.join(","));

@@ -9,6 +9,9 @@
                                                   src/blend.rs Sung), and the shapes made from the speakers' spaces said;
                                                   of a language with recorded speakers, the performer's sounds, else each
                                                   speaker's nearest its size (src/resonances.rs), said too
+      vtl-blend write ... language=la chart=phrase|all
+                                                  prepare missing consonants in vtl-stream (the page) or put the
+                                                  whole chart in the file (the native default)
       vtl-blend write ... singer=bass:0.31,0.77,0.4
                                                   with a chorister of a voice type drawn on the body (src/singers.rs, its
                                                   tract's, its folds' and its height's quantiles -- the height's, where
@@ -53,15 +56,26 @@ fn main() {
         ["write", out, asked, ref options @ ..] => {
             let weights = blend::weights(asked).unwrap_or_else(|e| fail(e));
             let option = |key: &str| options.iter().find_map(|a| a.strip_prefix(&format!("{key}=")));
-            if let Some(o) = options.iter().find(|a| !["language=", "clarity=", "performer=", "singer="].iter().any(|k| a.starts_with(k))) {
-                fail(format!("{o}: not language=, clarity=, performer= or singer="));
+            if let Some(o) = options.iter().find(|a| !["language=", "clarity=", "performer=", "singer=", "chart="].iter().any(|k| a.starts_with(k))) {
+                fail(format!("{o}: not language=, clarity=, performer=, singer= or chart="));
             }
+            let streaming = match option("chart") {
+                None => cfg!(target_family = "wasm"),
+                Some("all") => false,
+                Some("phrase") if option("language").is_some() => true,
+                _ => fail("chart=all or chart=phrase with language=".into()),
+            };
             let sung = option("language").map(|language| Sung {
                 language: language.to_string(),
                 clarity: option("clarity").map(|c| c.parse().unwrap_or_else(|_| fail(format!("clarity={c}: not a number")))).unwrap_or(0.0),
                 performer: option("performer").map(|p| Performer::read(p).unwrap_or_else(|e| fail(e))).unwrap_or_default(),
             });
-            let (mut text, made) = voices.blend_sung(&blend::synthesis_home(), asked, sung.as_ref()).unwrap_or_else(|e| fail(e));
+            let home = blend::synthesis_home();
+            #[cfg(not(target_arch = "wasm32"))]
+            let prepared = blend::prepared::body(&voices, &home, asked, sung.as_ref(), streaming);
+            #[cfg(target_arch = "wasm32")]
+            let prepared = voices.prepare(&home, asked, sung.as_ref(), streaming);
+            let (mut text, made) = prepared.unwrap_or_else(|e| fail(e));
             let body = Speaker::parse(&text).unwrap_or_else(|e| fail(format!("the blend does not read back: {e}")));
             let singer = option("singer").map(|asked| {
                 let mut parts = asked.splitn(3, ':');
@@ -96,6 +110,6 @@ fn main() {
             let sung = sung.map(|g| json!({ "language": g.language, "clarity": g.clarity, "shapes": made.sung, "by_nearest": made.by_nearest, "performers": made.performers.iter().map(|(id, p)| (id.clone(), json!(p.to_string()))).collect::<serde_json::Map<_, _>>(), "not_said": made.not_said }));
             println!("{}", json!({ "file": out, "weights": weights, "sung": sung, "made": made.lacking, "missed": made.missed, "singer": singer }));
         }
-        _ => fail("usage: vtl-blend list | write <out.speaker> <id=weight,...> [language=<tag>] [clarity=<0..>] [performer=<name[:share],...>] [singer=<type>:<q1>,<q2>[,<q3>][:height=<cm>,tract=<mm>,folds=<mm>]]".into()),
+        _ => fail("usage: vtl-blend list | write <out.speaker> <id=weight,...> [language=<tag>] [chart=all|phrase] [clarity=<0..>] [performer=<name[:share],...>] [singer=<type>:<q1>,<q2>[,<q3>][:height=<cm>,tract=<mm>,folds=<mm>]]".into()),
     }
 }

@@ -25,6 +25,7 @@ const TAKEN: &[(&str, &str, &str)] = &[
     ("bore-carbon", "BORE_CARBON", "1"),
     ("cap-radiation-cutoff", "CAP_RADIATION_CUTOFF", "1"),
     ("cap-radiation-span", "CAP_RADIATION_SPAN", "°"),
+    ("outside-near-share", "OUTSIDE_NEAR_SHARE", "1"),
     ("fnv-offset-basis", "FNV_OFFSET", "1"),
     ("fnv-prime", "FNV_PRIME", "1"),
     ("fnv64-offset-basis", "FNV64_OFFSET", "1"),

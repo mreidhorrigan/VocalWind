@@ -6,20 +6,10 @@
     radiated flow's peaks) beside the target's own vowel and the reference's -- in cents from the target's own.
     Or the reference given its own measures but those named (key=value, as anatomy= takes them), beside its own vowels.
       cargo run --release --example anatomy_vowels -- <reference.speaker> <target.speaker | key=value,...> [a,e,i,o,u] */
-use musebots_vocaltract::carry::resonances;
+mod named;
+use named::formants;
 use musebots_vocaltract::v24::anatomy::{self, ANATOMY_PARAMS};
 use musebots_vocaltract::v24::speaker::Speaker;
-use musebots_vocaltract::v24::tract::VocalTract;
-
-const TOP_HZ: f64 = 5000.0;
-
-/// A shape's first four resonances on a tract, and the tube's length from glottis to lips (cm).
-fn formants(tract: &mut VocalTract, name: &str) -> Option<(Vec<f64>, f64)> {
-    let shape = tract.shape(name)?;
-    tract.calculate(&shape);
-    let tube = tract.tube();
-    Some((resonances(&tube, TOP_HZ).into_iter().take(4).collect(), tube.length_cm.iter().sum()))
-}
 
 fn cents(a: f64, b: f64) -> f64 {
     1200.0 * (a / b).log2()

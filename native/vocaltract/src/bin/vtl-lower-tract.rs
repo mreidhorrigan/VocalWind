@@ -41,7 +41,7 @@ fn main() {
     }
     let option = |k: &str| args[1..].iter().rev().find_map(|a| a.strip_prefix(&format!("{k}=")));
     let path = format!("{}/voices/lower-tract.json", musebots_vocaltract::home());
-    let file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|e| fail(format!("{path}: {e}")))).unwrap_or_else(|e| fail(format!("{path}: {e}")));
+    let file: serde_json::Value = musebots_vocaltract::read_json(&path).unwrap_or_else(|e| fail(e));
     let measured: Measured = serde_json::from_value(file["measured"].clone()).unwrap_or_else(|e| fail(format!("{path}: measured: {e}")));
     let mut settings: Settings = serde_json::from_value(file["fit"].clone()).unwrap_or_else(|e| fail(format!("{path}: fit: {e}")));
     if let Some(steps) = option("steps") {
@@ -76,8 +76,8 @@ fn main() {
             let moves: Vec<String> = names.iter().zip(&v.moves).map(|(n, x)| format!("\"{n}\":{x:.5}")).collect();
             let bounds: Vec<String> = names.iter().zip(&v.bounds).map(|(n, (lo, hi))| format!("\"{n}\":[{lo:.5},{hi:.5}]")).collect();
             format!(
-                "{{\"vowel\":\"{}\",\"tongueBody\":[{:.5},{:.5}],\"moves\":{{{}}},\"bounds\":{{{}}},\"spoken\":{},\"sung\":{}}}",
-                v.vowel,
+                "{{\"vowel\":{},\"tongueBody\":[{:.5},{:.5}],\"moves\":{{{}}},\"bounds\":{{{}}},\"spoken\":{},\"sung\":{}}}",
+                serde_json::Value::from(v.vowel.as_str()),
                 v.tongue_body[0],
                 v.tongue_body[1],
                 moves.join(","),

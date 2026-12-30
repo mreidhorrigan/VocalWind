@@ -1,0 +1,173 @@
+{
+ "schema": "musebots.registry-methods/2",
+ "about": "How loud each part is: the velocity law, the dynamics' marks and plans, every modelled instrument's audio set from its measured sound power, so that the parts stand to one another as the instruments do, and how a render's audio is audited and the depth it is written at.",
+ "layer": "sounding",
+ "methods": {
+  "kit-probe": {
+   "about": "Recorded settings for the comparison of synthesized kit pieces through each checkout’s DSP worklet.",
+   "home": "scripts/audio-probes/kit-loudness.mjs",
+   "source": "ours",
+   "settings": {
+    "seed": {"value": 7, "unit": "seeds", "kind": "setting", "reason": "Repeat the same realization for each checkout."},
+    "sampleRate": {"value": 48000, "unit": "Hz", "kind": "setting", "reason": "Rate of the original kit comparison."},
+    "hits": {"value": 8, "unit": "hits", "kind": "setting", "reason": "Number of strikes per piece."},
+    "spacing": {"value": 0.5, "unit": "s", "kind": "setting", "reason": "Time between strikes."},
+    "velocity": {"value": 0.7, "unit": "share", "kind": "setting", "reason": "Normalized velocity of each strike."},
+    "decay": {"value": 1, "unit": "s", "kind": "setting", "reason": "Measure this much ringing after the final strike."}
+   }
+  },
+  "stem-level": {
+   "about": "A modelled part's audio level from its instrument's sound power (public/shared/performers/sound-power.js stemLevelDb; sound-power.json, TU Berlin's anechoic database, Weinzierl et al. 2017): its held notes' RMS, dBFS, as it enters its player's channel, its sound power level in dB re 1 pW plus the reference.",
+   "home": "public/shared/performers/sound-power.js",
+   "source": "ours",
+   "settings": {
+    "reference": {"value": -130, "unit": "dB", "kind": "setting", "reason": "the loudest instrument measured, the tuba, at its ff (112.3 dB at its median pitch) 18 dB under full scale, so that a section of brass at ff stays under each player's limiter (audio.js BOT_LIMITER, past its channel's +3.7 dB) and its fff high in its compass reaches it; the bowed strings' violin at ff then 5 dB under where its model stood before (8 October 2026: -37.54 dBFS, its stem gain matched to its recordings)"}
+   }
+  },
+  "velocity-law": {
+   "about": "How a velocity, 0 to 1, is heard as an amplitude within a family's dynamic range (articulation.js velocityAmplitude, audio.js familyVelocityGain, planned-dynamics.js velocityAtDb): its amplitude a power of a line from the range's floor to full scale, pivoted at the velocity bots most often play.",
+   "home": "public/shared/velocity-law.js",
+   "settings": {
+    "exponent": {"value": 2, "unit": "1", "kind": "setting", "reason": "a velocity's amplitude rising as the square of a line through the family's range where its family names no other (Dannenberg 2006's square law, which matches commercial synthesizers' velocity curves within a chosen range in dB)"},
+    "rangeDb": {"value": 30, "unit": "dB", "kind": "setting", "reason": "the range from velocity 1 to 127 where a family names none: the pluck's (Dannenberg 2006's synthesizers' curves are fitted within a chosen range in dB; ours)"},
+    "pivot": {"value": 0.7, "unit": "1", "unitsInWords": "a velocity, 0 to 1", "kind": "setting", "reason": "ours: the velocity bots most often play, where a voice's level is exactly what its bot's voice asked for, so that the ensemble's balance is unchanged at a typical velocity and a hard or soft note moves away from it by as much as that instrument would; the velocity a part's typical claim on the attention is taken at"},
+    "windowDb": {"value": 24, "unit": "dB", "kind": "setting", "reason": "ours: the Velocity > Gain the patch is given as it loads (render/vst3/host.py surge_velocity), Surge XT's velocity's reach, over which the law's gain is set"},
+    "flatRampSeconds": {"value": 0.005, "unit": "s", "kind": "setting", "reason": "ours: a velocity's gain after the plugin, set as a note begins, reached over this"},
+    "unsaidRangeDb": {"value": 24, "unit": "dB", "kind": "setting", "reason": "ours: a family's velocity range where it says none, 24 dB"},
+    "headroomStepDb": {"value": 0.5, "unit": "dB", "kind": "setting", "reason": "ours: the law's headroom rounded up to half a decibel"},
+    "flatRampTimeConstants": {"value": 3, "unit": "1", "unitsInWords": "time constants", "kind": "setting", "reason": "a flat level's ramp three of setTargetAtTime's time constants, the exponential approach 95% of the way (1 - e^-3) in it"}
+   }
+  },
+  "rendered-audio": {
+   "about": "The depth a render's audio is written at, where a sound under its smallest step is none; and how long a part's tail is played on until it is.",
+   "home": null,
+   "settings": {
+    "silent": {"value": 1.1920928955078125e-7, "unit": "1", "kind": "setting", "reason": "a 24-bit file's smallest step, 2^-23 of full scale, the depth renders are written at: a sound under it is none (the audits' last seconds; the winds' engine's stream and its studio page's, where a bore counts as rung down)"},
+    "first-tail": {"value": 0.3, "unit": "s", "kind": "setting", "reason": "a part's tail as the renders end one, played on from so long, doubled until its last 10 ms are under the smallest step -- never trimmed or faded to get there (openwind_passages.py FIRST_TAIL, archived)"},
+    "longest-tail": {"value": 8, "unit": "s", "kind": "setting", "reason": "and played on for so long at most, said where it has not died away (openwind_passages.py LONGEST_TAIL)"},
+    "scaledPeak": {"value": 0.98, "unit": "share", "kind": "setting", "reason": "ours: a mix that would clip, scaled where asked to peak at this", "unitsInWords": "a share of full scale"}
+   }
+  },
+  "render-audit": {
+   "about": "How a render's audio is audited (native/render-audit, the Python's audit_renders.py and render_check.py ported; public/render/audit.js, the page's, its rules the same): silent, clipped, offset, cut off, clicking, a note off its asked pitch.",
+   "home": "public/render/audit.js",
+   "settings": {
+    "frame": {"value": 0.05, "unit": "s", "kind": "setting", "reason": "a level's frame (audit_renders.py's)"},
+    "log-add": {"value": 1e-30, "unit": "1", "kind": "setting", "reason": "the audit's addition to power or amplitude before taking its logarithm, so that silence has a finite reading (native/render-audit, audit_renders.py)"},
+    "floor": {"value": -90, "unit": "dBFS", "kind": "setting", "reason": "the level over which a frame sounds where its mark's level is unknown"},
+    "under": {"value": 30, "unit": "dB", "kind": "setting", "reason": "how far under its mark's level a frame may stand and still sound"},
+    "sounding": {"value": 0.05, "unit": "share", "kind": "setting", "reason": "the share of its frames sounding under which a render is silent"},
+    "mostly": {"value": 0.5, "unit": "share", "kind": "setting", "reason": "the share of its frames sounding under which a render is mostly silent"},
+    "clip": {"value": 0.999, "unit": "share", "kind": "setting", "reason": "the share of full scale at or over which a sample is clipped"},
+    "offset": {"value": 0.1, "unit": "share", "kind": "setting", "reason": "the share of its rms over which its mean is an offset"},
+    "cut-seconds": {"value": 0.01, "unit": "s", "kind": "setting", "reason": "its last seconds, which must be silent at its rendered level"},
+    "cents": {"value": 25, "unit": "cents", "kind": "setting", "reason": "how far from its asked pitch a note may sound"},
+    "loud-percentile": {"value": 95, "unit": "%", "unitsInWords": "percentile", "kind": "setting", "reason": "the percentile of its frames' levels said as its loud level"},
+    "held-from": {"value": 0.35, "unit": "share", "kind": "setting", "reason": "a note's held part from this share of its span"},
+    "held-to": {"value": 0.9, "unit": "share", "kind": "setting", "reason": "a note's held part to this share of its span"},
+    "part-least": {"value": 200, "unit": "1/s", "kind": "setting", "reason": "a held part shorter than one over this, a 200th of a second, is not read"},
+    "highest": {"value": 2000, "unit": "Hz", "kind": "setting", "reason": "the highest pitch a period is looked for at -- for a note, twice its asked pitch where that is higher"},
+    "lowest": {"value": 40, "unit": "Hz", "kind": "setting", "reason": "the lowest (25 ms)"},
+    "same": {"value": 0.9, "unit": "share", "kind": "setting", "reason": "a held part's period: the shortest lag correlating within this share of the strongest (render_check.py)"},
+    "recurs": {"value": 0.5, "unit": "share", "kind": "setting", "reason": "an error that recurs a whole number of periods away at this share of its size is its waveform's"},
+    "recurs-within": {"value": 3, "unit": "samples", "kind": "setting", "reason": "within so many samples either way"},
+    "near-seconds": {"value": 0.005, "unit": "s", "kind": "setting", "reason": "a click's width counted within so long either side of it"},
+    "periodMs": {"value": [0.5, 25], "unit": "ms", "kind": "setting", "reason": "ours, as audit_renders.py's: a frame's period sought between 0.5 and 25 ms (2 kHz down to 40 Hz)"},
+    "clicksListed": {"value": 8, "unit": "clicks", "kind": "setting", "reason": "ours: a report lists the first eight clicks, and says there are more"}
+   }
+  },
+  "dynamic-marks": {
+   "about": "The marks beyond the scored dynamics, ppp to fff, each side: how many, the loudest velocity they reach and how their levels converge (public/shared/dynamics.js BEYOND; the winds' maker takes them from it, maker.mjs playersGiven).",
+   "home": "public/shared/dynamics.js",
+   "settings": {
+    "marks": {"value": 5, "unit": "marks", "kind": "setting", "reason": "five beyond ppp and five beyond fff, 8 p's to 8 f's, the furthest of them rarely used and hardly told from those next to them (decided 10 October 2026)"},
+    "loudest": {"value": 1.5, "unit": "1", "unitsInWords": "a velocity", "kind": "setting", "reason": "ours: the loudest velocity the marks beyond fff reach, fff's being 1 -- an instrument's uncomfortable range"},
+    "shrink": {"value": 0.6, "unit": "share", "kind": "setting", "reason": "ours: each mark beyond moves a level this share as much as the one before, so that their levels converge and a ppp and fff are never moved by them (decided 16 October 2026: marks further out may be added without moving those from pp to ff); at 0.6 the furthest mark lies 2.5 of its edge's steps beyond it"}
+   }
+  },
+  "dynamics": {
+   "about": "The scored dynamics, ppp to fff, by velocity (public/shared/dynamics.js): each mark's centre and the velocity up to which it reaches; the marks beyond them dynamic-marks'.",
+   "home": "public/shared/dynamics.js",
+   "settings": {
+    "centres": {"value": {"ppp": 16, "pp": 33, "p": 49, "mp": 64, "mf": 80, "f": 96, "ff": 112, "fff": 127}, "unit": "1", "unitsInWords": "a velocity, of 127", "kind": "setting", "reason": "the MIDI convention's centres of the scored marks: the marks the score writes (notation/score.js), and those an instrument's sound power is measured at (performers/sound-power.js); the system's one scale, from ppp to fff, a player's velocity continuous within it (decided 10 October 2026)"},
+    "reaches": {"value": [["ppp", 0.19], ["pp", 0.32], ["p", 0.44], ["mp", 0.57], ["mf", 0.69], ["f", 0.82], ["ff", 0.94], ["fff", 1.01]], "unit": "1", "unitsInWords": "a velocity, 0 to 1", "kind": "setting", "reason": "each mark's level reaching halfway to the next one's centre, to the hundredth; fff's past full velocity"}
+   }
+  },
+  "planned-dynamics": {
+   "about": "A piece's planned dynamics as levels in decibels (public/shared/planned-dynamics.js plannedDb): the range a level from 0 to 1 spans, about its middle -- ours.",
+   "home": "public/shared/planned-dynamics.js",
+   "settings": {
+    "rangeDb": {"value": 24, "unit": "dB", "kind": "setting", "reason": "ours: a planned level from 0 to 1 spans this range of decibels, its middle the part's own level", "unitsInWords": "decibels"}
+   }
+  },
+  "ump-events": {
+   "about": "Notes sent as MIDI 2.0's Universal MIDI Packets (public/shared/ump-events.js): a velocity where none is said -- ours.",
+   "home": "public/shared/ump-events.js",
+   "settings": {
+    "velocityUnsaid": {"value": 0.65, "unit": "share", "kind": "setting", "reason": "ours: a note's velocity where none is said, in the UMP its notes are sent as"},
+    "releaseVelocityUnsaid": {"value": 0.5, "unit": "1", "unitsInWords": "a share of the most", "kind": "setting", "reason": "ours: a note's release velocity where none is said, the middle of its range"},
+    "captureEventsMost": {"value": 16384, "unit": "events", "kind": "setting", "reason": "ours: a motif capture keeps 16384 events at most"}
+   }
+  },
+  "ness-output": {
+   "about": "One bell-pressure scale per measured brass body. The calibration and comparison probes play the rendering engine on the same clock as offline stems.",
+   "home": "scripts/calibrate-ness-output.mjs",
+   "source": "ours",
+   "settings": {
+    "notes": {"value": 8, "unit": "notes", "kind": "setting", "reason": "Sample a fixed number of equally spaced written pitches over each compass."},
+    "held": {"value": [0.5, 1.35], "unit": "s", "kind": "setting", "reason": "Begin after the tongue release and end before the last pressure fall."},
+    "duration": {"value": 1.4, "unit": "s", "kind": "setting", "reason": "Duration of each isolated note in the output-level measurement."},
+    "silent": {"value": 30, "unit": "dB", "kind": "setting", "reason": "Record weak trials separately when this far below the loudest raw note."},
+    "start": {"value": 0.05, "unit": "s", "kind": "setting", "reason": "Preroll before the first note on the simulated clock."},
+    "attack": {"value": 0.03, "unit": "s", "kind": "setting", "reason": "Duration of the first rise in pressure."},
+    "tail": {"value": 0.05, "unit": "s", "kind": "setting", "reason": "Tail kept in a probe recording unless its caller asks for another duration."}
+   }
+  },
+  "sounding-check": {
+   "about": "Whether every note a render's players played sounded, each player's notes against its own stem (public/render/sounding.js; render/sounding.mjs checkSounding, scripts/check-sounding.mjs): where a note's held part is heard and for how long, and when it is silent or unpitched -- ours.",
+   "home": "public/render/sounding.js",
+   "settings": {
+    "settle": {"value": 0.06, "unit": "s", "kind": "setting", "reason": "ours: a note's held part is heard from this after its onset, its attack over (a quarter of a short note's)"},
+    "longest": {"value": 1.2, "unit": "s", "kind": "setting", "reason": "ours: at most this of a note's held part is heard, round its middle"},
+    "shortest": {"value": 0.04, "unit": "s", "kind": "setting", "reason": "ours: a held part shorter than this is too short to judge: a grace note, a spiccato flick's"},
+    "floorDb": {"value": -80, "unit": "dB", "kind": "setting", "reason": "ours: a note is silent where its held part is under this", "unitsInWords": "dB full scale"},
+    "belowPart": {"value": 40, "unit": "dB", "kind": "setting", "reason": "ours: or where its held part is more than this under its part's typical note, its median"},
+    "peakDb": {"value": 25, "unit": "dB", "kind": "setting", "reason": "ours: or where neither its fundamental nor its octave stands this over the spectrum round it, so that a string bowed too lightly to speak, its rosin's noise alone, does not pass for a note"},
+    "betweenBins": {"value": 4, "unit": "bins", "kind": "setting", "reason": "ours: the fewest bins between its partials in that band that its pitch is judged against"},
+    "struck": {"value": 0.25, "unit": "s", "kind": "setting", "reason": "ours: a plucked or struck note is heard from its onset over this: it rings away"},
+    "struckFromSeconds": {"value": 0.005, "unit": "s", "kind": "setting", "reason": "ours: a struck note heard from this long after its start, past its attack's first transient"},
+    "settleMostShare": {"value": 0.25, "unit": "share", "kind": "setting", "reason": "ours: a held note heard from its settle, or this share of its length where that is sooner"},
+    "aroundBand": {"value": [1.5, 3], "unit": "1", "kind": "setting", "reason": "ours: the spectrum round a note read from a fifth under its fundamental to a fifth over its octave: its frequency over the first to its frequency times the second", "unitsInWords": "ratios"},
+    "leastFft": {"value": 1024, "unit": "samples", "kind": "setting", "reason": "ours: a held part's spectrum taken on 1024 samples at least, the window zero-padded"},
+    "powerFloor": {"value": 1e-24, "unit": "1", "kind": "setting", "reason": "ours: a floor under a note's mean power before its logarithm, far under any signal"},
+    "magnitudeFloor": {"value": 1e-30, "unit": "1", "kind": "setting", "reason": "ours: a floor under a spectrum's magnitudes before a ratio's logarithm, far under any signal"},
+    "peakCents": {"value": 50, "unit": "cents", "kind": "setting", "reason": "ours: a partial's peak sought within a quarter tone of it"}
+   }
+  },
+  "render-spec": {
+   "about": "What a render's spec takes where it says none, and the most it may ask (public/render/spec.js): a placed clip's fades and a part's dry gain -- ours.",
+   "home": "public/render/spec.js",
+   "settings": {
+    "fades": {"value": [0.005, 0.05], "unit": "s", "kind": "setting", "reason": "ours: a placed clip faded in over the first and out over the second where its spec says none"},
+    "dryMost": {"value": 1.5, "unit": "1", "kind": "setting", "reason": "ours: a part's dry gain at most, half again its own level", "unitsInWords": "a gain"},
+    "fingerprintDigits": {"value": 16, "unit": "digits", "unitsInWords": "hexadecimal digits", "kind": "setting", "reason": "ours: the prefix carried in existing render track IDs and engine cache fingerprints"},
+    "sampleRateUnasked": {"value": 48000, "unit": "Hz", "kind": "setting", "reason": "ours: a render's sample rate where its spec names none"},
+    "sampleRateLeast": {"value": 8000, "unit": "Hz", "kind": "setting", "reason": "ours (measured by none): a render's sample rate at least so much"},
+    "sampleRateMost": {"value": 384000, "unit": "Hz", "kind": "setting", "reason": "ours (measured by none): a render's sample rate at most so much"},
+    "tailSecondsUnasked": {"value": 4, "unit": "s", "kind": "setting", "reason": "ours: a render's tail, after its music, where its spec names none"},
+    "joinBeatsMost": {"value": 32, "unit": "beats", "kind": "setting", "reason": "ours (measured by none): a part joining after at most so many beats"},
+    "presetChars": {"value": 128, "unit": "characters", "kind": "setting", "reason": "ours (measured by none): a sample preset's name at most so many characters"},
+    "transposeMost": {"value": 48, "unit": "semitones", "kind": "setting", "reason": "ours (measured by none): a plugin part transposed at most so many semitones either way"},
+    "timbreMost": {"value": 96, "unit": "1", "unitsInWords": "the synth's timbre control", "kind": "setting", "reason": "ours (measured by none): a plugin part's timbre at most so much"},
+    "bendRangeMost": {"value": 96, "unit": "semitones", "kind": "setting", "reason": "ours (measured by none): a plugin's pitch-bend range at most so many semitones"},
+    "trimBelowDb": {"value": 60, "unit": "dB", "kind": "setting", "reason": "ours (measured by none): a plugin's trim at least so many decibels below unity"},
+    "trimMostDb": {"value": 24, "unit": "dB", "kind": "setting", "reason": "ours (measured by none): a plugin's trim at most so many decibels above unity"},
+    "channelsMost": {"value": 32, "unit": "channels", "kind": "setting", "reason": "ours (measured by none): a generated signal's channels at most so many"},
+    "alsoMost": {"value": 7, "unit": "bots", "kind": "setting", "reason": "ours (measured by none): a following's other listening bots at most so many"},
+    "lengthSecondsUnasked": {"value": 210, "unit": "s", "kind": "setting", "reason": "authored: three and a half minutes of music where a spec names no length -- long enough to be a piece, short enough to render in seconds; the tail is added on top"},
+    "labelChars": {"value": 40, "unit": "characters", "kind": "setting", "reason": "ours (measured by none): a part's name for its audience, a bot's label or the plans staff's, printed as it is up to so many characters"},
+    "joinBeatsUnasked": {"value": 4, "unit": "beats", "kind": "setting", "reason": "ours: a bot following joins once the followed beat has held four beats in a row, where no number is asked"}
+   }
+  }
+ }
+}

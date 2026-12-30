@@ -5,21 +5,11 @@
     parameter beside theirs.
       cargo run --release --example vowel_made -- M01 JD2 M */
 use musebots_vocaltract::blend::{self, Voices};
-use musebots_vocaltract::carry::resonances;
+mod clamped;
+use clamped::formants;
 use musebots_vocaltract::v24::speaker::Speaker;
-use musebots_vocaltract::v24::tract::{VocalTract, NUM_PARAMS};
+use musebots_vocaltract::v24::tract::NUM_PARAMS;
 use musebots_vocaltract::vowel_space::{space, Place};
-
-const TOP_HZ: f64 = 5000.0;
-
-fn formants(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> Vec<f64> {
-    let mut v = *shape;
-    for (k, x) in v.iter_mut().enumerate() {
-        *x = x.clamp(tract.param[k].min, tract.param[k].max);
-    }
-    tract.calculate(&v);
-    resonances(&tract.tube(), TOP_HZ).into_iter().take(3).collect()
-}
 
 fn show(f: &[f64]) -> String {
     f.iter().map(|x| format!("{x:6.0}")).collect()

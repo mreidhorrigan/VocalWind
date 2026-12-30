@@ -64,7 +64,7 @@ const CONSTRICTED_CM2: f64 = 0.05;
 const SEALED: f64 = 0.0;
 const BRACED: f64 = 0.5;
 const RAISED: f64 = 1.0;
-const LOWERED: f64 = -1.0;
+pub(crate) const LOWERED: f64 = -1.0;
 
 pub type Shape = [f64; NUM_PARAMS];
 
@@ -219,6 +219,15 @@ impl Closing {
         self.part.least(&met)
     }
 
+    /// Open against the closing direction, keeping the same contact assumption throughout the search.
+    fn opened(self, on: &mut VocalTract, mut shape: Shape, open_cm2: f64) -> Shape {
+        let mut open = |on: &mut VocalTract, shape: &Shape| Some(self.least(&tube(on, shape)) >= open_cm2);
+        if open(on, &shape) == Some(false) {
+            shape[self.by] = sought(on, &shape, self.by, -self.way * SOUGHT_BY, false, &mut open).unwrap_or(shape[self.by]);
+        }
+        shape
+    }
+
     /// How far on past touching it holds the breath, signed as it closes: where its articulator's closure is measured to part (languages/phones.json `releases`).
     fn holds(&self) -> f64 {
         let by = match self.part {
@@ -273,12 +282,8 @@ impl Part {
     }
 
     /// A shape with this part no narrower than `open_cm2`: moved by `by`, up or down its range (`way`), until it is, where it can be.
-    fn opened(self, on: &mut VocalTract, mut shape: Shape, by: usize, way: f64, open_cm2: f64) -> Shape {
-        let mut open = |on: &mut VocalTract, shape: &Shape| Some(self.least(&tube(on, shape)) >= open_cm2);
-        if open(on, &shape) == Some(false) {
-            shape[by] = sought(on, &shape, by, way * SOUGHT_BY, &mut open).unwrap_or(shape[by]);
-        }
-        shape
+    fn opened(self, on: &mut VocalTract, shape: Shape, by: usize, way: f64, open_cm2: f64) -> Shape {
+        Closing { part: self, by, way: -way, met: false }.opened(on, shape, open_cm2)
     }
 }
 
@@ -323,8 +328,8 @@ impl Held {
 }
 
 /// A shape of the lips' that shuts, let off until they stand `cm2` apart.
-pub(crate) fn lips_let_off(on: &mut VocalTract, shape: Shape, cm2: f64) -> Shape {
-    Part::Lip.opened(on, shape, LD, 1.0, cm2)
+pub(crate) fn lips_let_off(on: &mut VocalTract, shape: Shape, cm2: f64, met: bool) -> Shape {
+    Closing { by: LD, way: -1., part: Part::Lip, met }.opened(on, shape, cm2)
 }
 
 /// The shapes a language's speakers were measured holding, by name; none for a language nobody was.
@@ -346,11 +351,10 @@ pub fn held(language: &str) -> Option<&'static BTreeMap<String, Held>> {
 }
 
 /// The parameter `by` moved `way` from where it stands until `there` holds, or no longer does where it did: the last place on the far side; none where its range ends first.
-fn sought(on: &mut VocalTract, shape: &Shape, by: usize, step: f64, mut there: impl FnMut(&mut VocalTract, &Shape) -> Option<bool>) -> Option<f64> {
+fn sought(on: &mut VocalTract, shape: &Shape, by: usize, step: f64, first: bool, mut there: impl FnMut(&mut VocalTract, &Shape) -> Option<bool>) -> Option<f64> {
     let (least, most) = (on.param[by].min, on.param[by].max);
     let mut shape = *shape;
     let step = step * (most - least);
-    let first = there(on, &shape)?;
     loop {
         let (from, to) = (shape[by], shape[by] + step);
         if !(least..=most).contains(&to) {
@@ -376,8 +380,9 @@ fn tube(on: &mut VocalTract, shape: &Shape) -> TractTube {
 /// Where a closing's parameter narrows its passage to `cm2`, sought from where it is: closing where it is wider, opening where it is not.
 fn narrowed(on: &mut VocalTract, shape: &Shape, closing: Closing, cm2: f64) -> Option<f64> {
     let narrow = |on: &mut VocalTract, shape: &Shape| Some(closing.least(&tube(on, shape)) <= cm2);
-    let way = if narrow(on, shape)? { -closing.way } else { closing.way };
-    sought(on, shape, closing.by, way * SOUGHT_BY, narrow)
+    let first = narrow(on, shape)?;
+    let way = if first { -closing.way } else { closing.way };
+    sought(on, shape, closing.by, way * SOUGHT_BY, first, narrow)
 }
 
 /// The parameter of a name.
@@ -405,7 +410,8 @@ fn placed(on: &mut VocalTract, mut shape: Shape, closing: Closing, along: &Along
     let mut behind = |on: &mut VocalTract, shape: &Shape| Some(touching(on, shape).is_none_or(|at| at.1 > 0.0));
     let way = if behind(on, &shape) == Some(true) { 1.0 } else { -1.0 };
     let (least, most) = (on.param[moved].min, on.param[moved].max);
-    shape[moved] = sought(on, &shape, moved, way * ALONG_BY, &mut behind).unwrap_or(if way > 0.0 { most } else { least });
+    let first = behind(on, &shape).ok_or_else(astray)?;
+    shape[moved] = sought(on, &shape, moved, way * ALONG_BY, first, &mut behind).unwrap_or(if way > 0.0 { most } else { least });
     let mut touches = touching(on, &shape);
     if touches.is_none() {
         shape[moved] -= way * ALONG_BY * (most - least) / TWO.powi(HALVINGS as i32);
@@ -552,7 +558,7 @@ fn held_there(on: &mut VocalTract, held: &Held, mut shape: Shape) -> Result<Shap
     let astray = || format!("the tongue's tip does not come to {share:.3} of the tract from the lips");
     let mut before = |on: &mut VocalTract, shape: &Shape| Some(there(on, shape)?.1 < share);
     let way = if own < share { -1.0 } else { 1.0 };
-    shape[along] = sought(on, &shape, along, way * ALONG_BY, &mut before).ok_or_else(astray)?;
+    shape[along] = sought(on, &shape, along, way * ALONG_BY, own < share, &mut before).ok_or_else(astray)?;
     there(on, &shape).map(|(stands, _)| stands).ok_or_else(astray)
 }
 
@@ -584,19 +590,14 @@ fn had(tract: &VocalTract, name: &str) -> bool {
 pub fn lay_for<'a>(tract: &mut VocalTract, phones: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     let phones: BTreeSet<&str> = phones.into_iter().collect();
     let mut not_made = lay_vowels(tract, &phones).unwrap_or_else(|why| vec![why]);
-    let lacked = |name: &&str| MadeShape::named(name).is_some() && !had(tract, name);
-    let names: BTreeSet<&str> = phones.into_iter().filter_map(phone).flat_map(|p| p.mouth_shapes()).filter(lacked).collect();
-    let names: Vec<&str> = names.into_iter().collect();
-    let own = tract.shapes.len();
-    let each = shared(several(names.len()), &names, || (), |_, name| {
-        let mut on = tract.clone();
-        lay(&mut on, name).map(|()| on)
-    });
+    let names: BTreeSet<&str> = phones.into_iter().filter_map(phone).flat_map(|p| p.mouth_shapes()).collect();
+    let missing: Vec<_> = names.into_iter().filter(|name| !had(tract, name)).filter_map(|name| Some((name, MadeShape::named(name)?))).collect();
+    let each = shared(several(missing.len()), &missing, || (), |_, (name, how)| contexts(tract, name, how));
     for made in each {
         match made {
-            Ok(mut made) => {
-                tract.shapes.extend(made.shapes.drain(own..));
-                tract.param[TS2].min = tract.param[TS2].min.min(made.param[TS2].min);
+            Ok((shapes, min)) => {
+                tract.shapes.extend(shapes);
+                tract.param[TS2].min = tract.param[TS2].min.min(min);
             }
             Err(why) => not_made.push(why),
         }
@@ -640,23 +641,30 @@ pub fn lay(tract: &mut VocalTract, name: &str) -> Result<(), String> {
     if had(tract, name) {
         return Ok(());
     }
-    if matches!(how.degree, Degree::Lateral | Degree::LateralHiss) {
-        tract.param[TS2].min = LOWERED;
-    }
+    let (shapes, min) = contexts(tract, name, &how)?;
+    tract.param[TS2].min = min;
+    tract.shapes.extend(shapes);
+    Ok(())
+}
+
+/// Each worker returns only the new shapes and their tongue range. Its geometry stays local.
+fn contexts(tract: &VocalTract, name: &str, how: &MadeShape) -> Result<(Vec<(String, Shape)>, f64), String> {
     let mut on = tract.clone();
+    if matches!(how.degree, Degree::Lateral | Degree::LateralHiss) {
+        on.param[TS2].min = LOWERED;
+    }
     let mut laid = Vec::new();
-    let own = |context: &str| how.begun(tract, context).map_err(|e| format!("{name}: {e}"));
-    let open = own(GIVES_WAY_TO)?;
+    let own = |on: &VocalTract, context: &str| how.begun(on, context).map_err(|e| format!("{name}: {e}"));
+    let open = own(&on, GIVES_WAY_TO)?;
     for context in CONTEXTS {
-        let there = own(context)?;
+        let there = own(&on, context)?;
         let at = |way: f64| std::array::from_fn(|k| there[k] + way * (open[k] - there[k]));
-        laid.push((format!("{name}({context})"), made_giving_way(&mut on, &how, at).map_err(|e| format!("{name}({context}): {e}"))?));
+        laid.push((format!("{name}({context})"), made_giving_way(&mut on, how, at).map_err(|e| format!("{name}({context}): {e}"))?));
     }
     for (name, shape) in &mut laid {
         crate::hisses::lay_passage(&mut on, name, shape)?;
     }
-    tract.shapes.extend(laid);
-    Ok(())
+    Ok((laid, on.param[TS2].min))
 }
 
 #[cfg(test)]

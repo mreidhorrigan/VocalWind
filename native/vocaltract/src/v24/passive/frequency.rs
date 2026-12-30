@@ -25,8 +25,8 @@ use crate::v24::jet::{Blown, HissLaw};
 use crate::v24::tds::{ConstrictionGeometry, TubeCoefficients};
 use crate::v24::tube;
 use std::collections::BTreeMap;
+#[cfg(test)]
 use std::f64::consts::PI;
-use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 use musebots_registry::arithmetic::{FOUR, HALF, PAIR, TWO};
 
 // (The pole finder's secant settings, acoustics/tract.json "poles".)
@@ -40,124 +40,8 @@ const OPENINGS: usize = 2;
 /// The edges a radiating end's flows are solved on together: its element's and its radiation's inductance.
 const END: usize = FLOWS + 1;
 
-/// A complex number: a frequency (rad/s) or a response.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Complex {
-    pub re: f64,
-    pub im: f64,
-}
-
-impl Complex {
-    pub const ZERO: Complex = Complex { re: 0.0, im: 0.0 };
-    pub const ONE: Complex = Complex { re: 1.0, im: 0.0 };
-
-    pub const fn new(re: f64, im: f64) -> Complex {
-        Complex { re, im }
-    }
-
-    /// A steady tone's frequency, j 2 pi f (rad/s), of `hz`.
-    pub fn tone(hz: f64) -> Complex {
-        Complex::new(0.0, 2.0 * PI * hz)
-    }
-
-    /// The pole of a resonance at `hz`, `width_hz` wide: -pi b + j 2 pi f.
-    pub fn resonance(hz: f64, width_hz: f64) -> Complex {
-        Complex::new(-PI * width_hz, 2.0 * PI * hz)
-    }
-
-    /// A pole's frequency and bandwidth (Hz).
-    pub fn frequency_and_bandwidth(self) -> (f64, f64) {
-        (self.im / (2.0 * PI), -self.re / PI)
-    }
-
-    pub fn abs(self) -> f64 {
-        self.re.hypot(self.im)
-    }
-
-    pub fn recip(self) -> Complex {
-        let d = self.re * self.re + self.im * self.im;
-        Complex::new(self.re / d, -self.im / d)
-    }
-
-    pub fn exp(self) -> Complex {
-        let m = self.re.exp();
-        Complex::new(m * self.im.cos(), m * self.im.sin())
-    }
-
-    /// Its square root, the one of the right half plane.
-    pub fn sqrt(self) -> Complex {
-        let m = self.abs();
-        Complex::new(((m + self.re) / 2.0).sqrt(), ((m - self.re) / 2.0).sqrt().copysign(self.im))
-    }
-
-    fn sinh(self) -> Complex {
-        Complex::new(self.re.sinh() * self.im.cos(), self.re.cosh() * self.im.sin())
-    }
-
-    fn cosh(self) -> Complex {
-        Complex::new(self.re.cosh() * self.im.cos(), self.re.sinh() * self.im.sin())
-    }
-
-    fn tanh(self) -> Complex {
-        let (a, b) = (self.re + self.re, self.im + self.im);
-        let d = a.cosh() + b.cos();
-        Complex::new(a.sinh() / d, b.sin() / d)
-    }
-}
-
-impl Add for Complex {
-    type Output = Complex;
-    fn add(self, o: Complex) -> Complex {
-        Complex::new(self.re + o.re, self.im + o.im)
-    }
-}
-
-impl Sub for Complex {
-    type Output = Complex;
-    fn sub(self, o: Complex) -> Complex {
-        Complex::new(self.re - o.re, self.im - o.im)
-    }
-}
-
-impl Mul for Complex {
-    type Output = Complex;
-    fn mul(self, o: Complex) -> Complex {
-        Complex::new(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
-    }
-}
-
-impl Mul<f64> for Complex {
-    type Output = Complex;
-    fn mul(self, o: f64) -> Complex {
-        Complex::new(self.re * o, self.im * o)
-    }
-}
-
-impl Div for Complex {
-    type Output = Complex;
-    fn div(self, o: Complex) -> Complex {
-        self * o.recip()
-    }
-}
-
-impl Neg for Complex {
-    type Output = Complex;
-    fn neg(self) -> Complex {
-        Complex::new(-self.re, -self.im)
-    }
-}
-
-impl AddAssign for Complex {
-    fn add_assign(&mut self, o: Complex) {
-        *self = *self + o;
-    }
-}
-
-impl SubAssign for Complex {
-    fn sub_assign(&mut self, o: Complex) {
-        *self = *self - o;
-    }
-}
+/// This network forms the reciprocal before multiplying each complex quotient.
+pub type Complex = musebots_registry::complex::Complex<true, true>;
 
 /// A response with d/dt as s, or the step's own at the model's rate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -279,6 +163,29 @@ impl Share {
     }
 }
 
+/** Invert the diagonal wall impedances plus D r rᵀ. Only the
+second term in the rank-one inverse is new. Both the ordinary
+response and its derivative need the two cross terms. */
+#[derive(Clone, Debug)]
+struct ShearDrag {
+    pair: [usize; PAIR],
+    r: [f64; PAIR],
+    damping: f64,
+}
+
+impl ShearDrag {
+    fn correction(&self, edges: &[Laid], s: Complex, mut put: impl FnMut(&Laid, &Laid, Complex)) {
+        let walls = self.pair.map(|i| &edges[i]);
+        let d = [0, 1].map(|i| walls[i].impedance(s).recip() * self.r[i]);
+        let scale = -(Complex::ONE + (d[0] * self.r[0] + d[1] * self.r[1]) * self.damping).recip() * self.damping;
+        for i in 0..PAIR {
+            for j in 0..PAIR {
+                put(walls[i], walls[j], scale * d[i] * d[j]);
+            }
+        }
+    }
+}
+
 /**
     The network a still tube lays, for its response in frequency (PassiveModel::network).
 
@@ -302,6 +209,8 @@ pub struct Network {
     own: Vec<f64>,
     shares: Vec<Vec<Share>>,
     edges: Vec<Laid>,
+    shear_drag: Vec<ShearDrag>,
+    covers: Vec<(usize, super::slit::Normal)>,
     ends: [Radiating; OPENINGS],
     correction: Vec<Vec<(usize, f64)>>,
     shared: f64,
@@ -312,6 +221,31 @@ pub struct Network {
 }
 
 impl PassiveModel {
+    /** Express each supraglottal spring pair in coordinates with
+    diagonal compliance D. For K the link stiffness, let
+    B = rᵀ D r, α = K/(1 + √(1 + K B)), T = I + α r rᵀ D.
+    T D⁻¹ Tᵀ = D⁻¹ + K r rᵀ, so writing physical pressure as T p
+    reproduces both stiffnesses and their shear coupling. Transform
+    just the incidences of the two private spring nodes before
+    ordering the network. All airway pressures remain in their
+    original coordinates. */
+    fn couple_slit_springs(&self, rows: &mut [Vec<(usize, f64)>]) {
+        for v in &self.slits {
+            let link = v.shear(self);
+            let r = link.r;
+            let b = v.margins.iter().zip(r).map(|(m, x)| self.mp[m.spring] * x * x).sum::<f64>();
+            let alpha = link.stiffness / (1. + (1. + link.stiffness * b).sqrt());
+            for (i, m) in v.margins.iter().enumerate() {
+                let row = &mut rows[m.edge];
+                row.retain(|&(at, _)| at != m.spring);
+                for (j, other) in v.margins.iter().enumerate() {
+                    let same = if i == j { 1. } else { 0. };
+                    row.push((other.spring, same + alpha * r[i] * r[j] * self.mp[other.spring]));
+                }
+            }
+        }
+    }
+
     /**
         The network the still tube `k` lays, with the glottis's sections as set, for its response in frequency
         (Network::response): laid as a step lays it, the model's motion left as it was. */
@@ -345,7 +279,7 @@ impl PassiveModel {
             free[end] = false;
         }
         let fe = self.fe_edges;
-        let rows: Vec<Vec<(usize, f64)>> = (0..self.u.len())
+        let mut rows: Vec<Vec<(usize, f64)>> = (0..self.u.len())
             .map(|e| {
                 let mut at = Vec::with_capacity(NODES);
                 if e < fe {
@@ -364,6 +298,7 @@ impl PassiveModel {
                 at
             })
             .collect();
+        self.couple_slit_springs(&mut rows);
         let nodes: Vec<usize> = (0..n_nodes).filter(|&v| free[v]).collect();
         let mut local = vec![NONE; n_nodes];
         for (i, &v) in nodes.iter().enumerate() {
@@ -409,7 +344,14 @@ impl PassiveModel {
             let branches = if self.viscous_layer && e < fe { (0..DIFFUSIVE_N).map(|i| (self.branches[e / FLOWS].r[i], self.branches[e / FLOWS].l[i])).collect() } else { Vec::new() };
             Laid { flow: e, at: renumber(&rows[e]), mu: self.mu[e], r: self.r[e], branches }
         };
-        let edges = (0..self.u.len()).filter(|&e| !self.in_block[e]).map(|e| laid(e)).collect();
+        let mut edges: Vec<Laid> = (0..self.u.len()).filter(|&e| !self.in_block[e]).map(|e| laid(e)).collect();
+        for v in &self.slits {
+            for m in &v.margins {
+                for edge in edges.iter_mut().filter(|edge| edge.flow / FLOWS == m.element) {
+                    edge.r = v.resistance(self, m.element, self.laid_a[m.element], edge.r);
+                }
+            }
+        }
         let ends = [0, 1].map(|w| {
             let (el, _) = self.radiating[w];
             Radiating { flows: std::array::from_fn(|k| laid(FLOWS * el + k)), d: D.map(|at| at[NODES - 1]), resistance: self.resistance[w], inductance: self.mu[self.radiation[w]] }
@@ -455,7 +397,30 @@ impl PassiveModel {
                 }
             }
         }
-        Network { dt, mp, own, shares, edges, ends, correction, shared, bands, inlet: unknown[self.pharynx_bottom], below: unknown[self.trachea_top], first: self.first_element.clone() }
+        let shear_drag = self.slits.iter().filter_map(|v| {
+            let link = v.shear(self);
+            if link.damping == 0. { return None }
+            let pair = v.margins.map(|m| edges.iter().position(|e| e.flow == m.edge).expect("slit wall"));
+            let rows = pair.map(|i| &edges[i].at);
+            for left in rows {
+                for &(a, _) in left {
+                    for right in rows {
+                        for &(b, _) in right {
+                            bands[0] = bands[0].max(a.abs_diff(b));
+                            for &(c, _) in &correction[b] { bands[1] = bands[1].max(a.abs_diff(c)); }
+                        }
+                    }
+                }
+            }
+            Some(ShearDrag { pair, r: link.r, damping: link.damping })
+        }).collect();
+        let mut covers = Vec::new();
+        for v in &self.slits {
+            for m in v.margins {
+                if let Some(normal) = v.normal(self, m) { covers.push((unknown[m.node], normal)); }
+            }
+        }
+        Network { dt, mp, own, shares, edges, shear_drag, covers, ends, correction, shared, bands, inlet: unknown[self.pharynx_bottom], below: unknown[self.trachea_top], first: self.first_element.clone() }
     }
 
     /**
@@ -540,6 +505,9 @@ impl Network {
                 k.add(a, b, w);
             }
         };
+        for &(i, normal) in &self.covers {
+            corrected(&mut k, i, i, normal.admittance(edge_s));
+        }
         for edge in &self.edges {
             let y = edge.impedance(edge_s).recip();
             for &(a, ca) in &edge.at {
@@ -547,6 +515,13 @@ impl Network {
                     corrected(&mut k, a, b, y * (ca * cb));
                 }
             }
+        }
+        for drag in &self.shear_drag {
+            drag.correction(&self.edges, edge_s, |left, right, y| {
+                for &(a, ca) in &left.at {
+                    for &(b, cb) in &right.at { corrected(&mut k, a, b, y * (ca * cb)); }
+                }
+            });
         }
         let inverses = [self.ends[0].inverse(edge_s), self.ends[1].inverse(edge_s)];
         for (end, inverse) in self.ends.iter().zip(&inverses) {
@@ -619,6 +594,12 @@ impl Network {
     fn between(&self, s: Complex, x: &[Complex], y: &[Complex]) -> (Complex, [[[Complex; END]; END]; OPENINGS]) {
         let across = |at: &[(usize, f64)], v: &[Complex]| at.iter().fold(Complex::ZERO, |sum, &(a, c)| sum + v[a] * c);
         let mut sum = self.edges.iter().fold(Complex::ZERO, |sum, edge| sum + edge.impedance(s).recip() * across(&edge.at, x) * across(&edge.at, y));
+        for &(i, normal) in &self.covers {
+            sum += normal.admittance(s) * x[i] * y[i];
+        }
+        for drag in &self.shear_drag {
+            drag.correction(&self.edges, s, |left, right, yij| sum += yij * across(&left.at, x) * across(&right.at, y));
+        }
         let inverses = [self.ends[0].inverse(s), self.ends[1].inverse(s)];
         for (end, inverse) in self.ends.iter().zip(&inverses) {
             let [of_x, of_y] = [x, y].map(|v| std::array::from_fn::<Complex, FLOWS, _>(|i| across(&end.flows[i].at, v)));

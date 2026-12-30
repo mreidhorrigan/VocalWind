@@ -134,12 +134,7 @@ fn about(law: &Law, tokens: &[Token]) -> f64 {
 }
 
 fn recorded(folder: &Path, name: &str, corpus: &Corpus, speaker: &str) -> Vec<Recorded> {
-    let (said, left) = match name {
-        "cmu-arctic" => corpora::arctic(&folder.join(name), corpus, speaker).unwrap_or_else(|e| fail(e)),
-        _ => fail(format!("{name}: no reader of its files")),
-    };
-    left.iter().for_each(|why| eprintln!("left out: {why}"));
-    said
+    corpora::recorded(folder, name, corpus, speaker).unwrap_or_else(|e| fail(e))
 }
 
 /// A recorded sentence's sound, its rate, and the reading laid on it.
@@ -514,7 +509,7 @@ const MOVED: f64 = 0.3;
 /// Sentences said as a speaker said them, beside all of the corpus's (src/scoreboard.rs).
 fn scoreboard(folder: &str, name: &str, speaker: &str, readings: &str, asked: &[String]) -> Result<(), String> {
     let corpus = corpora::corpus(name)?;
-    let kept = |path: &str| -> Result<Board, String> { serde_json::from_str(&std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}")) };
+    let kept = |path: &str| -> Result<Board, String> { musebots_vocaltract::read_json(path) };
     let mut ids: Vec<String> = std::fs::read_dir(readings).map_err(|e| format!("{readings}: {e}"))?.filter_map(|f| f.ok()?.file_name().to_str()?.strip_suffix(".f32").map(str::to_string)).collect();
     ids.sort();
     let mut people: BTreeMap<&str, Sayings> = BTreeMap::new();

@@ -128,7 +128,7 @@ impl Run {
 
     /// The stretch as the plate has it, its depth the share of the way up.
     fn slit(&self, cord: f64, chink: f64) -> Slit {
-        Slit { cord, chink, lines: [self.swing, self.rest, self.apart()].map(|[a, b]| Line { at: a, slope: b - a }) }
+        Slit { cord, chink, rear_slope: 0., lines: [self.swing, self.rest, self.apart()].map(|[a, b]| Line { at: a, slope: b - a }) }
     }
 }
 
@@ -164,7 +164,7 @@ impl Face {
     /// Whether the face is read here: for a step a sample long, and no opening of it ever held to the engine's least.
     #[inline(always)]
     pub(super) fn quickly(&self) -> bool {
-        !self.finely && self.chink >= MIN_AREA_CM2
+        !self.finely && self.chink >= MIN_AREA_CM2 && self.rear_slope == 0.
     }
 
     #[inline(always)]
@@ -176,7 +176,7 @@ impl Face {
     #[inline(never)]
     pub(super) fn stood_quickly(&self, x: &[f64; HEIGHTS]) -> Stood {
         let (rule, cord, chink) = (coarse(), self.cord, self.chink);
-        let mut out = Stood { least_open: [cord; PAIR], least: f64::INFINITY, ..Stood::default() };
+        let mut out = Stood { rear_at_least: chink, least_open: [cord; PAIR], least: f64::INFINITY, ..Stood::default() };
         for j in 0..STRETCHES {
             let (run, i) = (self.run(j, x), section(j));
             run.parts(|from, to, kind| {

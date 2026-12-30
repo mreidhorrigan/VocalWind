@@ -498,6 +498,49 @@ mod tests {
         }
     }
 
+    /** A Part and a timed movement can ask the measured folds for
+    pitches above the stock score and glottis. Test the commands
+    alone. Neither gesture guarantees a corresponding oscillation. */
+    #[test]
+    fn high_sung_targets_reach_the_passive_folds() {
+        use crate::{blend, gestural::{f0_hz, F0}, technique::Gestures};
+        use crate::v24::{gestural::Curves, glottis::{FREQUENCY, NUM_CONTROL_PARAMS}, speaker::Speaker, synth::pitches};
+        let voices = blend::Voices::read(&blend::voices_file()).unwrap();
+        for (id, number) in [("W02", 88.), ("M01", 81.)] {
+            let path = voices.file(&blend::synthesis_home(), id).unwrap();
+            if !std::path::Path::new(&path).exists() { continue }
+            let mut speaker = Speaker::read(&path).unwrap();
+            let note = Note { pitch: number, end: Some(0.5), text: "ɑ".into(), language: Some("en-us-fonipa".into()), ..Note::default() };
+            let mut read = Part { notes: vec![note], ..Part::default() }.perform(None, &settings()).unwrap();
+            let target = read.notes[0].st;
+            if id == "M01" {
+                read.notes[0].st -= 2.;
+                read.notes[0].bend.push((0., 2.));
+            }
+            let g = &speaker.glottis;
+            for passive in [false, true] {
+                let bounds = pitches(g, passive);
+                let scores = read.scores_v24(&settings(), &mut speaker.tract, bounds).unwrap();
+                let tier = &scores[0].1.seq[F0];
+                let hi = tier.gestures.iter().map(|g| g.d_val).fold(0., f64::max);
+                eprintln!("{id} passive {passive} requested {:.3} Hz, score {:.3}, top {:.3}", f0_hz(target), f0_hz(hi), f0_hz(tier.max_value));
+                if passive {
+                    assert!((target - hi).abs() < 1e-5);
+                } else {
+                    assert!(hi <= tier.max_value && hi < target);
+                }
+                let ask = Gestures::read(&[format!(r#"motion=[{{"control":"pitch_hz","from_s":0,"until_s":0.4,"to":{}}}]"#, f0_hz(target))]).unwrap();
+                let mut pose = Curves { glottis: vec![vec![200.; 160]; NUM_CONTROL_PARAMS], tract: Vec::new() };
+                let result = ask.motion.lay(&mut pose, 0., &speaker.tract, g, [bounds, (0., 1.)], (None, ask.inlets()));
+                assert_eq!(result.is_ok(), passive);
+                if passive { assert!((pose.glottis[FREQUENCY][120] - f0_hz(target)).abs() < 0.01); }
+            }
+            read.notes[0].pitched.push((0., 0.));
+            let spoken = read.scores_v24(&settings(), &mut speaker.tract, pitches(g, true)).unwrap();
+            assert!(spoken[0].1.seq[F0].max_value < target);
+        }
+    }
+
     /** A sung note is at its pitch and a spoken one at the voice's own, whatever its number; one between, between them; a syllable's further notes go on with it. */
     #[test]
     fn a_note_is_as_pitched_as_it_says() {

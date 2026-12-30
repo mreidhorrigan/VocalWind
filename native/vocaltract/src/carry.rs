@@ -4,7 +4,7 @@
     See research/VOCALWIND_LANGUAGES.md, design 2 and Rhotic vowels, and languages/carry.json. */
 use crate::inventory::language_file;
 use crate::cholesky::cholesky_solve;
-use crate::v24::tds::{Options, TdsModel};
+use crate::v24::tds::{Options, TdsModel, TubeCoefficients};
 use crate::v24::tract::{TractTube, VocalTract as Tract24, LD, LP, NUM_PARAMS, VO};
 use crate::v24::tube::{Articulator, Tube, FIRST_PHARYNX_SECTION, MIN_AREA_CM2};
 use serde::Deserialize;
@@ -207,18 +207,24 @@ fn impulse_response(geometry: &TractTube, glottis: &GlottisSections, options: im
     let rate = 1.0 / tds.time_step;
     let samples = (0.25 * rate) as usize;
     let mut response = Vec::with_capacity(samples);
+    let mut coefficients = TubeCoefficients::default();
+    tds.tube_coefficients(&mut coefficients);
     for s in 0..samples {
         tds.set_flow_source(if s == 0 { 1.0 } else { 0.0 }, FIRST_PHARYNX_SECTION as i32);
-        let r = tds.proceed_time_step();
+        let r = tds.proceed_time_step_with(&coefficients);
         response.push(r.mouth + r.nostrils);
     }
     (response, rate)
 }
 
+/// What Goertzel's recursion carries on of its last value at a frequency.
+fn carried(hz: f64, rate: f64) -> f64 {
+    2.0 * (2.0 * std::f64::consts::PI * hz / rate).cos()
+}
+
 /// A response's magnitude at a frequency (Goertzel's recursion).
 fn magnitude(response: &[f64], hz: f64, rate: f64) -> f64 {
-    let w = 2.0 * std::f64::consts::PI * hz / rate;
-    let coeff = 2.0 * w.cos();
+    let coeff = carried(hz, rate);
     let (mut s1, mut s2) = (0.0, 0.0);
     for &x in response {
         let s0 = x + coeff * s1 - s2;
@@ -228,10 +234,40 @@ fn magnitude(response: &[f64], hz: f64, rate: f64) -> f64 {
     (s1 * s1 + s2 * s2 - coeff * s1 * s2).sqrt()
 }
 
+/** Independent Goertzel recurrences side by side. The time order and
+the floating point operations of every bin are the scalar ones. Only the
+final incomplete group uses the single-frequency routine. */
+fn grid_magnitudes(response: &[f64], rate: f64, step: f64, bins: usize) -> Vec<f64> {
+    const GROUP: usize = 16;
+    let mut result = vec![0.; bins];
+    let (groups, tail) = result.as_chunks_mut::<GROUP>();
+    let first = groups.len() * GROUP + 1;
+    for (group, values) in groups.iter_mut().enumerate() {
+        let coefficients: [f64; GROUP] = std::array::from_fn(|i| carried((group * GROUP + i + 1) as f64 * step, rate));
+        let mut now = [0.; GROUP];
+        let mut before = [0.; GROUP];
+        for &x in response {
+            for i in 0..GROUP {
+                let next = x + coefficients[i] * now[i] - before[i];
+                before[i] = now[i];
+                now[i] = next;
+            }
+        }
+        for i in 0..GROUP {
+            values[i] = (now[i] * now[i] + before[i] * before[i] - coefficients[i] * now[i] * before[i]).sqrt();
+        }
+    }
+    for (value, k) in tail.iter_mut().zip(first..) {
+        *value = magnitude(response, k as f64 * step, rate);
+    }
+    result
+}
+
 /// The response's peaks on the grid below `top_hz`, above 50 Hz: their frequencies.
 fn grid_peaks(response: &[f64], rate: f64, top_hz: f64) -> Vec<f64> {
     let bins = (top_hz / step_hz()) as usize;
-    let m: Vec<f64> = (1..=bins).map(|k| magnitude(response, k as f64 * step_hz(), rate)).collect();
+    if bins < TRIPLE { return Vec::new(); }
+    let m = grid_magnitudes(response, rate, step_hz(), bins);
     (1..m.len() - 1).filter(|&i| m[i] > m[i - 1] && m[i] >= m[i + 1] && (i + 1) as f64 * step_hz() > settings().least_hz).map(|i| (i + 1) as f64 * step_hz()).collect()
 }
 
@@ -577,6 +613,49 @@ pub fn tune_read(target: &mut Tract24, start: &[f64; NUM_PARAMS], own: &[f64; NU
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_tube_and_grouped_grid_preserve_each_sample_and_bin() {
+        use std::time::Instant;
+        const BINS: usize = 803;
+        let mut tds = TdsModel::new();
+        tds.options.generate_noise_sources = false;
+        let tube = Tube::new();
+        tds.reset_motion();
+        tds.set_tube(&tube, false);
+        let rate = 1.0 / tds.time_step;
+        let mut fixed = TdsModel::new();
+        fixed.options.generate_noise_sources = false;
+        fixed.reset_motion();
+        fixed.set_tube(&tube, false);
+        let mut k = TubeCoefficients::default();
+        fixed.tube_coefficients(&mut k);
+        let sample = |s: usize, tds: &mut TdsModel, fixed: Option<&TubeCoefficients>| {
+            tds.set_flow_source(if s == 0 { 1. } else { 0. }, FIRST_PHARYNX_SECTION as i32);
+            let r = match fixed {
+                Some(k) => tds.proceed_time_step_with(k),
+                None => tds.proceed_time_step(),
+            };
+            r.mouth + r.nostrils
+        };
+        let count = (0.25 * rate) as usize;
+        let t = Instant::now();
+        let reference: Vec<_> = (0..count).map(|s| sample(s, &mut tds, None)).collect();
+        let plain = t.elapsed();
+        let t = Instant::now();
+        let response: Vec<_> = (0..count).map(|s| sample(s, &mut fixed, Some(&k))).collect();
+        let held = t.elapsed();
+        assert!(response.iter().any(|x| x.abs() > 0.));
+        assert!(reference.iter().zip(&response).all(|(a,b)| a.to_bits() == b.to_bits()));
+        let t = Instant::now();
+        let singles: Vec<_> = (1..=BINS).map(|i| magnitude(&response, i as f64 * step_hz(), rate)).collect();
+        let single = t.elapsed();
+        let t = Instant::now();
+        let grouped = grid_magnitudes(&response, rate, step_hz(), BINS);
+        let together = t.elapsed();
+        assert!(singles.iter().zip(&grouped).all(|(a,b)| a.to_bits() == b.to_bits()));
+        eprintln!("tube {plain:?} -> {held:?}, grid {single:?} -> {together:?}");
+    }
 
     /*
         Sections of uneven length: each stretch's mean area is its share of their volume.

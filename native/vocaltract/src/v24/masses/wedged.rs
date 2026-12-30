@@ -78,13 +78,14 @@ impl MeasuredLaw {
     fn face_at(&self, strain: f64, thinned: f64, stiffened: f64, rest: [f64; PAIR], chink: f64) -> Face {
         let [cord, depth, height] = self.sizes_at(strain);
         let own = thinned * LAW_REST_THICKNESS_CM[0];
-        let cover = (self.mucosa_depth + LAW_LIGAMENT_SHARE * self.ligament_depth) / (1.0 + LAW_DEPTH_STRAIN * strain);
+        let cover = self.contact_depth(strain);
         Face {
             cord,
             heights: WEDGE_FACE_HEIGHTS.map(|under| (WEDGE_FACE_HEIGHTS[0] - under) * own * height),
             rest: WEDGE_FACE_HEIGHTS.map(|under| rest[1] + (rest[0] - rest[1]) * under.min(1.0)),
             behind: WEDGE_FACE_HEIGHTS.map(|under| if under > 1.0 { depth * (behind(under * own) - behind(own)) } else { 0.0 }),
             chink,
+            rear_slope: 0.,
             pressed: stiffened * self.across().0 / cover,
             finely: true,
         }
@@ -275,8 +276,8 @@ impl Swung {
         A step begun, the fold's motions at their `place`, after their `last` move and with the momentum `carried`: its
         system laid, 2 M / dt + dt K / 2 + D, the masses over the `flutter` and the stiffnesses times it, and what the
         motions make of it for the face (`Begun`). */
-    fn begin(&mut self, dt: f64, flutter: f64, [place, last, carried]: [&Motions; TRIPLE]) -> Begun {
-        let (heavy, stiff) = (BOTH_FOLDS / (dt * flutter), HALF * dt * flutter);
+    fn begin(&mut self, dt: f64, flutter: f64, relative_mass: f64, [place, last, carried]: [&Motions; TRIPLE]) -> Begun {
+        let (heavy, stiff) = (BOTH_FOLDS * relative_mass / (dt * flutter), HALF * dt * flutter);
         match self {
             Swung::Own { own, system, .. } => alone::begin(own, system, dt * flutter, heavy, stiff, BOTH_FOLDS / dt, [place, last, carried]),
             Swung::Kept { posture, table, free } => {
@@ -312,9 +313,9 @@ impl Swung {
     }
 
     /// The step's motions, pushed at each height and from above by `through`: the fold's place, its last move and its momentum's measure carried to its end (`Ended`).
-    fn end(&self, flutter: f64, [place, last, carried]: [&mut Motions; TRIPLE], through: &[f64; HEIGHTS + 1]) -> Ended {
+    fn end(&self, flutter: f64, relative_mass: f64, [place, last, carried]: [&mut Motions; TRIPLE], through: &[f64; HEIGHTS + 1]) -> Ended {
         match self {
-            Swung::Own { own, system, .. } => alone::end(own, system, flutter, [place, last, carried], through),
+            Swung::Own { own, system, .. } => alone::end(own, system, flutter, relative_mass, [place, last, carried], through),
             Swung::Kept { posture, table, free } => {
                 let mut moved = *free;
                 for (answer, through) in Self::answers(posture, table).iter().zip(through) {
@@ -327,7 +328,7 @@ impl Swung {
                     times(MOTIONS, table, x, &mut out);
                     out.map(|o| by * o)
                 };
-                let carries = on(posture.mass(), 1.0 / flutter, &moved);
+                let carries = on(posture.mass(), relative_mass / flutter, &moved);
                 let whole: Motions = std::array::from_fn(|m| moved[m] + last[m]);
                 let out = Ended {
                     strained: dot(&at, &on(posture.stiff(), flutter, &at)),
@@ -472,10 +473,10 @@ mod alone {
     }
 
     #[inline(never)]
-    pub(super) fn end(own: &Own, [answer, free]: &[Motions; PAIR], flutter: f64, [place, last, carried]: [&mut Motions; TRIPLE], through: &[f64; PUSHES]) -> Ended {
+    pub(super) fn end(own: &Own, [answer, free]: &[Motions; PAIR], flutter: f64, relative_mass: f64, [place, last, carried]: [&mut Motions; TRIPLE], through: &[f64; PUSHES]) -> Ended {
         let (square, lossy) = (own.square(), own.lossy());
         let opens: [&Motions; PUSHES] = std::array::from_fn(|k| own.opens(k));
-        let lighter = 1.0 / flutter;
+        let lighter = relative_mass / flutter;
         let mut books = [[0.0; LANES]; ENDED];
         for run in 0..RUNS {
             let opens: [Lanes; PUSHES] = std::array::from_fn(|k| lanes(opens[k], run));
@@ -506,24 +507,20 @@ mod alone {
     }
 }
 
-/**
-    The folds on their measured section where a step of the exchange left them, one fold's: its motions as its steps are
-    solved in them; each one's place and its last move (cm), and that move's momentum's measure (`carried`, g cm: the
-    fold's mass on the move); the face's move before the last; and, once a step has been taken, its books (`Books`). */
+mod paired;
+
+/** Keep independent momenta when two sides are requested. The previous
+gap movement for extrapolation and the work account belong to the pair. */
 #[derive(Clone, Debug)]
 pub(super) struct Standing {
-    swung: Swung,
-    place: Motions,
-    last: Motions,
-    carried: Motions,
+    sides: paired::Sides,
     went: Option<Along4>,
     books: Option<Books>,
 }
 
 impl Standing {
-    /// At rest, their steps solved on their posture's own motions or on those their section keeps.
-    fn at_rest(own: bool) -> Standing {
-        Standing { swung: Swung::by(own), place: [0.0; MOTIONS], last: [0.0; MOTIONS], carried: [0.0; MOTIONS], went: None, books: None }
+    fn at_rest(own: bool, separate: bool) -> Standing {
+        Standing { sides: paired::Sides::at_rest(own, separate), went: None, books: None }
     }
 }
 
@@ -609,6 +606,43 @@ fn carried_on(solved: &Along4, apart: &Along4, before: Option<(Along4, Along4)>)
 }
 
 impl Masses {
+    /** If the four surface points stall in the fixed-point iteration,
+    differentiate the actual residual impulses. A Newton trial
+    is accepted only when it reduces their largest magnitude. */
+    fn try_newton(
+        point: &Along4,
+        prior: &Along4,
+        here: &Round,
+        round: &impl Fn(&Along4, Option<f64>) -> (Along4, Round),
+        rounds: &mut u32,
+    ) -> Option<(Along4, Along4, Round)> {
+        let mut jacobian = [[0.; HEIGHTS]; HEIGHTS];
+        for j in 0..HEIGHTS {
+            let h = EXCHANGE_NEWTON_STEP * (point[j].abs() + prior[j].abs()) + EXCHANGE_LEAST_MOVE_CM;
+            let mut trial = *point;
+            trial[j] += h;
+            let shifted = round(&trial, Some(here.edge.y)).1.leftover;
+            *rounds += 1;
+            for i in 0..HEIGHTS {
+                jacobian[i][j] = (shifted[i] - here.leftover[i]) / h;
+            }
+        }
+        let correction = solve_small(jacobian, here.leftover, true);
+        if !correction.iter().all(|x| x.is_finite()) { return None }
+        let worst = |f: &Round| f.leftover.iter().fold(0.0_f64, |m, x| m.max(x.abs()));
+        let mut share = 1.;
+        while share >= EXCHANGE_LEAST_SHARE && *rounds < EXCHANGE_MOST_ROUNDS as u32 {
+            let trial = past(point, &correction, -share);
+            let (solved, found) = round(&trial, Some(here.edge.y));
+            *rounds += 1;
+            if found.leftover.iter().all(|x| x.is_finite()) && worst(&found) < worst(here) {
+                return Some((trial, solved, found))
+            }
+            share *= HALF;
+        }
+        None
+    }
+
     /**
         One step as one body with the air (`step_exchange`, whose account of the air and of the books this keeps), the
         folds on their measured section. One fold's motions r have mass, stiffness and loss M, K, D, and move the face
@@ -640,24 +674,30 @@ impl Masses {
         first where the last two lead)
 
         (the books: `relaid`, the muscles' work on the folds as their numbers change where they stand, their mass at
-        the momentum held; and through them on the air, the rooms and the edge's inertance likewise) */
+        the momentum held; and through them on the air, the rooms and the edge's inertance likewise)
+
+        If the trial stalls, centre the volume gradient between the two full steps and the storage and
+        contact gradients between the half steps. At a reversal the two endpoints can coincide far from
+        the last position, where the usual predictor reads them. The losses stay fixed throughout.
+        Failure to descend in the Newton search is also a stall. Check the current work error
+        against the same roundoff floor before abandoning that answer for a fresh start. */
     pub(super) fn step_measured(&mut self, dt: f64, f0: f64, flutter_percent: f64, rest: [f64; PAIR], chink_cm2: f64, air: &GlottisAir) -> Exchanged {
         let [fluttered, told] = self.fluttering(dt, f0, flutter_percent);
-        let mut standing = self.standing.take().unwrap_or_else(|| Box::new(Standing::at_rest(air.nodes.is_some())));
-        let Standing { swung, place, last, carried, went: went_before, books } = &mut *standing;
+        let mut standing = self.standing.take().unwrap_or_else(|| Box::new(Standing::at_rest(air.nodes.is_some(), self.bilateral.is_some())));
+        let Standing { sides, went: went_before, books } = &mut *standing;
         let Some(law) = &self.measured else { panic!("the folds do not stand on their section as measured") };
         let (strain, ta) = self.note_at(law, told);
-        let thinned = law.thinned_at_register(self.register);
+        let thinned = self.edge_fraction(law);
         let laying = Bracket::begin();
-        let follows = swung.stand(law, [strain, ta, thinned], dt, [&mut *place, &mut *last], carried);
+        let [stiffens, omega] = sides.stand(law, [strain, ta, thinned], dt, self.fluttered(), self.bilateral.as_deref());
         laying.end(Piece::Posture, 0);
-        let face = Face { finely: air.nodes.is_none(), ..law.face_at(strain, thinned, self.fluttered(), rest, chink_cm2.max(0.0)) };
-        let flutter = self.fluttered() * follows;
-        let stiffens = LAW_SPRING_STIFFENING_PER_CM2 * swung.held() * flutter;
+        let mut face = Face { finely: air.nodes.is_none(), ..law.face_at(strain, thinned, self.fluttered(), rest, chink_cm2.max(0.0)) };
+        if self.posterior_taper != 0. { face.taper_rear(self.posterior_taper); }
+        if let Some(meter) = &self.exposure { face.pressed *= meter.retained(); }
         let shares = medial_shares();
 
         let laying = Bracket::begin();
-        let Begun { x, went, over: from, answered, from_above, itself, unforced, unforced_over } = swung.begin(dt, flutter, [&*place, &*last, &*carried]);
+        let Begun { x, went, over: from, answered, from_above, itself, unforced, unforced_over } = sides.begin(dt);
         laying.end(Piece::Posture, 0);
         let books = *books;
         let (before, middle) = (past(&x, &went, -1.0), past(&x, &went, -HALF));
@@ -681,10 +721,20 @@ impl Masses {
         let asked: [Along4; HEIGHTS] = std::array::from_fn(|k| answered_by(&answers, std::array::from_fn(|j| (j == k) as u8 as f64)));
         let asks = |x: &Along4| -> Along4 { std::array::from_fn(|k| over(&asked[k], x)) };
 
-        let relaxes = TWO * LAW_CONTACT_DAMPING_RATIO * WEDGE_SOUNDS_OVER / (2.0 * PI * swung.sounding_hz() * flutter);
+        let relaxes = TWO * LAW_CONTACT_DAMPING_RATIO * WEDGE_SOUNDS_OVER / omega;
         let resisted = slopes.closed.map(|c| relaxes * face.pressed * c);
-        let stiffened = |x: &Along4| A_QUARTER * stiffens * over(&shares, x).powi(QUADRUPLE as i32);
-        let stiffening = shares.map(|share| share * stiffens * over(&shares, &x).powi(TRIPLE as i32));
+        let memory = self.cover_memory.as_mut().map(|m| m.stretch(law, strain));
+        let stiffened = |at: &Along4| {
+            let y = over(&shares, at);
+            A_QUARTER * stiffens * y.powi(QUADRUPLE as i32) + memory.map_or(0., |s| s.held(y)[0])
+        };
+        let fibre_force = |at: &Along4| {
+            let y = over(&shares, at);
+            stiffens * y.powi(TRIPLE as i32) + memory.map_or(0., |s| s.held(y)[1])
+        };
+        let mean = over(&shares, &x);
+        let extra = memory.map_or(0., |s| s.held(mean)[1]);
+        let stiffening = shares.map(|share| share * stiffens * mean.powi(TRIPLE as i32) + share * extra);
         let holds = |x: &Along4, stood: &Stood| stood.contact + stiffened(x);
         let held_middle = holds(&middle, &stood_middle);
         let held_slopes: Along4 = std::array::from_fn(|k| slopes.contact[k] + stiffening[k]);
@@ -700,7 +750,7 @@ impl Masses {
             [unforced_over - lifted(&asks(&unforced)), -TWO * dt * (lifted(&asks(&from_below)) + lifted(&room) + itself), TWO * dt * (itself - lifted(&asks(&from_above)))]
         });
 
-        let round = |moved: &Along4, was: Option<f64>| -> (Along4, Round) {
+        let round = |moved: &Along4, was: Option<f64>, centred: bool| -> (Along4, Round) {
             let (next, at, whole) = (past(&x, moved, 1.0), past(&x, moved, HALF), past(moved, &went, 1.0));
             let half = whole.map(|w| HALF * w);
             let standing = Bracket::begin();
@@ -717,12 +767,23 @@ impl Masses {
             let [resists, pushes] = air.struck;
             let edge = face_edge(&losses, &jets, &half.map(|h| h / dt), inertia + resists, drive - pushes, was);
             let [below, above] = met.map_or(held, |met| met.pressures(edge.y));
-            let rooms: [Along4; PAIR] = std::array::from_fn(|i| over_the_move(&slopes.volume[i], ends.volume[i] - stood_before.volume[i], &whole));
+            let (volume, inertia_slope, holding_slope) = if centred {
+                let delta = past(moved, &went, -1.);
+                let centre = past(&x, &delta, A_QUARTER);
+                let volume = face.laid(&past(&x, &delta, HALF), wave, &speed).0.volume;
+                let here = face.laid(&centre, wave, &speed).0;
+                let pull = fibre_force(&centre);
+                let holding = std::array::from_fn(|k| here.contact[k] + shares[k] * pull);
+                (volume, here.inertance, holding)
+            } else {
+                (slopes.volume, slopes.inertance, held_slopes)
+            };
+            let rooms: [Along4; PAIR] = std::array::from_fn(|i| over_the_move(&volume[i], ends.volume[i] - stood_before.volume[i], &whole));
             let narrows = inertance(&stood) - inertance_middle;
             let across = EXCHANGE_NEWTON_STEP * inertance_middle;
             let moving = if narrows.abs() > across * EXCHANGE_NEWTON_STEP { (spent(inertance(&stood)) - spent_middle) / narrows } else { (spent(inertance_middle + across) - spent(inertance_middle - across)) / (TWO * across) };
-            let narrowing = over_the_move(&slopes.inertance, narrows, &half);
-            let holding = over_the_move(&held_slopes, holds(&at, &stood) - held_middle, &half);
+            let narrowing = over_the_move(&inertia_slope, narrows, &half);
+            let holding = over_the_move(&holding_slope, holds(&at, &stood) - held_middle, &half);
             let pushed: Along4 = std::array::from_fn(|k| below * rooms[0][k] + above * rooms[1][k] + moving * narrowing[k] + edge.react[k] - BOTH_FOLDS * holding[k]);
             let carried_on: Along4 = std::array::from_fn(|k| unforced[k] + TWO * dt * (below * from_below[k] + above * from_above[k]));
             let (asked_free, held_back) = (asks(&carried_on), crossed(&resisted, &went));
@@ -745,8 +806,10 @@ impl Masses {
         if let (true, Some(before)) = (ahead, *went_before) {
             moved = past(&moved, &past(&went, &before, -1.0), 1.0);
         }
-        let (mut solved, mut found) = round(&moved, None);
+        let mut centred = false;
+        let (mut solved, mut found) = round(&moved, None, centred);
         let mut answered_before = None;
+        let (mut attempted, mut descending) = (false, false);
         loop {
             let apart = past(&solved, &moved, -1.0);
             let step = apart.iter().fold(0.0f64, |most, d| most.max(d.abs()));
@@ -754,16 +817,47 @@ impl Masses {
             let half = past(&moved, &went, 1.0).map(|w| HALF * w);
             let unmet = over(&found.leftover.map(f64::abs), &half.map(f64::abs)) / dt;
             let worth = over(&found.pushed.map(f64::abs), &half.map(f64::abs));
-            if near || (step >= HALF * reach && unmet <= EXCHANGE_FLOOR_ERG + EXCHANGE_FLOOR * worth) {
+            let at_floor = unmet <= EXCHANGE_FLOOR_ERG + EXCHANGE_FLOOR * worth;
+            if near || (step >= HALF * reach && at_floor) {
                 break;
             }
             if rounds >= EXCHANGE_MOST_ROUNDS as u32 {
                 self.unsettled += 1;
                 break;
             }
+            let stalled = rounds >= EXCHANGE_PLAIN_ROUNDS as u32 && step >= HALF * reach;
+            if (descending || stalled) && rounds + (HEIGHTS as u32) < EXCHANGE_MOST_ROUNDS as u32 {
+                if !attempted {
+                    self.newton_steps += 1;
+                    attempted = true;
+                }
+                if let Some(better) = Self::try_newton(&moved, &went, &found, &|p, y| round(p, y, centred), &mut rounds) {
+                    (moved, solved, found) = better;
+                    answered_before = None;
+                    reach = step;
+                    descending = true;
+                    continue;
+                }
+                if at_floor { break }
+                if !centred && rounds < EXCHANGE_MOST_ROUNDS as u32 {
+                    centred = true;
+                    moved = went;
+                    (solved, found) = round(&moved, None, centred);
+                    rounds += 1;
+                    answered_before = None;
+                    reach = f64::INFINITY;
+                    descending = true;
+                    continue;
+                }
+                descending = false;
+                if rounds >= EXCHANGE_MOST_ROUNDS as u32 {
+                    self.unsettled += 1;
+                    break;
+                }
+            }
             let next = if ahead { carried_on(&solved, &apart, answered_before) } else { solved };
             (answered_before, moved, reach) = (Some((solved, apart)), next, step);
-            (solved, found) = round(&moved, ahead.then_some(found.edge.y));
+            (solved, found) = round(&moved, ahead.then_some(found.edge.y), centred);
             rounds += 1;
         }
 
@@ -775,18 +869,26 @@ impl Masses {
         };
         let through: [f64; HEIGHTS + 1] = std::array::from_fn(|k| if k < HEIGHTS { impulse[k] - TWO * dt * below * room[k] } else { TWO * dt * (above - below) });
         let laying = Bracket::begin();
-        let ended = swung.end(flutter, [place, last, carried], &through);
+        let ended = sides.end(&through);
         laying.end(Piece::Posture, 0);
         let (strained, strained_middle) = (ended.strained, ended.strained_middle);
-        let lost = (ended.resisted + over(&whole, &crossed(&resisted, &whole))) / (TWO * dt);
+        let viscous = over(&whole, &crossed(&resisted, &whole));
+        let release = self.exposure.as_mut().map_or(0., |meter| {
+            meter.step(dt, law.contact_depth(strain), &face, &x, &whole, &slopes, &stood, viscous / (TWO * dt))
+        });
+        let release = release + self.cover_memory.as_mut().zip(memory).map_or(0., |(m, span)| {
+            m.advance(span, over(&shares, &past(&x, &moved, HALF)), dt)
+        });
+        let lost = (ended.resisted + viscous) / (TWO * dt) + release;
         let next = past(&x, &moved, 1.0);
         let rooms_before = rooms(&stood_before, &before, from[0] - from[1]);
         let rooms_next = rooms(&ends, &next, from[0] + ended.over);
+        let first = books.is_none();
         let books = books.unwrap_or_else(|| Books { ends: [rooms_now, rooms_before], energy: strained_middle + BOTH_FOLDS * held_middle, strained: strained_middle, pressed: BOTH_FOLDS * held_middle });
         let reweighed = (ended.last_carried - ended.was_carried) / (dt * dt);
         let onto_folds = strained_middle - books.strained + BOTH_FOLDS * held_middle - books.pressed - reweighed;
         let onto_air = -HALF * (below * (rooms_before[0] - books.ends[1][0]) + above * (rooms_before[1] - books.ends[1][1])) - spent_middle;
-        let pressed = BOTH_FOLDS * holds(&past(&x, &moved, HALF), &stood);
+        let pressed = BOTH_FOLDS * holds(&past(&x, &moved, HALF), &stood) - release;
         let energy = ended.moving / (dt * dt) + strained + pressed;
         let given = energy - books.energy + lost - onto_folds;
         let residual = HALF * over(&leftover, &whole) / dt;
@@ -802,9 +904,10 @@ impl Masses {
         self.steps += 1;
         self.read_cycle(dt, fluttered, f0);
         let depths = face.depths();
-        let parts = Parts { open_length: stood.least_open, contact_length: std::array::from_fn(|i| stood.closed[i] / depths[i]), mean_open_width: std::array::from_fn(|i| (stood.volume[i] / depths[i] - face.chink) / face.cord), mean_contact_z: [0.0; PAIR] };
-        let geometry = Geometry { lengths: depths, areas: std::array::from_fn(|i| depths[i] / stood.inertance[i]), cord_length: face.cord, parts, openings: stood.ends, least: stood.least };
-        Exchanged { geometry, sunk, edge: step, energy, lost, muscles: [onto_folds, onto_air], given, residual, beyond, rounds, escaped: 0.0 }
+        let behind = face.rear_means();
+        let parts = Parts { open_length: stood.least_open, contact_length: std::array::from_fn(|i| stood.closed[i] / depths[i]), mean_open_width: std::array::from_fn(|i| (stood.volume[i] / depths[i] - behind[i]) / face.cord), mean_contact_z: [0.0; PAIR] };
+        let geometry = Geometry { lengths: depths, areas: std::array::from_fn(|i| depths[i] / stood.inertance[i]), cord_length: face.cord, parts, openings: stood.ends, least: stood.least, rear_at_least: stood.rear_at_least };
+        Exchanged { geometry, sunk, edge: step, energy, initial: if first { books.energy } else { 0.0 }, lost, muscles: [onto_folds, onto_air], given, residual, beyond, rounds, escaped: 0.0 }
     }
 }
 
@@ -837,6 +940,33 @@ mod tests {
             momentum = moved.edge.momentum;
             laid = Some(1.0 / (AMBIENT_DENSITY_CGS * (moved.geometry.lengths[0] / moved.geometry.areas[0] + moved.geometry.lengths[1] / moved.geometry.areas[1])));
             each(t, &moved);
+        }
+    }
+
+    /** With equal muscle drives isolate the pressure load at a
+    complete seal and at two increasingly open vocal processes. */
+    #[test]
+    fn a_sealed_margin_takes_work_only_from_the_pressurised_air() {
+        for gap in [[0.,0.], [0.005,0.], [0.005,0.010]] {
+            let mut folds = standing(0.05, 0.3);
+            let mut worst = 0.0_f64;
+            let mut received = 0.0;
+            let mut dissipated = 0.0;
+            let mut most = 0.0_f64;
+            let mut last = [0.; 4];
+            blown(&mut folds, |_| gap, |t| [20000. * (t / 0.02).min(1.), 0.], 0.04, |_, s| {
+                worst = worst.max(s.residual.abs());
+                received += s.given + s.muscles.iter().sum::<f64>();
+                dissipated += s.lost;
+                most = most.max(s.geometry.least);
+                last = [s.energy, s.geometry.least, s.geometry.openings[0], s.geometry.openings[1]];
+            });
+            let motion = folds.displacement();
+            eprintln!("process {gap:.5?} cm, late lower/upper {motion:.8?} cm, maximum throat {most:.8} cm², last energy/throat/entrance/exit {last:.8?}, given {received:.8} lost {dissipated:.8} erg, worst {worst:.2e}, unresolved {}", folds.unsettled);
+            assert!(last[0].is_finite() && dissipated >= 0.);
+            assert!((last[0] + dissipated - received).abs() < 1e-9 * received.abs().max(1.));
+            assert!(worst < 1e-9 * received.abs().max(1.));
+            assert_eq!(folds.unsettled, 0);
         }
     }
 

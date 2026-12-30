@@ -61,7 +61,7 @@ pub fn acoustics(file: &str) -> String {
 
 pub fn printed() -> Result<Printed, String> {
     let path = acoustics("printed-tracts.json");
-    serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))
+    crate::read_json(&path)
 }
 
 /**
@@ -257,7 +257,7 @@ pub fn score(all: &[Vec<Matched>]) -> Score {
 /// A free parameter's feasible range and its source (acoustics/tract.json `free.<name>`).
 pub fn feasible(name: &str) -> Result<(f64, f64, String), String> {
     let path = acoustics("tract.json");
-    let tract: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))?;
+    let tract: serde_json::Value = crate::read_json(&path)?;
     let p = &tract["free"][name];
     let range = p["range"].as_array().ok_or_else(|| format!("{path}: free.{name}: its range"))?;
     let (lo, hi) = (range[0].as_f64().unwrap_or(f64::NAN), range[1].as_f64().unwrap_or(f64::NAN));
@@ -318,7 +318,7 @@ pub fn error(all: &[Vec<Matched>]) -> f64 {
     first-bandwidth curves, by sex. */
 pub fn measured_tracts() -> Result<serde_json::Value, String> {
     let path = format!("{}/voices/measured-tracts.json", crate::home());
-    serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))
+    crate::read_json(&path)
 }
 
 /**
@@ -519,7 +519,7 @@ pub fn relative(levels: &[f64]) -> Vec<f64> {
     centres (Hz) and the women's or the men's singing levels, each against its own overall level. */
 pub fn monson(sex: &str) -> Result<(Vec<f64>, Vec<f64>), String> {
     let path = format!("{}/voices/measured-singing.json", crate::home());
-    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))?;
+    let v: serde_json::Value = crate::read_json(&path)?;
     let m = &v["monson2012"];
     let columns: Vec<&str> = m["columns"].as_array().ok_or("monson2012: its columns")?.iter().filter_map(|c| c.as_str()).collect();
     let k = columns.iter().position(|c| *c == format!("{sex}_singing")).ok_or_else(|| format!("monson2012: no {sex}_singing"))?;

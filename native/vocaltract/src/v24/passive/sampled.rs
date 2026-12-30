@@ -32,6 +32,7 @@ use musebots_registry::arithmetic::{FOUR, PAIR, TRIPLE, TWO};
 mod arithmetic;
 mod led;
 mod tree;
+mod contact;
 
 const SQRT_3: f64 = 1.732_050_807_568_877_2;
 /// The approximant's pole, and its size squared: 1 + z/2 + z^2/12 over 1 - z/2 + z^2/12.
@@ -52,7 +53,7 @@ const SHUNT: f64 = MIDDLE / 4.0;
     step's two stages (`mean`), and its mean square over them (`square`), half their difference being what it gains
     over the root of the pole's size squared. */
 #[derive(Clone, Copy, Debug)]
-struct Reading {
+pub(super) struct Reading {
     gains: [f64; PAIR],
     mean: f64,
 }
@@ -68,8 +69,13 @@ impl Reading {
     }
 
     #[inline(always)]
-    fn mean(self, w: Complex) -> f64 {
+    pub(super) fn mean(self, w: Complex) -> f64 {
         self.mean * w.im
+    }
+
+    /// Mean pressure work per second over both stages.
+    pub(super) fn power(self, p: Complex, flow: Complex) -> f64 {
+        self.mean(p) * self.mean(flow) + self.gained(p) * self.gained(flow) / POLE_SQUARED
     }
 
     /// One over the step.
@@ -85,7 +91,7 @@ impl Reading {
     }
 
     #[inline(always)]
-    fn square(self, w: Complex) -> f64 {
+    pub(super) fn square(self, w: Complex) -> f64 {
         let mean = self.mean(w);
         mean * mean + self.apart(w)
     }
@@ -212,11 +218,35 @@ pub(super) struct Sampling {
 }
 
 impl Sampling {
+    /** The two airway roots with the ordinary history. A constraint
+    retry changes the contact pressure alone. No reservoir, noise,
+    muscle or wall state advances here. */
+    fn air_nodes(&mut self, model: &PassiveModel, pressure: &[f64]) -> Nodes {
+        let (below, above) = (model.trachea_top, model.pharynx_bottom);
+        let child = Bracket::begin();
+        self.tree.hold(model, &self.moved);
+        if !pressure.is_empty() { self.tree.contact_pressure(pressure); }
+        child.end(Piece::History, 0);
+        self.tree.of[above] += self.over * model.injected;
+        let child = Bracket::begin();
+        self.tree.gather(model, model.lungs);
+        child.end(Piece::Gather, 0);
+        for (node, sunk) in [below, above].into_iter().zip(self.sunk) {
+            self.tree.of[node] -= self.over * (HALF * sunk / self.h);
+        }
+        let [[z0, free0], [z1, free1]] = [below, above].map(|node| self.tree.root(node));
+        Nodes { s: POLE * (1.0 / self.h), over: self.over, read: self.read, z: [z0, z1], free: [free0, free1] }
+    }
+
+    fn at_root(&self, nodes: Nodes, side: usize, drawn: Complex, sunk: f64) -> Complex {
+        nodes.free[side] - nodes.z[side] * (drawn + self.over * (HALF * sunk / self.h))
+    }
+
     /// The network of `model`, to be stepped by its own step.
     fn of(model: &PassiveModel) -> Sampling {
         let (h, read) = (model.time_step, Reading::of(model.time_step));
         let whole = 0..model.elements.len();
-        Sampling { h, over: POLE.recip() * h, read, tree: Tree::of(model, h, POLE * (1.0 / h), read, &[whole], &[model.trachea_top, model.pharynx_bottom]), nodes: None, led: Led::of(model), moved: vec![0.0; model.walls.acoustic], taken: Vec::new(), sunk: [0.0; PAIR], before: 0.0, decayed: 0.0 }
+        Sampling { h, over: POLE.recip() * h, read, tree: Tree::of(model, h, POLE * (1.0 / h), read, &[whole], &[model.trachea_top, model.pharynx_bottom]), nodes: None, led: Led::of(model), moved: vec![0.0; model.walls.acoustic], taken: Vec::with_capacity(model.pressed.len()), sunk: [0.0; PAIR], before: 0.0, decayed: 0.0 }
     }
 
     /// Its motion at rest.
@@ -280,6 +310,15 @@ impl PassiveModel {
     fn stores_now(&mut self, tree: &mut Tree) -> f64 {
         let mut twice = self.pi[self.glottis_edge] * self.pi[self.glottis_edge] / self.mu[self.glottis_edge];
         tree.stored(self, |x, by| twice += *x * *x * by);
+        for v in &self.slits {
+            let shear = v.shear(self);
+            twice += shear.stiffness * shear.displacement.powi(2);
+            for m in v.margins {
+                if let Some(c) = v.normal(self, m) {
+                    twice += c.stiffness * m.compressed.powi(2);
+                }
+            }
+        }
         HALF * twice + self.stores.iter().sum::<f64>() + self.walls_hold() + self.cut_holds()
     }
 
@@ -336,26 +375,22 @@ impl PassiveModel {
         child.end(Piece::Motion, 0);
         counted.end(Piece::Answers, 0);
         let counted = Bracket::begin();
+        let mut spent = 0.;
+        if let Some(inward) = self.respiration.as_mut().and_then(|r| r.turn(self.lungs, self.noise.inhaling)) {
+            self.noise.turn_breath(inward);
+            for held in &mut self.stores[GLOTTIS_STORES..] {
+                spent += std::mem::take(held);
+            }
+        }
         self.noise.step_noise(k);
         counted.end(Piece::Noise, 0);
         let counted = Bracket::begin();
         self.lay_joins(k);
         counted.end(Piece::LayRest, 0);
         let counted = Bracket::begin();
-        step.decayed = self.lay_jets(k);
-        let (below, above, g) = (self.trachea_top, self.pharynx_bottom, self.glottis_edge);
-        let child = Bracket::begin();
-        step.tree.hold(self, &step.moved);
-        child.end(Piece::History, 0);
-        step.tree.of[above] += step.over * self.injected;
-        let child = Bracket::begin();
-        step.tree.gather(self, self.lungs);
-        child.end(Piece::Gather, 0);
-        for (node, sunk) in [below, above].into_iter().zip(step.sunk) {
-            step.tree.of[node] -= step.over * (HALF * sunk / step.h);
-        }
-        let [[z0, free0], [z1, free1]] = [below, above].map(|node| step.tree.root(node));
-        let nodes = Nodes { s: POLE * (1.0 / step.h), over: step.over, read: step.read, z: [z0, z1], free: [free0, free1] };
+        step.decayed = spent + self.lay_jets(k);
+        let g = self.glottis_edge;
+        let nodes = step.air_nodes(self, &[]);
         counted.end(Piece::Gathered, 0);
         let air = GlottisAir {
             own: [1.0; PAIR],
@@ -392,25 +427,38 @@ impl PassiveModel {
         let volume = self.glottis.0[0] * self.glottis.1[0] + self.glottis.0[1] * self.glottis.1[1];
         let displaced = if self.started && self.folds_displace { HALF * (volume - self.glottis_volume) } else { 0.0 };
         self.glottis_volume = volume;
-        let last = std::mem::replace(&mut step.sunk, self.exchange_sunk.take().unwrap_or([displaced; PAIR]));
-        let sunk = step.sunk.map(|sunk| HALF * sunk);
-        let met = step.nodes.take().expect("the glottis's two nodes");
+        let drawn = self.exchange_sunk.take().unwrap_or([displaced; PAIR]);
+        let sunk = drawn.map(|sunk| HALF * sunk);
+        let met = step.nodes.expect("the glottis's two nodes");
         let folds = self.exchange_edge.take();
         let resists = if folds.is_some() { 0.0 } else { self.r[g] };
-        let meeting = met.meet(1.0 / self.mu[g], resists, self.pi[g], step.sunk, [0.0; TRIPLE]);
-        let edge = folds.unwrap_or_else(|| {
-            let [struck, pushes] = on_an_edge(self.glottis_strike, h);
-            let (inertia, drive) = (meeting.inertia + struck, meeting.drive - pushes);
-            let c = if drive >= 0.0 { self.cpos[g] } else { self.cneg[g] };
-            let centred = TWO * drive / (inertia + (inertia * inertia + FOUR * c * drive.abs()).sqrt());
-            let jet = h * c * centred.abs() * centred * centred;
-            GlottisStep { centred, momentum: 0.0, lost: jet, jet }
-        });
-        let flow = meeting.flow(edge.centred);
+        let passage = |m: &Self, at: Nodes| {
+            let meeting = at.meet(1.0 / m.mu[g], resists, m.pi[g], drawn, [0.0; TRIPLE]);
+            let edge = folds.unwrap_or_else(|| {
+                let [struck, pushes] = on_an_edge(m.glottis_strike, h);
+                let (inertia, drive) = (meeting.inertia + struck, meeting.drive - pushes);
+                let c = if drive >= 0.0 { m.cpos[g] } else { m.cneg[g] };
+                let centred = TWO * drive / (inertia + (inertia * inertia + FOUR * c * drive.abs()).sqrt());
+                let jet = h * c * centred.abs() * centred * centred;
+                GlottisStep { centred, momentum: 0.0, lost: jet, jet }
+            });
+            (edge, meeting.flow(edge.centred))
+        };
+        let first = passage(self, met);
+        let (edge, flow) = if folds.is_none() && !self.slits.is_empty() {
+            let root = step.at_root(met, 1, -first.1, drawn[1]);
+            self.contact_step(&mut step, first, root, |step, model, at| {
+                let next = passage(model, at);
+                (next, step.at_root(at, 1, -next.1, drawn[1]))
+            })
+        } else { first };
+        let met = step.nodes.take().unwrap();
+        let last = std::mem::replace(&mut step.sunk, drawn);
         for (i, drawn) in [flow, -flow].into_iter().enumerate() {
-            step.tree.p[nodes[i]] = met.free[i] - met.z[i] * (drawn + step.over * (sunk[i] / h));
+            step.tree.p[nodes[i]] = step.at_root(met, i, drawn, step.sunk[i]);
             self.pt[nodes[i]] = step.read.mean(step.tree.p[nodes[i]]);
         }
+        let old = self.pi[g];
         (self.um[g], self.u[g]) = (edge.centred, self.pi[g] / self.mu[g] + step.read.gained(flow));
         self.pi[g] = self.mu[g] * self.u[g];
         self.glottis_jet = edge.jet;
@@ -418,9 +466,25 @@ impl PassiveModel {
         step.tree.complete(self);
         child.end(Piece::Complete, 0);
         let mut taken = if monitor { step.tree.taken(self, &step.moved, self.lungs) } else { Taken::default() };
+        if let Some(lung) = &mut self.respiration {
+            let flow = step.tree.tracheal_flow(self.first_element[tube::FIRST_TRACHEA_SECTION]);
+            let p = step.tree.p[LUNGS];
+            taken.lungs = lung.advance(h, self.lungs, step.read, step.tree.over, flow, p);
+        }
         step.taken.drain(..).for_each(|(n, moved)| step.moved[n] = moved);
         let child = Bracket::begin();
         step.tree.advance(self);
+        for i in 0..self.slits.len() {
+            if self.trace.3.is_some() && matches!(self.trace.0, Some(Sink::Breath(_))) {
+                let loads = step.tree.slit_loads(self, i);
+                self.slits[i].loads.push(loads);
+            }
+            let (muscle, heat) = step.tree.advance_cover(self, i);
+            let (work, loss) = self.finish_slit(i, step.tree.shear_loss(i));
+            taken.pressed += work + muscle;
+            taken.lost += loss + heat;
+        }
+        let actuator = self.step_implant();
         child.end(Piece::Advance, 0);
         let skin = if self.noise.options.radiation_from_skin { step.tree.sent(self) } else { 0.0 };
         nodes.iter().for_each(|&node| self.p[node] = self.q[node] / self.mp[node]);
@@ -436,17 +500,38 @@ impl PassiveModel {
                 *fed = h * c * step.tree.drew(el);
             }
         }
-        taken.lost -= self.jets_settle(&struck, &mut fed, self.glottis_jet);
+        let jets_before = if monitor { self.stores.iter().sum::<f64>() } else { 0. };
+        let supplied = self.jets_settle(&struck, &mut fed, self.glottis_jet);
+        taken.lost -= supplied;
         if monitor {
             let after = self.stores_now(&mut step.tree);
             let started = self.started;
             let decayed = if started { step.decayed } else { 0.0 };
             let (held, cut, recounted) = (self.walls_hold(), self.cut_holds(), std::mem::take(&mut self.recounted));
             let a = self.account.as_mut().expect("an account kept");
-            let residual = after - stored + taken.lost - taken.lungs - taken.pressed;
+            let residual = after - stored + taken.lost - taken.lungs - taken.pressed - actuator;
+            if !started { a.initial_air = stored; }
+            a.air_residual += residual;
+            let across = step.tree.p[nodes[0]] - step.tree.p[nodes[1]];
+            let delivered = h * step.read.power(across, flow);
+            let [drag, push] = on_an_edge(self.glottis_strike, h);
+            let taken_by_jet = h * edge.centred * (push + drag * edge.centred);
+            let change = HALF * (self.pi[g] - old) * (self.pi[g] + old) / self.mu[g];
+            let at_edge = change + edge.lost + taken_by_jet + h * resists * step.read.square(flow) - delivered;
+            let drawn = self.struck_list.iter().map(|&el| {
+                let [mean, apart] = step.tree.flowed(el);
+                let [drag, push] = self.strike[el];
+                h * (TWO * drag * (mean * mean + apart) + push * mean)
+            }).sum::<f64>();
+            let at_jets = self.stores.iter().sum::<f64>() - jets_before - supplied - drawn - taken_by_jet;
+            a.jets_residual += at_jets;
+            a.worst_jets = a.worst_jets.max(at_jets.abs());
+            a.edge_residual += at_edge;
+            a.worst_edge = a.worst_edge.max(at_edge.abs());
             a.energy = after;
             a.losses += taken.lost + decayed;
             a.lungs += taken.lungs;
+            a.actuator += actuator;
             a.volumes += taken.pressed;
             a.geometry += if started { stored - step.before + step.decayed } else { 0.0 };
             a.recounted += recounted;
@@ -489,6 +574,381 @@ mod tests {
         model.set_rate(1.0 / h);
         model.set_sampled(true);
         (model, k, h)
+    }
+
+    /** Pressure between the two compartments can move air in the
+    chest without spending the corresponding volume at the mouth.
+    Count all muscle work through an opposing effort and recovery,
+    including elastic energy carried across a phrase boundary. */
+    #[test]
+    fn opposed_chest_efforts_conserve_work_and_carry_posture() {
+        let (mut air, k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
+        air.respiratory_system("thorax").unwrap();
+        air.account = Some(Box::default());
+        air.set_pressure_source(0., tube::FIRST_TRACHEA_SECTION as i32);
+        for (n, drives) in [[0.; TRIPLE], [2000., 6000., 4000.], [0., 0., 5000.], [0.; TRIPLE]].into_iter().enumerate() {
+            air.chest_effort(drives);
+            for _ in 0..512 { air.proceed_time_step_with(&k); }
+            let r = air.respiration().unwrap();
+            let a = air.account.as_deref().unwrap();
+            println!("{}", r.report());
+            assert_eq!(a.lungs, r.tracheal_erg);
+            assert!(a.residual().abs() < 1e-8 * a.peak.max(1.));
+            assert!(r.residual().abs() < 1e-8 * r.muscle_erg.abs().max(1.));
+            assert!(r.peak_error_erg < 1e-7 && r.resistance_erg >= 0.);
+            let (x, shift) = r.posture();
+            if n == 0 {
+                assert_eq!(x.abs() + shift.abs() + r.muscle_erg.abs() + a.peak, 0.);
+            } else if n == 1 {
+                let [rib, abdomen, diaphragm] = r.chest_work().unwrap();
+                assert!(x < 0. && shift < 0. && r.opposed_s() > 0.);
+                assert!(rib > 0. && abdomen > 0. && diaphragm < 0.);
+                assert!((rib + abdomen + diaphragm - r.muscle_erg).abs() < 1e-7);
+            } else if n == 2 {
+                assert!(r.inspired_cm3 > 0.);
+            }
+        }
+        let r = air.respiration().unwrap();
+        let posture = r.posture();
+        let stored = r.initial_erg + r.muscle_erg - r.tracheal_erg - r.resistance_erg - r.integration_loss_erg;
+        assert_ne!(posture.1, 0.);
+        air.continue_breath(posture);
+        air.reset_motion();
+        let next = air.respiration().unwrap();
+        assert_eq!(next.posture(), posture);
+        assert!((next.initial_erg - stored).abs() < 1e-7);
+        assert_eq!(next.muscle_erg + next.resistance_erg, 0.);
+    }
+
+    /** An unbalanced fold step must survive in the total. In a
+    motionless, unpressurised tube it cannot be attributed to work
+    by the changing tract. A later error of opposite sign may cancel
+    in the net sum but must remain visible in the positive sum. */
+    #[test]
+    fn a_fold_error_cannot_be_charged_to_the_tract() {
+        let (mut body, k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
+        body.account = Some(Box::default());
+        let mut folds = 0.;
+        for err in [1., -1.] {
+            folds += err;
+            body.begin_exchange(&k);
+            body.end_exchange(&k, [0.; PAIR], GlottisStep::default(), [folds, 0., 0., 0., err, err, 0., 0.]);
+            let a = body.account.as_deref().unwrap();
+            assert_eq!(a.tract, 0.);
+            assert_eq!(a.exchanged, 0.);
+            assert_eq!(a.positive_folds_residual, 1.);
+            assert_eq!(a.folds_residual, folds);
+            assert_eq!(a.residual(), folds);
+        }
+    }
+
+    /** At the published reference thickness, check the assembled
+    poles against the two identical lumped masses on each side.
+    Only the centre basis carries the moving tissue. */
+    #[test]
+    fn ventricular_icmc_mass_and_damping_agree_with_the_area_and_modes() {
+        use crate::technique::{Gestures, Inlet};
+        let reference = (50000.0_f64 / 0.11).sqrt() / (TWO * PI);
+        let args = [format!("technique=ventricular:{reference}:1"), "ventricular-model=icmc2002".into()];
+        let inlet = Gestures::read(&args).unwrap().inlet().unwrap();
+        let mut tube = tube::Tube::new();
+        for s in &mut tube.section[Inlet::FIRST..Inlet::FIRST + PAIR] {
+            s.area_cm2 = 1.;
+            s.length_cm = 0.22;
+        }
+        inlet.lay(&mut tube);
+        for q in [1., HALF] {
+            let (mut air, mut k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
+            for i in Inlet::FIRST..Inlet::FIRST + PAIR {
+                let s = &tube.section[i];
+                assert!((s.area_cm2 - 0.04).abs() < 1e-12);
+                k.area[i] = s.area_cm2;
+                k.length[i] = s.length_cm;
+            }
+            air.lay_slit(inlet.hz.unwrap() * q, inlet.depth, inlet.model, None, None);
+            air.proceed_time_step_with(&k);
+            let [local, coupled] = air.ventricular_modes().unwrap();
+            let m = air.slits.first().unwrap().margins[0];
+            let damping = HALF * air.r[m.edge] * (air.mp[m.spring] / air.mu[m.edge]).sqrt();
+            let area = TWO * 1.3 * 0.22 * HALF * GL_W[1];
+            let mass = air.mu[m.edge] * area * area;
+            let one = (GL_W[1] * HALF) * 0.11 / q;
+            let high = (local[0].powi(2) + TWO * 80000. * q.sqrt() / (one * (TWO * PI).powi(2))).sqrt();
+            println!("paired mass {mass:.5} g, damping {damping:.4}, local {local:.4?} Hz, coupled {coupled:.4?} Hz");
+            assert!((mass - TWO * one).abs() < 1e-12 && (damping - 0.4).abs() < 1e-12);
+            for f in [local[0], local[1], coupled[0]] { assert!((f - q * reference).abs() < 1e-9); }
+            assert!((coupled[1] - high).abs() < 1e-9);
+        }
+        let bad = ["technique=kargyraa:1".into(), "ventricular-model=unknown".into()];
+        assert!(Gestures::read(&bad).is_err());
+    }
+
+    /** Start both ventricular walls a small distance apart and
+    moving inward. Nothing drives the duct after that instant. */
+    #[test]
+    fn ventricular_collision_in_still_air_spends_only_stored_energy() {
+        closing("technique=ventricular:120:1", 1);
+    }
+
+    #[test]
+    fn two_slits_cannot_supply_work_in_still_air() {
+        closing("technique=aryepiglottic:75:1,ventricular:120:1", 1);
+    }
+
+    /** The nominal collision after 5 µs occurs within one base
+    step. Compare time steps that also resolve the approach. */
+    #[test]
+    fn yielding_surfaces_stop_in_still_air_without_new_work() {
+        let how = "technique=aryepiglottic:75:1,ventricular:120:1 aryepiglottic-cover=0.03 ventricular-cover=0.04:10:25";
+        let runs = [1, 8, 16].map(|steps| closing(how, steps));
+        for (a, b) in runs[1].iter().zip(&runs[2]) {
+            for i in 0..PAIR {
+                assert!((b.impulse_dpa_s[i] / a.impulse_dpa_s[i] - 1.).abs() < 0.01);
+                assert!((b.peak_dpa[i] / a.peak_dpa[i] - 1.).abs() < 0.15);
+                assert!(b.steps[i] > a.steps[i]);
+            }
+        }
+    }
+
+    fn closing(technique: &str, steps: usize) -> Vec<VentricularContact> {
+        use crate::technique::Gestures;
+        let (mut air, mut k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, steps);
+        air.account = Some(Box::default());
+        let controls = Gestures::read(&technique.split_whitespace().map(String::from).collect::<Vec<_>>()).unwrap();
+        for i in controls.inlets().into_iter().flatten() {
+            let site = i.model.site();
+            assert!(air.supports_slit(site));
+            air.lay_slit(i.hz.unwrap(), i.depth, i.model, controls.layer(i), controls.covers[site as usize]);
+            k.area[site.first()..site.first() + PAIR].fill(0.04);
+        }
+        air.proceed_time_step_with(&k);
+        for i in 0..air.slits.len() {
+            let margins = air.slits[i].margins;
+            for m in margins {
+                air.q[m.spring] = (0.0001 - air.laid_a[m.element]) * m.length(&air);
+                air.pi[m.edge] = -20. * m.length(&air) * air.mu[m.edge];
+            }
+            air.slits[i].stop.previous = Some(margins.map(|m| m.volume(&air, air.q[m.spring])));
+        }
+        let mut step = air.sampling.take().unwrap();
+        let initial = air.stores_now(&mut step.tree);
+        air.sampling = Some(step);
+        let mut last = initial;
+        for _ in 0..64 * steps {
+            air.proceed_time_step_with(&k);
+            let now = air.account.as_ref().unwrap().energy;
+            for s in &air.slits {
+                let gap = s.margins.map(|m| m.volume(&air, air.q[m.spring]));
+                assert!(gap.iter().all(|&v| v >= 0.), "{:?} gap {gap:?}", s.site);
+            }
+            assert!(now <= last + 1e-10 * initial, "energy {now} after {last}");
+            last = now;
+        }
+        let a = air.account.as_ref().unwrap();
+        let residual = a.energy + a.losses - initial;
+        for s in &air.slits {
+            let c = air.slit_contact(s.site).unwrap();
+            println!("{:?} collision x{steps} steps {:?} pressure {:.3?} dPa impulse {:.5?} dPa s, loss {:.5e}, total {initial:.6e} to {last:.6e} erg, residual {residual:.4e} erg", s.site, c.steps, c.peak_dpa, c.impulse_dpa_s, c.loss);
+            if let Some(d) = air.slit_cover(s.site) {
+                println!("{:?} min {:.6?} max {:.6?} heat {:.6?} erg, during contact {:.6?} erg", s.site, d.strain_min, d.strain_max, d.heat, d.in_contact);
+                for side in 0..PAIR {
+                    assert!(d.strain_max[side] > 0. && d.strain_max[side] < 1.);
+                    assert!(d.in_contact[side] > 0. && d.heat[side] >= d.in_contact[side]);
+                    assert!(c.steps[side] > 1);
+                }
+            }
+            assert!(c.steps.iter().all(|&n| n > 0) && c.loss > 0. && c.unresolved == 0);
+            assert_eq!(s.stop.pressure, [0.; PAIR]);
+            assert_eq!([a.lungs, a.volumes, c.work], [0.; TRIPLE]);
+        }
+        assert!(a.geometry.abs() < EIGHT * f64::EPSILON * initial);
+        assert!(residual.abs() < 1e-9 * initial && a.worst_residual < 1e-9 * initial);
+        air.slits.into_iter().map(|s| s.stop.report).collect()
+    }
+
+    /** A common displacement leaves the link idle. A relative one
+    stores the initial wave's energy alongside the two local springs.
+    The link must give it back without adding work to the duct. */
+    #[test]
+    fn ventricular_shear_preserves_work_through_the_two_margins() {
+        let (mut air, k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
+        air.account = Some(Box::default());
+        air.lay_slit(120., 1., crate::technique::FoldModel::Ventricular(Default::default()), None, None);
+        air.proceed_time_step_with(&k);
+        let v = air.slits.first().unwrap();
+        let springs = v.margins.map(|m| m.spring);
+        let r = v.shear(&air).r;
+        let excursion = 0.002;
+        air.q[springs[0]] = excursion / r[0];
+        air.q[springs[1]] = -excursion / r[1];
+        assert!(v.shear(&air).displacement.abs() < 1e-15);
+        air.q[springs[1]] = 0.;
+        let link = v.shear(&air);
+        let initial_link = HALF * link.stiffness * link.displacement.powi(2);
+        assert!(initial_link > 0.);
+        let mut step = air.sampling.take().unwrap();
+        let initial = air.stores_now(&mut step.tree);
+        air.sampling = Some(step);
+        let mut peak = 0.0_f64;
+        let mut last = initial;
+        for _ in 0..512 {
+            air.proceed_time_step_with(&k);
+            let a = air.account.as_ref().unwrap();
+            peak = peak.max((air.q[springs[1]] * r[1]).abs());
+            assert!(a.energy <= last + 1e-10 * initial, "energy {} after {last}", a.energy);
+            last = a.energy;
+        }
+        let a = air.account.as_ref().unwrap();
+        let residual = a.energy + a.losses - initial - a.lungs - a.geometry - a.volumes;
+        println!("shear energy {initial_link:.5e} total {initial:.6e} to {last:.6e} erg upper excursion {peak:.6e} cm residual {residual:.4e} erg");
+        assert!(a.lungs == 0. && peak > 0.);
+        assert!(residual.abs() < 1e-9 * initial);
+        assert!(a.worst_residual < 1e-9 * initial);
+    }
+
+    /** The same volumes at fixed geometry. Double the free
+    frequency of one margin while halving the other, then undo
+    both commands at the new displacements. */
+    #[test]
+    fn local_stiffness_work_is_already_paid_for_at_unchanged_shape() {
+        use crate::technique::Gestures;
+        let set = Gestures::read(&["technique=ventricular:100:1".into()]).unwrap();
+        let (mut air, k, _, initial) = relative_motion(set, 0.01);
+        let site = FoldSite::Ventricular;
+        let margins = air.slits[0].margins;
+        let base = margins.map(|m| [air.mu[m.edge], air.r[m.edge]]);
+        let mut total = [0_f64; PAIR];
+        for hz in [[200_f64, 50.], [100., 100.]] {
+            let ratio = hz.map(|f| (f / 100.).powi(2));
+            for (i, m) in margins.iter().enumerate() {
+                let work = HALF * air.q[m.spring].powi(2) * (ratio[i] / air.slits[0].margins[i].stiffness_ratio - 1.) / air.mp[m.spring];
+                total[usize::from(work < 0.)] += work;
+            }
+            air.inlet_springs(&ratio.map(f64::ln));
+            air.proceed_time_step_with(&k);
+            assert_eq!(base, margins.map(|m| [air.mu[m.edge], air.r[m.edge]]));
+            let [local, modes] = air.slit_modes(site).unwrap();
+            let work = air.slit_spring_work(site).unwrap();
+            let a = air.account.as_ref().unwrap();
+            let net = work[0] + work[1];
+            let residual = a.energy + a.losses - initial - net;
+            println!("spring local {local:.4?} coupled {modes:.4?} Hz cumulative work {work:.8?} erg geometry {:.8} residual {residual:.4e}", a.geometry);
+            for i in 0..PAIR {
+                assert!((local[i] - hz[i]).abs() < 1e-9);
+                assert!((work[i] - total[i]).abs() < 1e-10 * initial);
+            }
+            assert!(work[0] > 0. && work[1] < 0.);
+            assert_eq!([a.lungs, a.volumes], [0.; PAIR]);
+            assert!((a.geometry - net).abs() < 1e-10 * initial && residual.abs() < 1e-9 * initial);
+        }
+    }
+
+    /** A fully participating ventricular surface has its own tissue,
+    including its stiffness. The background wall alone should respond
+    to a change in the compliance of the surrounding neck. */
+    #[test]
+    fn ventricular_modes_belong_to_the_engaged_tissue() {
+        use crate::technique::Inlet;
+        let hz = 120.;
+        let (mut air, mut k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
+        air.lay_slit(hz, 1., crate::technique::FoldModel::Ventricular(Default::default()), None, None);
+        let mut check = Vec::new();
+        for gives in [[0., 0.], [-0.75, 3.], [3., -0.75]] {
+            k.gives_more[Inlet::FIRST..Inlet::FIRST + PAIR].copy_from_slice(&gives);
+            air.proceed_time_step_with(&k);
+            let [local, coupled] = air.ventricular_modes().unwrap();
+            println!("ventricular requested {hz} Hz, extra give {gives:?}, local {local:.4?}, coupled {coupled:.4?} Hz");
+            check.push([local, coupled]);
+        }
+        for [local, coupled] in check {
+            for f in [local[0], local[1], coupled[0]] { assert!((f - hz).abs() < 1e-9); }
+            assert!(coupled[1] > hz);
+        }
+        let rigidity = |depth| {
+            let (mut air, mut k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
+            k.gives_more[Inlet::FIRST..Inlet::FIRST + PAIR].copy_from_slice(&[-0.75, 3.]);
+            air.lay_slit(hz, depth, crate::technique::FoldModel::Ventricular(Default::default()), None, None);
+            air.proceed_time_step_with(&k);
+            air.slits.first().unwrap().margins.map(|m| 1. / air.mp[m.spring])
+        };
+        let [bare, mixed, full] = [0., HALF, 1.].map(rigidity);
+        for i in 0..PAIR {
+            assert!((mixed[i] - HALF * (bare[i] + full[i])).abs() < 1e-12 * mixed[i]);
+        }
+    }
+
+    /** Changing only compliance must leave an idle airway at rest.
+    With an initial wave and the supply removed, stiffening can absorb
+    energy. The wave must not grow on relaxing or stiffening. */
+    #[test]
+    fn independent_tissue_loads_are_passive() {
+        use crate::v24::tissue::{self, Tissue};
+        let (body, mut k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
+        let region = tube::FIRST_MOUTH_SECTION..=tube::LAST_MOUTH_SECTION;
+        let mixed = Tissue { tongue: 0.5, bone: 0. };
+        for drive in [0., 5000.] {
+            let mut air = body.clone();
+            air.account = Some(Box::default());
+            k.gives_more[region.clone()].fill(tissue::gives_more(mixed, false, 0.));
+            air.set_pressure_source(drive, tube::FIRST_TRACHEA_SECTION as i32);
+            for _ in 0..256 { air.proceed_time_step_with(&k); }
+            air.set_pressure_source(0., tube::FIRST_TRACHEA_SECTION as i32);
+            let was = air.account.as_ref().unwrap().energy;
+            let mut last = was;
+            for [tongue, cheek] in [[0., 1.], [1., 1.], [1., 0.], [0., 0.]] {
+                k.gives_more[region.clone()].fill(tissue::separate(mixed, false, tongue, cheek));
+                for _ in 0..64 {
+                    air.proceed_time_step_with(&k);
+                    let a = air.account.as_ref().unwrap();
+                    assert!(a.energy <= last + 1e-9 * was);
+                    last = a.energy;
+                }
+            }
+            let a = air.account.as_ref().unwrap();
+            let error = a.energy - a.initial_air + a.losses - a.volumes - a.geometry - a.lungs;
+            println!("drive {drive} dPa work {:.5e} energy {was:.5e} to {last:.5e} change from geometry {:.5e} residual {error:.4e}", a.lungs, a.geometry);
+            assert!(error.abs() < 1e-8 * was.max(1.));
+            assert!(a.geometry <= 0.);
+            if drive == 0. { assert_eq!(a.peak, 0.); } else { assert!(last < was); }
+        }
+    }
+
+    /** With no motor effort the two directions have to be paid for by
+    recoil alone. A chamber at rest has no source of energy. */
+    #[test]
+    fn passive_respiration_accounts_for_the_air_in_both_directions() {
+        let (mut body, k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
+        body.account = Some(Box::default());
+        assert!(body.respiratory_system(r#"{"compliance_cm3_per_dpa":0}"#).is_err());
+        assert!(body.respiratory_system(r#"{"above_rest_cm3":-1500}"#).is_err());
+        for start in [0., 450., -450.] {
+            let mut air = body.clone();
+            air.respiratory_system(&format!(r#"{{"above_rest_cm3":{start}}}"#)).unwrap();
+            air.set_pressure_source(0., tube::FIRST_TRACHEA_SECTION as i32);
+            for _ in 0..512 { air.proceed_time_step_with(&k); }
+            let r = air.respiration().unwrap();
+            let a = air.account.as_deref().unwrap();
+            println!("{}\nnetwork {:.3e} peak {:.3e} work {:.3e}", r.report(), a.residual(), a.peak, a.lungs);
+            assert_eq!(r.muscle_erg, 0.);
+            assert_eq!(a.lungs, r.tracheal_erg);
+            assert!(r.residual().abs() < 1e-9 * r.initial_erg.max(1.));
+            assert!(a.residual().abs() < 1e-8 * a.lungs.abs().max(1.));
+            assert!(r.peak_error_erg < 1e-7);
+            if start == 0. {
+                assert_eq!(a.peak + r.expired_cm3 + r.inspired_cm3, 0.);
+                continue;
+            }
+            assert!((start - r.above_rest_cm3) * start > 0.);
+            assert!(r.integration_loss_erg >= 0. && r.integration_loss_erg < 0.001 * r.resistance_erg);
+            assert!(r.tracheal_erg > 0. && r.tracheal_erg < r.initial_erg);
+            let (held, left) = (r.above_rest_cm3, r.initial_erg - r.tracheal_erg - r.resistance_erg - r.integration_loss_erg);
+            air.continue_breath((held, 0.));
+            air.reset_motion();
+            let next = air.respiration().unwrap();
+            assert_eq!(next.above_rest_cm3, held);
+            assert_eq!(next.expired_cm3 + next.inspired_cm3 + next.muscle_erg, 0.);
+            assert!((next.initial_erg - left).abs() < 1e-7);
+        }
     }
 
     /// The serial flows are every branch's own, and the small record keeps exactly the fitter's two signals.
@@ -547,42 +1007,190 @@ mod tests {
     fn a_step_a_sample_long_is_the_networks_own() {
         for law in ["fitted", "zk", "2.4"] {
             for steps in [1, 2] {
-                let (mut model, k, h) = sampled(law, MIN_AREA_CM2, steps);
-                let network = model.network(&k);
-                model.reset_motion();
-                model.walls_anew();
-                let (volume, n) = (1e-12, (0.02 / h).round() as usize);
-                let out: Vec<[f64; 3]> = (0..n)
-                    .map(|step| {
-                        model.injected = if step == 0 { volume } else { 0.0 };
-                        let radiated = model.proceed_time_step_with(&k);
-                        [radiated.mouth / volume, radiated.nostrils / volume, model.section_pressure(tube::UPPER_GLOTTIS_SECTION) / volume]
-                    })
-                    .collect();
-                let damping = 30.0 / (n as f64 * h);
-                let (mut worst, mut largest) = ([0.0f64; 3], [0.0f64; 3]);
-                for hz in [300.0, 900.0, 2100.0, 4000.0, 7500.0, 12000.0] {
-                    let s = Complex::new(damping, 2.0 * PI * hz);
-                    let back = (-(s * h)).exp();
-                    let (mut sums, mut power) = ([Complex::ZERO; 3], back);
-                    for x in &out {
-                        for j in 0..3 {
-                            sums[j] += power * x[j];
-                        }
-                        power = power * back;
-                    }
-                    let response = network.response_sampled(s, h);
-                    let solved = [response.mouth, response.nostrils, response.inlet];
-                    for j in 0..3 {
-                        worst[j] = worst[j].max((sums[j] - solved[j]).abs());
-                        largest[j] = largest[j].max(solved[j].abs());
-                    }
-                }
-                for (j, what) in ["the lips' flow", "the nostrils' flow", "the pressure"].iter().enumerate() {
-                    println!("losses={law}, {steps} steps a sample: {what}'s steps {:.1e} of its largest from the continuous response at the step's two frequencies", worst[j] / largest[j]);
-                    assert!(worst[j] <= 1e-9 * largest[j], "losses={law}, {steps} steps a sample: {what}'s steps {:.2e} from the response, of {:.2e}", worst[j], largest[j]);
-                }
+                match_network(law, steps, sampled(law, MIN_AREA_CM2, steps));
             }
+        }
+    }
+
+    /** The independent frequency solver and a pulse through the
+    coupled time step must see the same shear, including for
+    unequal exposed lengths. */
+    #[test]
+    fn ventricular_shear_matches_the_still_response() {
+        let (mut model, mut k, h) = sampled("fitted", MIN_AREA_CM2, 1);
+        model.lay_slit(180., 1., crate::technique::FoldModel::Ventricular(Default::default()), None, None);
+        let first = crate::technique::Inlet::FIRST;
+        k.length[first] *= 0.8;
+        k.area[first..first + PAIR].copy_from_slice(&[0.10, 0.06]);
+        model.lay_tract(&k);
+        let slit = model.slits.first().unwrap();
+        let e = slit.margins[0].element;
+        let plate = |a| slit.parallel_plates(model.laid_j[e], a);
+        let ratio = plate(0.01) / plate(0.02);
+        assert!((ratio - 8.).abs() < 1e-12);
+        let r = |a| slit.resistance(&model, e, a, model.r[FLOWS * e]);
+        let values = [0., 0.01, 0.02, 0.05, 0.1, 0.2, 0.3].map(r);
+        println!("closing plate ratio {ratio:.6}, steady resistance through opening {values:.7?}");
+        assert_eq!(r(0.), r(MIN_AREA_CM2));
+        assert!(values.windows(PAIR).all(|w| w[0].is_finite() && w[0] > w[1] && w[1] > 0.));
+        assert!((r(0.1) / r(0.2) - TWO.powf(DC_EXPONENT)).abs() < 1e-10);
+        match_network("ventricular", 1, (model, k, h));
+    }
+
+    /** The two tissue laws differ and the two independent shear
+    links affect both the sampled march and the still network. */
+    #[test]
+    fn slits_share_air_and_reproduce_the_still_network() {
+        use crate::technique::Gestures;
+        let commands = ["technique=ventricular:80:1,aryepiglottic:100:1".into(), "ventricular-shear=80:0.5".into()];
+        coupled_response(Gestures::read(&commands).unwrap());
+    }
+
+    #[test]
+    fn normal_deformation_matches_the_still_network() {
+        use crate::technique::Gestures;
+        let specs = ["technique=aryepiglottic:100:1,ventricular:80:1", "ventricular-shear=80:0.5", "ventricular-cover=0.04", "aryepiglottic-cover=0.03:12:40"];
+        coupled_response(Gestures::read(&specs.map(String::from)).unwrap());
+    }
+
+    fn coupled_response(controls: crate::technique::Gestures) {
+        let (mut air, mut k, h) = sampled("fitted", MIN_AREA_CM2, 1);
+        for i in controls.inlets().into_iter().rev().flatten() {
+            let site = i.model.site();
+            air.lay_slit(i.hz.unwrap(), i.depth, i.model, controls.layer(i), controls.covers[site as usize]);
+            k.length[site.first()] *= 0.8;
+        }
+        let [a, b] = FoldSite::BOTH;
+        assert_eq!([air.slits[0].site, air.slits[1].site], [a, b]);
+        k.area[a.first()..b.first() + PAIR].copy_from_slice(&[0.10, 0.06, 0.13, 0.15]);
+        air.lay_tract(&k);
+        let r = air.slit_shear(b).unwrap();
+        println!("upper G {:.4} dyn/cm² viscosity {:.5} dyn s/cm²", r.modulus, r.viscosity);
+        assert!((r.modulus - 56199.07).abs() < 0.01 && (r.viscosity - 71.7185).abs() < 0.0001);
+        for (site, hz) in [(a, 80.), (b, 100.)] {
+            let [local, modes] = air.slit_modes(site).unwrap();
+            println!("{site:?} local {local:.3?} linked {modes:.3?} Hz");
+            assert!(local.iter().all(|&f| (f - hz).abs() < 1e-10));
+            assert!((modes[0] - hz).abs() < 1e-10 && modes[1] > hz);
+        }
+        match_network("two slits", 1, (air, k, h));
+    }
+
+    fn relative_motion(controls: crate::technique::Gestures, strain: f64) -> (PassiveModel, TubeCoefficients, f64, f64) {
+        use crate::technique::Inlet;
+        let (mut air, mut k, h) = sampled("fitted", MIN_AREA_CM2, 1);
+        k.length[Inlet::FIRST] *= 0.8;
+        k.area[Inlet::FIRST..Inlet::FIRST + PAIR].copy_from_slice(&[0.10, 0.06]);
+        air.account = Some(Box::default());
+        air.lay_slit(100., 1., controls.inlet().unwrap().model, controls.ventricular_shear, None);
+        air.proceed_time_step_with(&k);
+        let v = air.slits.first().unwrap();
+        let link = v.shear(&air);
+        let [a, b] = v.margins;
+        air.q[a.spring] = HALF * strain * link.distance / link.r[0];
+        air.q[b.spring] = HALF * strain * link.distance / link.r[1];
+        let mut step = air.sampling.take().unwrap();
+        let initial = air.stores_now(&mut step.tree);
+        air.sampling = Some(step);
+        (air, k, h, initial)
+    }
+
+    /** At rest after a large excursion, neither the loss nor its
+    source can be spent again. Only the material history remains. */
+    #[test]
+    fn ventricular_peak_softening_never_returns_the_released_work() {
+        use crate::technique::Gestures;
+        let make = |f: &str, limit: &str| Gestures::read(&["technique=ventricular:100:1".into(),
+            format!("ventricular-shear=100:{f}"), format!("ventricular-shear-limit={limit}")]);
+        for bad in ["0", "inf", "-1", "NaN"] { assert!(make("1", bad).is_err()); }
+        assert!(make("0", "0.04").is_err());
+        let controls = make("0.5", "0.04").unwrap();
+        let (mut air, k, _, initial) = relative_motion(controls.clone(), 0.12);
+        let mut last = initial;
+        for _ in 0..512 {
+            air.proceed_time_step_with(&k);
+            let e = air.account.as_ref().unwrap().energy;
+            assert!(e <= last + 1e-10 * initial);
+            last = e;
+        }
+        let r = air.ventricular_shear().unwrap();
+        let a = air.account.as_ref().unwrap();
+        let (peak, retained) = (r.largest_strain, r.retained());
+        let residual = a.energy + a.losses - initial;
+        println!("shear peak {peak:.6} retained {retained:.6}, released {:.5e} of {initial:.5e} erg, residual {residual:.5e}", r.softening_erg);
+        assert!(r.softening_erg > 0. && r.softening_erg + r.loss <= a.losses);
+        assert!(retained < 1. && (retained * peak - 0.04).abs() < 1e-12);
+        assert!(residual.abs() < 1e-9 * initial && a.worst_residual < 1e-9 * initial);
+        air.reset_motion();
+        let r = air.ventricular_shear().unwrap();
+        assert_eq!(r.retained(), retained);
+        assert_eq!([r.loss, r.softening_erg, r.peak], [0.; TRIPLE]);
+        let (mut next, _, _, _) = relative_motion(controls, 0.);
+        assert_eq!(next.ventricular_shear().unwrap().retained(), 1.);
+        next.continue_shear(FoldSite::Ventricular, peak);
+        next.proceed_time_step_with(&k);
+        let r = next.ventricular_shear().unwrap();
+        assert_eq!(r.retained(), retained);
+        assert_eq!(r.softening_erg, 0.);
+        assert_eq!(next.account.as_ref().unwrap().energy, 0.);
+    }
+
+    /** Check the material coefficients, heat in free decay, and
+    the independently assembled still response at the same posture. */
+    #[test]
+    fn ventricular_mucosa_shear_dissipates_the_relative_motion() {
+        use crate::technique::Gestures;
+        let read = |value: &str| Gestures::read(&["technique=ventricular:100:1".into(), format!("ventricular-shear={value}")]);
+        for bad in ["4:1", "251:1", "80:1.1", "NaN:0.2", "90"] { assert!(read(bad).is_err()); }
+        assert!(Gestures::read(&["ventricular-shear=100:1".into()]).is_err());
+        let controls = read("100:0.5").unwrap();
+        let (mut air, k, h, initial) = relative_motion(controls, 0.01);
+        for _ in 0..512 { air.proceed_time_step_with(&k); }
+        let r = air.ventricular_shear().unwrap();
+        let a = air.account.as_ref().unwrap();
+        let residual = a.energy + a.losses - initial;
+        println!("mucosa G {:.4} dyn/cm² viscosity {:.5} dyn s/cm² peak {:.6} heat {:.5e} of {:.5e} erg, residual {residual:.4e}", r.modulus, r.viscosity, r.peak, r.loss, initial);
+        assert!((r.modulus - 71202.36).abs() < 0.01 && (r.viscosity - 93.6953).abs() < 0.0001);
+        assert!(r.loss > 0. && r.loss < a.losses && r.beyond_s == 0.);
+        assert!(residual.abs() < 1e-9 * initial && a.worst_residual < 1e-9 * initial);
+        air.account = None;
+        match_network("mucosa shear", 1, (air, k, h));
+    }
+
+    fn match_network(law: &str, steps: usize, (mut model, k, h): (PassiveModel, TubeCoefficients, f64)) {
+        let network = model.network(&k);
+        model.reset_motion();
+        model.walls_anew();
+        let (volume, n) = (1e-12, (0.02 / h).round() as usize);
+        let out: Vec<[f64; 3]> = (0..n)
+            .map(|step| {
+                model.injected = if step == 0 { volume } else { 0.0 };
+                let radiated = model.proceed_time_step_with(&k);
+                [radiated.mouth / volume, radiated.nostrils / volume, model.section_pressure(tube::UPPER_GLOTTIS_SECTION) / volume]
+            })
+            .collect();
+        let damping = 30.0 / (n as f64 * h);
+        let (mut worst, mut largest) = ([0.0f64; 3], [0.0f64; 3]);
+        for hz in [300.0, 900.0, 2100.0, 4000.0, 7500.0, 12000.0] {
+            let s = Complex::new(damping, 2.0 * PI * hz);
+            let back = (-(s * h)).exp();
+            let (mut sums, mut power) = ([Complex::ZERO; 3], back);
+            for x in &out {
+                for j in 0..3 {
+                    sums[j] += power * x[j];
+                }
+                power = power * back;
+            }
+            let response = network.response_sampled(s, h);
+            let solved = [response.mouth, response.nostrils, response.inlet];
+            for j in 0..3 {
+                worst[j] = worst[j].max((sums[j] - solved[j]).abs());
+                largest[j] = largest[j].max(solved[j].abs());
+            }
+        }
+        for (j, what) in ["the lips' flow", "the nostrils' flow", "the pressure"].iter().enumerate() {
+            println!("losses={law}, {steps} steps a sample: {what}'s steps {:.1e} of its largest from the continuous response at the step's two frequencies", worst[j] / largest[j]);
+            assert!(worst[j] <= 1e-9 * largest[j], "losses={law}, {steps} steps a sample: {what}'s steps {:.2e} from the response, of {:.2e}", worst[j], largest[j]);
         }
     }
 

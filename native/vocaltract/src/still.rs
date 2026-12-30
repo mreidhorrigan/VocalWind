@@ -27,6 +27,7 @@ use musebots_registry::pitch::ratio_cents;
 pub struct Still {
     model: PassiveModel,
     options: Options,
+    inlets: [Option<crate::technique::Inlet>; PAIR],
     known: Option<(Vec<Complex>, Vec<Complex>)>,
 }
 
@@ -45,7 +46,49 @@ impl Still {
         model.set_rate(AUDIO_SAMPLING_RATE_HZ as f64);
         model.set_glottis_sections(&SHUT_GLOTTIS.lengths_cm, &SHUT_GLOTTIS.areas_cm2);
         model.set_pressure_source(0.0, 0);
-        Still { model, options, known: None }
+        Still { model, options, inlets: [None; PAIR], known: None }
+    }
+
+    /** Read the still tract at the same resting gaps and with the same
+    tissue as the phrase. Flow-dependent transfer vanishes at rest.
+    A pressure-derived frequency is needed for kargyraa. */
+    pub fn supraglottal(self, controls: &crate::technique::Gestures, ventricular_hz: Option<f64>) -> Result<Still, String> {
+        self.supraglottal_frame(controls, ventricular_hz, &[])
+    }
+
+    /** Freeze resting widths, adduction and stiffness at a particular
+    glottal frame. As in a new phrase, the material starts undamaged. */
+    pub fn supraglottal_frame(mut self, controls: &crate::technique::Gestures, ventricular_hz: Option<f64>, frame: &[f64]) -> Result<Still, String> {
+        use crate::v24::synth::{INLET_AT, STIFFNESS_AT};
+        let logs = frame.get(STIFFNESS_AT..INLET_AT);
+        self.inlets = controls.inlets().map(|inlet| inlet.map(|i| i.at(frame)));
+        for &i in self.inlets.iter().flatten() {
+            let site = i.model.site();
+            let hz = match site {
+                crate::technique::FoldSite::Ventricular => ventricular_hz.or(i.hz),
+                crate::technique::FoldSite::Aryepiglottic => i.hz,
+            }.ok_or("missing supraglottal frequency")?;
+            if !self.model.supports_slit(site) || !(hz > 0. && hz < f64::from(AUDIO_SAMPLING_RATE_HZ) / musebots_registry::arithmetic::TWO) {
+                return Err(format!("{} measurement needs yielding sampled walls and a natural frequency in band", site.name()));
+            }
+            if let Some(values) = logs {
+                let offset = site as usize * PAIR;
+                for &v in &values[offset..offset + PAIR] {
+                    let local = hz * v.exp().sqrt();
+                    if !(local > 0. && local < f64::from(AUDIO_SAMPLING_RATE_HZ) / musebots_registry::arithmetic::TWO) {
+                        return Err(format!("{} local stiffness outside the acoustic band", site.name()));
+                    }
+                }
+            }
+            self.model.lay_slit(hz, i.depth, i.model, controls.layer(i), controls.covers[site as usize]);
+        }
+        if let Some(values) = logs { self.model.inlet_springs(values); }
+        self.forget();
+        Ok(self)
+    }
+
+    pub fn ventricular(self, controls: &crate::technique::Gestures, natural_hz: f64) -> Result<Still, String> {
+        self.supraglottal(controls, Some(natural_hz))
     }
 
     /// The network a tube of the tract's lays.
@@ -70,6 +113,10 @@ impl Still {
     fn coefficients(&mut self, tube: &TractTube, jets: bool) -> TubeCoefficients {
         let mut laid = Tube::new();
         laid.set_from_tract(tube);
+        for i in self.inlets.iter().flatten() {
+            i.lay(&mut laid);
+            laid.calc_positions();
+        }
         let mut tds = TdsModel::new();
         tds.options = Options { generate_noise_sources: jets, jet_sources: true, hisses: jets.then(HissLaw::default), ..self.options };
         tds.set_tube(&laid, false);

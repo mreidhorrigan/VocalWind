@@ -104,6 +104,39 @@ pub struct LineStrip2D {
     pos: Vec<f64>,
 }
 
+/// Normalised chord lengths of either a plane or a space line strip, in point order.
+fn calculate_params<T: Copy + std::ops::Sub<Output = T>>(points: &[T], pos: &mut Vec<f64>, magnitude: impl Fn(T) -> f64) {
+    let n = points.len();
+    pos.resize(n, 0.0);
+    if n == 0 {
+        return;
+    }
+    pos[0] = 0.0;
+    for i in 1..n {
+        pos[i] = pos[i - 1] + magnitude(points[i] - points[i - 1]);
+    }
+    let length = pos[n - 1];
+    if length > 0.0 {
+        for x in pos.iter_mut().skip(1) {
+            *x /= length;
+        }
+    }
+}
+
+#[test]
+fn plane_and_space_share_chord_lengths() {
+    use musebots_registry::arithmetic::HALF;
+    let points = [p3(0., 0., 0.), p3(1., 0., 0.), p3(1., 0., 0.), p3(1., 1., 0.)];
+    let mut plane = LineStrip2D::from_points(&points.map(|p| p.to_p2()));
+    let space = LineStrip3D::from_points(&points);
+    assert_eq!(space.pos, [0., HALF, HALF, 1.]);
+    assert_eq!(plane.pos, space.pos);
+    plane.set_points(&[p2(1., 0.), p2(1., 0.)]);
+    assert_eq!(plane.pos, [0., 0.]);
+    plane.set_points(&[]);
+    assert!(plane.pos.is_empty());
+}
+
 impl LineStrip2D {
     pub fn new() -> Self {
         LineStrip2D::default()
@@ -148,21 +181,7 @@ impl LineStrip2D {
         }
     }
     fn calculate_params(&mut self) {
-        let n = self.p.len();
-        self.pos.resize(n, 0.0);
-        if n < 1 {
-            return;
-        }
-        self.pos[0] = 0.0;
-        for i in 1..n {
-            self.pos[i] = self.pos[i - 1] + (self.p[i] - self.p[i - 1]).magnitude();
-        }
-        let length = self.pos[n - 1];
-        if length > 0.0 {
-            for i in 1..n {
-                self.pos[i] /= length;
-            }
-        }
+        calculate_params(&self.p, &mut self.pos, |p| p.magnitude());
     }
     pub fn point(&self, t: f64) -> P2 {
         let n = self.p.len();
@@ -404,25 +423,8 @@ pub struct LineStrip3D {
 impl LineStrip3D {
     pub fn from_points(points: &[P3]) -> Self {
         let mut s = LineStrip3D { p: points[..points.len().min(MAX_SPLINE_POINTS)].to_vec(), pos: Vec::new() };
-        s.calculate_params();
+        calculate_params(&s.p, &mut s.pos, |p| p.magnitude());
         s
-    }
-    fn calculate_params(&mut self) {
-        let n = self.p.len();
-        self.pos.resize(n, 0.0);
-        if n < 1 {
-            return;
-        }
-        self.pos[0] = 0.0;
-        for i in 1..n {
-            self.pos[i] = self.pos[i - 1] + (self.p[i] - self.p[i - 1]).magnitude();
-        }
-        let length = self.pos[n - 1];
-        if length > 0.0 {
-            for i in 1..n {
-                self.pos[i] /= length;
-            }
-        }
     }
     pub fn curve_param(&self, index: i32) -> f64 {
         let index = index.min(self.p.len() as i32 - 1).max(0) as usize;

@@ -1029,7 +1029,7 @@ impl PassiveModel {
                 self.join_length[n] = REATTACHMENT_STEP_HEIGHTS * ((au.max(ad) / PI).sqrt() - (au.min(ad) / PI).sqrt());
             }
             let c = self.join_c[n];
-            let fraction = jn.given_back(self.borda_carnot, k);
+            let fraction = jn.given_back(self.borda_carnot, k, [au, ad]);
             if fraction >= 1.0 || c <= 0.0 {
                 continue;
             }
@@ -1504,7 +1504,7 @@ impl PassiveModel {
             let flow = if jn.branch || ad < au { flow_at(&jn.down) } else { flow_at(&jn.up) };
             let an = au.min(ad);
             let c = self.join_c[n];
-            let fraction = jn.given_back(self.borda_carnot, k);
+            let fraction = jn.given_back(self.borda_carnot, k, [au, ad]);
             let target = if ad > au && flow > 0.0 {
                 -fraction * c * flow * flow
             } else if au > ad && flow < 0.0 {

@@ -10,18 +10,7 @@ use musebots_vocaltract::espeak::{self, Event};
 use musebots_vocaltract::yin::Yin;
 use std::io::{BufRead, Read, Write};
 
-fn json(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o += "\\\"",
-            '\\' => o += "\\\\",
-            c if (c as u32) < 0x20 => o += &format!("\\u{:04x}", c as u32),
-            c => o.push(c),
-        }
-    }
-    o + "\""
-}
+use musebots_vocaltract::quoted as json;
 
 fn f0s(samples: &[f64], rate: f64) -> String {
     let f = Yin::new(rate).f0(samples);

@@ -62,10 +62,16 @@ pub fn palate(ahead_cm: f64) -> f64 {
 /**
     How much more a wall of this tissue gives under a pressure than VocalTractLab's, as a share of that
     (`Section::gives_more`): tensed by `tense`, from none, a voiced stop's, to 1, a voiceless one's. */
-pub fn gives_more(Tissue { tongue, bone }: Tissue, in_pharynx: bool, tense: f64) -> f64 {
-    let flesh = |relaxed: f64, tensed: f64| relaxed + tense * (tensed - relaxed);
-    let soft = if in_pharynx { 1.0 / NECK_PA_M } else { flesh(1.0 / CHEEK_RELAXED_PA_M, 1.0 / CHEEK_TENSE_PA_M) };
-    let gives = tongue * flesh(TONGUE_RELAXED_M_PA, TONGUE_TENSE_M_PA) + (1.0 - tongue - bone).max(0.0) * soft;
+pub fn gives_more(tissue: Tissue, in_pharynx: bool, tense: f64) -> f64 {
+    separate(tissue, in_pharynx, tense, tense)
+}
+
+/** Separately recruited tissue at a fixed posture. Each contribution
+retains its measured relaxed and tensed compliance and surface share. */
+pub(super) fn separate(Tissue { tongue, bone }: Tissue, in_pharynx: bool, lingual: f64, cheek: f64) -> f64 {
+    let flesh = |relaxed: f64, tensed: f64, tense: f64| relaxed + tense * (tensed - relaxed);
+    let soft = if in_pharynx { 1.0 / NECK_PA_M } else { flesh(1.0 / CHEEK_RELAXED_PA_M, 1.0 / CHEEK_TENSE_PA_M, cheek) };
+    let gives = tongue * flesh(TONGUE_RELAXED_M_PA, TONGUE_TENSE_M_PA, lingual) + (1.0 - tongue - bone).max(0.0) * soft;
     (gives * PA_M_OF_CGS * WALL_STIFFNESS_PER_UNIT_AREA_CGS).max(LEAST_GIVE) - 1.0
 }
 

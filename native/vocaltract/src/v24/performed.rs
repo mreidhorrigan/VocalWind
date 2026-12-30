@@ -46,11 +46,30 @@ impl Voice {
         let args = parting::File::open()?.spoken_on(args)?;
         let (mut voice, mut settings) = (Voice::asked(file, &args)?, Settings::asked(&args)?);
         if voice.masses.on {
-            let body = Voices::read(&blend::voices_file())?.body(file, &voice.speaker.root)?;
+            let voices = Voices::read(&blend::voices_file())?;
+            let body = voices.body(file, &voice.speaker.root)?;
+            if let Some(manner) = settings.manner.as_mut().filter(|m| m.pressure > 1.0) {
+                let total: f64 = body.iter().map(|(_, w)| w).sum();
+                for (id, w) in &body {
+                    let speaker = voices.speakers.get(id).ok_or_else(|| format!("unknown speaker {id}"))?;
+                    manner.effort_db += w / total * fold_law::loudness(&speaker.walls)?.rise_db(manner.pressure);
+                }
+            }
             let glottis = &mut voice.speaker.glottis;
             let returns = Returns::of(&body, glottis.statics[REST_F0].x)?;
+            if let Some(m) = settings.manner.as_mut().filter(|m| m.whisper > 0.) {
+                let by = crate::whisper::reference(&voices, &body, m.whisper_level, m.whisper_adduction)?;
+                let pose = crate::whisper::Gesture::of(by, glottis, &returns, m.pressure, m.whisper_front)?;
+                m.pressure *= pose.pressure.powf(m.whisper);
+                m.whisper_pose = Some(pose);
+            }
             if voice::asked(&args, muscles::ASKED).is_none() {
                 muscles::File::open()?.lay_on(&body, glottis)?;
+                if voice::asked(&args, "pitchhold") == Some("0") {
+                    if let Some(folds) = glottis.masses.as_mut() {
+                        folds.hold = None;
+                    }
+                }
             }
             let map = returns.pitch_map();
             if let Some(folds) = glottis.masses.as_mut().filter(|folds| folds.map.is_none()) {
@@ -59,6 +78,7 @@ impl Voice {
             settings.returns = Some(returns);
             settings.threshold_kpa = Some(fold_law::threshold_kpa()?);
         }
+        voice.technique.prepare(&mut settings, voice.masses.on)?;
         Ok((voice, settings))
     }
 
@@ -87,21 +107,43 @@ impl Voice {
             lay_register(reading, origin_s, &mut curves);
             if let Some(returns) = &settings.returns {
                 let pressed = |s: f64| reading.pressed(settings, origin_s + s);
-                let at = |s: f64| returns.at(settings.pressure() * pressed(s) * laid.risen(s));
+                let pressure = |s: f64| settings.pressure() * pressed(s) * laid.risen(s);
                 parting::press(&mut curves, &pressed);
                 if let Some(apart) = reading.apart() {
                     parting::rest(&mut curves, &|s| apart(origin_s + s));
                 }
                 if !reading.notes.is_empty() {
-                    parting::rest(&mut curves, &|s| reading.breathy(MS_PER_S * (origin_s + s)) * at(s).breathy_cm());
+                    parting::rest(&mut curves, &|s| reading.breathy(MS_PER_S * (origin_s + s)) * returns.at(pressure(s)).breathy_cm());
                 }
-                parting::lay_folds(&laid, &at, &mut curves, glottis)?;
+                let manner = settings.manner.as_ref();
+                parting::lay_folds(&laid, returns, &pressure, &mut curves, glottis, manner.map_or(1., |m| m.voiced_gap), |curves| {
+                    if let Some((pose, share)) = manner.and_then(|m| m.whisper_pose.map(|pose| (pose, m.whisper))) {
+                        pose.lay(curves, &score.glottal_shape_weight("modal"), glottis, share);
+                    }
+                })?;
             }
             airstreams::lay(&laid.moved, &mut curves, tract);
             if let Some(manner) = &settings.manner {
                 manner.lay_on_curves(&mut curves, &score.glottal_shape_weight("modal"), tract, glottis, &fries);
             }
-            Ok(Performed { origin_s, sounds: reading.sounds_from(origin_s), score, laid, curves })
+            if self.core.as_ref().and_then(|(model, _)| model.respiration()).is_some_and(|r| r.partitioned()) {
+                use super::glottis::{NUM_CONTROL_PARAMS, PRESSURE};
+                use musebots_registry::arithmetic::TRIPLE;
+                let n = curves.glottis[PRESSURE].len();
+                curves.glottis.resize_with(NUM_CONTROL_PARAMS + TRIPLE, || vec![0.; n]);
+            }
+            let sounds = reading.sounds_from(origin_s);
+            if let Some(m) = &settings.manner {
+                crate::technique::Motion::clear_lips(&mut curves, tract, &sounds, m)?;
+            }
+            if !self.technique.techniques.is_empty() {
+                let warnings = self.technique.lay(&mut curves, &score.glottal_shape_weight("modal"), glottis, tract, &sounds, self.focus_switches.as_deref())?;
+                reading.warnings.extend(warnings);
+            }
+            let start = origin_s + reading.reach_s;
+            let motion = self.technique.motion.timed(start, &sounds)?;
+            motion.lay(&mut curves, start, tract, glottis, [pitches, self.pressure_range()], (self.core.as_ref().map(|(model, _)| model.strength), self.technique.inlets()))?;
+            Ok(Performed { origin_s, sounds, score, laid, curves })
         };
         scores.into_iter().map(performed).collect()
     }
@@ -112,7 +154,8 @@ impl Voice {
         let mut tract = self.speaker.tract.clone();
         let performed = self.perform(reading, settings, &mut tract, tail_s)?;
         let read_s = began.elapsed().as_secs_f64();
-        let sounded: Vec<(f64, Vec<f64>)> = performed.iter().map(|p| (p.origin_s, self.sound(&tract, &p.score, &p.curves, Trace::default()).0)).collect();
+        let mut history = super::voice::History::default();
+        let sounded: Vec<(f64, Vec<f64>)> = performed.iter().map(|p| (p.origin_s, self.sound_next(&tract, &p.score, &p.curves, Trace::default(), &mut history).0)).collect();
         let (rate, lead_s) = (f64::from(AUDIO_SAMPLING_RATE_HZ), reading.reach_s);
         let sound = reading.mixed(&sounded, rate, lead_s)?;
         let report = reading.report(version, rate, lead_s, &sounded, sound.len(), (read_s, began.elapsed().as_secs_f64()));

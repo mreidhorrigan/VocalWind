@@ -1038,7 +1038,7 @@ impl VocalTract {
                 let opening = area - SETTLES * held;
                 (area, pressed, clings) = (opening.max(0.0), (-opening).max(0.0), (opening - (parted - held)).max(0.0));
             }
-            let tissue = if self.tense.is_some() { tissue_of(&self.cross_section, left_x, right_x) } else { Tissue::default() };
+            let tissue = if self.tense.is_some() { tissue_of(&self.cross_section[..], left_x, right_x) } else { Tissue::default() };
             let ts = &mut self.tube_section[i];
             ts.tissue = tissue;
             ts.articulator = articulator;
@@ -1075,7 +1075,12 @@ impl VocalTract {
     fn pressed_in_dpa(&self) -> [f64; NUM_TUBE_SECTIONS] {
         let [throat, mouth, between] = self.presses_cm_h2o.map(|by| by * DPA_PER_CM_H2O);
         let pocket = if between != 0.0 { self.drawn_out() } else { 0..0 };
-        std::array::from_fn(|i| if pocket.contains(&i) { between } else if i < NUM_PHARYNX_SECTIONS { throat } else { mouth })
+        let mut at = std::array::from_fn(|i| if pocket.contains(&i) { between } else if i < NUM_PHARYNX_SECTIONS { throat } else { mouth });
+        let first = crate::technique::FoldSite::Ventricular.first() - super::tube::FIRST_PHARYNX_SECTION;
+        for (p, local) in at[first..].iter_mut().zip(self.inlet_load_cm_h2o) {
+            *p += local * DPA_PER_CM_H2O;
+        }
+        at
     }
 
     /// The tube this frame's geometry makes (VocalTract::getTube).
@@ -1095,6 +1100,7 @@ impl VocalTract {
             incisor_found: self.incisor_found,
             tongue_tip_side_elevation: self.param[TS3].x,
             velum_opening_cm2: self.nasal_port_area_cm2,
+            nasal_areas_cm2: self.nasal_areas_cm2,
             fossae: self.anatomy.fossae,
             subglottal_length_cm: self.anatomy.subglottal_cavity_length_cm,
             nasal_length_cm: self.anatomy.nasal_cavity_length_cm,
@@ -1110,7 +1116,7 @@ impl VocalTract {
             t.under_cm2[i] = ts.under;
             t.pressed_cm2[i] = ts.pressed;
             t.clings_cm2[i] = ts.clings;
-            t.gives_more[i] = self.tense.map_or(0.0, |tense| tissue::gives_more(ts.tissue, i < NUM_PHARYNX_SECTIONS, tense));
+            t.gives_more[i] = self.tense.map_or(0.0, |tense| tissue::separate(ts.tissue, i < NUM_PHARYNX_SECTIONS, tense, self.cheek_tension.unwrap_or(tense)));
             t.articulator[i] = ts.articulator;
         }
         t

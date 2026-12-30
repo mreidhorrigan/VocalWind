@@ -12,6 +12,7 @@
 // from registry/physics/constants.json by build.rs).
 pub mod air;
 pub mod arithmetic;
+pub mod complex;
 /** Integer display precisions and process conventions from computing.json. */
 pub mod computing {
     include!(concat!(env!("OUT_DIR"), "/computing.rs"));
@@ -19,12 +20,16 @@ pub mod computing {
 pub mod flare;
 pub mod column;
 pub mod cap;
+pub mod outside;
+pub mod real;
 pub mod tonehole;
 pub mod embouchure;
 pub mod junction;
+pub mod transducer;
 pub mod fourier;
 pub mod window;
 pub mod wave;
+pub mod workspace;
 #[cfg(feature = "number-text")]
 pub mod number;
 pub mod fingerprint;
@@ -35,6 +40,13 @@ pub mod reeds;
 pub mod room;
 pub mod units;
 pub mod midi;
+
+/// Read and label a document while leaving its parser and floating-point settings to the caller.
+pub fn read_document<T, E: std::fmt::Display>(path: &std::path::Path, parse: impl FnOnce(&str) -> Result<T, E>) -> Result<T, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    parse(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
 #[cfg(feature = "files")]
 pub mod constants;
 #[cfg(feature = "files")]

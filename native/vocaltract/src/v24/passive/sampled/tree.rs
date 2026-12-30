@@ -15,6 +15,8 @@
     branches are the same for both flows, so theirs are taken so too. Everything that resists a flow is taken over the
     flow's inertance, and what its layer's branches hold as momenta, as it holds its own: then a passage that widens
     with its air at the speed it had changes nothing it holds, and all it answers by its inertance alone. */
+mod throat;
+use throat::{Coupled, Throat};
 use super::arithmetic::*;
 use super::*;
 use musebots_registry::arithmetic::{PAIR, QUADRUPLE, TRIPLE, TWO};
@@ -262,6 +264,14 @@ impl Yielding {
     fn met(&self, p: Complex, over: Complex, by: f64) -> Complex {
         if by == 0.0 { p } else { p - over * by }
     }
+
+    /// Final momentum and spring displacement for this same pole solution.
+    #[inline(always)]
+    fn after(&self, p: Complex, momentum: f64, spring: f64) -> Two {
+        let turns = &self.turns;
+        let held = scaled_plus(turns[1], spring, [turns[0][0] * momentum, turns[0][1] * momentum]);
+        scaled_plus(turns[3], p.im, scaled_plus(turns[2], p.re, held))
+    }
 }
 
 /**
@@ -313,7 +323,7 @@ struct End {
 pub(super) struct Tree {
     h: f64,
     s: Complex,
-    over: Complex,
+    pub(super) over: Complex,
     read: Reading,
     ducts: Vec<Duct>,
     nodes: Vec<Range<usize>>,
@@ -322,6 +332,7 @@ pub(super) struct Tree {
     necks: Vec<Neck>,
     ends: Vec<End>,
     walls: Vec<Yielding>,
+    throats: Vec<Coupled>,
     warmed: Vec<Warmed>,
     flows: Vec<Flowing>,
     passing: Vec<Passing>,
@@ -402,7 +413,8 @@ impl Tree {
             necks,
             ends,
             walls,
-            warmed: Vec::new(),
+            throats: Vec::new(),
+            warmed: Vec::with_capacity(elements),
             flows: vec![Flowing::default(); elements],
             passing: vec![Passing { layer: Layer::NONE, z: Complex::ZERO }; elements],
             mass: vec![1.0; elements],
@@ -480,12 +492,17 @@ impl Tree {
         if stale {
             let live = |el: usize| model.thermal_live() && model.ty[TRIPLE * el..TRIPLE * el + TRIPLE].iter().any(|&y| y != 0.0);
             let warmed = |element: usize| Warmed { element, nodes: model.elements[element].nodes, rate: 0.0, parts: [0.0; TRIPLE], layer: Layer::NONE, y: Complex::ZERO, ends: [[0.0; PAIR]; WARMED_N], middle: [0.0; WARMED_N] };
-            let held = std::mem::take(&mut self.warmed);
-            self.warmed = self.elements().filter(|&el| live(el)).map(warmed).collect();
-            for (warmed, held) in self.warmed.iter_mut().zip(held) {
-                assert!(warmed.element == held.element, "the shares stand on the same elements");
-                (warmed.ends, warmed.middle) = (held.ends, held.middle);
+            let mut count = 0;
+            for el in self.ducts.iter().flat_map(|d| d.elements.clone()).filter(|&el| live(el)) {
+                if let Some(held) = self.warmed.get_mut(count) {
+                    assert!(el == held.element, "the shares stand on the same elements");
+                    *held = Warmed { ends: held.ends, middle: held.middle, ..warmed(el) };
+                } else {
+                    self.warmed.push(warmed(el));
+                }
+                count += 1;
             }
+            self.warmed.truncate(count);
         }
         let first = model.fe_edges + model.walls.first;
         for wall in &mut self.walls {
@@ -532,6 +549,13 @@ impl Tree {
         }
     }
 
+    #[inline]
+    fn impedance(&self, el: usize, rate: f64) -> Complex {
+        let (s, own, stands) = (self.s, self.passing[el].z, &self.stands[el]);
+        let z = Complex::new(s.re + own.re * stands[STORES] + rate, s.im + own.im * stands[STORES]);
+        z * self.mass[el]
+    }
+
     /**
         What every node and those of its elements in `elements` answer as wide as their passages now stand: each node's own admittance by
         its compliance and its shares' sizes, and each element's inner answer by its inertance, its layer's size and its
@@ -555,9 +579,7 @@ impl Tree {
             self.on[end.node] = self.beside[end.node];
         }
         for el in self.ducts.iter().flat_map(|duct| duct.elements.start.max(elements.start)..duct.elements.end.min(elements.end)) {
-            let (own, stands) = (self.passing[el].z, &self.stands[el]);
-            let z = Complex::new(s.re + own.re * stands[STORES] + stands[RESISTS], s.im + own.im * stands[STORES]);
-            self.inner[el] = Inner::lay(z * self.mass[el], self.on[model.elements[el].nodes[1]]);
+            self.inner[el] = Inner::lay(self.impedance(el, self.stands[el][RESISTS]), self.on[model.elements[el].nodes[1]]);
         }
         for (node, own) in &mut self.joined {
             *own = self.on[*node];
@@ -619,6 +641,12 @@ impl Tree {
             self.loss[el] += resists;
             self.drives[el][0] -= self.over * (HALF * pushes);
         }
+        self.throats.clear();
+        for v in &model.slits {
+            let pair = Coupled::on(self, model, v);
+            pair.narrow(self);
+            self.throats.push(pair);
+        }
     }
 
     /// An element's far node, of admittance `on` and holding `of`, taken into its near one through it: gathered, and what the near one is given of an admittance and to hold.
@@ -647,6 +675,9 @@ impl Tree {
         for &(node, own) in &self.joined {
             self.on[node] = own;
         }
+        if let Some(reservoir) = model.respiration() {
+            (self.on[LUNGS], self.of[LUNGS]) = reservoir.port(lungs, self.h, self.over);
+        }
         for neck in &mut self.necks {
             let flow = model.um[neck.edge];
             let loss = if flow >= 0.0 { model.cpos[neck.edge] } else { model.cneg[neck.edge] } * flow.abs();
@@ -663,16 +694,20 @@ impl Tree {
             let nodes = if duct.outward { model.elements[range.start].nodes[1] } else { LUNGS };
             let nodes = nodes..nodes + PAIR * range.len();
             let (on, of) = (self.on[nodes.clone()].as_chunks::<PAIR>().0, self.of[nodes].as_chunks::<PAIR>().0);
-            let given = self.inner[range.clone()].iter().zip(&self.loss[range.clone()]).zip(&self.drives[range.clone()]).zip(on.iter().zip(of)).zip(&mut self.gathered[range]);
+            let given = self.inner[range.clone()].iter().zip(&self.loss[range.clone()]).zip(&self.drives[range.clone()]).zip(on.iter().zip(of)).zip(&mut self.gathered[range.clone()]);
             let mut hangs = [Complex::ZERO; PAIR];
             if duct.outward {
-                for ((((inner, &loss), &drives), (&[_, on], &[middle, of])), gathered) in given.rev() {
-                    (*gathered, hangs) = Tree::fold::<true>(inner, loss, drives, middle, [on + hangs[0], of + hangs[1]]);
+                for (element, ((((inner, &loss), &drives), (&[_, on], &[middle, of])), gathered)) in range.zip(given).rev() {
+                    let beyond = [on + hangs[0], of + hangs[1]];
+                    (*gathered, hangs) = match Coupled::at(&mut self.throats, element) {
+                        Some(t) => t.fold(element, inner, loss, drives, middle, beyond),
+                        None => Tree::fold::<true>(inner, loss, drives, middle, beyond),
+                    };
                 }
             } else {
                 for (at, ((((inner, &loss), &drives), (&[on, _], &[of, middle])), gathered)) in given.enumerate() {
                     (*gathered, hangs) = Tree::fold::<false>(inner, loss, drives, middle, [on + hangs[0], of + hangs[1]]);
-                    if at == 0 {
+                    if at == 0 && model.respiration.is_none() {
                         let (whole, across) = (inner.shunt + gathered.along, inner.shunt - gathered.along);
                         let near = times_plus(inner.pushed[0], middle, inner.pushed[1] * drives[1]) + gathered.through;
                         (gathered.far, gathered.by_near) = (self.over * lungs, Complex::ZERO);
@@ -693,11 +728,14 @@ impl Tree {
             let nodes = nodes..nodes + PAIR * range.len();
             let mut near = self.p[duct.root];
             let given = self.inner[range.clone()].iter().zip(&self.drives[range.clone()]).zip(&self.gathered[range.clone()]).zip(self.of[nodes.clone()].as_chunks::<PAIR>().0);
-            let found = self.p[nodes].as_chunks_mut::<PAIR>().0.iter_mut().zip(&mut self.flow[range]);
+            let found = self.p[nodes].as_chunks_mut::<PAIR>().0.iter_mut().zip(&mut self.flow[range.clone()]);
             if duct.outward {
-                for ((((inner, &drives), gathered), &[middle, _]), (p, flow)) in given.zip(found) {
+                for (element, ((((inner, &drives), gathered), &[middle, _]), (p, flow))) in range.zip(given.zip(found)) {
                     let far;
-                    (far, p[0], *flow) = Tree::unfold::<true>(inner, drives, middle, gathered, near);
+                    (far, p[0], *flow) = match Coupled::at(&mut self.throats, element) {
+                        Some(t) => t.unfold(element, inner, drives, middle, gathered, near),
+                        None => Tree::unfold::<true>(inner, drives, middle, gathered, near),
+                    };
                     (p[1], near) = (far, far);
                 }
             } else {
@@ -731,7 +769,8 @@ impl Tree {
         let mut taken = Taken::default();
         for el in self.elements() {
             let ([mean, apart], stands, mass) = (self.flow[el], &self.stands[el], self.mass[el]);
-            taken.lost += h * TWO * stands[RESISTS] * mass * (read.square(mean) + read.square(apart));
+            let rate = self.throats.iter().find_map(|pair| pair.rate(el)).unwrap_or(stands[RESISTS]);
+            taken.lost += h * TWO * rate * mass * (read.square(mean) + read.square(apart));
             if model.viscous_layer {
                 let [a, e] = Passing::lined(model, el);
                 for (lane, flow) in [mean, apart].into_iter().enumerate() {
@@ -759,7 +798,7 @@ impl Tree {
             let w = wall.which;
             let [pressed, moving] = wall.holds.map(|[re, im]| Complex::new(re, im));
             let by = model.wall_pressed[model.walls.first + w];
-            let flow = wall.y * wall.met(self.p[wall.node], self.over, by) - pressed * model.q[model.walls.acoustic + w] - moving * model.pi[first + w];
+            let flow = wall.y * wall.met(Throat::pressure(self, wall), self.over, by) - pressed * model.q[model.walls.acoustic + w] - moving * model.pi[first + w];
             taken.lost += h * model.r[first + w] * read.square(flow);
             taken.pressed -= h * by * read.mean(flow);
         }
@@ -773,6 +812,11 @@ impl Tree {
             }
         }
         taken
+    }
+
+    /// Flow at the boundary, including the linear variation within its element.
+    pub(super) fn tracheal_flow(&self, el: usize) -> Complex {
+        self.flow[el][0] - self.flow[el][1] * (TWO * S3)
     }
 
     /// The mean over the step of what the lungs send into element `el`, their duct's first.
@@ -815,10 +859,9 @@ impl Tree {
         }
         let momenta = &mut model.pi[model.fe_edges + model.walls.first..];
         for wall in &self.walls {
-            let p = wall.met(self.p[wall.node], self.over, model.wall_pressed[model.walls.first + wall.which]);
-            let (turns, momentum) = (&wall.turns, &mut momenta[wall.which]);
-            let held = scaled_plus(turns[1], sprung[wall.which], [turns[0][0] * *momentum, turns[0][1] * *momentum]);
-            [*momentum, springs[wall.which]] = scaled_plus(turns[3], p.im, scaled_plus(turns[2], p.re, held));
+            let p = wall.met(Throat::pressure(self, wall), self.over, model.wall_pressed[model.walls.first + wall.which]);
+            let i = wall.which;
+            [momenta[i], springs[i]] = wall.after(p, momenta[i], sprung[i]);
         }
         let u = model.u.as_chunks_mut::<PAIR>().0;
         for run in self.ducts.iter().map(|duct| duct.elements.clone()) {

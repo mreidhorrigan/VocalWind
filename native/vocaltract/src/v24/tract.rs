@@ -10,11 +10,11 @@ use crate::geometry::{ellipse_tangent, p2, p3, P2, P3};
 use crate::splines::{BezierCurve3D, Curve3, LineStrip2D, LineStrip3D};
 use crate::surface::Surface;
 use crate::v24::tissue::Tissue;
-use crate::v24::tube::{Articulator, Fossae, Pocket};
+use crate::v24::tube::{Articulator, Fossae, Pocket, RESTING_NOSE_CM2};
 use crate::xml::Node;
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
-use musebots_registry::arithmetic::{HALF, PAIR, TRIPLE};
+use musebots_registry::arithmetic::{HALF, PAIR, QUADRUPLE, TRIPLE};
 
 // (VocalTractLab's geometry's own constants, acoustics/tract.json "geometry".)
 include!(concat!(env!("OUT_DIR"), "/tract-v24-tract.rs"));
@@ -111,10 +111,24 @@ pub const NUM_PARAMS: usize = 19;
 pub const PARAM_NAMES: [&str; NUM_PARAMS] = ["HX", "HY", "JX", "JA", "LP", "LD", "VS", "VO", "TCX", "TCY", "TTX", "TTY", "TBX", "TBY", "TRX", "TRY", "TS1", "TS2", "TS3"];
 /// Where a frame says, after its parameters and how tense its walls are, how hard its throat's muscles press on its air, then its mouth's, then those round what air its mouth shuts in between two closures (cm H2O).
 pub const PRESSES: usize = NUM_PARAMS + 1;
-/// All a frame may say.
+/// Number of rows up through wall pressure.
 pub const NUM_ASKED: usize = PRESSES + TRIPLE;
 /// How much of that is its walls' muscles'.
 pub const NUM_MUSCLED: usize = NUM_ASKED - NUM_PARAMS;
+/// Optional bilateral commissure excursions (cm) after the wall rows.
+pub const CORNER_OUT: usize = NUM_ASKED;
+pub const CORNER_UP: usize = CORNER_OUT + 1;
+/// A cheek tension overrides the usual common setting for soft tissue.
+pub const CHEEK_TENSION: usize = CORNER_OUT + PAIR;
+/// Horizontal and vertical excursions of each lip, upper first.
+pub const LIP_SHIFT: usize = CHEEK_TENSION + 1;
+/// Combined areas at the nasal isthmus and the nares.
+pub const NASAL_AREAS: usize = LIP_SHIFT + QUADRUPLE;
+/// Tilt of the epiglottis and advance of the posterior laryngeal rim.
+pub const ADITUS: usize = NASAL_AREAS + PAIR;
+/// Individual pressure departures from the throat, two margins per slit.
+pub const INLET_LOADS: usize = ADITUS + PAIR;
+pub const FRAME_PARAMS: usize = INLET_LOADS + QUADRUPLE;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Param {
@@ -378,6 +392,7 @@ pub struct TractTube {
     pub incisor_found: bool,
     pub tongue_tip_side_elevation: f64,
     pub velum_opening_cm2: f64,
+    pub nasal_areas_cm2: [f64; PAIR],
     pub fossae: Fossae,
     pub subglottal_length_cm: f64,
     pub nasal_length_cm: f64,
@@ -426,6 +441,9 @@ impl TractTube {
         on(&mut tube.incisor_pos_cm, from.incisor_pos_cm);
         on(&mut tube.tongue_tip_side_elevation, from.tongue_tip_side_elevation);
         on(&mut tube.velum_opening_cm2, from.velum_opening_cm2);
+        for (area, was) in tube.nasal_areas_cm2.iter_mut().zip(from.nasal_areas_cm2) {
+            if *area != was { on(area, was); }
+        }
         if now < HALF {
             tube.articulator = from.articulator;
         }
@@ -475,22 +493,28 @@ pub struct VocalTract {
     pub weights: BTreeMap<String, f64>,
     pub surface: Vec<Surface>,
     pub(crate) intersections_prepared: [bool; NUM_SURFACES],
-    pub tongue_rib: [TongueRib; NUM_TONGUE_RIBS],
+    pub tongue_rib: Box<[TongueRib; NUM_TONGUE_RIBS]>,
     pub(crate) wide_lip_corner_path: LineStrip3D,
     pub(crate) narrow_lip_corner_path: LineStrip3D,
     pub(crate) lip_corner_path: LineStrip3D,
     pub center_line_length: f64,
-    pub center_line: [CenterLinePoint; NUM_CENTERLINE_POINTS],
-    pub cross_section: [CrossSection; NUM_CENTERLINE_POINTS],
+    pub center_line: Box<[CenterLinePoint; NUM_CENTERLINE_POINTS]>,
+    pub cross_section: Box<[CrossSection; NUM_CENTERLINE_POINTS]>,
     pub cuts: Vec<CrossSection>,
-    pub tube_section: [TubeSection; NUM_TUBE_SECTIONS],
+    pub tube_section: Box<[TubeSection; NUM_TUBE_SECTIONS]>,
     pub nasal_port_pos_cm: f64,
     pub nasal_port_area_cm2: f64,
+    pub(crate) nasal_areas_cm2: [f64; PAIR],
     pub incisor_pos_cm: f64,
     pub incisor_found: bool,
     pub mended: bool,
     pub tense: Option<f64>,
+    pub cheek_tension: Option<f64>,
     pub presses_cm_h2o: [f64; TRIPLE],
+    pub(crate) inlet_load_cm_h2o: [f64; QUADRUPLE],
+    pub(crate) corner_cm: [f64; PAIR],
+    pub(crate) lip_cm: [f64; QUADRUPLE],
+    pub(crate) aditus: [f64; PAIR],
     pub(crate) upper_gums_inner_edge: [P3; NUM_JAW_RIBS],
     pub(crate) upper_gums_outer_edge: [P3; NUM_JAW_RIBS],
     pub(crate) lower_gums_inner_edge: [P3; NUM_JAW_RIBS],
@@ -557,22 +581,28 @@ impl VocalTract {
             weights: BTreeMap::new(),
             surface,
             intersections_prepared: [false; NUM_SURFACES],
-            tongue_rib: [TongueRib::default(); NUM_TONGUE_RIBS],
+            tongue_rib: Box::new([TongueRib::default(); NUM_TONGUE_RIBS]),
             wide_lip_corner_path: LineStrip3D::default(),
             narrow_lip_corner_path: LineStrip3D::default(),
             lip_corner_path: LineStrip3D::default(),
             center_line_length: 0.0,
-            center_line: [CenterLinePoint::default(); NUM_CENTERLINE_POINTS],
-            cross_section: [CrossSection::default(); NUM_CENTERLINE_POINTS],
+            center_line: Box::new([CenterLinePoint::default(); NUM_CENTERLINE_POINTS]),
+            cross_section: Box::new([CrossSection::default(); NUM_CENTERLINE_POINTS]),
             cuts: Vec::new(),
-            tube_section: [TubeSection::default(); NUM_TUBE_SECTIONS],
+            tube_section: Box::new([TubeSection::default(); NUM_TUBE_SECTIONS]),
             nasal_port_pos_cm: 0.0,
             nasal_port_area_cm2: 0.0,
+            nasal_areas_cm2: RESTING_NOSE_CM2,
             incisor_pos_cm: 0.0,
             incisor_found: false,
             mended: false,
             tense: None,
+            cheek_tension: None,
             presses_cm_h2o: [0.0; TRIPLE],
+            inlet_load_cm_h2o: [0.; QUADRUPLE],
+            corner_cm: [0.; PAIR],
+            lip_cm: [0.; QUADRUPLE],
+            aditus: [0.; PAIR],
             upper_gums_inner_edge: [P3::default(); NUM_JAW_RIBS],
             upper_gums_outer_edge: [P3::default(); NUM_JAW_RIBS],
             lower_gums_inner_edge: [P3::default(); NUM_JAW_RIBS],
@@ -1122,9 +1152,8 @@ impl VocalTract {
             wide.push(q);
             narrow.push(q);
         }
-        let palate_length = a.palate_points[8].x - a.palate_points[0].x;
         let palate_depth = -2.0 * a.palate_points[0].z;
-        let lip_protrusion = 1.0 * palate_length / LIP_PROTRUSION_PARTS;
+        let lip_protrusion = self.lip_protrusion();
         let lip_front_min_z = LIP_FRONT_Z[0] * palate_depth / LIP_FRONT_PARTS;
         let lip_front_max_z = LIP_FRONT_Z[1] * palate_depth / LIP_FRONT_PARTS;
         let max_lip_corner_x = self.upper_gums_outer_edge[8].x + lip_protrusion;
@@ -1214,10 +1243,77 @@ impl VocalTract {
         }
     }
 
+    fn corners(params: &[f64]) -> [f64; PAIR] {
+        std::array::from_fn(|i| params.get(CORNER_OUT + i).copied().unwrap_or(0.))
+    }
+
+    fn lip_offsets(params: &[f64]) -> [f64; QUADRUPLE] {
+        std::array::from_fn(|i| params.get(LIP_SHIFT + i).copied().unwrap_or(0.))
+    }
+
+    fn inlet_offsets(params: &[f64]) -> [f64; PAIR] {
+        std::array::from_fn(|i| params.get(ADITUS + i).copied().unwrap_or(0.))
+    }
+
+    /** Bound a commanded rest angle by the existing posterior
+    tilt limit and its reflection. The tongue can still push the
+    epiglottis back. Keep the posterior inlet rim between the
+    pharyngeal wall and the anterior contour in either larynx. */
+    #[cfg(feature = "espeak")]
+    pub(crate) fn aditus_ranges(&self) -> [(f64, f64); PAIR] {
+        use musebots_registry::{arithmetic::EIGHT, units::DEGREES_PER_TURN};
+        let right = DEGREES_PER_TURN / EIGHT;
+        let a = &self.anatomy;
+        let available = [a.larynx_narrow_points, a.larynx_wide_points].map(|r| {
+            ((r[5].x - r[6].x).max(0.), (r[2].x - r[5].x - GEOMETRY_EPSILON).max(0.))
+        });
+        let angle = a.epiglottis_angle_deg;
+        let [narrow, wide] = available;
+        [(right - angle, DEGREES_PER_TURN * HALF - right - angle), (-narrow.0.min(wide.0), narrow.1.min(wide.1))]
+    }
+
+    fn lip_protrusion(&self) -> f64 {
+        let p = &self.anatomy.palate_points;
+        (p[8].x - p[0].x) / LIP_PROTRUSION_PARTS
+    }
+
+    /// Forward and vertical ranges at the front, upper lip first.
+    #[cfg(feature = "espeak")]
+    pub(crate) fn lip_travel(&self) -> [f64; QUADRUPLE] {
+        use crate::v24::constants::LIP_VERTICAL_CM;
+        let forward = self.lip_protrusion();
+        [forward, LIP_VERTICAL_CM[0], forward, LIP_VERTICAL_CM[1]]
+    }
+
+    /// Reconstruct the surface controls of a preceding sequential frame.
+    pub(crate) fn surface_pose(&self) -> Vec<f64> {
+        let mut p: Vec<_> = self.param.iter().map(|p| p.x).collect();
+        if self.corner_cm != [0.; PAIR] {
+            p.resize(CORNER_OUT, 0.);
+            p.extend(self.corner_cm);
+        }
+        if self.lip_cm != [0.; QUADRUPLE] {
+            p.resize(LIP_SHIFT, 0.);
+            p.extend(self.lip_cm);
+        }
+        if self.aditus != [0.; PAIR] {
+            p.resize(NASAL_AREAS, 0.);
+            p.extend(self.nasal_areas_cm2);
+            p.extend(self.aditus);
+        }
+        p
+    }
+
     /// What a frame says of its walls' muscles, after its parameters: how tense they are (v24::tissue), and how hard each part's press on its air (`PRESSES`).
     fn muscled(&mut self, params: &[f64]) {
-        self.tense = params.get(NUM_PARAMS).copied();
+        self.corner_cm = Self::corners(params);
+        self.lip_cm = Self::lip_offsets(params);
+        self.aditus = Self::inlet_offsets(params);
+        self.nasal_areas_cm2 = std::array::from_fn(|j| params.get(NASAL_AREAS + j).copied().unwrap_or(RESTING_NOSE_CM2[j]));
+        self.tense = params.get(NUM_PARAMS).copied().filter(|&x| params.len() <= CORNER_OUT || x >= 0.);
+        self.cheek_tension = params.get(CHEEK_TENSION).copied().filter(|&x| x >= 0.);
         self.presses_cm_h2o = std::array::from_fn(|m| params.get(PRESSES + m).copied().unwrap_or(0.0));
+        self.inlet_load_cm_h2o = std::array::from_fn(|m| params.get(INLET_LOADS + m).copied().unwrap_or(0.));
     }
 
     /// The whole geometry for these parameters (VocalTract::calculateAll): surfaces, center line, cross-sections, tube.
@@ -1266,9 +1362,14 @@ impl VocalTract {
         its port's place, which are its parameters' alone. The incisors' position, kept from the last frame where a
         laying finds none, is the frame's own laying's to keep: the laying on the planes before leaves it as it was. */
     pub fn calculate_after(&mut self, before: &[f64], params: &[f64]) {
+        let corners = Self::corners(before);
+        let lips = Self::lip_offsets(before);
+        let aditus = Self::inlet_offsets(before);
         let before = &before[..NUM_PARAMS];
-        self.muscled(params);
-        if self.laid_for.len() != before.len() || self.laid_for.iter().zip(before).any(|(&bits, x)| bits != x.to_bits()) {
+        if self.corner_cm != corners || self.lip_cm != lips || self.aditus != aditus || self.laid_for.len() != before.len() || self.laid_for.iter().zip(before).any(|(&bits, x)| bits != x.to_bits()) {
+            self.corner_cm = corners;
+            self.lip_cm = lips;
+            self.aditus = aditus;
             for (p, &x) in self.param.iter_mut().zip(before) {
                 p.x = x;
                 p.limited_x = x;
@@ -1278,6 +1379,7 @@ impl VocalTract {
             self.nasal_port_pos_cm = self.port_pos_cm();
         }
         let port = self.nasal_port_pos_cm;
+        self.muscled(params);
         for (p, &x) in self.param.iter_mut().zip(params) {
             p.x = x;
             p.limited_x = x;
@@ -1322,7 +1424,7 @@ impl VocalTract {
         The epiglottis, after the tongue.
 
         The uvula, after the tongue. */
-    fn calc_surfaces(&mut self) {
+    fn calc_covers(&mut self) -> Anatomy {
         let a = self.anatomy.clone();
         let shear_coeff = (a.pharynx_rotation_angle_deg * PI / 180.0).cos() / (a.pharynx_rotation_angle_deg * PI / 180.0).sin();
         self.intersections_prepared = [false; NUM_SURFACES];
@@ -1427,6 +1529,7 @@ impl VocalTract {
             }
             rib += 1;
         }
+        self.move_posterior_rim();
         rib += NUM_THROAT_RIBS;
         for i in 0..NUM_JAW_RIBS {
             for k in 0..NUM_LOWER_COVER_POINTS {
@@ -1521,6 +1624,89 @@ impl VocalTract {
             low.pop();
         }
         self.lower_outline.set_points(&low);
+        a
+    }
+
+    /** Resolve the root for a frame whose other articulators are known.
+    Used on a scratch body only when the root itself is being directed. */
+    #[cfg(feature = "espeak")]
+    pub(crate) fn root_for(&mut self, shape: &[f64; NUM_PARAMS]) -> ((f64, f64), (f64, f64)) {
+        for (p, &x) in self.param.iter_mut().zip(shape) {
+            p.x = x;
+            p.limited_x = x;
+        }
+        self.calc_covers();
+        let asked = self.root_request();
+        (self.param[TRX].x, self.param[TRY].x) = asked;
+        self.restrict_tongue_params();
+        (asked, (self.param[TRX].x, self.param[TRY].x))
+    }
+
+    /** Translate the midsagittal posterior rim at the second
+    laryngeal ring, linearly fading the translation to zero at the
+    front. Transform both halves so their shared side stays joined. */
+    fn move_posterior_rim(&mut self) {
+        let shift = self.aditus[1];
+        if shift == 0. { return }
+        let front = self.surface[LOWER_COVER].get(1, NUM_LOWER_COVER_POINTS - 1).x;
+        let back = self.surface[UPPER_COVER].get(1, NUM_UPPER_COVER_POINTS - 1).x;
+        let span = front - back;
+        if span <= GEOMETRY_EPSILON { return }
+        let ratio = shift.min(span - GEOMETRY_EPSILON) / span;
+        for (surface, points) in [(UPPER_COVER, NUM_UPPER_COVER_POINTS), (LOWER_COVER, NUM_LOWER_COVER_POINTS)] {
+            for j in 0..points {
+                let mut p = self.surface[surface].get(1, j);
+                p.x += ratio * (front - p.x);
+                self.surface[surface].set(1, j, p);
+            }
+        }
+    }
+
+    /** Posterior clearance of the movable midline edge against
+    the straight pharyngeal wall. The minimum on each segment
+    lies at an endpoint. The attachment stays with the hyoid. */
+    fn tilted_clearance(&self, anchor: P3, angle: f64) -> f64 {
+        let (s, c) = angle.sin_cos();
+        (1..NUM_EPIGLOTTIS_RIBS).map(|j| {
+            let p = self.surface[EPIGLOTTIS_ORIGINAL].get(j, NUM_EPIGLOTTIS_POINTS - 1);
+            let x = anchor.x + c * p.x - s * p.y;
+            let y = anchor.y + s * p.x + c * p.y;
+            x - self.pharynx_back_x(y)
+        }).fold(f64::INFINITY, f64::min)
+    }
+
+    /** Preserve the tongue-driven position. Limit additional
+    posterior tilt at the first meeting with the pharynx. */
+    fn tilt_to(&self, anchor: P3, mut from: f64, mut to: f64) -> f64 {
+        if to <= from { return from }
+        if self.tilted_clearance(anchor, to) >= GEOMETRY_EPSILON { return to }
+        while (to - from) * self.anatomy.epiglottis_height_cm > GEOMETRY_EPSILON {
+            let between = HALF * (from + to);
+            if between == from || between == to { break }
+            if self.tilted_clearance(anchor, between) >= GEOMETRY_EPSILON { from = between; }
+            else { to = between; }
+        }
+        from
+    }
+
+    /** Reached epiglottis angle in degrees from anterior horizontal,
+    minimum posterior clearance in cm on its movable midline, and
+    anteroposterior span in cm at the posterior laryngeal rim. */
+    pub fn inlet_landmarks(&self) -> [f64; TRIPLE] {
+        let edge = |i| self.surface[EPIGLOTTIS].get(i, NUM_EPIGLOTTIS_POINTS - 1);
+        let blade = edge(PAIR) - edge(1);
+        let angle = blade.y.atan2(blade.x).to_degrees();
+        let gap = (1..NUM_EPIGLOTTIS_RIBS).map(|j| {
+            let p = edge(j);
+            p.x - self.pharynx_back_x(p.y)
+        }).fold(f64::INFINITY, f64::min);
+        let front = self.surface[LOWER_COVER].get(1, NUM_LOWER_COVER_POINTS - 1).x;
+        let back = self.surface[UPPER_COVER].get(1, NUM_UPPER_COVER_POINTS - 1).x;
+        [angle, gap, front - back]
+    }
+
+    fn calc_surfaces(&mut self) {
+        let a = self.calc_covers();
         self.calc_tongue();
         let p = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS - 2, NUM_LOWER_COVER_POINTS - 1);
         let q = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS - 1, NUM_LOWER_COVER_POINTS - 1);
@@ -1532,7 +1718,8 @@ impl VocalTract {
             let (x, y) = (v.x * p.x - v.y * p.y, v.y * p.x + v.x * p.y);
             self.surface[EPIGLOTTIS].set(0, k, p3(x + anchor.x, y + anchor.y, p.z + anchor.z));
         }
-        let mut min_angle_rad = a.epiglottis_angle_deg * PI / 180.0;
+        let tilt = self.aditus[0];
+        let mut min_angle_rad = (a.epiglottis_angle_deg + tilt.min(0.)) * PI / 180.0;
         for i in 1..10 {
             let mut p = self.surface[TONGUE].get(i, NUM_TONGUE_POINTS / 2) - anchor;
             if p.y < a.epiglottis_height_cm {
@@ -1548,6 +1735,10 @@ impl VocalTract {
         min_angle_rad -= 0.5 * PI;
         if min_angle_rad > 0.25 * PI {
             min_angle_rad = 0.25 * PI;
+        }
+        if tilt > 0. {
+            let target = (a.epiglottis_angle_deg + tilt).to_radians() - HALF * PI;
+            min_angle_rad = self.tilt_to(anchor, min_angle_rad, target.min(musebots_registry::arithmetic::QUARTER * PI));
         }
         let (sinus, cosinus) = (min_angle_rad.sin(), min_angle_rad.cos());
         for i in 1..NUM_EPIGLOTTIS_RIBS {
@@ -1594,7 +1785,13 @@ impl VocalTract {
         }
         let t0 = self.narrow_lip_corner_path.plane_intersection(p3(separation_x, 0.0, 0.0), p3(1.0, 0.0, 0.0));
         let t = (self.param[LP].x - self.param[LP].min) / (self.param[LP].max - self.param[LP].min);
-        let corner = self.lip_corner_path.point(t);
+        let mut corner = self.lip_corner_path.point(t);
+        if self.corner_cm != [0.; PAIR] {
+            let [out, up] = self.corner_cm;
+            let narrow = self.narrow_lip_corner_path.control_point(n - 1).z;
+            corner.z = (corner.z - out).min(narrow.max(corner.z));
+            corner.y += up;
+        }
         let onset = if t > t0 { self.lip_corner_path.point(t0) } else { corner };
         let t0p = self.upper_gums_outer_edge[8];
         let t1p = self.lower_gums_outer_edge[8];
@@ -1621,6 +1818,20 @@ impl VocalTract {
         }
         f0.y = y_close + t - self.param[JX].x;
         f1.y = y_close - t - self.param[JX].x;
+        if self.lip_cm != [0.; QUADRUPLE] {
+            let [xu, yu, xl, yl] = self.lip_cm;
+            if xu != 0. {
+                f0.x = (f0.x + xu).max(t0p.x + X_OFFSET).max(corner.x + X_OFFSET);
+            }
+            if xl != 0. {
+                f1.x = (f1.x + xl).max(t1p.x + X_OFFSET).max(corner.x + X_OFFSET);
+            }
+            f0.y += yu;
+            f1.y += yl;
+            let press = (HALF * (f1.y - f0.y) + MIN_T).max(0.);
+            f0.y += press;
+            f1.y -= press;
+        }
         if f0.y > t0p.y {
             f0.y = t0p.y;
         }
@@ -1858,5 +2069,19 @@ impl VocalTract {
         let h = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS - 1, NUM_LOWER_COVER_POINTS - 1).to_p2();
         let alpha = ellipse_tangent(h, c, rx, ry, true);
         (h, p2(c.x + rx * alpha.cos(), c.y + ry * alpha.sin()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::mem::size_of;
+
+    /** A tract goes from call to call as a value, several at a time, and a browser's threads have half the stack of this
+        machine's: its long rows lie apart from it, so that it is lighter to move than one of them. */
+    #[test]
+    fn a_tract_is_lighter_to_move_than_its_cross_sections() {
+        let (tract, sections) = (size_of::<VocalTract>(), size_of::<[CrossSection; NUM_CENTERLINE_POINTS]>());
+        assert!(tract < sections, "{tract} bytes, its cross-sections {sections}");
     }
 }

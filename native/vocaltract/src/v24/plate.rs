@@ -122,15 +122,18 @@ impl<const M: usize> Rule<M> {
     `last` over it (both above nothing) -- each sub-piece's measure the last's times the same -- even where the two
     are equal; `n` of them. */
 pub(super) fn graded(from: f64, to: f64, first: f64, last: f64, n: usize) -> impl Iterator<Item = (f64, f64)> {
-    let l = ((last - first) / first).ln_1p();
-    let at = move |i: usize| {
-        if i == n {
-            return to;
-        }
-        let f = i as f64 / n as f64;
-        from + (to - from) * if l == 0.0 { f } else { (l * f).exp_m1() / l.exp_m1() }
-    };
-    (0..n).map(move |i| (at(i), at(i + 1)))
+    let l = if n <= 1 { 0.0 } else { ((last - first) / first).ln_1p() };
+    let denominator = if l == 0.0 { 1.0 } else { l.exp_m1() };
+    let mut previous = from;
+    (1..=n).map(move |i| {
+        let next = if i == n {
+            to
+        } else {
+            let f = i as f64 / n as f64;
+            from + (to - from) * if l == 0.0 { f } else { (l * f).exp_m1() / denominator }
+        };
+        (std::mem::replace(&mut previous, next), next)
+    })
 }
 
 /// The mean of 1/a over a piece along which a runs straight from `a` to `b` (both above nothing): log(b/a)/(b - a).
@@ -310,6 +313,7 @@ impl Cuts {
 pub(super) struct Slit {
     pub(super) cord: f64,
     pub(super) chink: f64,
+    pub(super) rear_slope: f64,
     pub(super) lines: [Line; 3],
 }
 
@@ -333,24 +337,50 @@ impl Slit {
         let middle = HALF * (from + to);
         let (s_m, r_m) = (s.of(middle), r.of(middle));
         let kind = kind(s_m, r_m);
-        Piece { from, to, kind, floored: Height::of(self.cord, kind, s_m, r_m, s.slope, r.slope).area + self.chink < MIN_AREA_CM2 }
+        Piece { from, to, kind, floored: Height::of(self.cord, kind, s_m, r_m, s.slope, r.slope).area + self.rear(middle) < MIN_AREA_CM2 }
     }
 
-    /**
-        Where the opening between the folds (the chink's not with it) reaches `target` (over nothing), strictly within
-        a piece of the kind given: a line's root where it is straight, a quadratic's where it is a triangle open behind
-        (L u^2 = target r, taken about the piece's middle). */
+    /** Add the posterior passage to the opening along the fold.
+    Its intercept is kept separately so straight passages use the
+    original integration rules. */
+    pub(super) fn rear(&self, z: f64) -> f64 {
+        self.chink + self.rear_slope * z
+    }
+
+    /** Where the total area reaches the given target plus the
+    intercept of the rear passage. On a partly closed piece solve
+    L u² = (target − slope z) r about the piece's middle. */
     pub(super) fn reaching(&self, kind: Kind, target: f64, from: f64, to: f64) -> [Option<f64>; 2] {
-        let ([s, r, u], l) = (self.lines, self.cord);
+        let ([s, r, u], l, slope) = (self.lines, self.cord, self.rear_slope);
         match kind {
-            Kind::Open => [Line { at: l * (BOTH_FOLDS * s.at + r.at) - target, slope: l * (BOTH_FOLDS * s.slope + r.slope) }.root(from, to), None],
-            Kind::Parallel => [Line { at: BOTH_FOLDS * l * u.at - target, slope: BOTH_FOLDS * l * u.slope }.root(from, to), None],
+            Kind::Open => [Line { at: l * (BOTH_FOLDS * s.at + r.at) - target, slope: l * (BOTH_FOLDS * s.slope + r.slope) + slope }.root(from, to), None],
+            Kind::Parallel => [Line { at: BOTH_FOLDS * l * u.at - target, slope: BOTH_FOLDS * l * u.slope + slope }.root(from, to), None],
             Kind::Partial => {
                 let m = HALF * (from + to);
-                let (um, rm) = (u.of(m), r.of(m));
-                roots(l * u.slope * u.slope, BOTH_FOLDS * l * um * u.slope - target * r.slope, l * um * um - target * rm).map(|t| t.map(|t| m + t).filter(|&z| z > from && z < to))
+                let (um, rm, y) = (u.of(m), r.of(m), target - slope * m);
+                let a = l * u.slope * u.slope + slope * r.slope;
+                let b = BOTH_FOLDS * l * um * u.slope + slope * rm - y * r.slope;
+                roots(a, b, l * um * um - y * rm).map(|t| t.map(|t| m + t).filter(|&z| z > from && z < to))
             }
-            Kind::Shut | Kind::Pressed => [None, None],
+            Kind::Shut | Kind::Pressed => [Line { at: -target, slope }.root(from, to), None],
+        }
+    }
+
+    /** A partial piece turns where the derivative of L u²/r plus
+    the slope of the rear opening vanishes. Multiply by r² before
+    finding the roots. A uniform opening factors out u. */
+    fn turns(&self, from: f64, to: f64, cuts: &mut Cuts) {
+        let ([_, r, u], slope) = (self.lines, self.rear_slope);
+        if slope == 0. {
+            cuts.add(Line { at: BOTH_FOLDS * u.slope * r.at - u.at * r.slope, slope: u.slope * r.slope }.root(from, to));
+            return
+        }
+        let m = HALF * (from + to);
+        let (um, rm) = (u.of(m), r.of(m));
+        let q = self.cord * u.slope * u.slope + slope * r.slope;
+        let c = self.cord * um * (BOTH_FOLDS * u.slope * rm - um * r.slope) + slope * rm * rm;
+        for t in roots(q * r.slope, BOTH_FOLDS * q * rm, c).into_iter().flatten() {
+            cuts.add(Some(m + t));
         }
     }
 
@@ -359,7 +389,6 @@ impl Slit {
         sum cross nothing, each piece of one kind; then where its opening crosses the least the engine holds; and with
         `losses`, where a loss's law changes along it -- where a triangle open behind turns, and where 2.4's viscous
         law turns from its acoustic part to its flow's, at the opening `crossover`. */
-    // (a triangle open behind turns where 2 u' r = u r': its opening's slope's other root than u's)
     pub(super) fn pieces(&self, from: f64, to: f64, losses: Option<f64>, mut each: impl FnMut(Piece)) {
         let ([s, r, u], chink) = (self.lines, self.chink);
         let mut cuts = Cuts::between(from, to);
@@ -374,14 +403,15 @@ impl Slit {
             let m = HALF * (from + to);
             let stands = kind(s.of(m), r.of(m));
             let mut inner = Cuts::between(from, to);
-            if chink < MIN_AREA_CM2 {
+            let least_rear = self.rear(from).min(self.rear(to));
+            if least_rear < MIN_AREA_CM2 {
                 self.reaching(stands, MIN_AREA_CM2 - chink, from, to).into_iter().for_each(|z| inner.add(z));
             }
             if let Some(crossover) = losses {
                 if stands == Kind::Partial {
-                    inner.add(Line { at: BOTH_FOLDS * u.slope * r.at - u.at * r.slope, slope: u.slope * r.slope }.root(from, to));
+                    self.turns(from, to, &mut inner);
                 }
-                if crossover > chink {
+                if crossover > least_rear {
                     self.reaching(stands, crossover - chink, from, to).into_iter().for_each(|z| inner.add(z));
                 }
             }
@@ -398,7 +428,7 @@ impl Slit {
         if piece.floored {
             MIN_AREA_CM2
         } else {
-            (self.at(z).area + self.chink).max(MIN_AREA_CM2)
+            (self.at(z).area + self.rear(z)).max(MIN_AREA_CM2)
         }
     }
 
@@ -413,10 +443,11 @@ impl Slit {
         let [_, r, u] = self.lines;
         match piece.kind {
             Kind::Partial => {
-                let held = r.of(HALF * (piece.from + piece.to)).sqrt() * (self.chink.max(MIN_AREA_CM2) / self.cord).sqrt();
+                let at = HALF * (piece.from + piece.to);
+                let held = r.of(at).sqrt() * (self.rear(at).max(MIN_AREA_CM2) / self.cord).sqrt();
                 (u.of(piece.from).max(0.0) + held, u.of(piece.to).max(0.0) + held, PLATE_GRADED_PIECES)
             }
-            Kind::Open | Kind::Parallel if !piece.floored => (self.opening(piece, piece.from), self.opening(piece, piece.to), PLATE_GRADED_PIECES),
+            _ if !piece.floored && (self.rear_slope != 0. || matches!(piece.kind, Kind::Open | Kind::Parallel)) => (self.opening(piece, piece.from), self.opening(piece, piece.to), PLATE_GRADED_PIECES),
             _ => (1.0, 1.0, 1),
         }
     }
@@ -532,7 +563,7 @@ impl Plate {
 
     /// The plate's one straight face at the masses' places `x` (cm).
     fn slit(&self, x: [f64; 2]) -> Slit {
-        Slit { cord: self.cord, chink: self.chink, lines: self.lines(x) }
+        Slit { cord: self.cord, chink: self.chink, rear_slope: 0., lines: self.lines(x) }
     }
 
     /// The plate's pieces along the depth (`Slit::pieces`), cut at the regions' junction too.
@@ -566,11 +597,11 @@ impl Plate {
         for p in self.pieces(&slit, false) {
             let (span, middle) = (p.to - p.from, HALF * (p.from + p.to));
             let region = (p.from >= junction) as usize;
-            let ends = [slit.at(p.from).open, slit.at(p.to).open];
-            out.least_open[region] = out.least_open[region].min(ends[0]).min(ends[1]);
+            let ends = [slit.at(p.from), slit.at(p.to)];
+            out.least_open[region] = out.least_open[region].min(ends[0].open).min(ends[1].open);
             match p.kind {
                 Kind::Open | Kind::Parallel => {
-                    let (a, b) = (slit.at(p.from).area, slit.at(p.to).area);
+                    let (a, b) = (ends[0].area, ends[1].area);
                     out.volume[region] += span * (HALF * (a + b) + chink);
                     out.inertance[region] += if p.floored { span / MIN_AREA_CM2 } else { span * mean_inverse((a + chink).max(MIN_AREA_CM2), (b + chink).max(MIN_AREA_CM2)) };
                     let lever = self.levers(middle);
@@ -583,8 +614,7 @@ impl Plate {
                     out.inertance[region] += span / held;
                     out.closed[region] += span * cord;
                     out.least_open[region] = 0.0;
-                    let pass = |z: f64| slit.at(z).pass;
-                    out.contact += self.contact[region] / self.thickness[region] * span * (SIMPSON_END * (pass(p.from) + pass(p.to)) + SIMPSON_MIDDLE * pass(middle));
+                    out.contact += self.contact[region] / self.thickness[region] * span * (SIMPSON_END * (ends[0].pass + ends[1].pass) + SIMPSON_MIDDLE * slit.at(middle).pass);
                 }
                 Kind::Partial => {
                     let spring = self.contact[region] / self.thickness[region];

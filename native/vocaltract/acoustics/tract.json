@@ -84,6 +84,25 @@
   "strength": {"rust": "LUNGS_GREATEST_KPA", "value": 25, "unit": "kPa", "about": "Measured: the greatest blowing pressure of the players of N. H. Fletcher & A. Tarnopolsky 1999, \"Blowing pressure, power, and spectrum in trumpet playing\", The Journal of the Acoustical Society of America 105(2), 874-881, doi:10.1121/1.426276 -- \"Some players are able to blow with maximum pressures as high as 25 kPa\"; one player's, \"of solid physique\", who \"reported physiological difficulties when required to play at this level\" (research-downloads/brass/from-owner-2026-10-25/). The greatest held, and one person's: people's greatest expiratory pressures at the mouth, by sex and age, are asked for (research/SOURCES_TO_FETCH.md, \"The tract's walls\"), and would make it a span. A loud singer's breath is a tenth of it (2.4 kPa)."},
   "pull": {"rust": "LUNGS_PULL_OF_PRESS", "value": 1.0, "unit": "1", "about": "Designed: the lungs draw air in with as much as they press it out with. People's greatest inspiratory pressure is measured smaller than their expiratory (the same studies asked for); no voice of the project sings on an indrawn breath."}
  },
+ "respiratorySystem": {
+  "modules": ["v24-constants"],
+  "about": "Zhang, Respiratory-laryngeal coordination in airflow conservation and reduction of respiratory effort of phonation (2016), PMC4868806, equations 1 to 3. One published reference capacity for comparisons, freely settable apart from the airway. Lung and chest wall together. Linear compliance at rest only.",
+  "residual": {"rust": "RESIDUAL_VOLUME_CM3", "value": 2000, "unit": "cm^3"},
+  "atRest": {"rust": "FUNCTIONAL_RESIDUAL_CAPACITY_CM3", "value": 3500, "unit": "cm^3"},
+  "total": {"rust": "TOTAL_LUNG_CAPACITY_CM3", "value": 7000, "unit": "cm^3"},
+  "compliance": {"rust": "RESPIRATORY_COMPLIANCE_CGS", "value": 0.1, "unit": "cm^3/dPa", "about": "At FRC, 0.001 L/Pa. The low-compliance example used 0.0003 L/Pa."},
+  "resistance": {"rust": "LOWER_AIRWAY_RESISTANCE_CGS", "value": 2.46, "unit": "dPa s/cm^3", "about": "NCVS Status and Progress Report vol 12, 1998, estimated lower airway resistance, Fig 3, subjects F1 to M2. Mean of .307, .237, .317, .288, .185, .142 kPa/(L/s). Applied only behind the trachea. The experiment's upper boundary was a tracheal tap."}
+ },
+ "chestWall": {
+  "modules": ["v24-constants"],
+  "about": "Component parameters in A Joint Computational Respiratory Neural Network-Biomechanical Model for Breathing and Airway Defensive Behaviors, 2012, doi:10.3389/fphys.2012.00264, PMC3429040. Use resting compliances for the partition of the rib cage and abdomen, and resistances for moving the two and the diaphragm. Reduced incremental mechanics only.",
+  "ribCageCompliance": {"rust": "RIB_COMPLIANCE", "value": 0.110, "unit": "L/cmH2O", "about": "C_rc, based on Gilroy et al. 1985."},
+  "abdominalCompliance": {"rust": "ABDOMEN_COMPLIANCE", "value": 0.108, "unit": "L/cmH2O", "about": "C_ab, based on Estenne et al. 1985."},
+  "ribCageResistance": {"rust": "RIB_RESISTANCE", "value": 2.7, "unit": "cmH2O s/L", "about": "R_rc, based on Barnas et al. 1989."},
+  "abdominalResistance": {"rust": "ABDOMEN_RESISTANCE", "value": 1.5, "unit": "cmH2O s/L", "about": "R_ab, based on Barnas et al. 1989."},
+  "diaphragmResistance": {"rust": "DIAPHRAGM_RESISTANCE", "value": 6, "unit": "cmH2O s/L", "about": "R_di, based on Barnas et al. 1989."},
+  "insertion": {"rust": "DIAPHRAGM_INSERTION", "value": 0.15, "unit": "1", "about": "F_di, fraction of active pressure expanding ribs by insertion. Loring and Mead 1982."}
+ },
  "sinusWalls": {
   "modules": ["v24-constants"],
   "about": "The paranasal sinuses' walls as measured, the passive core's (sinuswalls=measured, the default; sinuswalls=2.4 gives them the ducts' walls, as 2.4's time-domain network does): J. Dang & K. Honda 1996, \"Acoustic characteristics of the human paranasal sinuses derived from transmission characteristic measurement and morphological observation\", JASA 100(5), 3374-3383, doi:10.1121/1.416978, as their ATR report TR-H-0179 (1995) gives it, its equation 8: Zw = 6500 + j omega 0.05 per unit area (research-downloads/voice/dang-honda-sinuses). A bony wall under a thin mucosa, the mucosa alone moving: its mass the mucosa's thickness as measured (0.02 to 0.08 cm, after Donald 1995, as they cite it) times water's density; its resistance set by them so that the sinuses' antiresonances are as wide as they measured them on three subjects, about 100 to 200 Hz. 2.4's sinuses are theirs (Table VII: the volumes, the necks' lengths, and the necks' areas found by their equation 7 with this wall, so that each antiresonance stands where they measured it -- 550 Hz the maxillary, 750 the frontal, 1300 and 1700 the sphenoidal's two cavities); the ducts' walls, 40 times as heavy, move the four up to 4% and leave them half as wide (research/VOCALTRACTLAB_PORT_LEDGER.md, row 1). A voice type's tissue (`walls.tissues`) is the soft tissue round the ducts and does not reach them; a rigid one does.",
@@ -209,7 +228,7 @@
   "halvings": {"rust": "EXCHANGE_HALVINGS", "value": 60.0, "unit": "halvings", "about": "the halvings by which the move at which the squeezed air stops a mass short is found between the grazing move and none: as many as bring a move of a tenth of a millimetre to a 64-bit float's last place. Ours"},
   "scan": {"rust": "EXCHANGE_SCAN_CM", "value": 1e-8, "unit": "cm", "about": "the first step by which the last resort looks either way along a mass's move for where its equation changes sign, doubled each time: a tenth of a nanometre. Ours"},
   "scanMost": {"rust": "EXCHANGE_SCAN_MOST_CM", "value": 0.01, "unit": "cm", "about": "and the furthest it looks: a tenth of a millimetre, twenty times what a mass moves in a step at its fastest. Ours"},
-  "turns": {"rust": "EXCHANGE_TURNS", "value": 3.0, "unit": "turns", "about": "the turns the last resort takes, each mass's own equation along its own move with the other's held: the two masses answer each other through the spring between them and the flow they share, weakly beside what a cliff of the squeezed air's resistance does to one. Ours"},
+  "turns": {"rust": "EXCHANGE_TURNS", "value": 30.0, "unit": "turns", "about": "the most turns the last resort takes, each mass's own equation along its own move with the other's held: the two masses answer each other through the spring between them and the flow they share, weakly beside what a cliff of the squeezed air's resistance does to one, so that three are nearly always enough and it stops as soon as the move meets the system. One step in some 1,300,000 of the pressed folds' cases needs more (JD2's largest folds told 1,568 Hz, turned from shut to wide open at 32,000 dPa, 29 December 2026). Ours"},
   "mostRounds": {"rust": "EXCHANGE_MOST_ROUNDS", "value": 200.0, "unit": "rounds", "about": "the most rounds a step takes to find the masses' places, plain and Newton's, the slopes' and the halvings' together; a step that takes them all is counted (Masses::unsettled) and its move taken as it stands. Three or four find it wherever the folds stand apart or meet as a triangle closes; some 130 where the squeezed air stops pressed folds short. Ours"}
  },
  "foldsPlate": {
@@ -468,6 +487,12 @@
   "slice": {"rust": "NOSE_SLICE_CM", "value": 0.57, "unit": "cm"},
   "portSections": {"rust": "VELIC_PORT_SECTIONS", "type": "usize", "value": 4, "unit": "sections"}
  },
+ "nasalValve": {
+  "modules": ["v24-tube"],
+  "about": "Where a singer can narrow or widen the nose apart from the velum: its isthmus and its nostrils (src/technique/motion.rs). The voice's alone, no part of the reference duct that the players of wind instruments share.",
+  "isthmus": {"rust": "NASAL_ISTHMUS_CM", "value": 1.3, "unit": "cm from the nostrils", "about": "Diagnostic value of acoustic rhinometry, Rhinology, https://www.rhinologyjournal.com/Rhinology_issues/manuscript_1750.pdf. First notch in the normal mean curve. Identifies a reference slice before scaling to the speaker."},
+  "aperture": {"rust": "NASAL_APERTURE_MAX_CM2", "value": 2.64, "unit": "cm^2, two sides combined", "about": "doi:10.1111/ina.12465 section 3.2 reports estimates of 264 mm² and 142 and 112 mm² at the nostrils. Use the larger estimate as a scale for optional movements there and at the isthmus, a software bound only."}
+ },
  "nasalWalls": {
   "modules": ["v24-tube"],
   "about": "The nose's three portions from the soft palate forward -- behind its division, the turbinates', and in front of them -- as magnetic resonance images of four people give their means: J. Dang, K. Honda & H. Suzuki 1994, \"Morphological and acoustical analysis of the nasal and the paranasal cavities\", JASA 96(4), 2088-2100, doi:10.1121/1.410150, as their ATR report TR-H-0030 (1993), Table I, gives them (research-downloads/voice/dang-honda-nasal-tract/TR-H-0030): their lengths, volumes and walls' surfaces. VocalWind gives each section of its nose its portion's wall against the equal-area circle's (src/v24/tube.rs `nose_walls`: 1.16, 3.65, 2.08), and its air the losses along that much wall (src/v24/passive.rs `wall_of`). 2.4's nose has areas alone.",
@@ -645,6 +670,92 @@
   "obstacleSlowDb": {"rust": "HISS_OBSTACLE_SLOW_DB", "values": [20.5, 18.6, 13.6, 8.6, 3.6, -0.1, -3.5, -7.1, -10.6, -13.2, -15.2], "unit": "dB, from the same level", "about": "the same at the lesser flow"},
   "obstacleRig": {"rust": "HISS_OBSTACLE_RIG_CM", "values": [0.08, 3.0, 2.54], "unit": "cm2, cm, cm: the round passage's area, how far on the obstacle stands, the tube's diameter past it (the same paper)"},
   "obstacleFlows": {"rust": "HISS_OBSTACLE_FLOWS_CM3_S", "values": [420.0, 160.0], "unit": "cm3/s"}
+ },
+ "aryepiglottic": {
+  "modules": ["v24-constants"],
+  "about": "Moisik 2013, The Epilarynx in Speech, pp 157–159, Tables 3.2 and 3.3, https://dspace.library.uvic.ca/server/api/core/bitstreams/683dcffb-930f-401a-b11e-e2b58a45d931/content#page=172 . Model assumptions for the mucosal lip. Its length, width and damping ratio set the exposed length, participating depth and local damping here. The effective mass per area is density times depth. Different axial grid and pressure coupling from Moisik. Kimura and Chan 2018, doi:10.1002/lary.27049 Table 2, seven adult human aryepiglottic mucosae. Small-strain shear G' = 20.784 f^1.216 Pa, viscosity = 156.903 f^(-0.670) Pa s. Convert both coefficients by ten. Same range and strain caveats as the false folds.",
+  "length": {"rust": "ARYEPIGLOTTIC_LENGTH_CM", "value": 1.5, "unit": "cm"},
+  "thickness": {"rust": "ARYEPIGLOTTIC_THICKNESS_CM", "value": 0.1, "unit": "cm"},
+  "damping": {"rust": "ARYEPIGLOTTIC_DAMPING_RATIO", "value": 0.4, "unit": "of critical damping"},
+  "modulus": {"rust": "ARYEPIGLOTTIC_MUCOSA_G", "value": 207.84, "unit": "dyn/cm2 at 1 Hz by regression"},
+  "modulusPower": {"rust": "ARYEPIGLOTTIC_MUCOSA_G_POWER", "value": 1.216, "unit": "dimensionless"},
+  "viscosity": {"rust": "ARYEPIGLOTTIC_MUCOSA_ETA", "value": 1569.03, "unit": "dyn s/cm2 at 1 Hz by regression"},
+  "viscosityPower": {"rust": "ARYEPIGLOTTIC_MUCOSA_ETA_POWER", "value": -0.670, "unit": "dimensionless"}
+ },
+ "ventricularMucosa": {
+  "modules": ["v24-constants"],
+  "about": "Kimura and Chan 2018, doi:10.1002/lary.27049, eqs 1 and 2 and Table 2, human false fold mucosa. G' = 49.260 f^1.080 Pa and viscosity = 200.317 f^(-0.665) Pa s for f in Hz. Coefficients below in CGS, times ten. Seven excised specimens. Small strain frequency sweeps at 1 to 2 percent, approximate linear limit 4 percent. Apply to shear at a fixed reference frequency, never to impact pressure.",
+  "lower": {"rust": "VENTRICULAR_SHEAR_LOW_HZ", "value": 5, "unit": "Hz"},
+  "upper": {"rust": "VENTRICULAR_SHEAR_HIGH_HZ", "value": 250, "unit": "Hz"},
+  "modulus": {"rust": "VENTRICULAR_MUCOSA_G", "value": 492.60, "unit": "dyn/cm2 at 1 Hz by regression"},
+  "modulusPower": {"rust": "VENTRICULAR_MUCOSA_G_POWER", "value": 1.080, "unit": "dimensionless"},
+  "viscosity": {"rust": "VENTRICULAR_MUCOSA_ETA", "value": 2003.17, "unit": "dyn s/cm2 at 1 Hz by regression"},
+  "viscosityPower": {"rust": "VENTRICULAR_MUCOSA_ETA_POWER", "value": -0.665, "unit": "dimensionless"},
+  "strain": {"rust": "VENTRICULAR_MUCOSA_LINEAR", "value": 0.04, "unit": "shear strain"}
+ },
+ "pairedVentricularMasses": {
+  "modules": ["v24-constants"],
+  "about": "Sakakibara, Imagawa, Niimi and Osaka, ICMC 2002, Synthesis of the laryngeal source of throat singing using a 2x2-mass model, sections 3.3 and 5.1, https://www.academia.edu/14948933/ . These are comparison model parameters. The authors flag uncertainty in the tissue constants. Mass and springs are for one side. Use their thickness to express mass per medial area and preserve the actual axial discretisation of each tract. The slit is rectangular.",
+  "length": {"rust": "ICMC_VENTRICULAR_LENGTH_CM", "value": 1.3, "unit": "cm"},
+  "thickness": {"rust": "ICMC_VENTRICULAR_THICKNESS_CM", "value": 0.22, "unit": "cm"},
+  "area": {"rust": "ICMC_VENTRICULAR_AREA_CM2", "value": 0.04, "unit": "cm2"},
+  "mass": {"rust": "ICMC_VENTRICULAR_MASS_G", "value": 0.11, "unit": "g"},
+  "stiffness": {"rust": "ICMC_VENTRICULAR_SPRING_DYN_CM", "value": 50000, "unit": "dyn/cm"},
+  "shear": {"rust": "ICMC_VENTRICULAR_LINK_DYN_CM", "value": 80000, "unit": "dyn/cm"},
+  "damping": {"rust": "ICMC_VENTRICULAR_DAMPING_RATIO", "value": 0.4, "unit": "of critical damping"}
+ },
+ "ventricular": {
+  "modules": ["v24-constants"],
+  "about": "Titze and Maxfield, JASA 160 (2026), doi:10.1121/10.0047488, sections II A and II B, ventricular folds. Length is along the airway slit. Use their full gap series 1.0, 1.6 and 2.2 mm (the printed third minor radius is inconsistent with its full width). The resting airway is an ellipse. Each of two adjacent pharyngeal elements keeps its actual length on this body. The depth scales inversely with natural frequency. Use the existing LAW_TISSUE_DENSITY. Mass, damping and stiffness here are a one-mode reduction for each element, with passive reciprocal pressure and flow coupling to its duct. The resonance is a material setting for a phrase.",
+  "poiseuille": {"rust": "VENTRICULAR_POISEUILLE", "value": 12, "unit": "dimensionless", "about": "Parallel plate Poiseuille resistance. Integrate the parabolic velocity across the gap. See Deverge et al. (2003), doi:10.1121/1.1625933, eqs. 17-23. For an elliptic opening use a rectangle of the same area and length as a narrow-gap approximation."},
+  "normal": {"rust": "VENTRICULAR_REFERENCE_HZ", "value": 200.0, "unit": "Hz"},
+  "depth": {"rust": "VENTRICULAR_DEPTH_CM", "value": 0.3, "unit": "cm"},
+  "damping": {"rust": "VENTRICULAR_DAMPING_RATIO", "value": 0.1, "unit": "of critical damping"},
+  "length": {"rust": "VENTRICULAR_LENGTH_CM", "value": 0.8, "unit": "cm"},
+  "shear": {"rust": "VENTRICULAR_SHEAR_DYN_CM2", "value": 10000, "unit": "dyn/cm2", "about": "Titze and Maxfield (2026), doi:10.1121/10.0047488, eq. 4, shear modulus at reference frequency. The model's linear rise with natural frequency cancels the inverse scaling of the mobilized depth in eq. 2."},
+  "narrow": {"rust": "VENTRICULAR_NARROW_CM", "value": 0.1, "unit": "cm"}
+ },
+ "laryngealTiming": {
+  "modules": ["v24-constants"],
+  "movement": {"rust": "EMG_MOVEMENT_S", "values": [0.042,0.031,0.031,0.068], "unit": "s", "about": "CT, TA, LCA, PCA in intrinsic command order. Poletto et al. 2004, https://doi.org/10.1152/japplphysiol.00087.2004 Table 2, first data column. Human muscle EMG onset to vocal process angle movement onset across speech, cough and sniff in four subjects. Video field interval 16.68 ms. The measured delay precedes mechanical movement. Applying it to removal of drive or to a laugh is an extrapolation."}
+ },
+ "laughter": {
+  "modules": ["v24-constants"],
+  "about": "Provine and Yong 1991, doi:10.1111/j.1439-0310.1991.tb00298.x, mean duration of a voiced laugh note. Bachorowski, Smoski and Owren 2001, doi:10.1121/1.1391244, mean duration of one call including unvoiced material and mean duration of a bout. These studies segment different events. Use one as the adduction target, the other as the wider expiratory window, a design for the control rather than synchronized multi-instrument data. Filippelli et al. 2001 doi:10.1152/jappl.2001.90.4.1441, expiratory repetitions during spontaneous laughter. Luschei et al. 2006 doi:10.1152/jn.00102.2006, TA and LCA burst in opposition to PCA.",
+  "note": {"rust": "LAUGH_NOTE_S", "value": 0.075, "unit": "s"},
+  "call": {"rust": "LAUGH_CALL_S", "value": 0.170, "unit": "s"},
+  "bout": {"rust": "LAUGH_BOUT_S", "value": 0.870, "unit": "s"},
+  "effort": {"rust": "LAUGH_EFFORT_HZ", "value": 4.6, "unit": "Hz"},
+  "drive": {"rust": "LAUGH_DRIVE", "values": [0.08, 0.006, 0.1], "unit": "additional normalized TA, LCA, PCA activity", "about": "Voiced series in research/VOCALWIND_TECHNIQUES.md, 29 December voice-laugh-release. Model commands for the tested gesture. The experiment of Luschei et al. gives the pattern, not the magnitudes."},
+  "smileLead": {"rust": "LAUGH_SMILE_LEAD_S", "value": 0.12, "unit": "s", "about": "An optional anticipatory smile. Same timing as voice-laugh-release on both extrapolated bodies."}
+ },
+ "face": {
+  "modules": ["v24-constants"],
+  "smile": {"rust": "SMILE_CM", "values": [0.76, 0.86], "unit": "cm", "about": "Mean excursion of one cheilion laterally and superiorly from rest to a full smile showing teeth, Sawyer et al., Quantitative analysis of normal smile with 3D stereophotogrammetry, Table 1, PMID 19097956. https://pubmed.ncbi.nlm.nih.gov/19097956/ . Reference travel for the two symmetric corner gestures. Limiting the opposite directions to the same excursion is a modelling assumption."},
+  "lipVertical": {"rust": "LIP_VERTICAL_CM", "values": [0.6, 1.2], "unit": "cm, upper and lower", "about": "The Control of Orofacial Movements in Speech, doi:10.1177/10454411920030030401. Approximately 12 mm lower lip displacement in speech, upper range about half that. These movements include the jaw. Use as reference excursions in either direction for an additional lip command. They cannot identify isolated muscle displacement."}
+ },
+ "coverHistory": {
+  "modules": ["v24-constants"],
+  "about": "Transient longitudinal cover stress from the ten individual cover specimens. Table 2 and Eq. 12, Zhang, Siegmund and Chan, J Mech Behav Biomed Mater 2009, doi:10.1016/j.jmbbm.2008.05.005. In table order, mu A, B and C in kPa, the common Ogden exponent, then Z in 1/(s kPa^m) and m for each transient network. Stretch exponents minus one and zero. Mu A is used for comparison with the study only. In the sounding folds the measured steady law is retained and the specimen is chosen independently of the voice.",
+  "male33": {"rust": "COVER_ZSC_M33", "values": [2.82,20.0,0.74,13.8,0.05,1.8,0.005,1.0], "unit": "cover 33(c), Table 2"},
+  "male51": {"rust": "COVER_ZSC_M51", "values": [1.38,40.0,0.28,14.3,0.06,1.5,0.005,1.2], "unit": "cover 51(c), Table 2"},
+  "male65": {"rust": "COVER_ZSC_M65", "values": [5.02,60.0,1.87,15.3,0.005,1.6,0.003,1.1], "unit": "cover 65(c), Table 2"},
+  "male66": {"rust": "COVER_ZSC_M66", "values": [2.3,130.0,2.35,15.0,0.0025,1.8,0.001,1.1], "unit": "cover 66(c), Table 2"},
+  "male99": {"rust": "COVER_ZSC_M99", "values": [1.13,40.0,5.14,14.0,0.01,2.1,0.0001,1.0], "unit": "cover 99(c), Table 2"},
+  "female73": {"rust": "COVER_ZSC_F73", "values": [0.26,70.0,0.36,16.2,0.02,1.3,0.0002,1.1], "unit": "cover 73(c), Table 2"},
+  "female80": {"rust": "COVER_ZSC_F80", "values": [2.17,190.0,0.97,14.3,0.008,1.1,0.00015,1.4], "unit": "cover 80(c), Table 2"},
+  "female82A": {"rust": "COVER_ZSC_F82A", "values": [2.5,70.0,0.68,15.4,0.01,1.7,0.0006,1.1], "unit": "cover 82A(c), Table 2"},
+  "female82B": {"rust": "COVER_ZSC_F82B", "values": [0.37,40.0,0.065,18.8,0.02,1.3,0.009,1.1], "unit": "cover 82B(c), Table 2"},
+  "female83": {"rust": "COVER_ZSC_F83", "values": [1.09,150.0,0.11,18.2,0.008,1.0,0.0005,1.5], "unit": "cover 83(c), Table 2"},
+  "fraction": {"rust": "COVER_RATE_FRACTION", "value": 0.03125, "unit": "share", "about": "Our numerical bound on a midpoint step relative to the local relaxation scale in log stretch."},
+  "regularizer": {"rust": "COVER_STRETCH_DELTA", "value": 0.0001, "unit": "stretch", "about": "Chosen within the authors' interval 0 < delta < 0.001 in Eq. 10 to give a finite rate at the reference length."}
+ },
+ "whisper": {
+  "modules": ["v24-constants"],
+  "about": "Whisper. Read breathy, normal and pressed rows, each soft, medium and loud, each women then men. Predicted medians for women and men from Ramya Mohan Konnai, Whisper and Phonation, Aerodynamic Comparisons Across Adduction and Loudness Levels (2012), Bowling Green State University, table 12, accession bgsu1332778603. Five women and three men. https://etd.ohiolink.edu/acprod/odb_etd/ws/send_file/send?accession=bgsu1332778603&disposition=inline . Related publication PMID 28366247. The two populations are references for the resting gesture only.",
+  "oralTap": {"rust": "ORAL_TAP_CM", "value": 1.0, "unit": "cm behind the incisors", "about": "Position of the intraoral pressure probe for labial obstruents in Meynadier and Gaydina (2013), section 3.1. https://doi.org/10.21437/Interspeech.2013-95"},
+  "pressure": {"rust": "WHISPER_PRESSURE_CM_H2O", "values": [4.14, 6.37, 6.29, 10.38, 10.78, 15.15, 3.46, 5.33, 5.38, 8.89, 9.65, 13.57, 7.74, 11.91, 10.2, 16.85, 17.2, 24.19], "unit": "cm H2O", "about": "Estimated subglottal pressure, women then men."},
+  "flow": {"rust": "WHISPER_FLOW_CM3_S", "values": [630, 568, 890, 802, 1503, 1355, 338, 304, 583, 526, 1039, 936, 311, 280, 596, 537, 808, 728], "unit": "cm3/s", "about": "Estimated mean laryngeal flow, women then men."}
  },
  "speechBreath": {
   "modules": ["v24-constants"],

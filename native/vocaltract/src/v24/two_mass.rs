@@ -143,16 +143,7 @@ impl TwoMass {
 
     /// The tension Q at a pitch (getTensionParameter).
     pub fn tension(&self, f0: f64) -> f64 {
-        let mut f0_div_q = self.statics[F0_DIV_Q];
-        if f0_div_q < TWO_MASS_LEAST_F0_DIV_Q_HZ {
-            f0_div_q = TWO_MASS_LEAST_F0_DIV_Q_HZ;
-        }
-        let q = 1.0 + (f0 - self.statics[NATURAL_F0]) / f0_div_q;
-        if q < TWO_MASS_LEAST_Q {
-            TWO_MASS_LEAST_Q
-        } else {
-            q
-        }
+        super::tension(f0, self.statics[NATURAL_F0], self.statics[F0_DIV_Q], TWO_MASS_LEAST_F0_DIV_Q_HZ, TWO_MASS_LEAST_Q)
     }
 
     /// The cords' length and the two masses' thickness at a tension (getLengthAndThickness).

@@ -8,7 +8,9 @@
     (VocalTract::weights, found on the body's own resonances: weights.rs), and the tract stands at the mean of its
     targets, each weighed by that and by how far its approach has come:
 
-        P(t) = sum(w g(t) P) / sum(w g(t)),
+    ```text
+    P(t) = sum(w g(t) P) / sum(w g(t)),
+    ```
 
     both sums the approach every parameter takes, of targets w P and of targets w. Between shapes that weigh alike it is
     that approach itself: a consonant is laid at its vowel's weight, so that it closes and opens as it is measured to. */

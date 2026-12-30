@@ -1,6 +1,5 @@
 /*
-    The vocal tract as a tube of short sections (Tube.cpp): the trachea, the glottis, the pharynx and mouth (the only part
-    that moves in speech, with the glottis), the nose with its sinuses, and the piriform fossae; each section its length,
+    The vocal tract as a tube of short sections (Tube.cpp): the trachea, the glottis, the pharynx and mouth, the nose with its sinuses, and the piriform fossae; each section its length,
     area and the articulator that bounds it. One array in the C++'s order of `sections[]`. VocalTractLab 2.4's (Tube.cpp):
     its pharynx 18 sections and its mouth 32 (2.3's 16 and 24), its piriform fossae coupled at the fifth; no walls, no
     aspiration and no teeth of its own (2.3's had them): its geometry alone. */
@@ -33,6 +32,9 @@ pub const LAST_TRACHEA_SECTION: usize = FIRST_TRACHEA_SECTION + NUM_TRACHEA_SECT
 pub const LAST_PHARYNX_SECTION: usize = FIRST_PHARYNX_SECTION + NUM_PHARYNX_SECTIONS - 1;
 pub const LAST_MOUTH_SECTION: usize = FIRST_MOUTH_SECTION + NUM_MOUTH_SECTIONS - 1;
 pub const LAST_NOSE_SECTION: usize = FIRST_NOSE_SECTION + NUM_NOSE_SECTIONS - 1;
+pub const NASAL_APERTURES: [usize; PAIR] = [LAST_NOSE_SECTION - (NASAL_ISTHMUS_CM / nose::NOSE_SLICE_CM) as usize, LAST_NOSE_SECTION];
+pub const RESTING_NOSE_CM2: [f64; PAIR] = [NOSE_AREA_CM2[NASAL_APERTURES[0] - FIRST_NOSE_SECTION], NOSE_AREA_CM2[NUM_NOSE_SECTIONS - 1]];
+const _: () = assert!(NASAL_APERTURES[0] > FIRST_NOSE_SECTION + VELIC_PORT_SECTIONS && NASAL_APERTURES[0] < LAST_NOSE_SECTION);
 pub const LAST_FOSSA_SECTION: usize = FIRST_FOSSA_SECTION + NUM_FOSSA_SECTIONS - 1;
 pub const LAST_SINUS_SECTION: usize = FIRST_SINUS_SECTION + NUM_SINUS_SECTIONS - 1;
 pub const FOSSA_COUPLING_SECTION: usize = 4;
@@ -322,6 +324,21 @@ impl Default for Tube {
 }
 
 impl Tube {
+    /** Section containing the requested observation point below the glottis. */
+    pub fn subglottal_site(&self, metres: f64) -> Option<usize> {
+        let mut left = metres * musebots_registry::units::CM_PER_M;
+        if !left.is_finite() || left < 0. {
+            return None;
+        }
+        for i in (FIRST_TRACHEA_SECTION..=LAST_TRACHEA_SECTION).rev() {
+            left -= self.section[i].length_cm;
+            if left <= 0. {
+                return Some(i);
+            }
+        }
+        None
+    }
+
     pub fn new() -> Tube {
         let mut t = Tube { section: [Section::default(); NUM_SECTIONS], incisor_pos_cm: 0.0, tongue_tip_side_elevation: 0.0, trachea_length_cm: 0.0, nose_length_cm: 0.0, fossae: Fossae::default() };
         t.section.iter_mut().for_each(|s| s.shape = 1.0);
@@ -426,6 +443,11 @@ impl Tube {
             }
         }
         self.set_aux_params(t.velum_opening_cm2, t.incisor_pos_cm, t.tongue_tip_side_elevation);
+        for (i, area) in NASAL_APERTURES.into_iter().zip(t.nasal_areas_cm2) {
+            let s = &mut self.section[i];
+            s.area_cm2 = area.max(MIN_AREA_CM2);
+            s.volume_cm3 = s.area_cm2 * s.length_cm;
+        }
     }
 
     /**
@@ -986,6 +1008,7 @@ mod tests {
             incisor_found: true,
             tongue_tip_side_elevation: 0.0,
             velum_opening_cm2: 0.0,
+            nasal_areas_cm2: RESTING_NOSE_CM2,
             fossae: Fossae::default(),
             subglottal_length_cm: DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM,
             nasal_length_cm: DEFAULT_NASAL_CAVITY_LENGTH_CM,

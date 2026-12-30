@@ -140,7 +140,7 @@ impl File {
 
     pub fn open() -> Result<File, String> {
         let path = File::path();
-        serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))
+        crate::read_json(&path)
     }
 
     /// The muscles of a body weighed from speakers (`blend::weights`): at each pitch one of them was found at, theirs weighed, within what every one of them reaches; none where one's are not found.
@@ -252,14 +252,15 @@ impl Heard {
 }
 
 /// How well `x`, its mean taken out, repeats `lag` steps on.
-fn repeats(x: &[f64], lag: usize) -> f64 {
+pub fn repeats(x: &[f64], lag: usize) -> f64 {
+    if lag >= x.len() { return 0.0; }
     let (a, b) = (&x[..x.len() - lag], &x[lag..]);
     let (ab, aa, bb) = a.iter().zip(b).fold((0.0, 0.0, 0.0), |(ab, aa, bb), (p, q)| (ab + p * q, aa + p * p, bb + q * q));
     if aa * bb > 0.0 { ab / (aa * bb).sqrt() } else { 0.0 }
 }
 
 /// The cycle `x` repeats at, about the one asked (steps), and how well.
-pub(crate) fn cycle(x: &[f64], asked: f64) -> (f64, f64) {
+pub fn cycle(x: &[f64], asked: f64) -> (f64, f64) {
     let mean = x.iter().sum::<f64>() / x.len().max(1) as f64;
     let x: Vec<f64> = x.iter().map(|v| v - mean).collect();
     let [from, to] = SOUGHT.map(|share| (share * asked) as usize);

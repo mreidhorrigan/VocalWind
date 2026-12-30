@@ -38,7 +38,13 @@
     step's pieces (src/tally.rs); prints what it read as JSON: its rate, each phone, each mark, where each utterance begins, what was
     substituted -- times on the output's line, eSpeak's own plus the silence each score begins with.
       vtl-say JD2.speaker text.ssml out.f32 version=2.4 oversampling=1 base_hz=110 pitch_levels=-6,-3,0,3,6 \
-              volume_levels=-12,-6,0,6,12 f0_tau=0.03 intonation=espeak tail=0.4 workers=2 mended=1 */
+              volume_levels=-12,-6,0,6,12 f0_tau=0.03 intonation=espeak tail=0.4 workers=2 mended=1
+
+    With the measured section and exact solver, account=1 also reports contact work. The experimental
+    contact-softening=H:R leaves fraction R of the transverse stiffness in the limit of large contact loss,
+    halfway there at H erg/cm³. contact-dose= sets the starting dose. Each phrase inherits the last one's dose.
+    respiration=reference adds lung recoil and lower airway resistance. motion= takes independent timed controls.
+    See research/VOCALWIND_TECHNIQUES.md for technique=, respiration= and the material experiment. */
 use musebots_vocaltract::counters::Counts;
 use musebots_vocaltract::part::Part;
 use musebots_vocaltract::ssml::{self, Reading, Settings};
@@ -104,6 +110,7 @@ fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[St
     let performed = tally::whole(tally::Piece::Planning, || voice.perform(reading, settings, &mut tract, number(args, "tail")?))?;
     let read_s = began.elapsed().as_secs_f64();
     let mut sounded = Vec::new();
+    let mut history = musebots_vocaltract::v24::voice::History::default();
     let mut folds = String::new();
     for (n, said) in performed.into_iter().enumerate() {
         if let Some(file) = asked(args, "score") {
@@ -111,7 +118,7 @@ fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[St
         }
         if let Some(file) = asked(args, "leaps") {
             let postures: Vec<[f64; NUM_PARAMS]> = said.score.frames_of(&said.curves).iter().map(|(tract, _)| std::array::from_fn(|k| tract[k])).collect();
-            let told = leaps::told(&mut tract.clone(), &postures, said.origin_s, NUM_CHUNK_SAMPLES as f64 / AUDIO_SAMPLING_RATE_HZ as f64);
+            let told = leaps::told(&mut voice.technique.motion.sounding(&tract).into_owned(), &postures, said.origin_s, NUM_CHUNK_SAMPLES as f64 / AUDIO_SAMPLING_RATE_HZ as f64);
             let file = if n == 0 { file.to_string() } else { format!("{file}.{n}") };
             std::fs::write(&file, told).map_err(|e| format!("leaps={file}: {e}"))?;
         }
@@ -130,7 +137,13 @@ fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[St
             trace.follow_openings();
         }
         let from = Counts::now();
-        let (audio, mut synth) = tally::whole(tally::Piece::Sound, || voice.sound(&tract, &said.score, &said.curves, trace));
+        let (audio, mut synth) = tally::whole(tally::Piece::Sound, || voice.sound_next(&tract, &said.score, &said.curves, trace, &mut history));
+        if let Some(meter) = synth.glottis.masses.as_ref().and_then(|m| m.exposure.as_ref()) {
+            eprintln!("vtl-say: {}", meter.report());
+        }
+        if let Some(lung) = synth.passive.as_ref().and_then(|p| p.respiration()) {
+            eprintln!("vtl-say {}", lung.report());
+        }
         if let Some(path) = openings {
             let path = if n == 0 { path.to_string() } else { format!("{path}.{n}") };
             synth.passive.as_ref().ok_or("openings= needs VocalWind acoustics")?.trace.write_openings(&path)?;
@@ -141,6 +154,10 @@ fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[St
         }
         let cost = Counts::now().zip(from).map(|(now, from)| now.since(&from));
         if let Some(a) = synth.passive.as_ref().and_then(|p| p.account.as_ref()) {
+            if voice.masses.exact {
+                eprintln!("vtl-say energy (erg) initial air {:.6e}, initial folds {:.6e}, integrated residual {:.6e}, air {:.6e}, sampled glottis {:.6e}, sampled jets {:.6e}",
+                    a.initial_air, a.initial_folds, a.residual(), a.air_residual, a.edge_residual, a.jets_residual);
+            }
             eprintln!(
                 "vtl-say: the energy's account (erg): now {:.4e}, its peak {:.4e}; the lungs gave {:.4e}, the losses took {:.4e}, the walls and folds gave {:.4e} by the air they displaced and {:.4e} by the masses they changed; the folds hold {:.4e}, their damping took {:.4e}, the muscles gave {:.4e}, the air gave the folds {:.4e}; the walls at their strength's limit hold {:.4e}, at the most {:.4e}; the air cut off beside contacts holds {:.4e}, at the most {:.4e}; the identity's worst residual a step {:.2e} of the peak",
                 a.energy, a.peak, a.lungs, a.losses, a.volumes, a.geometry, a.folds, a.folds_lost, a.muscles, a.exchanged, a.held, a.held_most, a.cut, a.cut_most, a.worst_residual / a.peak

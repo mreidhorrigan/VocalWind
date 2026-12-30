@@ -43,7 +43,7 @@ fn main() {
         for (length, area) in tt.length_cm.iter().zip(tt.area_cm2.iter()) {
             text.push_str(&format!("tube {length} {area}\n"));
         }
-        for cs in &tract.cross_section {
+        for cs in tract.cross_section.iter() {
             text.push_str(&format!("cross {} {}\n", cs.pos, cs.area));
         }
         std::fs::write(path, text).expect("the geometry written");

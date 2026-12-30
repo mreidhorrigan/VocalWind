@@ -7,7 +7,7 @@
 
 use super::anatomy::{self, NUM_ANATOMY_PARAMS};
 use super::gestural::{Curves, GesturalScore};
-use super::glottis::{Glottis2025, SoftEnd, SungFolds, LOWER_END_X, REST_F0, REST_LENGTH as FOLDS_LENGTH, UPPER_END_X};
+use super::glottis::{Glottis2025, SoftEnd, SungFolds, FLUTTER, LOWER_END_X, REST_F0, REST_LENGTH as FOLDS_LENGTH, UPPER_END_X};
 use super::masses::{Folds, MeasuredLaw, Muscles, PitchHold, PitchMap, OWN_STATICS, REST_LENGTH};
 use super::passive::PassiveModel;
 use super::speaker::Speaker;
@@ -263,6 +263,18 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
     Ok(Masses { on, centred, exact, classical, wave, escape, plate, held, pitch_map, law, cover_measured, paper_contact, strung_to_wall, sectioned, own_modes, wedged, muscles, margin_radiates, paced })
 }
 
+/** The triangular model adds the same three tones to every shape. A measured
+larynx starts with the score's pitch alone. A later manner, phrase or live
+control can still request flutter. Preserve the unmodified 2.4 model. */
+fn unmodulated(glottis: &mut Glottis2025) {
+    let control = &mut glottis.control[FLUTTER];
+    control.neutral = 0.0;
+    control.x = 0.0;
+    for (_, shape) in &mut glottis.shapes {
+        shape[FLUTTER] = 0.0;
+    }
+}
+
 /// The anatomy's measures as the speaker's file has them and as laid (v24::anatomy::ANATOMY_PARAMS).
 pub struct Laid {
     pub own: [f64; NUM_ANATOMY_PARAMS],
@@ -370,6 +382,9 @@ pub fn lay_body(speaker: &mut Speaker, args: &[String], masses: &Masses, file: &
             return Err(format!("masses: {file} has no Triangular glottis"));
         };
         triangular.lay_on(&mut speaker.glottis);
+        if masses.law.is_some() {
+            unmodulated(&mut speaker.glottis);
+        }
         if masses.classical {
             speaker.glottis.attach_classical(super::two_mass::TwoMass::default());
         }

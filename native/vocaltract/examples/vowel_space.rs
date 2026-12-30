@@ -19,27 +19,18 @@
          (src/blend.rs Sung, clarity 0), which is to be the measured at clarity 0 but at the space's corners.
       cargo run --release --example vowel_space -- [JD2,M01,W02] */
 use musebots_vocaltract::blend::{self, Sung, Voices};
-use musebots_vocaltract::carry::resonances;
+mod clamped;
+use clamped::formants;
 use musebots_vocaltract::inventory;
 use musebots_vocaltract::phones;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tract::{VocalTract, NUM_PARAMS};
 use musebots_vocaltract::vowel_space::{bark, places, space, Anchor, Place, SpeakerSpace};
 
-const TOP_HZ: f64 = 5000.0;
 /*
     (English's monophthongs as the soloist's dictionary gives them -- AA AE AH AO EH ER IH IY UH UW, AH and ER
     unstressed [ə ɚ] -- and Latin's, as the Church sings it, its e and o open and closed.) */
 const LANGUAGES: [(&str, &str); 2] = [("en", "i,ɪ,ɛ,æ,ɑ,ɔ,ʊ,u,ʌ,ə,ɝ"), ("la", "a,e,ɛ,i,o,ɔ,u")];
-
-fn formants(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> Vec<f64> {
-    let mut v = *shape;
-    for (k, x) in v.iter_mut().enumerate() {
-        *x = x.clamp(tract.param[k].min, tract.param[k].max);
-    }
-    tract.calculate(&v);
-    resonances(&tract.tube(), TOP_HZ).into_iter().take(3).collect()
-}
 
 fn cents(a: &[f64], b: &[f64]) -> Vec<f64> {
     a.iter().zip(b).map(|(x, y)| 1200.0 * (x / y).log2()).collect()

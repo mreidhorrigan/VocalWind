@@ -151,10 +151,15 @@ pub struct Loudness {
 }
 
 impl Loudness {
+    /// The rise in level for this pressure ratio, before the pitch-dependent ceiling.
+    pub(crate) fn rise_db(&self, ratio: f64) -> f64 {
+        self.doubled_db * ratio.log2()
+    }
+
     /// Their level at a pitch (Hz) and a lung pressure (dPa), and its spread (dB): what that pressure gives, no louder than they get at that pitch.
     pub fn at(&self, hz: f64, dpa: f64) -> (f64, f64) {
         let there = |row: &[f64]| along(&self.loudest_at, row, hz.log2());
-        ((self.db + self.doubled_db * (dpa / self.dpa).log2()).min(there(&self.loudest_db)), there(&self.spread_db))
+        ((self.db + self.rise_db(dpa / self.dpa)).min(there(&self.loudest_db)), there(&self.spread_db))
     }
 
     /// What a meter there reads of a voice's sound `level_db` re full scale (dB SPL): a point source's pressure, its flow growing by the sound over WRITTEN.
@@ -183,8 +188,7 @@ pub fn loudness(voice: &str) -> Result<Loudness, String> {
 
 fn voices_file(name: &str) -> Result<Value, String> {
     let path = format!("{}/voices/{name}", crate::home());
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
-    serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
+    crate::read_json(&path)
 }
 
 fn numbers(v: &Value) -> Option<Vec<f64>> {

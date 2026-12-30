@@ -408,7 +408,7 @@ pub struct FoundSpeaker {
 
 impl FoundSpeaker {
     pub fn read(path: &Path) -> Result<FoundSpeaker, String> {
-        serde_json::from_str(&std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?).map_err(|e| format!("{}: {e}", path.display()))
+        crate::read_json(path)
     }
 }
 

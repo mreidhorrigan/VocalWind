@@ -252,7 +252,7 @@ impl File {
 
     pub fn open() -> Result<File, String> {
         let path = File::path();
-        let mut file: File = serde_json::from_str(&std::fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?).map_err(|e| format!("{path}: {e}"))?;
+        let mut file: File = crate::read_json(&path)?;
         let sought = muscles::File::open()?.sought;
         (file.read.pressures, file.read.least_repeat) = (sought.breaths()?, sought.least_repeat);
         Ok(file)
@@ -352,6 +352,34 @@ impl Returns {
         let at = |rows: &[Vec<f64>], p: usize| along(&self.begun_st, &rows[p], along(&self.sounds_st[p], &self.pitches_st, st - self.rest_st));
         let between = |rows: &[Vec<f64>]| at(rows, a) + share * (at(rows, b) - at(rows, a));
         (between(&self.arrives_s), between(&self.waits_cm))
+    }
+
+    /** The fricative gaps and the times back from them were measured
+    at rest pitch, up to the last pressure in this body's table. Above
+    that pressure, blend across one further interval. At the upper end
+    of the pitch range use the opening from which a voiced hiss begins
+    soonest, and allow a complete transition to return from a voiceless
+    one. Keep the measured response inside the pressure table. */
+    fn fricative(&self, pressure: f64, hz: f64) -> AtPressure {
+        let mut at = self.at(pressure);
+        let [.., p, high] = self.pressures[..] else { return at };
+        let [.., from, to] = self.begun_st[..] else { return at };
+        if pressure <= high || high <= p || to <= from || hz <= 0. { return at }
+        let st = f0_st(hz);
+        let command = along(self.sounds_st.last().unwrap(), &self.pitches_st, st - self.rest_st);
+        let fraction = ((pressure - high) / (high - p)).min(1.) * ((command - from) / (to - from)).clamp(0., 1.);
+        if fraction == 0. { return at }
+        let (_, wait) = self.arrives(pressure, st);
+        for (name, gap) in &mut at.hisses_cm {
+            if hisses::voiceless(name) != name {
+                *gap += fraction * (wait - *gap).min(0.);
+            }
+        }
+        let transition = rules24().fricatives.transition_taus * TAU_S;
+        for lead in &mut at.back_s {
+            *lead += fraction * (transition - *lead).max(0.);
+        }
+        at
     }
 
     /// The longest its voice was read to take to arrive (s).
@@ -788,6 +816,10 @@ fn breathed(hiss: &Breathy, cm: f64, (modal, most): (f64, f64)) -> Parting {
 
 /// The folds' partings on a score, from what the rules laid of it and the body's returns under the breath's pressure at each time (`Returns::at`).
 pub fn partings(laid: &Laid, returns: &dyn Fn(f64) -> AtPressure, glottis: &Glottis2025) -> Result<Vec<Parting>, String> {
+    planned(laid, returns, returns, glottis, 1.)
+}
+
+fn planned(laid: &Laid, returns: &dyn Fn(f64) -> AtPressure, fricative: &dyn Fn(f64) -> AtPressure, glottis: &Glottis2025, voiced_gap: f64) -> Result<Vec<Parting>, String> {
     let (modal, widest) = (modal_cm(glottis)?, glottis.control[LOWER_END_X].max);
     let plosive = own_cm(glottis, "voiceless-plosive")?;
     let least = |stretch: &Stretch, at: &AtPressure| {
@@ -809,7 +841,7 @@ pub fn partings(laid: &Laid, returns: &dyn Fn(f64) -> AtPressure, glottis: &Glot
     let breathing: Vec<Parting> = breathing.collect::<Result<_, String>>()?;
     let voiceless = laid.stretches.iter().map(|s| match s.back_s {
         Some(back_s) => {
-            let at = returns(back_s);
+            let at = if !s.begins_freely() && !s.hisses.is_empty() && s.onset_s.is_none() { fricative(back_s) } else { returns(back_s) };
             parted(&|width| begins(s.stops_s, s.begins_freely(), width), (back_s, s.onset_s), &at, least(s, &at), (modal, widest - modal))
         }
         None => {
@@ -818,7 +850,11 @@ pub fn partings(laid: &Laid, returns: &dyn Fn(f64) -> AtPressure, glottis: &Glot
             Parting { begin_s: begins(s.stops_s, s.begins_freely(), width), toward_cm: modal + width, closes_s: laid.run_at(s.stops_s).and_then(together) }
         }
     });
-    let breathy = laid.breathy.iter().filter_map(|b| returns(HALF * (b.begin_s + b.end_s)).hiss(&b.name).map(|cm| breathed(b, cm, (modal, widest - modal))));
+    let breathy = laid.breathy.iter().filter_map(|b| {
+        let cm = fricative(HALF * (b.begin_s + b.end_s)).hiss(&b.name)?;
+        let oral = crate::inventory::manner(&b.name) == Some(crate::inventory::Manner::Fricative);
+        Some(breathed(b, if oral { voiced_gap * cm } else { cm }, (modal, widest - modal)))
+    });
     Ok(voiceless.chain(breathy).chain(breathing).chain(begun_by(laid, glottis)?).collect())
 }
 
@@ -837,12 +873,22 @@ pub fn shuttings(laid: &Laid, returns: &dyn Fn(f64) -> AtPressure) -> Vec<Shutti
 }
 
 /**
-    What a body does for a score's sounds laid on its curves, spoken or sung: its folds parted for what has no voice and for
-    the breath, and shut where the rules shut them, as its returns say under the breath's pressure at each time; and its
-    walls tensed for what shuts or narrows the mouth without voice (v24::tissue), a row after the tract's own. */
-pub fn lay_folds(laid: &Laid, returns: &dyn Fn(f64) -> AtPressure, curves: &mut Curves, glottis: &Glottis2025) -> Result<(), String> {
-    lay(&partings(laid, returns, glottis)?, curves, glottis)?;
-    shut(&shuttings(laid, returns), curves, glottis)?;
+    What a body does for a score's sounds laid on its curves, spoken or sung, read from a document or played live: its folds
+    parted for what has no voice and for the breath, and shut where the rules shut them, as its `table` of returns says under
+    the breath's `pressure` at each time and at the pitch there; and its walls tensed for what shuts or narrows the mouth
+    without voice (v24::tissue), a row after the tract's own. `voiced_gap` is the share kept of a voiced fricative's parting.
+    `posture` is laid once the folds are parted, before they are shut. */
+pub(crate) fn lay_folds(laid: &Laid, table: &Returns, pressure: &dyn Fn(f64) -> f64, curves: &mut Curves, glottis: &Glottis2025, voiced_gap: f64, posture: impl FnOnce(&mut Curves)) -> Result<(), String> {
+    let hz = &curves.glottis[FREQUENCY];
+    let returns = |s: f64| table.at(pressure(s));
+    let fricative = |s: f64| {
+        let k = (s * CURVE_SAMPLING_RATE as f64).round() as usize;
+        table.fricative(pressure(s), hz.get(k).or(hz.last()).copied().unwrap_or_default())
+    };
+    let partings = planned(laid, &returns, &fricative, glottis, voiced_gap)?;
+    lay(&partings, curves, glottis)?;
+    posture(curves);
+    shut(&shuttings(laid, &returns), curves, glottis)?;
     curves.tract.push(tensions(laid, curves));
     Ok(())
 }
@@ -1030,6 +1076,37 @@ pub(crate) mod tests {
         assert!(peak(&short) < 0.15 && short.toward_cm <= glottis.control[LOWER_END_X].max + 1e-9, "{short:?}, {}", peak(&short));
     }
 
+    #[test]
+    fn a_high_hiss_keeps_its_voice_on_the_body_s_own_starting_gap() {
+        let mut table = returns();
+        table.back_s[1][2] = 0.14;
+        let plain = table.at(1.5);
+        assert_eq!(table.fricative(1., 240.), table.at(1.));
+        assert_eq!(table.fricative(1.5, 70.), plain);
+        let high = table.fricative(1.5, 240.);
+        let half = table.fricative(1.25, 240.);
+        assert_eq!(high.hiss("z"), Some(0.03));
+        assert_eq!(high.hiss("s"), plain.hiss("s"));
+        assert_eq!(high.hiss("h"), plain.hiss("h"));
+        assert!((half.hiss("z").unwrap() - 0.04).abs() < 1e-12);
+        assert!(high.back(0.05) > plain.back(0.05));
+        assert_eq!(high.back(0.25), plain.back(0.25));
+        let Some(speaker) = jd2() else { return };
+        let g = &speaker.glottis;
+        let base = Stretch { stops_s: 0.5, back_s: Some(0.7), hisses: vec!["s".into()], ..Stretch::default() };
+        let only = |segment, guarded| {
+            let laid = Laid { stretches: vec![segment], ..Laid::default() };
+            let now = |_| plain.clone();
+            let hiss = |_| if guarded { high.clone() } else { plain.clone() };
+            planned(&laid, &now, &hiss, g, 1.).unwrap()[0]
+        };
+        assert!(only(base.clone(), true).closes_s < only(base.clone(), false).closes_s);
+        for stop in [Stretch { shuts: true, ..base.clone() }, Stretch { onset_s: Some(0.05), ..base.clone() }, Stretch { open: true, ..base }] {
+            assert_eq!(only(stop.clone(), true), only(stop, false));
+        }
+        eprintln!("JD2 keeps its release, aspiration and free-breath timing");
+    }
+
     /** A [z]'s folds part to its own gap about its middle, and an [h]'s to its; both are half back as the next sound begins; and one a run begins with not before its voice is there, its gap as wide by the time it closes though it has less of it. */
     #[test]
     fn a_hiss_with_a_voice_in_it_parts_the_folds_and_brings_them_back() {
@@ -1039,7 +1116,15 @@ pub(crate) mod tests {
         for (name, cm) in [("z", 0.05), ("h", 0.09)] {
             let laid = Laid { breathy: vec![Breathy { name: name.into(), begin_s: 1.0, end_s: 1.09, voice_s: None }], ..Laid::default() };
             let mut curves = Curves { tract: Vec::new(), glottis: glottis.shape("modal").unwrap().iter().map(|&x| vec![x; (2.0 * CURVE_SAMPLING_RATE as f64) as usize]).collect() };
-            lay(&partings(&laid, &|_| r.clone(), glottis).unwrap(), &mut curves, glottis).unwrap();
+            let at = |_| r.clone();
+            let usual = partings(&laid, &at, glottis).unwrap();
+            let gap = |share| planned(&laid, &at, &at, glottis, share).unwrap()[0];
+            let m = crate::manner::Manner::asked(&["manner=voicing:1,voiced_gap:0".to_string()]).unwrap().unwrap();
+            let held = gap(m.voiced_gap);
+            assert_eq!(held.toward_cm, if name == "z" { modal } else { usual[0].toward_cm });
+            assert_eq!((held.begin_s, held.closes_s), (usual[0].begin_s, usual[0].closes_s));
+            assert!((gap(0.5).toward_cm - 0.5 * (held.toward_cm + usual[0].toward_cm)).abs() < 1e-12);
+            lay(&usual, &mut curves, glottis).unwrap();
             let gap = |t: f64| curves.glottis[LOWER_END_X][(t * CURVE_SAMPLING_RATE as f64) as usize] - modal;
             let widest = curves.glottis[LOWER_END_X].iter().fold(0.0f64, |m, x| m.max(x - modal));
             assert!((widest - cm).abs() < 0.03 * cm && gap(0.9) == 0.0 && gap(1.25) < 0.02 * cm, "{name}: {widest} for {cm}");

@@ -17,25 +17,10 @@ use musebots_vocaltract::v24::tube::Tube;
 /// The shapes and their velum (-1: the shape's own), as the C++ harness has them.
 const SHAPES: [(&str, f64); 3] = [("a", -1.0), ("i", -1.0), ("u", 0.5)];
 
-/// The C++'s values, read in order, and how many of the port's are the same to the bit; the first that is not.
-struct Check {
-    reference: Vec<f64>,
-    at: usize,
-    same: usize,
-    first: Option<(String, f64, f64)>,
-}
+mod parity;
+use parity::Check;
 
 impl Check {
-    fn put(&mut self, ours: f64, what: impl Fn() -> String) {
-        let theirs = self.reference[self.at];
-        if ours.to_bits() == theirs.to_bits() {
-            self.same += 1;
-        } else if self.first.is_none() {
-            self.first = Some((what(), ours, theirs));
-        }
-        self.at += 1;
-    }
-
     fn response(&mut self, r: &Response, what: &dyn Fn() -> String) {
         for (i, v) in r.impulse.iter().enumerate() {
             self.put(*v, || format!("{}, sample {i}", what()));

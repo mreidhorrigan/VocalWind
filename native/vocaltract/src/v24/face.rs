@@ -30,7 +30,7 @@ pub const CROSSED: usize = HEIGHTS * (HEIGHTS + 1) / 2;
 /**
     The folds' faces as a step lays them: the cords' length (cm); each height from the entrance, rising (cm, the first
     nothing), with the glottis's half-width at rest there at the vocal processes (cm) and how far behind the folds'
-    line the face lies all along them (cm); the chink's area (cm2); and one fold's contact's spring on its area, by how
+    line the face lies all along them (cm); the chink's area at entry (cm2) and its slope (cm) along the flow, and one fold's contact's spring on its area, by how
     far it is pressed past the midline (dyn/cm3). `finely`: read by the plate's own rule; else, for a step a sample long,
     by one of fewer points (WEDGE_COARSE_POINTS). */
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,6 +40,7 @@ pub struct Face {
     pub rest: [f64; HEIGHTS],
     pub behind: [f64; HEIGHTS],
     pub chink: f64,
+    pub rear_slope: f64,
     pub pressed: f64,
     pub finely: bool,
 }
@@ -64,6 +65,7 @@ pub struct Stood {
     pub least_open: [f64; PAIR],
     pub ends: [f64; PAIR],
     pub least: f64,
+    pub rear_at_least: f64,
 }
 
 /**
@@ -143,6 +145,23 @@ impl Face {
         [self.heights[WEDGE_JUNCTION], self.heights[HEIGHTS - 1] - self.heights[WEDGE_JUNCTION]]
     }
 
+    /** The chink control gives the minimum of the rear opening in cm².
+    A positive taper widens towards the pharynx and a negative one
+    towards the trachea. The opposite edge adds |taper| times the
+    minimum. Keep that geometry fixed through the air and tissue step. */
+    pub fn taper_rear(&mut self, taper: f64) {
+        let change = self.chink * taper;
+        self.chink -= change.min(0.);
+        self.rear_slope = change / self.heights[HEIGHTS - 1];
+    }
+
+    /** The mean rear opening beside each section is excluded when
+    reporting the width of the moving part of the folds. */
+    pub fn rear_means(&self) -> [f64; PAIR] {
+        let edges = [0., self.heights[WEDGE_JUNCTION], self.heights[HEIGHTS - 1]];
+        std::array::from_fn(|i| self.chink + self.rear_slope * HALF * (edges[i] + edges[i + 1]))
+    }
+
     /// The face's stretch between height `j` and the next, the folds' swing at the heights `x` (cm).
     fn stretch(&self, j: usize, x: &[f64; HEIGHTS]) -> Slit {
         let (from, long) = (self.heights[j], self.heights[j + 1] - self.heights[j]);
@@ -151,7 +170,7 @@ impl Face {
             Line { at: a - slope * from, slope }
         };
         let (s, r) = (line(x[j] + self.behind[j], x[j + 1] + self.behind[j + 1]), line(self.rest[j], self.rest[j + 1]));
-        Slit { cord: self.cord, chink: self.chink, lines: [s, r, Line { at: s.at + r.at, slope: s.slope + r.slope }] }
+        Slit { cord: self.cord, chink: self.chink, rear_slope: self.rear_slope, lines: [s, r, Line { at: s.at + r.at, slope: s.slope + r.slope }] }
     }
 
     /// The share of the swing at height `j` and at the next in the swing at `z`, between them.
@@ -181,25 +200,36 @@ impl Face {
         let mut out = Stood { least_open: [cord; PAIR], least: f64::INFINITY, ..Stood::default() };
         for j in 0..STRETCHES {
             let (slit, i) = (self.stretch(j, x), section(j));
-            let turns = Some(chink);
+            let turns = Some(if self.rear_slope == 0. { chink } else { 0. });
             slit.pieces(self.heights[j], self.heights[j + 1], turns, |p| {
                 let (span, middle) = (p.to - p.from, HALF * (p.from + p.to));
                 let ends = [slit.at(p.from), slit.at(p.to)];
                 out.least_open[i] = out.least_open[i].min(ends[0].open).min(ends[1].open);
-                let openings = ends.map(|end| if p.floored { MIN_AREA_CM2 } else { (end.area + chink).max(MIN_AREA_CM2) });
-                out.least = out.least.min(openings[0]).min(openings[1]);
+                let openings: [f64; PAIR] = std::array::from_fn(|j| {
+                    if p.floored { MIN_AREA_CM2 } else { (ends[j].area + slit.rear([p.from, p.to][j])).max(MIN_AREA_CM2) }
+                });
+                for (a, z) in openings.into_iter().zip([p.from, p.to]) {
+                    if a < out.least {
+                        out.least = a;
+                        out.rear_at_least = slit.rear(z);
+                    }
+                }
                 if j == 0 && p.from == self.heights[0] {
                     out.ends[0] = openings[0];
                 }
                 out.ends[1] = openings[1];
                 match p.kind {
                     Kind::Open | Kind::Parallel => {
-                        out.volume[i] += span * (HALF * (ends[0].area + ends[1].area) + chink);
+                        out.volume[i] += span * (HALF * (ends[0].area + ends[1].area) + slit.rear(middle));
                         out.inertance[i] += if p.floored { span / MIN_AREA_CM2 } else { span * mean_inverse(openings[0], openings[1]) };
                     }
                     Kind::Shut | Kind::Pressed => {
-                        out.volume[i] += span * chink;
-                        out.inertance[i] += span / held;
+                        out.volume[i] += span * slit.rear(middle);
+                        out.inertance[i] += if self.rear_slope == 0. {
+                            span / held
+                        } else {
+                            span * mean_inverse(openings[0], openings[1])
+                        };
                         out.closed[i] += span * cord;
                         out.least_open[i] = 0.0;
                         out.contact += self.pressed * cord * span * (SIMPSON_END * (ends[0].pass + ends[1].pass) + SIMPSON_MIDDLE * slit.at(middle).pass);
@@ -209,7 +239,8 @@ impl Face {
                         for (a, b) in graded(p.from, p.to, first, last, n.min(most)) {
                             let (half, centre) = (HALF * (b - a), HALF * (a + b));
                             for k in 0..M {
-                                let (h, w) = (slit.at(centre + half * rule.nodes[k]), half * rule.weights[k]);
+                                let z = centre + half * rule.nodes[k];
+                                let (h, w, chink) = (slit.at(z), half * rule.weights[k], slit.rear(z));
                                 out.volume[i] += w * (h.area + chink);
                                 out.inertance[i] += w / if p.floored { MIN_AREA_CM2 } else { (h.area + chink).max(MIN_AREA_CM2) };
                                 out.closed[i] += w * h.closed;
@@ -282,7 +313,7 @@ impl Face {
                     let z = centre + half * rule.nodes[k];
                     let (h, lever, w) = (slit.at(z), self.levers(j, z), half * rule.weights[k]);
                     grows[k] = [BOTH_FOLDS * h.open * lever[0], BOTH_FOLDS * h.open * lever[1]];
-                    let (opening, rising) = if p.floored { (MIN_AREA_CM2, 0.0) } else { ((h.area + chink).max(MIN_AREA_CM2), h.rising) };
+                    let (opening, rising) = if p.floored { (MIN_AREA_CM2, 0.0) } else { ((h.area + slit.rear(z)).max(MIN_AREA_CM2), h.rising + self.rear_slope) };
                     let cubed = opening * opening * opening;
                     let jet = |widens: f64, separated: bool| if separated { AMBIENT_DENSITY_CGS * widens.max(0.0) / cubed } else { 0.0 };
                     laws[k] = [h.area, viscous_per_length(opening), jet(rising, separated_up), jet(-rising, separated_down)];
@@ -379,11 +410,74 @@ mod tests {
 
     /// Folds near a man's at speech: their cords 1.4 cm long, the face from 0.6 cm under the upper margin.
     fn face(rest: [f64; HEIGHTS], behind: f64, chink: f64) -> Face {
-        Face { cord: 1.4, heights: [0.0, 0.3, 0.45, 0.6], rest, behind: [behind, 0.0, 0.0, 0.0], chink, pressed: 2.0e5, finely: true }
+        Face { cord: 1.4, heights: [0.0, 0.3, 0.45, 0.6], rest, behind: [behind, 0.0, 0.0, 0.0], chink, rear_slope: 0., pressed: 2.0e5, finely: true }
     }
 
     fn near(a: f64, b: f64, share: f64, floor: f64) -> bool {
         (a - b).abs() <= share * a.abs().max(b.abs()) + floor
+    }
+
+    /** For a closed membranous glottis, mirroring a posterior
+    passage preserves its volume and inertance and exchanges the
+    directions of separation. With partial contact, check the
+    derivative of stored air energy against the wall gradient. */
+    #[test]
+    fn posterior_passage_separates_in_the_expanding_direction() {
+        let a = 0.02;
+        let x = [-0.01; HEIGHTS];
+        let make = |t| {
+            let mut f = face([0.; HEIGHTS], 0., a);
+            f.taper_rear(t);
+            f
+        };
+        let mut jets = Vec::new();
+        for t in [1., -1.] {
+            let f = make(t);
+            let h = f.heights[HEIGHTS - 1];
+            let p = f.stood(&x);
+            let loss = f.laid(&x, 300., &[0.; HEIGHTS]).1;
+            assert!(near(p.least, a, 1e-12, 0.));
+            assert!(near(p.rear_at_least, a, 1e-12, 0.));
+            let mut g = crate::v24::masses::Geometry {
+                cord_length: f.cord, least: p.least, rear_at_least: p.rear_at_least, ..Default::default()
+            };
+            let back = 0.4;
+            let radius = a / back;
+            let half = (back * back + radius * radius).sqrt() + radius;
+            assert!(near(g.jet_span(Some(back)), half, 1e-12, 0.));
+            assert_eq!(g.jet_span(None), f.cord);
+            g.least = 2. * a;
+            let mixed = 2. * g.least / g.jet_span(Some(back));
+            assert!(near(mixed, a / f.cord + a / half, 1e-12, 0.));
+            assert!(near(p.inertance.iter().sum(), h * 2.0_f64.ln() / a, 1e-12, 0.));
+            assert!(near(p.volume.iter().sum(), h * a * 1.5, 1e-12, 0.));
+            for (v, (d, r)) in p.volume.into_iter().zip(f.depths().into_iter().zip(f.rear_means())) {
+                assert!(near(v, d * r, 1e-12, 0.));
+            }
+            assert_eq!(loss.share, [0.; PAIR]);
+            if t > 0. {
+                assert_eq!(loss.backward, 0.);
+                jets.push(loss.forward);
+            } else {
+                assert_eq!(loss.forward, 0.);
+                jets.push(loss.backward);
+            }
+            let mut f = face([0.01; HEIGHTS], 0., a);
+            f.taper_rear(t);
+            let x = [-0.009, -0.002, -0.011, 0.003];
+            let slope = f.laid(&x, 300., &[0.; HEIGHTS]).0;
+            for j in 0..HEIGHTS {
+                let total = |dx: f64| {
+                    let mut moved = x;
+                    moved[j] += dx;
+                    f.stood(&moved).inertance.iter().sum::<f64>()
+                };
+                let dx = 1e-7;
+                let derivative = (total(dx) - total(-dx)) / (2. * dx);
+                assert!(near(derivative, slope.inertance[j], 1e-6, 1e-7), "{t} {j} {derivative} {slope:?}");
+            }
+        }
+        assert!(jets[0] > 0. && near(jets[0], jets[1], 1e-7, 0.), "{jets:?}");
     }
 
     /**
@@ -420,7 +514,7 @@ mod tests {
             let heights = [0.0, 0.3, 0.45, 0.6];
             let levers = heights.map(|z| [(z2 - z) / (z2 - z1), (z - z1) / (z2 - z1)]);
             let along = |y: [f64; 2]| levers.map(|[a, b]| a * y[0] + b * y[1]);
-            let f = Face { cord: 1.4, heights, rest: heights.map(|z| rest[0] + (rest[1] - rest[0]) * z / 0.6), behind: [0.0; HEIGHTS], chink, pressed: 2.0e5, finely: true };
+            let f = Face { cord: 1.4, heights, rest: heights.map(|z| rest[0] + (rest[1] - rest[0]) * z / 0.6), behind: [0.0; HEIGHTS], chink, rear_slope: 0., pressed: 2.0e5, finely: true };
             let (x, speed) = (along(y), along([40.0, -25.0]));
             let (stored, air) = (plate.stored(y), plate.air(y, 300.0, [40.0, -25.0]));
             let (stood, (slopes, lost)) = (f.stood(&x), f.laid(&x, 300.0, &speed));

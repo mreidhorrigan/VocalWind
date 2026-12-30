@@ -293,6 +293,13 @@ pub fn manner_of(speaker: &Speaker, states: &str, ways: &str, reader: Option<&st
     manner.steepness = manner.steepness.clamp(low, high);
     for (name, share) in shares("way", ways)? {
         let way = rules.model.ways.get(name).ok_or_else(|| format!("unknown way {name}"))?;
+        if name == "whisper" {
+            if share > ONE {
+                return Err("whisper takes a share from zero to one".into());
+            }
+            manner.whisper = share;
+            continue;
+        }
         manner.pressure *= way.pressure.unwrap_or(ONE).powf(share);
         manner.gap_cm += share * way.gap.unwrap_or(ZERO);
         manner.chink_cm2 += share * way.chink.unwrap_or(ZERO);

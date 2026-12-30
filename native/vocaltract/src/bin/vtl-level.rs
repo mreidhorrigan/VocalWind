@@ -138,7 +138,7 @@ fn main() {
                 .collect(),
         );
     }
-    let list = |v: &[String]| format!("[{}]", v.iter().map(|s| format!("\"{}\"", s.replace('"', "\\\""))).collect::<Vec<_>>().join(","));
+    let list = |v: &[String]| serde_json::Value::from(v.to_vec()).to_string();
     let numbers = |v: &[f64]| format!("[{}]", v.iter().map(|x| if x.is_finite() { format!("{x:.4}") } else { "null".into() }).collect::<Vec<_>>().join(","));
     println!(
         "{{\"levels\":[{}],\"late\":{},\"near\":{},\"refused\":{},\"sung_s\":{:.3},\"elapsed_s\":{:.3}}}",

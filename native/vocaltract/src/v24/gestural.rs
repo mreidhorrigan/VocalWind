@@ -34,6 +34,12 @@ pub struct Curves {
     pub glottis: Vec<Vec<f64>>,
 }
 
+impl Curves {
+    pub fn pressure_dpa(&self, i: usize) -> f64 {
+        super::passive::Respiration::command(|k| self.glottis.get(k).map(|v| v[i]))
+    }
+}
+
 /**
     A score's every parameter taken up at one moment (`GesturalScore::curves_from`): the tract's, and the glottis's
     controls (F0's in semitones, as its targets are: `f0_st`). */

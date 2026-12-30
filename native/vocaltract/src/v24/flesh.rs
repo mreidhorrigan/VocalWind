@@ -5,7 +5,9 @@
     meet, a contact going from one cutting plane to the next, a hand on a player's slider -- leaps in the air, which cracks
     as no throat's does. A wall has a mass, a loss and a spring, as its tissue was measured to have:
 
-        m x'' + b x' + k (x - asked) = the air's pressure on it
+    ```text
+    m x'' + b x' + k (x - asked) = the air's pressure on it
+    ```
 
     What the air's pressure does of that the passive core steps with the air (`Section::gives_more`). This is the rest, the
     muscles': they say where its spring rests, and it comes there as its weight lets it. The equation is linear, so the two
@@ -30,7 +32,7 @@
 use musebots_registry::arithmetic::{PAIR, SIX, THREE};
 use super::glottis::NUM_CONTROL_PARAMS;
 use super::tract::SETTLES;
-use super::tube::{planes_part, Section, Tube, FIRST_NOSE_SECTION, FIRST_PHARYNX_SECTION, MIN_AREA_CM2, NUM_PHARYNX_MOUTH_SECTIONS, VELIC_PORT_SECTIONS};
+use super::tube::{planes_part, Section, Tube, FIRST_NOSE_SECTION, FIRST_PHARYNX_SECTION, MIN_AREA_CM2, NASAL_APERTURES, NUM_PHARYNX_MOUTH_SECTIONS, VELIC_PORT_SECTIONS};
 
 include!(concat!(env!("OUT_DIR"), "/tract-v24-flesh.rs"));
 
@@ -43,7 +45,7 @@ const MEASURES: usize = 10;
 const LENGTH: usize = 5;
 
 /// How many sections move.
-const MOVING: usize = NUM_PHARYNX_MOUTH_SECTIONS + VELIC_PORT_SECTIONS;
+const MOVING: usize = NUM_PHARYNX_MOUTH_SECTIONS + VELIC_PORT_SECTIONS + NASAL_APERTURES.len();
 
 /// A passage is as open as its walls leave it where a contact holds no more of it than this (cm2).
 const FREED_CM2: f64 = 1e-6;
@@ -54,9 +56,11 @@ const THERE: f64 = 1e-12;
 /// Twice: a critically damped body's loss over its mass is twice its rate, and it follows a steady motion two of its times behind.
 const TWICE: f64 = 2.0;
 
-/// The sections whose walls move: the pharynx's and the mouth's, and the velic port's.
+/// Moving walls of the voice including the velic port, nasal valve and nares.
 fn moving() -> impl Iterator<Item = usize> {
-    (FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS).chain(FIRST_NOSE_SECTION..FIRST_NOSE_SECTION + VELIC_PORT_SECTIONS)
+    (FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS)
+        .chain(FIRST_NOSE_SECTION..FIRST_NOSE_SECTION + VELIC_PORT_SECTIONS)
+        .chain(NASAL_APERTURES)
 }
 
 /**

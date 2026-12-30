@@ -46,6 +46,8 @@
     `response lang=L phone=IPA[:TOWARD:SHARE] at=HZ,HZ,...`: that vowel's transfer at each frequency on the same network
     -- the size of the lips' flow for a tone of unit flow put in above the glottis -- answered as
     {"response":{"hz":[...],"size":[...]}} (LiveVoice::response_at).
+    `prepare lang=L phones=IPA,IPA,...` or `prepare all`: build the requested shapes for singing without advancing
+    the stream, reporting how many were added. Language selects the IPA mapping, the speaker retains its accent.
     `counted`: what each of its threads has cost the processor since it began, by kind of core, and -- built with the
     feature `tally` -- where its steps' work has gone since last asked (src/tally.rs), answered as {"seconds",
     "oversampling","cores","threads":[{"name","id","instructions":[P,E],"cycles":[P,E],"ns":[P,E]}],"tally"}.
@@ -172,18 +174,7 @@ use std::time::Instant;
 /// The environment's name for a file the folds' control is traced to (LiveVoice::trace_to): research's.
 const TRACE_FILE: &str = "VOCALWIND_TRACE";
 
-fn json(s: &str) -> String {
-    let mut o = String::from("\"");
-    for c in s.chars() {
-        match c {
-            '"' => o += "\\\"",
-            '\\' => o += "\\\\",
-            c if (c as u32) < 0x20 => o += &format!("\\u{:04x}", c as u32),
-            c => o.push(c),
-        }
-    }
-    o + "\""
-}
+use musebots_vocaltract::quoted as json;
 
 fn list(v: &[String]) -> String {
     format!("[{}]", v.iter().map(|s| json(s)).collect::<Vec<_>>().join(","))
@@ -499,6 +490,7 @@ fn main() {
     let mut speaker = Speaker::read(&args[0]).unwrap_or_else(|e| panic!("{e}"));
     speaker.tract.mended = mended;
     speaker.glottis.mended = mended;
+    let chart = musebots_vocaltract::blend::Chart::streamed(&speaker, &args, &folds);
     let v24::setup::Laid { own, now } = v24::setup::lay_body(&mut speaker, &args, &folds, &args[0]).unwrap_or_else(|e| refused(e));
     let glottis_ranges = masses.then(|| speaker.glottis.control.iter().map(|p| (p.min, p.max, p.neutral)).collect::<Vec<_>>());
     let ranges = speaker.tract.param.iter().map(|p| (p.min, p.max, p.neutral)).collect::<Vec<_>>();
@@ -539,6 +531,7 @@ fn main() {
     } else {
         LiveVoice::new24(speaker.tract, speaker.glottis, oversampling, solver, workers, lookahead)
     };
+    voice.set_chart(chart);
     let root = speaker.root;
     if let Ok(path) = std::env::var(TRACE_FILE) {
         voice.trace_to(&path).expect("the trace's file, VOCALWIND_TRACE");
@@ -857,6 +850,13 @@ fn main() {
                     Err(e) => writeln!(out, "{{\"error\":{}}}", json(&e)).unwrap(),
                 }
             }
+            Some("prepare") => {
+                let mut near = Vec::new();
+                match prepare(words, &mut near).and_then(|phones| voice.prepare(phones.into_iter())) {
+                    Ok(added) => writeln!(out, "{{\"added\":{added},\"near\":{}}}", list(&near)).unwrap(),
+                    Err(e) => writeln!(out, "{{\"error\":{}}}", json(&e)).unwrap(),
+                }
+            }
             Some("sing") => {
                 let (mut at, mut tau, mut phones, mut f0, mut pressure) = (None, None, Vec::new(), Vec::new(), Vec::new());
                 let mut openings: Vec<Option<(String, f64)>> = Vec::new();
@@ -989,5 +989,51 @@ fn main() {
             None => continue,
         }
         out.flush().unwrap();
+    }
+}
+
+fn prepare<'a>(words: impl Iterator<Item = &'a str>, near: &mut Vec<String>) -> Result<Vec<&'static str>, String> {
+    let mut lang = None;
+    let mut phones = None;
+    let mut all = false;
+    let usage = "prepare all or prepare lang=TAG phones=IPA,IPA,...";
+    for word in words {
+        match word.split_once('=') {
+            Some(("lang", tag)) if lang.is_none() && !tag.is_empty() => lang = Some(tag),
+            Some(("phones", ipa)) if phones.is_none() => phones = Some(ipa),
+            None if word == "all" && !all => all = true,
+            _ => return Err(usage.into()),
+        }
+    }
+    match (all, lang, phones) {
+        (true, None, None) => Ok(musebots_vocaltract::inventory::inventory().phones.keys().map(String::as_str).collect()),
+        (false, Some(tag), Some(ipa)) => {
+            let mut names = Vec::new();
+            for sound in ipa.split(',') {
+                if sound.is_empty() {
+                    return Err(usage.into());
+                }
+                let (mapped, nearest) = musebots_vocaltract::phones::phones_in(sound, tag).ok_or_else(|| format!("{tag}: unknown phone {sound}"))?;
+                if nearest {
+                    near.push(sound.to_string());
+                }
+                names.extend(mapped);
+            }
+            Ok(names)
+        }
+        _ => Err(usage.into()),
+    }
+}
+
+#[test]
+fn preloads_use_the_phrases_language_mapping() {
+    let read = |line: &str| prepare(line.split_whitespace(), &mut Vec::new());
+    for tag in ["en-us", "la"] {
+        let wanted: Vec<_> = ["k", "i", "r"].into_iter().flat_map(|ipa| musebots_vocaltract::phones::phones_in(ipa, tag).unwrap().0).collect();
+        assert_eq!(read(&format!("lang={tag} phones=k,i,r")).unwrap(), wanted);
+    }
+    assert_eq!(read("all").unwrap().len(), musebots_vocaltract::inventory::inventory().phones.len());
+    for bad in ["", "all lang=la", "lang=la phones=i,", "lang=en phones=unknown"] {
+        assert!(read(bad).is_err(), "{bad}");
     }
 }

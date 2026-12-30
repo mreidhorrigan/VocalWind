@@ -28,7 +28,7 @@
         on Speech and Emotion, 92-97), over its middle.
     Nothing here is fitted, and no measure is kept that is not read the same way on both sides.
       speech_read < jobs.jsonl > read.jsonl */
-use musebots_vocaltract::yin::Yin;
+use musebots_vocaltract::{measures, yin::TIME_STEP_S as F0_STEP_S};
 use serde_json::{json, Value};
 use std::f64::consts::PI;
 use std::io::{BufRead, Write};
@@ -43,18 +43,8 @@ const THIN_KAISER_BETA: f64 = 9.0;
 const THIN_CORNER: f64 = 0.95;
 /// A 16-bit file's full scale, the unit VocalTractLab's estimator reads a signal in.
 const FULL_SCALE_16: f64 = 32768.0;
-/**
-    The level every utterance is brought to before its pitch is sought (dB under full scale, the root mean square of
-    its spoken stretch), so that the estimator's threshold of voicing, a level, falls alike on every recording's gain. */
-const PITCH_READ_LEVEL_DB: f64 = -23.0;
-/// The estimator's frame (s), and the spectrum's window (samples at the read rate: 32 ms) hopped a frame.
-const F0_STEP_S: f64 = 0.01;
+/// The spectrum's 32 ms window in samples, hopped one pitch frame.
 const SPECTRUM_WINDOW: usize = 512;
-/// A stretch of pitch counts as a rise or a fall where it keeps its direction this long and moves this far.
-const F0_STRETCH_LEAST_S: f64 = 0.03;
-const F0_STRETCH_LEAST_ST: f64 = 0.5;
-/// The pitch's last stretch read against its median (s).
-const F0_FINAL_S: f64 = 0.1;
 /// The spectrum's bands (Hz): alpha's two, Hammarberg's two, and the slope's span in third octaves.
 const ALPHA_LOW_HZ: (f64, f64) = (50.0, 1000.0);
 const ALPHA_HIGH_HZ: (f64, f64) = (1000.0, 5000.0);
@@ -68,21 +58,10 @@ const SLOPE_TO_HZ: f64 = 5000.0;
 const CEPSTRUM_SIZE: usize = 1024;
 const CEPSTRUM_F0_HZ: (f64, f64) = (60.0, 400.0);
 const CEPSTRUM_LINE_FROM_S: f64 = 0.001;
-/**
-    Linear prediction for the resonances: its order at the read rate (two poles a kHz of band, and two), its window
-    (s), its pre-emphasis, where in a vowel its three frames stand, and which roots count (Hz). */
-const LPC_ORDER: usize = 18;
-const LPC_WINDOW_S: f64 = 0.025;
-const LPC_PREEMPHASIS: f64 = 0.97;
+use musebots_vocaltract::measures::{centile, harmonic_db, resonances};
+/// Where the three frames stand within a vowel.
 const LPC_AT: [f64; 3] = [0.4, 0.5, 0.6];
-const FORMANT_FROM_HZ: f64 = 150.0;
-const FORMANT_TO_HZ: f64 = 5000.0;
-const FORMANT_WIDEST_HZ: f64 = 500.0;
-/// The root finder's passes and the change under which it has settled.
-const ROOT_PASSES: usize = 400;
-const ROOT_SETTLED: f64 = 1e-12;
-/// A harmonic sought within this share of the pitch about its place, in a window this long (s), padded to this size.
-const HARMONIC_WITHIN: f64 = 0.15;
+/// The duration and transform size of a harmonic reading.
 const HARMONIC_WINDOW_S: f64 = 0.04;
 const HARMONIC_SIZE: usize = 4096;
 /// A fricative's noise read over this middle share of it, in frames this long (s) hopped half, between these (Hz).
@@ -244,12 +223,6 @@ fn median(values: &mut [f64]) -> Option<f64> {
     Some(if n % 2 == 1 { values[n / 2] } else { 0.5 * (values[n / 2 - 1] + values[n / 2]) })
 }
 
-fn centile(sorted: &[f64], share: f64) -> f64 {
-    let at = share * (sorted.len() - 1) as f64;
-    let (low, r) = (at.floor() as usize, at - at.floor());
-    sorted[low] + r * (sorted[(low + 1).min(sorted.len() - 1)] - sorted[low])
-}
-
 fn mean(values: &[f64]) -> Option<f64> {
     if values.is_empty() {
         None
@@ -266,118 +239,10 @@ fn deviation(values: &[f64]) -> Option<f64> {
     Some((values.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / (values.len() - 1) as f64).sqrt())
 }
 
-fn semitones(hz: f64) -> f64 {
-    12.0 * hz.log2()
-}
+
 
 fn decibels(power: f64) -> f64 {
     10.0 * power.max(LEAST_POWER).log10()
-}
-
-#[derive(Clone, Copy)]
-struct Complex(f64, f64);
-
-impl Complex {
-    fn mul(self, o: Complex) -> Complex {
-        Complex(self.0 * o.0 - self.1 * o.1, self.0 * o.1 + self.1 * o.0)
-    }
-    fn sub(self, o: Complex) -> Complex {
-        Complex(self.0 - o.0, self.1 - o.1)
-    }
-    fn div(self, o: Complex) -> Complex {
-        let d = o.0 * o.0 + o.1 * o.1;
-        Complex((self.0 * o.0 + self.1 * o.1) / d, (self.1 * o.0 - self.0 * o.1) / d)
-    }
-    fn abs(self) -> f64 {
-        (self.0 * self.0 + self.1 * self.1).sqrt()
-    }
-}
-
-/// The roots of z^n + a[1] z^(n-1) + ... + a[n], all found together (Durand and Kerner's iteration).
-fn roots(a: &[f64]) -> Vec<Complex> {
-    let n = a.len() - 1;
-    let mut z: Vec<Complex> = (0..n).map(|k| {
-        let angle = 2.0 * PI * k as f64 / n as f64 + 0.4;
-        Complex(0.9 * angle.cos(), 0.9 * angle.sin())
-    }).collect();
-    for _ in 0..ROOT_PASSES {
-        let mut moved: f64 = 0.0;
-        for i in 0..n {
-            let mut value = Complex(1.0, 0.0);
-            for &c in &a[1..] {
-                value = value.mul(z[i]);
-                value.0 += c;
-            }
-            let mut denominator = Complex(1.0, 0.0);
-            for j in 0..n {
-                if j != i {
-                    denominator = denominator.mul(z[i].sub(z[j]));
-                }
-            }
-            let step = value.div(denominator);
-            z[i] = z[i].sub(step);
-            moved = moved.max(step.abs());
-        }
-        if moved < ROOT_SETTLED {
-            break;
-        }
-    }
-    z
-}
-
-/**
-    A frame's resonances by linear prediction (the autocorrelation method, Levinson and Durbin's recursion): the roots
-    within the band that are narrow enough, lowest first (Hz). */
-fn resonances(signal: &[f64], centre: usize) -> Vec<f64> {
-    let n = (LPC_WINDOW_S * READ_RATE) as usize;
-    if centre < n / 2 + 1 || centre + n / 2 >= signal.len() {
-        return Vec::new();
-    }
-    let from = centre - n / 2;
-    let frame: Vec<f64> = (0..n)
-        .map(|i| (signal[from + i] - LPC_PREEMPHASIS * signal[from + i - 1]) * (0.54 - 0.46 * (2.0 * PI * i as f64 / (n - 1) as f64).cos()))
-        .collect();
-    let r: Vec<f64> = (0..=LPC_ORDER).map(|lag| (0..n - lag).map(|i| frame[i] * frame[i + lag]).sum()).collect();
-    if r[0] <= 0.0 {
-        return Vec::new();
-    }
-    let mut a = vec![0.0; LPC_ORDER + 1];
-    a[0] = 1.0;
-    let mut error = r[0];
-    for i in 1..=LPC_ORDER {
-        let mut k = r[i];
-        for j in 1..i {
-            k += a[j] * r[i - j];
-        }
-        k = -k / error;
-        let previous = a.clone();
-        for j in 1..i {
-            a[j] = previous[j] + k * previous[i - j];
-        }
-        a[i] = k;
-        error *= 1.0 - k * k;
-        if error <= 0.0 {
-            return Vec::new();
-        }
-    }
-    let mut found: Vec<f64> = roots(&a)
-        .iter()
-        .filter(|z| z.1 > 0.0)
-        .filter_map(|z| {
-            let hz = z.1.atan2(z.0) * READ_RATE / (2.0 * PI);
-            let width = -(READ_RATE / PI) * z.abs().ln();
-            (hz > FORMANT_FROM_HZ && hz < FORMANT_TO_HZ && width < FORMANT_WIDEST_HZ).then_some(hz)
-        })
-        .collect();
-    found.sort_by(|x, y| x.partial_cmp(y).unwrap());
-    found
-}
-
-/// A harmonic's level (dB) near `hz` in `spectrum` (of `HARMONIC_SIZE`): the strongest bin within its span.
-fn harmonic_db(spectrum: &[f64], hz: f64, f0: f64) -> f64 {
-    let bin = |f: f64| (f * HARMONIC_SIZE as f64 / READ_RATE).round() as usize;
-    let (low, high) = (bin(hz - HARMONIC_WITHIN * f0).max(1), bin(hz + HARMONIC_WITHIN * f0).min(spectrum.len() - 1));
-    decibels(spectrum[low..=high].iter().cloned().fold(0.0, f64::max))
 }
 
 struct Segment {
@@ -431,74 +296,13 @@ fn read(job: &Value) -> Result<Value, String> {
     let spoken: Vec<&Segment> = segments.iter().filter(|s| s.k != 'P').collect();
     let (Some(first), Some(last)) = (spoken.first(), spoken.last()) else { return Err("no speech in its segments".into()) };
     let (begin, end) = (first.b, last.e);
-    let (from, to) = (((begin * READ_RATE) as usize).min(signal.len()), ((end * READ_RATE) as usize).min(signal.len()));
-    let power = signal[from..to].iter().map(|x| x * x).sum::<f64>() / (to - from).max(1) as f64;
-    let gain = 10f64.powf(PITCH_READ_LEVEL_DB / 20.0) / power.max(LEAST_POWER).sqrt();
-    let scaled: Vec<f64> = signal.iter().map(|x| x * gain * FULL_SCALE_16).collect();
-    let f0 = Yin::new(READ_RATE).f0(&scaled);
+    let f0 = measures::pitched(&signal, begin, end);
     let kind_at = |t: f64| segments.iter().find(|s| t >= s.b && t < s.e).map(|s| s.k).unwrap_or('P');
-    let voiced: Vec<(f64, f64)> = f0.iter().enumerate().map(|(i, hz)| (i as f64 * F0_STEP_S, *hz)).filter(|(t, hz)| *hz > 0.0 && *t >= begin && *t < end && kind_at(*t) != 'P').collect();
-    let mut st: Vec<f64> = voiced.iter().map(|(_, hz)| semitones(*hz)).collect();
-    let pitch = if st.len() >= 5 {
-        let middle = median(&mut st.clone()).unwrap();
-        let (mut rises, mut falls) = (Vec::new(), Vec::new());
-        let mut run: Vec<(f64, f64)> = Vec::new();
-        let mut stretches = |run: &Vec<(f64, f64)>| {
-            if run.len() < 3 {
-                return;
-            }
-            let smooth: Vec<(f64, f64)> = (0..run.len()).map(|i| {
-                let mut three = [run[i.saturating_sub(1)].1, run[i].1, run[(i + 1).min(run.len() - 1)].1];
-                (run[i].0, median(&mut three).unwrap())
-            }).collect();
-            let mut from = 0;
-            let mut direction = 0.0;
-            for i in 1..=smooth.len() {
-                let d = if i < smooth.len() { (smooth[i].1 - smooth[i - 1].1).signum() } else { 0.0 };
-                if i == smooth.len() || (d != 0.0 && direction != 0.0 && d != direction) {
-                    let (time, moved) = (smooth[i - 1].0 - smooth[from].0, smooth[i - 1].1 - smooth[from].1);
-                    if time >= F0_STRETCH_LEAST_S && moved.abs() >= F0_STRETCH_LEAST_ST {
-                        if moved > 0.0 { rises.push(moved / time) } else { falls.push(-moved / time) }
-                    }
-                    from = i - 1;
-                    direction = d;
-                } else if d != 0.0 {
-                    direction = d;
-                }
-            }
-        };
-        for w in 0..voiced.len() {
-            if w > 0 && voiced[w].0 - voiced[w - 1].0 > 1.5 * F0_STEP_S {
-                stretches(&run);
-                run.clear();
-            }
-            run.push((voiced[w].0, semitones(voiced[w].1)));
-        }
-        stretches(&run);
-        let n = voiced.len() as f64;
-        let (mt, ms) = (voiced.iter().map(|v| v.0).sum::<f64>() / n, st.iter().sum::<f64>() / n);
-        let (mut sxy, mut sxx) = (0.0, 0.0);
-        for (i, v) in voiced.iter().enumerate() {
-            sxy += (v.0 - mt) * (st[i] - ms);
-            sxx += (v.0 - mt) * (v.0 - mt);
-        }
-        let last_at = voiced.last().unwrap().0;
-        let mut ending: Vec<f64> = voiced.iter().zip(&st).filter(|(v, _)| v.0 > last_at - F0_FINAL_S).map(|(_, s)| *s).collect();
-        let sd = deviation(&st);
-        st.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        json!({
-            "voiced_share": n * F0_STEP_S / (end - begin),
-            "median_hz": 2f64.powf(middle / 12.0),
-            "median_st": middle,
-            "span_st": centile(&st, SPAN_CENTILES.1) - centile(&st, SPAN_CENTILES.0),
-            "sd_st": sd,
-            "rise_st_s": median(&mut rises),
-            "fall_st_s": median(&mut falls),
-            "rises": rises.len(),
-            "falls": falls.len(),
-            "declination_st_s": if sxx > 0.0 { Some(sxy / sxx) } else { None },
-            "final_st": median(&mut ending).map(|x| x - middle),
-        })
+    let pitch = if let Some((course, rises, falls)) = measures::pitch_course(&f0, begin, end, |t| kind_at(t) != 'P') {
+        let mut value = json!(course);
+        value["rises"] = json!(rises);
+        value["falls"] = json!(falls);
+        value
     } else {
         Value::Null
     };
@@ -653,8 +457,8 @@ fn read(job: &Value) -> Result<Value, String> {
             for share in LPC_AT {
                 let found = resonances(&signal, ((s.b + share * d) * READ_RATE) as usize);
                 if found.len() >= 2 {
-                    firsts.push(found[0]);
-                    seconds.push(found[1]);
+                    firsts.push(found[0].hz);
+                    seconds.push(found[1].hz);
                 }
             }
             let middle = s.b + 0.5 * d;

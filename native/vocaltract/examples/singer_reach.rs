@@ -157,7 +157,7 @@ fn resonances(args: &[String]) {
             .map(|v| {
                 let shape = tract.shape(v).unwrap();
                 let (f, _) = heard(&mut tract, &shape);
-                format!("\"{v}\":[{:.1},{:.1},{:.1}]", f[0], f[1], f[2])
+                format!("{}:[{:.1},{:.1},{:.1}]", serde_json::Value::from(v.as_str()), f[0], f[1], f[2])
             })
             .collect();
         println!("{{\"vowels\":{{{}}}}}", heard.join(","));

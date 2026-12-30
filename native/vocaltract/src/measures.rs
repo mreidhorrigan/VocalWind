@@ -27,7 +27,7 @@ use crate::fitting::fft;
 use crate::heading::{is_read, Heard};
 use crate::inventory::{phone, Manner};
 use crate::segments::is_nucleus;
-use crate::yin::Yin;
+use crate::yin::{Yin, TIME_STEP_S as F0_STEP_S};
 use serde::Serialize;
 use std::f64::consts::PI;
 use musebots_registry::arithmetic::{median, HALF, PAIR, SIX, THREE, TRIPLE, TWO};
@@ -49,8 +49,7 @@ const FULL_SCALE_16: f64 = 32768.0;
     The level every utterance is brought to before its pitch is sought (dB under full scale, the root mean square of
     its spoken stretch), so that the estimator's threshold of voicing, a level, falls alike on every recording's gain. */
 const PITCH_READ_LEVEL_DB: f64 = -23.0;
-/// The estimator's frame (s), and the spectrum's window (samples at the read rate: 32 ms) hopped a frame.
-const F0_STEP_S: f64 = 0.01;
+/// The spectrum's window in samples at the read rate (32 ms), hopped one estimator frame.
 const SPECTRUM_WINDOW: usize = 512;
 /// The fewest pitches a course is read from; and how many steps apart two are where what is between them is unvoiced.
 const LEAST_PITCHES: usize = 5;
@@ -85,7 +84,7 @@ const LPC_AT: [f64; 3] = [0.4, 0.5, 0.6];
 /// Where a sound's beginning and its end are read, as shares of its length (a diphthong's two targets: Hillenbrand et al. 1995).
 const ENDS_AT: [f64; 2] = [0.2, 0.8];
 const FORMANT_FROM_HZ: f64 = 150.0;
-const FORMANT_TO_HZ: f64 = 5000.0;
+pub const FORMANT_TO_HZ: f64 = 5000.0;
 const FORMANT_WIDEST_HZ: f64 = 500.0;
 /// Where the roots are first looked for: on a circle a little within the unit's, turned (rad) so that none begins on the real axis.
 const ROOTS_BEGIN_AT: f64 = 0.9;
@@ -97,7 +96,8 @@ const ROOT_PASSES: usize = 400;
 const ROOT_SETTLED: f64 = 1e-12;
 /// A harmonic sought within this share of the pitch about its place, in a window this long (s), padded to this size.
 const HARMONIC_WITHIN: f64 = 0.15;
-const HARMONIC_WINDOW_S: f64 = 0.04;
+/// Duration of the short-time harmonic measurements at the read rate.
+pub const HARMONIC_WINDOW_S: f64 = 0.04;
 const HARMONIC_SIZE: usize = 4096;
 /// A fricative's noise read over this middle share of it, in frames this long (s) hopped half, between these (Hz).
 const FRICATIVE_MIDDLE: f64 = 0.6;
@@ -347,7 +347,7 @@ pub fn thinned(signal: &[f64], rate: f64) -> Result<Vec<f64>, String> {
         .collect())
 }
 
-fn centile(sorted: &[f64], share: f64) -> f64 {
+pub fn centile(sorted: &[f64], share: f64) -> f64 {
     let at = share * (sorted.len() - 1) as f64;
     let (low, r) = (at.floor() as usize, at - at.floor());
     sorted[low] + r * (sorted[(low + 1).min(sorted.len() - 1)] - sorted[low])
@@ -377,48 +377,31 @@ fn decibels(power: f64) -> f64 {
     DB_PER_BEL * power.max(LEAST_POWER).log10()
 }
 
-#[derive(Clone, Copy)]
-struct Complex(f64, f64);
-
-impl Complex {
-    fn mul(self, o: Complex) -> Complex {
-        Complex(self.0 * o.0 - self.1 * o.1, self.0 * o.1 + self.1 * o.0)
-    }
-    fn sub(self, o: Complex) -> Complex {
-        Complex(self.0 - o.0, self.1 - o.1)
-    }
-    fn div(self, o: Complex) -> Complex {
-        let d = o.0 * o.0 + o.1 * o.1;
-        Complex((self.0 * o.0 + self.1 * o.1) / d, (self.1 * o.0 - self.0 * o.1) / d)
-    }
-    fn abs(self) -> f64 {
-        (self.0 * self.0 + self.1 * self.1).sqrt()
-    }
-}
+type Complex = musebots_registry::complex::Complex<false, false>;
 
 /// The roots of z^n + a[1] z^(n-1) + ... + a[n], all found together (Durand and Kerner's iteration).
 fn roots(a: &[f64]) -> Vec<Complex> {
     let n = a.len() - 1;
     let mut z: Vec<Complex> = (0..n).map(|k| {
         let angle = 2.0 * PI * k as f64 / n as f64 + ROOTS_BEGIN_TURNED;
-        Complex(ROOTS_BEGIN_AT * angle.cos(), ROOTS_BEGIN_AT * angle.sin())
+        Complex::new(ROOTS_BEGIN_AT * angle.cos(), ROOTS_BEGIN_AT * angle.sin())
     }).collect();
     for _ in 0..ROOT_PASSES {
         let mut moved: f64 = 0.0;
         for i in 0..n {
-            let mut value = Complex(1.0, 0.0);
+            let mut value = Complex::new(1.0, 0.0);
             for &c in &a[1..] {
-                value = value.mul(z[i]);
-                value.0 += c;
+                value = value * z[i];
+                value.re += c;
             }
-            let mut denominator = Complex(1.0, 0.0);
+            let mut denominator = Complex::new(1.0, 0.0);
             for j in 0..n {
                 if j != i {
-                    denominator = denominator.mul(z[i].sub(z[j]));
+                    denominator = denominator * (z[i] - z[j]);
                 }
             }
-            let step = value.div(denominator);
-            z[i] = z[i].sub(step);
+            let step = value / denominator;
+            z[i] = z[i] - step;
             moved = moved.max(step.abs());
         }
         if moved < ROOT_SETTLED {
@@ -438,7 +421,7 @@ pub struct Peak {
 /**
     A frame's resonances by linear prediction (the autocorrelation method, Levinson and Durbin's recursion): the roots
     within the band that are narrow enough, lowest first. */
-fn resonances(signal: &[f64], centre: usize) -> Vec<Peak> {
+pub fn resonances(signal: &[f64], centre: usize) -> Vec<Peak> {
     let n = (LPC_WINDOW_S * READ_RATE) as usize;
     if centre < n / 2 + 1 || centre + n / 2 >= signal.len() {
         return Vec::new();
@@ -472,9 +455,9 @@ fn resonances(signal: &[f64], centre: usize) -> Vec<Peak> {
     }
     let mut found: Vec<Peak> = roots(&a)
         .iter()
-        .filter(|z| z.1 > 0.0)
+        .filter(|z| z.im > 0.0)
         .filter_map(|z| {
-            let hz = z.1.atan2(z.0) * READ_RATE / (2.0 * PI);
+            let hz = z.im.atan2(z.re) * READ_RATE / (2.0 * PI);
             let width_hz = -(READ_RATE / PI) * z.abs().ln();
             (hz > FORMANT_FROM_HZ && hz < FORMANT_TO_HZ && width_hz < FORMANT_WIDEST_HZ).then_some(Peak { hz, width_hz })
         })
@@ -484,7 +467,7 @@ fn resonances(signal: &[f64], centre: usize) -> Vec<Peak> {
 }
 
 /// A harmonic's level (dB) near `hz` in `spectrum` (of `HARMONIC_SIZE`): the strongest bin within its span.
-fn harmonic_db(spectrum: &[f64], hz: f64, f0: f64) -> f64 {
+pub fn harmonic_db(spectrum: &[f64], hz: f64, f0: f64) -> f64 {
     let bin = |f: f64| (f * HARMONIC_SIZE as f64 / READ_RATE).round() as usize;
     let (low, high) = (bin(hz - HARMONIC_WITHIN * f0).max(1), bin(hz + HARMONIC_WITHIN * f0).min(spectrum.len() - 1));
     decibels(spectrum[low..=high].iter().cloned().fold(0.0, f64::max))
@@ -520,7 +503,16 @@ fn slope(points: impl Iterator<Item = (f64, f64)> + Clone) -> Option<f64> {
     (sxx > 0.0).then(|| sxy / sxx)
 }
 
-fn pitch(voiced: &[(f64, f64)], begin: f64, end: f64) -> Option<Pitch> {
+/**
+    Measure pitch and count its rises and falls over the half-open interval
+    [begin, end). Count the estimator's frame centres on both sides of the
+    voicing fraction so that cuts between centres cannot exceed unity.
+    Pauses inside the interval count toward its length only. */
+pub fn pitch_course(f0: &[f64], begin: f64, end: f64, spoken: impl Fn(f64) -> bool) -> Option<(Pitch, usize, usize)> {
+    let frames = f0.iter().enumerate().map(|(i, hz)| (i as f64 * F0_STEP_S, *hz))
+        .filter(|(t, _)| *t >= begin && *t < end);
+    let mut count = 0;
+    let voiced: Vec<_> = frames.inspect(|_| count += 1).filter(|(t, hz)| *hz > 0. && spoken(*t)).collect();
     let mut st: Vec<f64> = voiced.iter().map(|(_, hz)| semitones(*hz)).collect();
     if st.len() < LEAST_PITCHES {
         return None;
@@ -539,8 +531,8 @@ fn pitch(voiced: &[(f64, f64)], begin: f64, end: f64) -> Option<Pitch> {
     let mut ending: Vec<f64> = line.iter().filter(|v| v.0 > last_at - F0_FINAL_S).map(|v| v.1).collect();
     let sd_st = deviation(&st);
     st.sort_by(f64::total_cmp);
-    Some(Pitch {
-        voiced_share: st.len() as f64 * F0_STEP_S / (end - begin),
+    Some((Pitch {
+        voiced_share: voiced.len() as f64 / count as f64,
         median_hz: semitone_ratio(middle),
         median_st: middle,
         span_st: centile(&st, SPAN_CENTILES.1) - centile(&st, SPAN_CENTILES.0),
@@ -549,7 +541,7 @@ fn pitch(voiced: &[(f64, f64)], begin: f64, end: f64) -> Option<Pitch> {
         fall_st_s: median(&mut falls),
         declination_st_s: slope(line.iter().copied()),
         final_st: median(&mut ending).map(|x| x - middle),
-    })
+    }, rises.len(), falls.len()))
 }
 
 /// An utterance's time, from its segments: the intervals of vowels and of consonants between its pauses.
@@ -785,7 +777,7 @@ fn power(signal: &[f64]) -> f64 {
 }
 
 /// An utterance's pitch every `F0_STEP_S` (Hz, nought where it is not voiced), its speech between `begin` and `end` (s) brought to one level.
-fn pitched(signal: &[f64], begin: f64, end: f64) -> Vec<f64> {
+pub fn pitched(signal: &[f64], begin: f64, end: f64) -> Vec<f64> {
     let at = |t: f64| ((t * READ_RATE) as usize).min(signal.len());
     let gain = DECADE.powf(PITCH_READ_LEVEL_DB / DB_AMPLITUDE) / power(&signal[at(begin)..at(end)]).max(LEAST_POWER).sqrt();
     Yin::new(READ_RATE).f0(&signal.iter().map(|x| x * gain * FULL_SCALE_16).collect::<Vec<f64>>())
@@ -894,12 +886,12 @@ pub fn measured(sound: &[f64], rate: f64, segments: &[Segment]) -> Result<Measur
     let (begin, end) = spoken(segments).ok_or("no speech in its segments")?;
     let f0 = pitched(&signal, begin, end);
     let part_at = |t: f64| segments.iter().find(|s| t >= s.begin_s && t < s.end_s).map_or(Part::Pause, |s| s.part);
-    let voiced: Vec<(f64, f64)> = f0.iter().enumerate().map(|(i, hz)| (i as f64 * F0_STEP_S, *hz)).filter(|(t, hz)| *hz > 0.0 && *t >= begin && *t < end && part_at(*t) != Part::Pause).collect();
+    let pitch = pitch_course(&f0, begin, end, |t| part_at(t) != Part::Pause).map(|p| p.0);
     let long = || segments.iter().enumerate().filter(|(_, s)| s.end_s > s.begin_s);
     let last = |k: usize| !segments[k + 1..].iter().take_while(|n| n.part != Part::Pause).any(|n| n.part == Part::Nucleus);
     Ok(Measured {
         seconds: signal.len() as f64 / READ_RATE,
-        pitch: pitch(&voiced, begin, end),
+        pitch,
         timing: timing(segments, begin, end),
         spectrum: spectrum(&signal, &f0, begin, end, part_at),
         vowels: long().filter(|(_, s)| s.part == Part::Nucleus).map(|(k, s)| vowel(&signal, &f0, s, last(k))).collect(),
@@ -978,6 +970,24 @@ pub fn voice_begins(sound: &[f64], rate: f64, (from, until): (f64, f64)) -> Resu
     Ok(arrived(&low, at(from)..at(until), most).filter(|_| most > decibels(0.0)).map(|i| i as f64 * BREAK_HOP_S - from))
 }
 
+/** Frame levels (dBFS) and two cutoffs for an unsegmented call or
+breath already at READ_RATE. Reuse the room estimate of halved. Use
+the strongest frame as the local reference where there is no vowel.
+Neither the pressure nor the airflow direction is inferred here. */
+pub fn breath_levels(signal: &[f64]) -> Option<(Vec<f64>, f64, f64)> {
+    let frames: Vec<_> = signal.chunks_exact((READ_RATE * F0_STEP_S) as usize)
+        .map(|s| decibels(power(s))).collect();
+    let top = frames.iter().copied().max_by(f64::total_cmp)?;
+    let quiet = (top - QUIET_DB).max(room_level(&frames)? + BREATH_CLEAR_DB);
+    Some((frames, quiet, (top - HALF_BREATH_DB).max(quiet)))
+}
+
+fn room_level(levels: &[f64]) -> Option<f64> {
+    let mut sorted = levels.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    sorted.get((BREATH_CENTILE * sorted.len() as f64) as usize).copied()
+}
+
 /**
     How long after a sound's end the breath behind it, `breath` its noise's level every `BREAK_HOP_S`, has fallen by half for
     good (s): from what it was just after the sound's `burst` (s), or about its middle; none where that is not told from the room. */
@@ -986,9 +996,7 @@ fn halved(breath: &[f64], (begin_s, end_s): (f64, f64), burst: Option<f64>) -> O
     let (from, to) = burst.map_or((HALF * (begin_s + end_s) - ABOUT_MIDDLE_S, HALF * (begin_s + end_s) + ABOUT_MIDDLE_S), |b| (b + AFTER_BURST_S.0, b + AFTER_BURST_S.1));
     let powers: Vec<f64> = breath[at(from)..at(to)].iter().map(|db| DECADE.powf(db / DB_PER_BEL)).collect();
     let half = decibels(mean(&powers)?) - HALF_BREATH_DB;
-    let mut sorted = breath.to_vec();
-    sorted.sort_by(f64::total_cmp);
-    let room = sorted[(BREATH_CENTILE * sorted.len() as f64) as usize];
+    let room = room_level(breath)?;
     let last = (at(from)..at(end_s + BREATH_WITHIN_S)).rev().find(|&i| breath[i] > half)?;
     (half > room + BREATH_CLEAR_DB).then(|| (last + 1) as f64 * BREAK_HOP_S - end_s)
 }
@@ -1142,6 +1150,20 @@ pub fn crossings(sound: &[f64], rate: f64, segments: &[Segment]) -> Result<Vec<O
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pitch_course_counts_only_centres_inside_fractional_cuts() {
+        let mut f0 = [220.; 10];
+        let read = |frames: &[f64]| pitch_course(frames, 0.009, 0.071, |_| true).unwrap();
+        let (all, rises, falls) = read(&f0);
+        assert_eq!(all.voiced_share, 1.);
+        assert_eq!((rises, falls), (0, 0));
+        f0[1] = 0.;
+        assert_eq!(read(&f0).0.voiced_share, 6. / 7.);
+        let (some, ..) = pitch_course(&f0, F0_STEP_S, 8. * F0_STEP_S, |s| s != 2. * F0_STEP_S).unwrap();
+        assert_eq!(some.voiced_share, 5. / 7.);
+        assert!(pitch_course(&f0, 0.001, 0.002, |_| true).is_none());
+    }
 
     /// A made utterance's rate and pitch (Hz), its vowels' harmonics, and the band its hiss lies in (Hz).
     const RATE: f64 = 16000.0;

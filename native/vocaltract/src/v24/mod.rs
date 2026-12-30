@@ -71,3 +71,12 @@ pub mod voice_quality;
 pub mod vowel_lf;
 pub mod wedge;
 pub mod weighed;
+
+/// VocalTractLab tension at a pitch, with each mass model's own bounds and comparison order.
+fn tension(f0: f64, natural: f64, mut f0_div_q: f64, least_div: f64, least_q: f64) -> f64 {
+    if f0_div_q < least_div {
+        f0_div_q = least_div;
+    }
+    let q = 1.0 + (f0 - natural) / f0_div_q;
+    if q < least_q { least_q } else { q }
+}

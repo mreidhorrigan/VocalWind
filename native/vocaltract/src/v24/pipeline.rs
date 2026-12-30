@@ -10,7 +10,7 @@
     holds it to that). The front's thread parks when the ring is full and is woken when it has drained by half; the
     acoustics' thread, finding it empty, spins a little and then parks until a record comes. */
 use super::synth::{StepRecord, Stepper, Synthesizer, NUM_CHUNK_SAMPLES};
-use super::tract::{TractTube, VocalTract, NUM_ASKED};
+use super::tract::{TractTube, VocalTract, FRAME_PARAMS};
 use super::glottis::NUM_CONTROL_PARAMS;
 use super::tube::Tube;
 use crate::live::GeometryPool;
@@ -47,7 +47,7 @@ unsafe impl Sync for Ring {}
 
 /// A frame's parameters, the tract's with what its walls' muscles do after them where it says (v24::tissue).
 struct Frame {
-    tract: [f64; NUM_ASKED],
+    tract: [f64; FRAME_PARAMS],
     params: usize,
     glottis: [f64; NUM_CONTROL_PARAMS],
     samples: usize,
@@ -109,8 +109,8 @@ impl Pipeline {
         A frame to come: its tract's and glottis's parameters and the samples it fills (none for the first, which only
         sets where the synthesis starts). Waits only where `lookahead` frames are already waiting. */
     pub fn send(&mut self, tract: &[f64], glottis: &[f64], samples: usize) {
-        let params = tract.len().min(NUM_ASKED);
-        let mut f = Frame { tract: [0.0; NUM_ASKED], params, glottis: [0.0; NUM_CONTROL_PARAMS], samples };
+        let params = tract.len().min(FRAME_PARAMS);
+        let mut f = Frame { tract: [0.0; FRAME_PARAMS], params, glottis: [0.0; NUM_CONTROL_PARAMS], samples };
         f.tract[..params].copy_from_slice(&tract[..params]);
         super::synth::take_glottis(&mut f.glottis, glottis);
         self.frames.as_ref().expect("open").send(f).expect("the front's thread");

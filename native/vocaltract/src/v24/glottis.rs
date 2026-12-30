@@ -985,6 +985,10 @@ impl Glottis2025 {
         glottis's filter, kept stepped so that what it gives reads the same either way. */
     // (their rest as the other steppings lay it: the law's own posture at the note wherever the law lays them)
     pub fn step_exchange(&mut self, dt: f64, air: &GlottisAir, supraglottal_dpa: f64) -> Exchanged {
+        self.step_against(dt, air, supraglottal_dpa, None)
+    }
+
+    pub(crate) fn step_against(&mut self, dt: f64, air: &GlottisAir, supraglottal_dpa: f64, model: Option<&mut super::passive::PassiveModel>) -> Exchanged {
         Self::restrict(&mut self.control);
         Self::restrict(&mut self.statics);
         let own = !self.mended && self.rate_hz == AUDIO_SAMPLING_RATE_HZ as f64;
@@ -996,9 +1000,15 @@ impl Glottis2025 {
         m.lung_dpa = self.control[PRESSURE].x;
         m.register = self.control[REGISTER].x;
         m.asked_hz = f0;
-        m.traced_dpa = air.now;
         let rest = m.rested([self.control[LOWER_END_X].x, self.control[UPPER_END_X].x]);
-        let moved = m.step_exchange(dt, f0, flutter_percent, rest, chink_area, air);
+        let advance = |m: &mut Masses, drive: &GlottisAir| {
+            m.traced_dpa = drive.now;
+            m.step_exchange(dt, f0, flutter_percent, rest, chink_area, drive)
+        };
+        let moved = match model {
+            Some(p) => p.fold_step(m, air, advance),
+            None => advance(m, air),
+        };
         let (g, back) = (moved.geometry, m.back(rest));
         self.open_steps.0 += 1;
         if g.apart() {

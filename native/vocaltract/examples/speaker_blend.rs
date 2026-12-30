@@ -11,21 +11,13 @@
       cargo run --release --example speaker_blend -- line JD2 W02 [steps=10] [a,e,i,o,u]
       cargo run --release --example speaker_blend -- rule JD2 */
 use musebots_vocaltract::blend::{self, Voices};
-use musebots_vocaltract::carry::resonances;
+mod named;
+use named::formants as vowel;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tract::{VocalTract, TRX, TRY};
 
-const TOP_HZ: f64 = 5000.0;
-
 fn speaker(voices: &Voices, home: &str, asked: &str) -> Speaker {
     Speaker::parse(&voices.blend_text(home, asked).unwrap_or_else(|e| panic!("{e}"))).unwrap_or_else(|e| panic!("{asked}: {e}"))
-}
-
-fn vowel(tract: &mut VocalTract, name: &str) -> Option<(Vec<f64>, f64)> {
-    let shape = tract.shape(name)?;
-    tract.calculate(&shape);
-    let tube = tract.tube();
-    Some((resonances(&tube, TOP_HZ).into_iter().take(4).collect(), tube.length_cm.iter().sum()))
 }
 
 /*

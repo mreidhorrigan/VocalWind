@@ -19,6 +19,9 @@ musebots_registry = { path = "../registry", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
+[dev-dependencies]
+assert_no_alloc = { version = "1.1", default-features = false }
+
 [build-dependencies]
 # Use the same correctly rounded binary64 inputs as the registry and tuner.
 serde_json = { version = "1", features = ["float_roundtrip"] }
@@ -50,11 +53,23 @@ name = "vtl-chart"
 required-features = ["espeak"]
 
 [[example]]
+name = "sung_words"
+required-features = ["espeak"]
+
+[[example]]
 name = "held_cost"
 required-features = ["tally"]
 
 [[example]]
+name = "phonation"
+required-features = ["espeak"]
+
+[[example]]
 name = "intonation"
+required-features = ["espeak"]
+
+[[example]]
+name = "return_probe"
 required-features = ["espeak"]
 
 

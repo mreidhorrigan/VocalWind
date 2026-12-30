@@ -181,7 +181,11 @@ impl Settings {
         times over an octave), and speech at its own pitch is breathed at some 4 times it: so one law is a talker's and a singer's. */
     pub fn raised(&self, st: f64) -> f64 {
         let (Some([still, rising]), Some(returns)) = (self.threshold_kpa, &self.returns) else { return 1.0 };
-        (still + rising * semitone_ratio(st - returns.rest_st).powi(2)) / (still + rising)
+        let voiced = (still + rising * semitone_ratio(st - returns.rest_st).powi(2)) / (still + rising);
+        match self.manner.as_ref().filter(|m| m.whisper_pose.is_some()) {
+            Some(m) => voiced.powf(1.0 - m.whisper),
+            None => voiced,
+        }
     }
 
     /// How hard the lungs press, a factor on the rules': the manner's.
@@ -1393,6 +1397,22 @@ pub fn read(doc: &str, s: &Settings) -> Result<Reading, String> {
 }
 
 impl Reading {
+    /** Keep the stock speech tier. On the passive instrument only,
+    extend its upper end to the highest note or bend the singer was
+    actually given. The voice's own range is applied by the fitter. */
+    fn sung_ceiling(&self, upper_hz: f64) -> Result<f64, String> {
+        if upper_hz.is_finite() { return Ok(0.) }
+        let mut top = 0_f64;
+        for note in &self.notes {
+            if !note.pitched.is_empty() && note.pitched.iter().all(|&(_, share)| share == 0.) { continue }
+            let bend = note.bend.iter().map(|&(_, b)| b).fold(0., f64::max);
+            let target = note.st + bend;
+            if !target.is_finite() || !f0_hz(target).is_finite() { return Err("nonfinite sung pitch".into()) }
+            top = top.max(target);
+        }
+        Ok(top)
+    }
+
     /**
         The segments of each utterance begin `reach_s` before its first phone (its rules' least pause, and its breath's
         lead), each with how the speaker who times it breaks the voice and goes to it, made by 2.4's rules, which end it with
@@ -1402,6 +1422,7 @@ impl Reading {
         pressure once the score is made.) */
     pub fn scores_v24(&self, s: &Settings, vt: &mut crate::v24::tract::VocalTract, pitches: (f64, f64)) -> Result<Vec<(f64, crate::v24::gestural::GesturalScore, crate::v24::segments::Laid)>, String> {
         let (mut out, sounds, laying) = (Vec::new(), self.sounds(), s.laying());
+        let ceiling = self.sung_ceiling(pitches.1)?;
         let voiced = |at: Option<usize>| at.and_then(|at| sounds.get(at)).is_some_and(|x| segments::is_voiced(&x.phone));
         let voicing = s.manner.as_ref().map_or(0.0, |m| m.voicing);
         for &(first, end) in &self.utterances {
@@ -1422,21 +1443,12 @@ impl Reading {
                 segs.push(Segment { name, duration_s: p.duration_s, labels: [vec![("stress".into(), p.stress.to_string())], breaks, goes, nose, p.leans.labels()].concat() });
             }
             let mut score = crate::v24::gestural::GesturalScore::new();
-            let mut begin_s = self.reach_s;
-            let spoken: Vec<crate::manner::Spoken> = self.phones[first..end]
-                .iter()
-                .map(|p| {
-                    let at = crate::manner::Spoken { begin_s, end_s: begin_s + p.duration_s, nucleus: segments::is_nucleus(&p.sampa), stress: p.stress };
-                    begin_s += p.duration_s;
-                    at
-                })
-                .collect();
-            let mut vowels_laid = |score: &mut crate::v24::gestural::GesturalScore, vt: &mut crate::v24::tract::VocalTract| {
+            let mut vowels_laid = |score: &mut crate::v24::gestural::GesturalScore, vt: &mut crate::v24::tract::VocalTract, spoken: &[crate::manner::Spoken]| {
                 if let Some(manner) = &s.manner {
-                    manner.lay_reach(score, vt, &spoken);
+                    manner.lay_reach(score, vt, spoken);
                 }
             };
-            let laid = score.from_segments_with(&segs, vt, &mut vowels_laid, &laying);
+            let laid = score.from_segments_spoken(&segs, vt, &mut vowels_laid, &laying);
             if let Some(manner) = &s.manner {
                 manner.lay_pressure(&mut score);
             }
@@ -1446,6 +1458,7 @@ impl Reading {
             }
             let origin_ms = self.phones[first].start_s * 1000.0 - self.reach_s * 1000.0;
             let slopes = (score.seq[F0].min_slope, score.seq[F0].max_slope);
+            score.seq[F0].max_value = score.seq[F0].max_value.max(ceiling);
             let values = crate::f0_targets::range(&score.seq[F0], pitches)?;
             score.seq[F0].gestures = self.f0_tier(s, origin_ms, duration, self.spoken(first, end, origin_ms), slopes, values)?;
             out.push((origin_ms / 1000.0, score, laid));

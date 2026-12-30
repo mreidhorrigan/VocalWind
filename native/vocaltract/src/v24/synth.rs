@@ -11,6 +11,7 @@
     down from 24 kHz, where it would fold) before the radiation filter; the 12 kHz low-pass, 2.4's mask over its aliasing,
     is then left off. At 1, 2.4 as it is, sample for sample. */
 use super::constants::*;
+use musebots_registry::arithmetic::{PAIR, QUADRUPLE, TRIPLE};
 use super::flesh::{self, Flesh};
 use super::glottis::{Glottis2025, FREQUENCY, NUM_CONTROL_PARAMS, PRESSURE, REGISTER};
 use super::masses::MIDDLE_OF_A_STEP;
@@ -76,11 +77,32 @@ pub fn take_glottis(into: &mut [f64; NUM_CONTROL_PARAMS], frame: &[f64]) {
     into[n..].fill(0.0);
 }
 
+/** Three chest efforts, then a pair of coefficients per intrinsic
+muscle and for edge thickness. Calibration takes place in the solver, where pitch feedback
+is available, so carry each expression as a weight and an offset. */
+const EDGE: usize = TRIPLE + QUADRUPLE * PAIR;
+const STIFFNESS: usize = EDGE + PAIR;
+/// Four log stiffness ratios share the smooth effort interpolation.
+pub const STIFFNESS_AT: usize = NUM_CONTROL_PARAMS + STIFFNESS;
+pub(crate) const EFFORTS: usize = STIFFNESS + QUADRUPLE;
+/// Start of lower width, upper width and adduction in a moving ventricular slit.
+pub const INLET_AT: usize = NUM_CONTROL_PARAMS + EFFORTS;
+
+fn efforts(frame: &[f64]) -> [f64; EFFORTS] {
+    let mut values = [0.; EFFORTS];
+    if let Some(extra) = frame.get(NUM_CONTROL_PARAMS..) {
+        let n = extra.len().min(EFFORTS);
+        values[..n].copy_from_slice(&extra[..n]);
+    }
+    values
+}
+
 /// What a step takes from the frames alone: its tube's coefficients, and its glottis's parameters interpolated.
 #[derive(Clone, Debug, Default)]
 pub struct StepRecord {
     pub tube: TubeCoefficients,
     pub glottis: [f64; NUM_CONTROL_PARAMS],
+    pub efforts: [f64; EFFORTS],
 }
 
 impl StepRecord {
@@ -91,6 +113,7 @@ impl StepRecord {
         }
         self.tube.stands = next.tube.stands;
         self.glottis = next.glottis;
+        self.efforts = next.efforts;
     }
 }
 
@@ -124,10 +147,14 @@ impl StepRecord {
     stepped tube's stays nothing. */
 #[derive(Clone)]
 pub struct Stepper {
+    pub(crate) inlets: [Option<crate::technique::Inlet>; PAIR],
     pub tds: TdsModel,
     prev_tube: Tube,
     tube: Tube,
     prev_glottis: [f64; NUM_CONTROL_PARAMS],
+    prev_efforts: [f64; EFFORTS],
+    before_efforts: [[f64; EFFORTS]; PAIR],
+    next_efforts: [f64; EFFORTS],
     started: bool,
     steps: u64,
     pub smooth: bool,
@@ -144,7 +171,7 @@ pub struct Stepper {
 
 impl Stepper {
     pub fn new(tds: &TdsModel) -> Stepper {
-        Stepper { tds: tds.clone(), prev_tube: Tube::new(), tube: Tube::new(), prev_glottis: [0.0; NUM_CONTROL_PARAMS], started: false, steps: 0, smooth: false, shapes_every: 1, most: 1, every: 1, before: [Tube::new(), Tube::new()], before_glottis: [[0.0; NUM_CONTROL_PARAMS]; 2], frame_steps: 0, flesh: Flesh::at(&Tube::new(), &[0.0; NUM_CONTROL_PARAMS]), next: Tube::new(), next_glottis: [0.0; NUM_CONTROL_PARAMS] }
+        Stepper { inlets: [None; PAIR], prev_efforts: [0.; EFFORTS], before_efforts: [[0.; EFFORTS]; PAIR], next_efforts: [0.; EFFORTS], tds: tds.clone(), prev_tube: Tube::new(), tube: Tube::new(), prev_glottis: [0.0; NUM_CONTROL_PARAMS], started: false, steps: 0, smooth: false, shapes_every: 1, most: 1, every: 1, before: [Tube::new(), Tube::new()], before_glottis: [[0.0; NUM_CONTROL_PARAMS]; 2], frame_steps: 0, flesh: Flesh::at(&Tube::new(), &[0.0; NUM_CONTROL_PARAMS]), next: Tube::new(), next_glottis: [0.0; NUM_CONTROL_PARAMS] }
     }
 
     /// As made (its tube's state and the steps counted from nothing), stepped at `rate_hz`.
@@ -164,12 +191,15 @@ impl Stepper {
             return false;
         }
         self.prev_tube = tube.clone();
+        for inlet in self.inlets.iter().flatten() { inlet.at(glottis).lay(&mut self.prev_tube); }
         self.prev_tube.section.iter_mut().for_each(|s| s.anew_cm2 = 0.0);
         self.tds.forget_sent();
         take_glottis(&mut self.prev_glottis, glottis);
+        self.prev_efforts = efforts(glottis);
         if self.smooth {
             self.before = [self.prev_tube.clone(), self.prev_tube.clone()];
             self.before_glottis = [self.prev_glottis; 2];
+            self.before_efforts = [self.prev_efforts; PAIR];
             self.flesh = Flesh::at(&self.prev_tube, &self.prev_glottis);
         }
         self.started = true;
@@ -181,6 +211,13 @@ impl Stepper {
         as the walls have come to what is asked of them (v24::flesh), their planes' own motion summed since the start. */
     fn frame(&mut self, tube: &Tube, glottis: &[f64], count: usize) {
         take_glottis(&mut self.next_glottis, glottis);
+        self.next_efforts = efforts(glottis);
+        let mut narrowed;
+        let tube = if self.inlets.iter().any(Option::is_some) {
+            narrowed = tube.clone();
+            for inlet in self.inlets.iter().flatten() { inlet.at(glottis).lay(&mut narrowed); }
+            &narrowed
+        } else { tube };
         if self.smooth {
             (self.next, self.next_glottis) = self.flesh.on(tube, &self.next_glottis, count as f64 / self.tds.rate_hz, self.tds.options.flesh_per_s);
         } else {
@@ -233,6 +270,8 @@ impl Stepper {
             for k in 0..NUM_CONTROL_PARAMS {
                 record.glottis[k] = crate::v24::tube::splined(&weights, [self.before_glottis[0][k], self.before_glottis[1][k], self.prev_glottis[k], next[k]]);
             }
+            record.efforts = std::array::from_fn(|k| crate::v24::tube::splined(&weights,
+                [self.before_efforts[0][k], self.before_efforts[1][k], self.prev_efforts[k], self.next_efforts[k]]));
             if record.tube.stands == 0 {
                 return;
             }
@@ -248,6 +287,7 @@ impl Stepper {
             for k in 0..NUM_CONTROL_PARAMS {
                 record.glottis[k] = ratio1 * self.prev_glottis[k] + ratio * next[k];
             }
+            record.efforts = std::array::from_fn(|k| ratio1 * self.prev_efforts[k] + ratio * self.next_efforts[k]);
         }
         self.tube.calc_positions();
         self.tds.set_tube(&self.tube, self.steps != 0 && !self.smooth);
@@ -280,9 +320,11 @@ impl Stepper {
             self.before.swap(0, 1);
             std::mem::swap(&mut self.before[1], &mut self.prev_tube);
             self.before_glottis = [self.before_glottis[1], self.prev_glottis];
+            self.before_efforts = [self.before_efforts[1], self.prev_efforts];
         }
         std::mem::swap(&mut self.prev_tube, &mut self.next);
         self.prev_glottis = self.next_glottis;
+        self.prev_efforts = self.next_efforts;
     }
 }
 
@@ -479,8 +521,7 @@ impl Synthesizer {
         Stepper::start; 2.4's own network, which takes every change for the walls', has it laid alone) */
     pub fn add_tract(&mut self, tract: &mut VocalTract, tract_params: &[f64], new_glottis: &[f64], out: &mut [f64]) {
         if self.stepper.smooth {
-            let before: Vec<f64> = tract.param.iter().map(|p| p.x).collect();
-            tract.calculate_after(&before, tract_params);
+            tract.calculate_after(&tract.surface_pose(), tract_params);
         } else {
             tract.calculate(tract_params);
         }
@@ -674,21 +715,36 @@ impl Synthesizer {
         (Glottis2025::step_exchange), then the air's step taken on it with the air they displaced (end_exchange). */
     // (each piece counted on a sampled step, where built to count: src/tally.rs)
     fn step_passive(glottis: &mut Glottis2025, passive: &mut PassiveModel, record: &StepRecord) -> f64 {
+        if record.tube.stands > 0 {
+            passive.inlet_springs(&record.efforts[STIFFNESS..]);
+        }
         if glottis.masses.as_ref().is_some_and(|m| m.exact) {
             for (k, p) in glottis.control.iter_mut().enumerate() {
                 p.x = record.glottis[k];
             }
             passive.set_pressure_source(glottis.control[PRESSURE].x, FIRST_TRACHEA_SECTION as i32);
+            let effort = &record.efforts;
+            glottis.control[PRESSURE].x += passive.chest_effort(std::array::from_fn(|k| effort[k]));
+            let muscles = glottis.masses.as_mut().unwrap();
+            muscles.edge = [effort[EDGE], effort[EDGE + 1]];
+            muscles.activation = effort[TRIPLE..EDGE].iter().any(|&x| x != 0.).then(|| {
+                std::array::from_fn(|k| [effort[TRIPLE + PAIR * k], effort[TRIPLE + PAIR * k + 1]])
+            });
             let air = passive.begin_exchange(&record.tube);
             let counted = Bracket::begin();
-            let moved = glottis.step_exchange(passive.time_step, &air, passive.section_pressure(FIRST_PHARYNX_SECTION));
+            let moved = glottis.step_against(passive.time_step, &air, passive.section_pressure(FIRST_PHARYNX_SECTION), Some(passive));
             counted.end(Piece::Folds, 0);
             let (length, area) = glottis.tube_data();
             passive.set_glottis_sections(&length, &area);
             passive.set_glottis_openings(&moved.geometry.openings, moved.geometry.least);
             passive.trace.note_openings(&moved.geometry);
-            passive.set_folds_length(glottis.derived.length);
+            passive.trace.note_posture(glottis.masses.as_ref().unwrap(), &moved.geometry);
+            let rear = glottis.masses.as_ref().unwrap().posterior_jet_cm;
+            passive.set_folds_length(moved.geometry.jet_span(rear));
             passive.set_folds_contact(glottis.derived.contact_cm2);
+            if let Some(a) = passive.account.as_mut() {
+                a.initial_folds += moved.initial;
+            }
             let books = [moved.energy, moved.lost, moved.muscles[0], moved.muscles[1], moved.given, moved.residual, moved.beyond, moved.escaped];
             return passive.end_exchange(&record.tube, moved.sunk, moved.edge, books).total;
         }

@@ -215,7 +215,7 @@ impl P3 {
         self.z = z;
     }
     pub fn is_right_from(&self, v: &V2) -> bool {
-        (v.v.x * (v.p.y - self.y) - v.v.y * (v.p.x - self.x)) >= 0.0
+        self.to_p2().is_right_from(v)
     }
     pub fn to_p2(&self) -> P2 {
         p2(self.x, self.y)

@@ -121,13 +121,13 @@ export function lpcPoles(samples,from,to,sourceRate,options={}){
 
 /**
  * The predictor of a linear-prediction fit to samples[from, to), as lpcPoles and lpcEnvelope read it: the signal
- * decimated to `rate` by a moving average, pre-emphasized and Hamming-windowed, its autocorrelation solved by
- * Levinson-Durbin. -> {a, actual, factor}: its coefficients (a[0] is 1), the rate it was fitted at, and the samples
- * averaged into each of the fit's.
+ * decimated to `rate` itself by a moving average (parts of samples counted, so that a voice moved in pitch is read as
+ * it was), pre-emphasized and Hamming-windowed, its autocorrelation solved by Levinson-Durbin. -> {a, actual, factor}:
+ * its coefficients (a[0] is 1), the rate it was fitted at, and the samples averaged into each of the fit's.
  */
 function lpcPredictor(samples,from,to,sourceRate,{rate=LPC_RATE,order=LPC_ORDER}={}){
-  const factor=Math.max(1,Math.round(sourceRate/rate)),actual=sourceRate/factor,x=[];
-  for(let i=from;i+factor<=to;i+=factor){let s=0;for(let j=0;j<factor;j++)s+=samples[i+j];x.push(s/factor)}
+  const factor=Math.max(1,sourceRate/rate),actual=sourceRate/factor,x=[],whole=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=samples[i];return s};
+  for(let a=from,b;(b=from+factor*(x.length+1))<=to;a=b){const i=Math.floor(a),j=Math.min(Math.floor(b),to-1);x.push((whole(i,j)-(a-i)*samples[i]+(b-j)*samples[j])/factor)}
   for(let i=x.length-1;i>0;i--)x[i]-=PRE_EMPHASIS*x[i-1];
   const n=x.length;for(let i=0;i<n;i++)x[i]*=HAMMING_A-HAMMING_B*Math.cos(RADIANS_PER_TURN*i/(n-1));
   const r=Array.from({length:order+1},(_,k)=>{let s=0;for(let i=k;i<n;i++)s+=x[i]*x[i-k];return s});

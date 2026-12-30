@@ -41,7 +41,7 @@ struct Plain {
     goes: Vec<Option<Goes>>,
     nose_s: Vec<Option<f64>>,
     leans: Vec<Leans>,
-    stressed: Vec<bool>,
+    stress: Vec<u8>,
 }
 
 /// The shape a language's body has of its own for a lateral as the vowels beside it have theirs, where it has one.
@@ -192,7 +192,7 @@ impl Plain {
         self.goes.insert(i, of.and_then(Goes::of));
         self.nose_s.insert(i, of.and_then(|s| s.label(NOSE)).and_then(|x| x.parse().ok()));
         self.leans.insert(i, of.map(Leans::of).unwrap_or_default());
-        self.stressed.insert(i, of.and_then(|s| s.label("stress")).is_some_and(|x| x != "0"));
+        self.stress.insert(i, of.and_then(|s| s.label("stress")).and_then(|x| x.parse().ok()).unwrap_or_default());
     }
     fn remove(&mut self, i: usize) {
         self.name.remove(i);
@@ -201,7 +201,7 @@ impl Plain {
         self.goes.remove(i);
         self.nose_s.remove(i);
         self.leans.remove(i);
-        self.stressed.remove(i);
+        self.stress.remove(i);
     }
     fn len(&self) -> usize {
         self.name.len()
@@ -672,6 +672,11 @@ impl GesturalScore {
 
         Modal phonation, neutral consonantal and velic tiers, and a schwa, throughout. */
     pub fn from_segments_with(&mut self, original: &[Segment], vt: &mut VocalTract, vowels_laid: &mut dyn FnMut(&mut GesturalScore, &mut VocalTract), asked: &Laying) -> Laid {
+        self.from_segments_spoken(original, vt, &mut |score, vt, _| vowels_laid(score, vt), asked)
+    }
+
+    /// Keep the actual movement intervals with their nuclei, including both targets of a diphthong.
+    pub(crate) fn from_segments_spoken(&mut self, original: &[Segment], vt: &mut VocalTract, vowels_laid: &mut dyn FnMut(&mut GesturalScore, &mut VocalTract, &[crate::manner::Spoken]), asked: &Laying) -> Laid {
         if original.is_empty() {
             return Laid::default();
         }
@@ -819,8 +824,8 @@ impl GesturalScore {
         if let Some(run) = poses.last() {
             rests[run.last + 1] = Some(Rest { free_s: breath_free, set_s: None });
         }
-        self.vowels(&sq, vt, &poses, &rests, asked.standing);
-        vowels_laid(self, vt);
+        let spoken = self.vowels(&sq, vt, &poses, &rests, asked.standing);
+        vowels_laid(self, vt, &spoken);
         let mut laid = Laid { shut: held, ..Laid::default() };
         self.fricatives_and_laterals(&sq, (&post, &rests), vt, asked, &mut laid);
         let onsets = self.plosives_and_nasals(&sq, (&post, &rests), vt, asked, &mut laid);
@@ -954,7 +959,8 @@ impl GesturalScore {
         the next run's first vowel in one movement, as slow as the silence and `UNHURRIED_S` let it, with no rest in between;
         after the last run it goes to rest as slowly. */
     // (A vowel's or glide's shape, or its nearest's where the speaker has no shape of it.)
-    fn vowels(&mut self, sq: &Plain, vt: &VocalTract, posed: &[Posed], rests: &[Option<Rest>], standing: bool) {
+    fn vowels(&mut self, sq: &Plain, vt: &VocalTract, posed: &[Posed], rests: &[Option<Rest>], standing: bool) -> Vec<crate::manner::Spoken> {
+        let mut spoken = Vec::new();
         let (dp, v) = (&rules24().diphthongs, &rules24().vowels);
         let n = sq.len();
         let has = |x: &str| vt.shape(x).is_some();
@@ -979,13 +985,16 @@ impl GesturalScore {
             }
             let closes = (i + 1..n).find(|&k| sq.name[k].is_empty() || shaped(&sq.name[k])).filter(|_| standing);
             let held_s = closes.map_or(end, |k| sq.begin(k as i64));
+            let movement = |begin_s| crate::manner::Spoken { begin_s, end_s: held_s, nucleus: is_nucleus(name), stress: sq.stress[i] };
             let diphthong = diphthong_shapes_on(name, has).map(|two| two.map(|shape| leant(shape, i)));
             if let Some(shape) = drawn(name).or_else(|| vowel_shape_on(name, has)).map(|shape| leant(shape, i)) {
                 let (t1, t2, tau) = Self::into_vowel(sq, i, prev_vowel, last, posed);
+                spoken.push(movement(t1));
                 put(&mut self.seq[VOWEL], gesture(held_s - t1, 0.0, &shape, tau, false), t1);
                 last = (t1, t2);
             } else if let (Some([d0, d1]), Some((second_s, second_tau_s))) = (&diphthong, sq.goes[i].and_then(|goes| goes.second)) {
                 let (t1, _, tau) = Self::into_vowel(sq, i, prev_vowel, last, posed);
+                spoken.push(movement(t1));
                 let t2 = (begin + second_s - HALF_WAY_TAUS * second_tau_s).max(t1 + MIN_GESTURE_DURATION_S);
                 put(&mut self.seq[VOWEL], gesture(t2 - t1, 0.0, d0, tau, false), t1);
                 put(&mut self.seq[VOWEL], gesture(held_s - t2, 0.0, d1, second_tau_s, false), t2);
@@ -1025,12 +1034,14 @@ impl GesturalScore {
                 if tau > DEFAULT_TIME_CONSTANT_S {
                     tau = DEFAULT_TIME_CONSTANT_S;
                 }
+                spoken.push(movement(t1));
                 put(&mut self.seq[VOWEL], gesture(t2 - t1, 0.0, &d0, tau, false), t1);
                 put(&mut self.seq[VOWEL], gesture(held_s - t2, 0.0, &d1, dp.tau_fraction_of_movement * (t3 - t2), false), t2);
                 last = (t2, t3);
             }
             prev_vowel = i as i64;
         }
+        spoken
     }
 
     /**

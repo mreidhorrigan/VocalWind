@@ -157,8 +157,29 @@ pub mod ssml;
 pub mod surface;
 pub mod tally;
 pub mod timing;
+pub mod technique;
 pub mod v24;
 pub mod vowel_space;
 pub mod weights;
+pub mod whisper;
 pub mod xml;
 pub mod yin;
+
+/// Read a typed JSON document, keeping the source path on both kinds of error.
+pub fn read_json<T: serde::de::DeserializeOwned>(path: impl AsRef<std::path::Path>) -> Result<T, String> {
+    musebots_registry::read_document(path.as_ref(), |text| serde_json::from_str(text))
+}
+
+/// Quote a field on the stream and intonation wires, retaining their hexadecimal control escapes.
+pub fn quoted(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o += "\\\"",
+            '\\' => o += "\\\\",
+            c if c < ' ' => o += &format!("\\u{:04x}", c as u32),
+            c => o.push(c),
+        }
+    }
+    o + "\""
+}

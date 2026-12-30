@@ -44,7 +44,7 @@
         bounds it but the tract itself (the owner, 26 November 2026: "the only bounds should be what is physically
         possible"; "We never want to bound based on which inputs we've modelled outputs for - the point of a physical
         model is to be able to go out of distribution"); the consonants' targets are left as they are;
-      - **a whisper and a fry** (the curves and the pitch): the modal shape taken toward the speaker's own /h/ by the
+      - **a whisper and a fry** (the curves and the pitch): the folds taken toward the body’s whisper posture by the
         whisper's share; a share of each utterance's end at the fry's own pitch, its lung pressure by a factor and its
         folds toward the speaker's pressed shape (research/VOCALWIND_SPEAKING.md, 8: what was measured of each);
       - **the tract's setting** (the curves): the larynx raised or lowered and the lips protruded or drawn back, in cm
@@ -52,8 +52,10 @@
 use crate::gestural::{LUNG_PRESSURE, VOWEL};
 use crate::v24::gestural::{Curves, GesturalScore};
 use crate::v24::glottis::{Glottis2025, CHINK_AREA, FLUTTER, LOWER_END_X, PRESSURE, RELATIVE_AMPLITUDE, UPPER_END_X};
-use crate::v24::tract::{VocalTract, HY, LP, NUM_PARAMS};
+use crate::v24::tract::{VocalTract, HY, LD, LP, NUM_PARAMS};
 use crate::vowel_space::{bark, sound};
+
+include!(concat!(env!("OUT_DIR"), "/registry-manner.rs"));
 
 /// How long a fry takes to come on (s): the folds' and the breath's change into it, a line.
 const FRY_ONSET_S: f64 = 0.03;
@@ -146,21 +148,28 @@ pub fn reached(tract: &mut VocalTract, neutral: (&[f64; NUM_PARAMS], Option<(f64
 
     `onset`: A voiceless plosive's voice onset time: a factor.
 
-    `voicing`: How much of what a speaker lets go voiceless of a voiced fricative keeps its voice (0 none of it, as the
-    speaker has it; 1 all, voiced throughout, as the IPA's letter says).
+    `voicing` extends the time in the closer posture of a voiced oral fricative from the usual duration at 0 to the
+    whole sound at 1. `voiced_gap` sets how much of that posture's extra separation to retain, normally 1.
+    Air and tissue determine whether this actually keeps the voice going.
+
+    `hiss_clearance` and `vowel_clearance` let the lips open a share of the way to the tract's ordinary open passage
+    for a hiss made with the tongue and for a vowel respectively. Both leave protrusion independent.
 
     `level_st`: The pitch's level (semitones), its span (a factor on the intonation's departures), its tilt (semitones a
     second), its last nucleus's end (semitones) and its steepness (a factor on how fast it approaches a target).
 
     `pressure`: The lung pressure (a factor); the folds' gap (cm) and chink (cm2), added; their flutter (2.4's percent), where
-    given.
+    given. `effort_db` is the rise in level predicted from the pressure ratio.
 
     `stressed_reach`: How far a stressed vowel's target reaches from the neutral tract's, and an unstressed one's: a share of its own.
 
     `larynx_cm`: The larynx raised (cm; lowered under 0) and the lips protruded (cm; drawn back under 0).
 
-    `whisper`: How far the voice is a whisper (0 voiced, 1 whispered): the modal shape taken that share of the way to the
-    speaker's own /h/ -- its folds apart, its chink open, no swing.
+    `whisper` goes from ordinary voicing to whispered speech. `whisper_front` takes
+    the aperture from a posterior gap toward separated vocal processes.
+    `whisper_level` goes from soft through medium to loud. `whisper_adduction` goes from breathy
+    through normal to pressed. Both run from −1 through 0 to 1 in the group measurements.
+    The physical reader prepares `whisper_pose` on the selected body.
 
     `fry`: The share of each utterance's end spoken in fry (0 none, 1 the whole), the fry's own pitch (Hz), and its lung
     pressure against the modal voice's (a factor); its folds toward the speaker's pressed shape, where it has one.
@@ -188,12 +197,16 @@ pub struct Manner {
     pub pause: f64,
     pub onset: f64,
     pub voicing: f64,
+    pub voiced_gap: f64,
+    pub hiss_clearance: f64,
+    pub vowel_clearance: f64,
     pub level_st: f64,
     pub span: f64,
     pub tilt_st_s: f64,
     pub final_st: f64,
     pub steepness: f64,
     pub pressure: f64,
+    pub effort_db: f64,
     pub gap_cm: f64,
     pub chink_cm2: f64,
     pub flutter: Option<f64>,
@@ -202,6 +215,10 @@ pub struct Manner {
     pub larynx_cm: f64,
     pub lips_cm: f64,
     pub whisper: f64,
+    pub whisper_front: f64,
+    pub whisper_level: f64,
+    pub whisper_adduction: f64,
+    pub whisper_pose: Option<crate::whisper::Gesture>,
     pub fry: f64,
     pub fry_hz: f64,
     pub fry_pressure: f64,
@@ -222,12 +239,16 @@ impl Default for Manner {
             pause: 1.0,
             onset: 1.0,
             voicing: 0.0,
+            voiced_gap: 1.0,
+            hiss_clearance: 0.,
+            vowel_clearance: 0.,
             level_st: 0.0,
             span: 1.0,
             tilt_st_s: 0.0,
             final_st: 0.0,
             steepness: 1.0,
             pressure: 1.0,
+            effort_db: 0.0,
             gap_cm: 0.0,
             chink_cm2: 0.0,
             flutter: None,
@@ -236,6 +257,10 @@ impl Default for Manner {
             larynx_cm: 0.0,
             lips_cm: 0.0,
             whisper: 0.0,
+            whisper_front: 0.0,
+            whisper_level: 0.0,
+            whisper_adduction: 0.0,
+            whisper_pose: None,
             fry: 0.0,
             fry_hz: 0.0,
             fry_pressure: 1.0,
@@ -249,7 +274,7 @@ impl Default for Manner {
 }
 
 /**
-    A phone as a manner sees it: where it lies on its score (s), whether it is a nucleus, and its stress (the
+    A phone's vowel movement from its onset through its hold on the score (s), whether it is a nucleus, and its stress (the
     reading's: 0 none, 1 primary, 2 secondary). */
 #[derive(Clone, Copy, Debug)]
 pub struct Spoken {
@@ -269,6 +294,7 @@ impl Manner {
             let x: f64 = value.trim().parse().map_err(|_| format!("manner: {key}: not a number ({value})"))?;
             let factor = |x: f64| if x > 0.0 { Ok(x) } else { Err(format!("manner: {key}: a factor, over 0 ({x})")) };
             let share = |x: f64| if (0.0..=1.0).contains(&x) { Ok(x) } else { Err(format!("manner: {key}: a share, 0 to 1 ({x})")) };
+            let scale = |x: f64| if (-1.0..=1.0).contains(&x) { Ok(x) } else { Err(format!("manner: {key}: -1 to 1 ({x})")) };
             match key.trim() {
                 "stressed" => manner.stressed = factor(x)?,
                 "unstressed" => manner.unstressed = factor(x)?,
@@ -277,6 +303,9 @@ impl Manner {
                 "pause" => manner.pause = factor(x)?,
                 "onset" => manner.onset = factor(x)?,
                 "voicing" => manner.voicing = share(x)?,
+                "voiced_gap" => manner.voiced_gap = share(x)?,
+                "hiss_clearance" => manner.hiss_clearance = share(x)?,
+                "vowel_clearance" => manner.vowel_clearance = share(x)?,
                 "level" => manner.level_st = x,
                 "span" => manner.span = if x >= 0.0 { x } else { return Err(format!("manner: span: a factor, 0 or more ({x})")) },
                 "tilt" => manner.tilt_st_s = x,
@@ -291,6 +320,9 @@ impl Manner {
                 "larynx" => manner.larynx_cm = x,
                 "lips" => manner.lips_cm = x,
                 "whisper" => manner.whisper = share(x)?,
+                "whisper_front" => manner.whisper_front = share(x)?,
+                "whisper_level" => manner.whisper_level = scale(x)?,
+                "whisper_adduction" => manner.whisper_adduction = scale(x)?,
                 "fry" => manner.fry = share(x)?,
                 "fry_hz" => manner.fry_hz = factor(x)?,
                 "fry_pressure" => manner.fry_pressure = factor(x)?,
@@ -301,7 +333,7 @@ impl Manner {
                 "breath_hold" => manner.breath_hold_s = if x >= 0.0 { Some(x) } else { return Err(format!("manner: breath_hold: seconds, 0 or more ({x})")) },
                 other => {
                     return Err(format!(
-                        "manner: {other}: stressed, unstressed, last, consonant, pause, onset, voicing, level, span, tilt, final, steepness, pressure, gap, chink, flutter, stressed_reach, unstressed_reach, larynx, lips, breath_lead, breath_hold, whisper, fry, fry_hz, fry_pressure, whole, voiced_plosive or voiceless_plosive"
+                        "manner: {other}: stressed, unstressed, last, consonant, pause, onset, voicing, voiced_gap, hiss_clearance, vowel_clearance, level, span, tilt, final, steepness, pressure, gap, chink, flutter, stressed_reach, unstressed_reach, larynx, lips, breath_lead, breath_hold, whisper, whisper_front, whisper_level, whisper_adduction, fry, fry_hz, fry_pressure, whole, voiced_plosive or voiceless_plosive"
                     ))
                 }
             }
@@ -341,35 +373,55 @@ impl Manner {
         }
     }
 
+    /// Interpolate between the measured ordinary and loud vowels. No extrapolation to whispers or screams.
+    fn open_vowel(&self, tract: &VocalTract, shape: &mut [f64; NUM_PARAMS]) {
+        let share = (self.effort_db / LOUDER_DB).clamp(0.0, 1.0);
+        for (i, delta) in [(LD, LOUD_OPENING_CM), (HY, LOUD_RISE_CM)] {
+            shape[i] = (shape[i] + share * delta).clamp(tract.param[i].min, tract.param[i].max);
+        }
+    }
+
     /**
-        Each vowel gesture given its reach, once the rules have laid the vowels and before they place a consonant
-        (v24::segments from_segments_with): a gesture whose middle lies in a nucleus of `spoken` takes that nucleus's,
+        Each vowel gesture given its reach and opening, once the rules have laid the vowels and before they place a consonant
+        (v24::segments from_segments_spoken). A later movement replaces an earlier hold from the instant it begins,
+        even where both gestures precede the audible vowel. A gesture takes its own nucleus's stress,
         its target a shape of its own name with its reach, made on the tract where it is not there yet (`reached`:
         the shape on its line from the neutral tract whose sound stands so far from the neutral tract's). */
     // (A reach is found on a copy of the tract, the reader's own left as it is laid.)
     pub fn lay_reach(&self, score: &mut GesturalScore, tract: &mut VocalTract, spoken: &[Spoken]) {
-        if self.stressed_reach == 1.0 && self.unstressed_reach == 1.0 {
+        let change_reach = self.stressed_reach != 1.0 || self.unstressed_reach != 1.0;
+        if !change_reach && self.effort_db <= 0.0 {
             return;
         }
         let Some(neutral) = tract.shape(neutral_shape()) else { return };
-        let mut probe = tract.clone();
-        let from = sound(&mut probe, &neutral).ok();
+        let mut probe = change_reach.then(|| tract.clone());
+        let from = probe.as_mut().and_then(|vt| sound(vt, &neutral).ok());
         let mut t = 0.0;
         for g in score.seq[VOWEL].gestures.iter_mut() {
             let middle = t + 0.5 * g.duration_s;
             t += g.duration_s;
-            if g.neutral || g.s_val == neutral_shape() {
+            if g.neutral {
                 continue;
             }
-            let Some(phone) = spoken.iter().find(|p| p.nucleus && middle >= p.begin_s && middle < p.end_s) else { continue };
-            let reach = self.reach(phone.stress);
-            if reach == 1.0 {
+            let Some(phone) = spoken.iter().rev().find(|p| middle >= p.begin_s && middle < p.end_s).filter(|p| p.nucleus) else { continue };
+            let reach = if g.s_val == neutral_shape() { 1.0 } else { self.reach(phone.stress) };
+            if reach == 1.0 && self.effort_db <= 0.0 {
                 continue;
             }
             let Some(own) = tract.shape(&g.s_val) else { continue };
-            let named = format!("{}*{reach}", g.s_val);
+            let named = format!("{}*{reach}+{}", g.s_val, self.effort_db);
             if !tract.shapes.iter().any(|(n, _)| *n == named) {
-                tract.shapes.push((named.clone(), reached(&mut probe, (&neutral, from), &own, reach)));
+                let mut shape = match &mut probe {
+                    Some(vt) if reach != 1.0 => reached(vt, (&neutral, from), &own, reach),
+                    _ => own,
+                };
+                if self.effort_db > 0.0 {
+                    self.open_vowel(tract, &mut shape);
+                }
+                if let Some(weight) = tract.weights.get(&g.s_val).copied() {
+                    tract.weights.insert(named.clone(), weight);
+                }
+                tract.shapes.push((named.clone(), shape));
             }
             g.s_val = named;
         }
@@ -381,13 +433,13 @@ impl Manner {
         `glottis`: the speaker's, for its /h/; `fries`: where on the score each phrase's fry
         begins and its speech ends (ssml.rs Reading::fries). */
     /*
-        (A whisper: the modal shape toward the speaker's /h/, as far as the glottis is modal.)
+        (The geometric model uses its own /h/. Air-driven folds share their aperture with the consonants.)
 
         (A fry: from where it begins to the speech's end, the lung pressure by its factor, coming on over the fry's onset;
         its folds are laid pressed as a creaky voice's are, v24/performed.rs.) */
     pub fn lay_on_curves(&self, curves: &mut Curves, modal: &[f64], tract: &VocalTract, glottis: &Glottis2025, fries: &[(f64, f64)]) {
         let rate = crate::v24::gestural::CURVE_SAMPLING_RATE as f64;
-        if let (true, Some(h), Some(m)) = (self.whisper > 0.0, glottis.shape("h"), glottis.shape("modal")) {
+        if let (true, Some(h), Some(m)) = (self.whisper > 0.0 && self.whisper_pose.is_none(), glottis.shape("h"), glottis.shape("modal")) {
             for i in 0..modal.len().min(curves.glottis[CHINK_AREA].len()) {
                 let s = modal[i].clamp(0.0, 1.0) * self.whisper;
                 for c in [LOWER_END_X, UPPER_END_X, CHINK_AREA, RELATIVE_AMPLITUDE] {
@@ -477,14 +529,51 @@ mod tests {
         assert_eq!((m.vowel(1), m.vowel(0)), (1.44, 1.0));
     }
 
-    /// JD2's tract, where its file is on this machine.
-    fn jd2() -> Option<VocalTract> {
-        let file = crate::blend::Voices::read(&crate::blend::voices_file()).unwrap().file(&crate::blend::synthesis_home(), "JD2").unwrap();
+    /// A speaker's tract where its file is on this machine.
+    fn speaker(name: &str) -> Option<VocalTract> {
+        let file = crate::blend::Voices::read(&crate::blend::voices_file()).unwrap().file(&crate::blend::synthesis_home(), name).unwrap();
         if !std::path::Path::new(&file).exists() {
-            eprintln!("skipped: JD2's file is not on this machine");
+            eprintln!("skipped: {name}'s file is not on this machine");
             return None;
         }
         Some(crate::v24::speaker::Speaker::read(&file).unwrap_or_else(|e| panic!("{e}")).tract)
+    }
+
+    #[test]
+    fn the_vowel_is_opened_even_when_the_mouth_moves_in_the_preceding_consonant() {
+        use crate::segments::Segment;
+        use crate::v24::segments::Laying;
+        let Some(mut tract) = speaker("M01") else { return };
+        let loud = Manner { effort_db: LOUDER_DB, ..Manner::default() };
+        let vowel = neutral_shape();
+        let closure = crate::rules::rules24().vowels.longest_movement_s;
+        let segments = ["", "s", vowel, ""].map(|name| Segment { name: name.into(), duration_s: closure, labels: Vec::new() });
+        let mut score = GesturalScore::new();
+        let asked = Laying { standing: true, ..Laying::default() };
+        score.from_segments_spoken(&segments, &mut tract, &mut |s, vt, movements| loud.lay_reach(s, vt, movements), &asked);
+        let opened: Vec<_> = score.seq[VOWEL].gestures.iter().filter(|g| g.s_val != vowel).collect();
+        assert_eq!(opened.len(), 1);
+        let own = tract.shape(vowel).unwrap();
+        let moved = tract.shape(&opened[0].s_val).unwrap();
+        assert!(moved[LD] > own[LD] && moved[HY] > own[HY]);
+    }
+
+    #[test]
+    fn louder_vowels_open_within_the_speakers_limits() {
+        for name in ["JD2", "W02", "M01"] {
+            let Some(mut tract) = speaker(name) else { continue };
+            let loud = Manner { effort_db: LOUDER_DB, ..Manner::default() };
+            for vowel in ["a", "i", "u", "e", "o", neutral_shape()] {
+                let Some(own) = tract.shape(vowel) else { continue };
+                let mut raised = own;
+                loud.open_vowel(&tract, &mut raised);
+                assert_eq!(raised[LD], (own[LD] + LOUD_OPENING_CM).min(tract.param[LD].max));
+                assert_eq!(raised[HY], (own[HY] + LOUD_RISE_CM).min(tract.param[HY].max));
+                let f = sound(&mut tract, &own).unwrap().0;
+                let g = sound(&mut tract, &raised).unwrap().0;
+                eprintln!("{name} {vowel} R1 {f:.1} to {g:.1} Hz, ratio {:.4}", g / f);
+            }
+        }
     }
 
     /*
@@ -497,7 +586,7 @@ mod tests {
         than twice as far as its own, or -- shut -- has no such sound.) */
     #[test]
     fn a_vowels_reach_is_its_sounds_and_the_tract_alone_bounds_it() {
-        let Some(mut tract) = jd2() else { return };
+        let Some(mut tract) = speaker("JD2") else { return };
         let neutral = tract.shape(neutral_shape()).unwrap();
         let from = sound(&mut tract, &neutral).unwrap();
         for name in ["a", "i", "u", "e", "o"] {

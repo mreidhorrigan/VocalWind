@@ -67,6 +67,14 @@ impl Led {
     /// What moves of `model`, nothing yet laid.
     pub(super) fn of(model: &PassiveModel) -> Led {
         let mut led = Led { slows: vec![1.0; model.elements.len()], fades: [1.0; PAIR], ways: vec![[[0.0; STANDS]; PAIR]; model.elements.len()], rooms: vec![[0.0; PAIR]; model.walls.acoustic], ..Led::default() };
+        let (nodes, walls) = (model.walls.acoustic, model.walls.from.len());
+        led.contents.reserve(nodes);
+        led.yielding.reserve(walls);
+        led.turns.reserve(walls);
+        led.thins.reserve(nodes);
+        led.gives.reserve(nodes);
+        led.drops[0].reserve(model.join_c.len());
+        led.drops[1].reserve(model.join_back.len());
         for rates in [&mut led.mean, &mut led.end, &mut led.more, &mut led.bends] {
             rates.resize(model.walls.acoustic, 0.0);
         }

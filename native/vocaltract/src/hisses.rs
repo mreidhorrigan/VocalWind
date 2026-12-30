@@ -120,7 +120,7 @@ pub fn lay_passage(on: &mut VocalTract, name: &str, shape: &mut [f64; NUM_PARAMS
         Articulator::Glottis => return Ok(()),
     };
     if articulator == Articulator::Lips {
-        let own = std::mem::replace(shape, made::lips_let_off(on, *shape, area));
+        let own = std::mem::replace(shape, made::lips_let_off(on, *shape, area, false));
         if *shape != own {
             return Ok(());
         }

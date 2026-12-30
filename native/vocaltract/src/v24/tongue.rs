@@ -32,6 +32,21 @@ pub(crate) fn at_most(x: f64, most: f64, within: f64) -> f64 {
 }
 
 impl VocalTract {
+    /** Root the body would ask for, before the tongue's contact limits.
+    The offline reader can move one axis independently of the other. */
+    pub(super) fn root_request(&self) -> (f64, f64) {
+        let rule = self.anatomy.tongue_root_rule;
+        let as_set = (self.param[TRX].x, self.param[TRY].x);
+        if rule <= 0.0 { return as_set }
+        let hyoid = self.surface[LOWER_COVER].get(NUM_LARYNX_RIBS - 1, NUM_LOWER_COVER_POINTS - 1);
+        let c = p2(self.param[TCX].limited_x, self.param[TCY].limited_x);
+        let distance = (c - hyoid.to_p2()).magnitude();
+        let trx = self.anatomy.tongue_root_trx_slope * distance + self.anatomy.tongue_root_trx_intercept;
+        let try_ = self.anatomy.tongue_root_try_slope * self.param[TCX].x + self.anatomy.tongue_root_try_intercept;
+        if rule >= 1.0 { return (trx, try_) }
+        (rule * trx + (1.0 - rule) * as_set.0, rule * try_ + (1.0 - rule) * as_set.1)
+    }
+
     // (2.4: down to half a centimetre, at half 2.3's rate.)
     pub fn tongue_side_param_to_elevation_cm(v: f64) -> f64 {
         if v >= 0.0 {
@@ -150,17 +165,7 @@ impl VocalTract {
         let rule = self.anatomy.tongue_root_rule;
         let as_set = (self.param[TRX].x, self.param[TRY].x);
         if rule > 0.0 {
-            let c = p2(self.param[TCX].limited_x, self.param[TCY].limited_x);
-            let distance = (c - hyoid.to_p2()).magnitude();
-            let trx = self.anatomy.tongue_root_trx_slope * distance + self.anatomy.tongue_root_trx_intercept;
-            let try_ = self.anatomy.tongue_root_try_slope * self.param[TCX].x + self.anatomy.tongue_root_try_intercept;
-            if rule >= 1.0 {
-                self.param[TRX].x = trx;
-                self.param[TRY].x = try_;
-            } else {
-                self.param[TRX].x = rule * trx + (1.0 - rule) * as_set.0;
-                self.param[TRY].x = rule * try_ + (1.0 - rule) * as_set.1;
-            }
+            (self.param[TRX].x, self.param[TRY].x) = self.root_request();
         }
         self.restrict_tongue_params();
         let c0 = p2(self.param[TCX].limited_x, self.param[TCY].limited_x);
@@ -391,7 +396,7 @@ impl VocalTract {
         (Against the lower border the anchor is far above, so they retract upward.)
 
         (The point on the body's lower left where its tangent has slope -1: Birkholz's dissertation, p. 30.) */
-    fn restrict_tongue_params(&mut self) {
+    pub(super) fn restrict_tongue_params(&mut self) {
         const EPSILON: f64 = 0.000001;
         const DELTA: f64 = 0.3;
         let tip_radius = self.anatomy.tongue_tip_radius_cm;

@@ -67,9 +67,11 @@ fn a_measured_shout_whisper_and_fry_do_not_replace_the_larynx() {
         near(shout.unstressed / plain.unstressed, stretch);
         near(shout.pressure, 2.8);
         let whisper = manner_of(&s, "", "whisper", None).unwrap().manner;
-        near(whisper.gap_cm, 0.1);
-        near(whisper.chink_cm2, 0.05);
-        near(whisper.whisper, ZERO);
+        near(whisper.gap_cm, ZERO);
+        near(whisper.chink_cm2, ZERO);
+        near(whisper.whisper, ONE);
+        near(manner_of(&s, "", "whisper:0.4", None).unwrap().manner.whisper, 0.4);
+        assert!(manner_of(&s, "", "whisper:1.1", None).is_err());
         let fry = manner_of(&s, "", "fry:0.4", None).unwrap().manner;
         near(fry.fry, 0.4);
         near(fry.fry_hz, hz);
@@ -78,7 +80,8 @@ fn a_measured_shout_whisper_and_fry_do_not_replace_the_larynx() {
 }
 
 /** The three readings of the previous speaker, to its four decimal places.
-They use the two readers and include an actor with no recorded sadness. */
+They use the two readers and include an actor with no recorded sadness.
+A whisper has been a pose of its own since (whisper.rs), so it adds nothing to the gap and the chink read here. */
 #[test]
 fn the_previous_reader_agrees_for_two_sexes_and_a_mix() {
     for (args_text, reference) in [
@@ -93,7 +96,7 @@ fn the_previous_reader_agrees_for_two_sexes_and_a_mix() {
             "actors=08 state=boredom way=whisper",
             [
                 197.212, 1.342, 1.1283, 1.0565, 1.0938, 0.9333, 1.49, 0.0481, 0.0774, -1.887, 2.1663, -3.3842, -0.4051, 0.7992, 0.8, 0.5, 1.0,
-                0.1, 0.05, 0.0,
+                0.0, 0.0, 0.0,
             ],
         ),
         (
