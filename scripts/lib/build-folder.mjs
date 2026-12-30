@@ -23,8 +23,8 @@ export const remappedCPaths=()=>`-ffile-prefix-map=${homedir()}=home`;
 
 export const PROGRAMS=process.env.MUSEBOTS_PROGRAMS||null;
 const NATIVE='-C target-cpu=native';
-let register=null;
-const registered=()=>register??=JSON.parse(readFileSync(join(CHECKOUT,'web-musebots','native','musebots','programs.json'),'utf8'));
+const registered=()=>registered.read??=JSON.parse(readFileSync(join(CHECKOUT,'web-musebots','native','musebots','programs.json'),'utf8'));
+export const windsLibrary=()=>join(homedir(),checkoutFolder(registered().homes['winds-model']));
 const entryOf=name=>registered().crates[name]??(()=>{throw new Error(`no crate named ${name} in native/musebots/programs.json`)})();
 export function target(name){
   const entry=entryOf(name);
