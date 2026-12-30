@@ -50,6 +50,7 @@ use musebots_vocaltract::part::Part;
 use musebots_vocaltract::ssml::{self, Reading, Settings};
 use musebots_vocaltract::tally;
 use musebots_vocaltract::v24::constants::AUDIO_SAMPLING_RATE_HZ;
+use musebots_vocaltract::v24::ema;
 use musebots_vocaltract::v24::gestural::NUM_CHUNK_SAMPLES;
 use musebots_vocaltract::v24::leaps;
 use musebots_vocaltract::v24::passive::Trace;
@@ -96,6 +97,10 @@ fn read(document: &str, args: &[String], settings: &Settings) -> Result<Reading,
     (leaps=FILE, for diagnosis: every slice of the tract whose air leaps as its utterances move it, and what in the tract's
     laying does it: v24::leaps; a sentence takes minutes.)
 
+    (points=FILE: where the tongue's back, middle and tip, the lips and the jaw are from the first sound to the end of the last,
+    the points an articulograph follows (v24::ema), x to the front and y up, cm, on the sound's own time line, in the form of
+    native/listeners' `places`; a later utterance's at FILE.N.)
+
     (folds=FILE, for diagnosis: every sound whose folds swing where they are to stand, or stand where they are to swing, with
     how far apart they stood and the pressure across them: v24::swings. In trace='s place, on one core.)
 
@@ -121,6 +126,18 @@ fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[St
             let told = leaps::told(&mut voice.technique.motion.sounding(&tract).into_owned(), &postures, said.origin_s, NUM_CHUNK_SAMPLES as f64 / AUDIO_SAMPLING_RATE_HZ as f64);
             let file = if n == 0 { file.to_string() } else { format!("{file}.{n}") };
             std::fs::write(&file, told).map_err(|e| format!("leaps={file}: {e}"))?;
+        }
+        if let Some(file) = asked(args, "points") {
+            let points = ema::coils();
+            let frames = ema::places(&said.score, &said.curves, &mut voice.technique.motion.sounding(&tract).into_owned(), &points);
+            let sounds = || said.sounds.iter().filter(|sound| !sound.phone.is_empty());
+            let ends = [sounds().next().map(|sound| sound.begin_s), sounds().next_back().map(|sound| sound.end_s)];
+            let [from, to] = ends.map(|s| ((s.unwrap_or_default() * ema::EMA_SAMPLING_RATE_HZ) as usize).min(frames.len()));
+            let names: Vec<_> = points.iter().flat_map(|p| [format!("{} x", p.name), format!("{} y", p.name)]).collect();
+            let start = said.origin_s + reading.reach_s + from as f64 / ema::EMA_SAMPLING_RATE_HZ;
+            let places = serde_json::json!({"places": {"rate": ema::EMA_SAMPLING_RATE_HZ, "from": start, "names": names, "frames": frames[from..to]}});
+            let file = if n == 0 { file.to_string() } else { format!("{file}.{n}") };
+            std::fs::write(&file, places.to_string()).map_err(|e| format!("points={file}: {e}"))?;
         }
         let mut trace = match (n, asked(args, "trace")) {
             (_, Some(_)) if asked(args, "folds").is_some() => return Err("trace= and folds=: one record at a time".into()),

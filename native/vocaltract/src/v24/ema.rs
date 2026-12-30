@@ -5,7 +5,7 @@
     so that the tract's movements can be held to measured speakers'. 2.4 keeps its points in the tract, set when it is
     made and read from no file; the port keeps them beside it. Ported value for value
     (research/VOCALTRACTLAB_PORT_LEDGER.md, row 5; test/audio/vocaltract.test.mjs, the articulatory traces). */
-use super::gestural::{params_at, GesturalScore};
+use super::gestural::{params_at, Curves, GesturalScore};
 use super::glottis::Glottis2025;
 use super::synth_frequency::format_g;
 use super::tract::{VocalTract, LOWER_COVER, LOWER_LIP, NUM_LIP_POINTS, NUM_LOWER_COVER_RIBS, TONGUE, UPPER_COVER, UPPER_LIP};
@@ -51,6 +51,25 @@ pub fn default_ema_points() -> Vec<EmaPoint> {
     points.push(point("LL", EmaSurface::LowerLip, NUM_LIP_POINTS as i32 - 1));
     points.push(point("JAW", EmaSurface::LowerCover, NUM_LOWER_COVER_RIBS as i32 - 1));
     points
+}
+
+include!(concat!(env!("OUT_DIR"), "/tract-ema.rs"));
+
+/** The six places an articulograph follows, by plain names: on the tongue where its coils are glued (acoustics/tract.json
+    `articulograph`), the lips and the jaw where 2.4 has them. */
+pub fn coils() -> Vec<EmaPoint> {
+    let named = |p: EmaPoint| {
+        let (name, rib) = match p.name.as_str() {
+            "TB" => ("tongue back", COIL_BACK_RIB),
+            "TM" => ("tongue middle", COIL_MIDDLE_RIB),
+            "TT" => ("tongue tip", COIL_TIP_RIB),
+            "UL" => ("upper lip", p.vertex_index),
+            "LL" => ("lower lip", p.vertex_index),
+            _ => ("jaw", p.vertex_index),
+        };
+        EmaPoint { name: name.to_string(), vertex_index: rib, ..p }
+    };
+    default_ema_points().into_iter().map(named).collect()
 }
 
 /// An index held to a surface's count, as 2.4 holds it.
@@ -114,25 +133,31 @@ pub fn gestural_score_to_ema_trajectories(score: &GesturalScore, vt: &mut VocalT
         line.push_str(&format!("{0}-x[cm] {0}-y[cm] ", p.name));
     }
     writeln!(out, "{line}")?;
-    let old: Vec<f64> = vt.param.iter().map(|p| p.x).collect();
     let curves = score.curves(vt, glottis);
-    let frames = (score.duration_s() * EMA_SAMPLING_RATE_HZ) as i64;
-    for frame in 0..frames.max(0) {
-        let time_s = frame as f64 / EMA_SAMPLING_RATE_HZ;
-        let (tract, _) = params_at(&curves, time_s);
-        vt.calculate(&tract);
+    for (frame, places) in places(score, &curves, vt, points).iter().enumerate() {
         line.clear();
-        line.push_str(&format_g(time_s, EMA_DIGITS));
+        line.push_str(&format_g(frame as f64 / EMA_SAMPLING_RATE_HZ, EMA_DIGITS));
         line.push(' ');
-        for p in points {
-            let q = vt.ema_point_coord(p);
-            for v in [q.x, q.y] {
-                line.push_str(&format_g(v, EMA_DIGITS));
-                line.push(' ');
-            }
+        for v in places {
+            line.push_str(&format_g(*v, EMA_DIGITS));
+            line.push(' ');
         }
         writeln!(out, "{line}")?;
     }
-    vt.calculate(&old);
     Ok(())
+}
+
+/**
+    Where the points are through a score as its curves move the tract, EMA_SAMPLING_RATE_HZ from its beginning: each
+    frame every point's x (to the front) and y (up) in turn, cm. The tract left as found. */
+pub fn places(score: &GesturalScore, curves: &Curves, tract: &mut VocalTract, points: &[EmaPoint]) -> Vec<Vec<f64>> {
+    let old: Vec<f64> = tract.param.iter().map(|p| p.x).collect();
+    let frames = (score.duration_s() * EMA_SAMPLING_RATE_HZ) as i64;
+    let mut at = |frame: i64| {
+        tract.calculate(&params_at(curves, frame as f64 / EMA_SAMPLING_RATE_HZ).0);
+        points.iter().map(|p| tract.ema_point_coord(p)).flat_map(|q| [q.x, q.y]).collect()
+    };
+    let places = (0..frames.max(0)).map(&mut at).collect();
+    tract.calculate(&old);
+    places
 }
