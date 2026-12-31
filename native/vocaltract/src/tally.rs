@@ -1,7 +1,6 @@
 /*
-    Where a step's work goes, counted on the engine as it plays (the owner, 23 November 2026: "when we're optimizing for
-    speed, we measure performance mainly in instructions, operations, et cetera, because the machine is usually loaded in
-    a way that makes clock time not very useful except rarely"). Built with the feature `tally` alone: on one step in
+    Where a step's work goes, counted on the engine as it plays (23 November 2026, prefer instruction and
+    operation counts when comparing speed under variable machine load). Built with the feature `tally` alone: on one step in
     SAMPLED, each named piece of it is bracketed by its thread's own counts (src/counters.rs: the instructions it retired
     and the cycles it ran, on each kind of core), and an empty bracket beside them gives what a bracket itself costs, to
     be taken off; on every step, each wait's spins are summed. The sums are kept by piece and by part of the network,

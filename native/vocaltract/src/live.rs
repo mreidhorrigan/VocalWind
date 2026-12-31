@@ -10,6 +10,7 @@
     within a second, and its geometry, which cost two threads some 0.3 of a core each, then costs nothing. */
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use musebots_registry::arithmetic::PAIR;
 
@@ -130,14 +131,50 @@ pub struct GeometryPool<G: Geometry> {
     about: [Option<(u64, G::Tube)>; PAIR],
 }
 
+/** The same tract starting each of a series of trials. The first
+two terms distinguish the position assumed for the incisors and
+the actual tract controls. Where the cutting planes move, include
+the preceding controls as well. */
+type Request = (u64, Vec<u64>, Option<Vec<u64>>);
+type Entry<T> = Arc<Mutex<Option<T>>>;
+
+pub(crate) struct Shapes<T> {
+    capacity: usize,
+    tubes: Mutex<BTreeMap<Request, Entry<T>>>,
+}
+
+impl<T> Shapes<T> {
+    pub(crate) fn new(capacity: usize) -> Self {
+        Self { capacity, tubes: Mutex::new(BTreeMap::new()) }
+    }
+
+    /** A bounded store for one immutable body. Wait for the same
+    tube on another worker, keeping all other frames independent.
+    Once full, the worker still computes any missing frame. */
+    fn entry(&self, incisors: f64, params: &[f64], before: Option<&[f64]>) -> Option<Entry<T>> {
+        let bits = |frame: &[f64]| frame.iter().map(|v| v.to_bits()).collect();
+        let key = (incisors.to_bits(), bits(params), before.map(bits));
+        let mut tubes = self.tubes.lock().unwrap();
+        if tubes.len() >= self.capacity {
+            return tubes.get(&key).cloned();
+        }
+        Some(tubes.entry(key).or_default().clone())
+    }
+}
+
 impl<G: Geometry> GeometryPool<G> {
     pub fn new(tract: &G, workers: usize) -> GeometryPool<G> {
+        Self::sharing(tract, workers, None)
+    }
+
+    pub(crate) fn sharing(tract: &G, workers: usize, frames: Option<Arc<Shapes<G::Tube>>>) -> GeometryPool<G> {
         let (result_tx, results) = channel();
         let mut senders = Vec::new();
         let mut handles = Vec::new();
         for w in 0..workers.max(1) {
             let (tx, rx) = channel::<Asked>();
             let out = result_tx.clone();
+            let shared = frames.clone();
             let mut vt = tract.clone();
             handles.push(
                 std::thread::Builder::new()
@@ -146,11 +183,26 @@ impl<G: Geometry> GeometryPool<G> {
                         while let Ok((seq, params, before)) = rx.recv() {
                             let counted = crate::tally::Bracket::at(0);
                             let assumed = vt.incisor_pos_cm();
-                            match &before {
-                                Some(before) => vt.calculate_after(before, &params),
-                                None => vt.calculate(&params),
-                            }
-                            let tube = vt.tube();
+                            let shape = shared.as_ref().and_then(|held| held.entry(assumed, &params, before.as_deref()));
+                            let mut entry = shape.as_ref().map(|s| s.lock().unwrap());
+                            let tube = match entry.as_deref().and_then(Option::as_ref) {
+                                Some(tube) => {
+                                    vt.set_incisor_pos_cm(G::tube_incisor_pos_cm(tube));
+                                    tube.clone()
+                                }
+                                None => {
+                                    match &before {
+                                        Some(before) => vt.calculate_after(before, &params),
+                                        None => vt.calculate(&params),
+                                    }
+                                    let tube = vt.tube();
+                                    if let Some(cell) = entry.as_deref_mut() {
+                                        *cell = Some(tube.clone());
+                                    }
+                                    tube
+                                }
+                            };
+                            drop(entry);
                             counted.end(crate::tally::Piece::Geometry, 0);
                             if out.send((seq, tube, assumed, params, before)).is_err() {
                                 break;
@@ -345,7 +397,7 @@ pub fn render_v24(tract: &crate::v24::tract::VocalTract, synth: &mut crate::v24:
     v24::setup::Larynx `jitter`), given its glottis before the frame is stepped, as the live voice gives it
     (stream.rs LiveVoice::set_jitter_share). */
 pub fn render_v24_jittered(tract: &crate::v24::tract::VocalTract, synth: &mut crate::v24::synth::Synthesizer, frames: &[(Vec<f64>, Vec<f64>)], workers: usize, lookahead: usize, share: Option<f64>) -> Vec<f64> {
-    render_v24_trial(tract, synth, frames, workers, lookahead, share, None)
+    render_v24_trial(tract, synth, frames, workers, lookahead, share, Rendering::default())
 }
 
 /**
@@ -369,17 +421,43 @@ impl TrialGeometry {
     }
 }
 
+/** A held-vowel trial may share geometry. A performance may let go
+of pitch feedback between the sung parts of a phrase. The underlying
+movements of the muscles and the acoustic state continue across it. */
+#[derive(Default)]
+pub(crate) struct Rendering<'a> {
+    pub trial: Option<&'a std::sync::OnceLock<TrialGeometry>>,
+    pub singing: Option<&'a dyn Fn(f64) -> bool>,
+}
+
+/** Keep the accumulated correction within a sung run. Let it go
+on leaving, so the next note starts with the folds as they are. */
+fn feedback(held: &mut Option<crate::v24::masses::PitchHold>, singing: bool) {
+    if singing != held.is_some() {
+        *held = singing.then(Default::default);
+    }
+}
+
 /// The same rendering with the first geometry of a held-vowel trial available to its later trials.
 pub(crate) fn render_v24_trial(
     tract: &crate::v24::tract::VocalTract, synth: &mut crate::v24::synth::Synthesizer, frames: &[(Vec<f64>, Vec<f64>)],
-    workers: usize, lookahead: usize, share: Option<f64>, trial: Option<&std::sync::OnceLock<TrialGeometry>>,
+    workers: usize, lookahead: usize, share: Option<f64>, Rendering { trial, singing }: Rendering<'_>,
 ) -> Vec<f64> {
+    use crate::v24::constants::AUDIO_SAMPLING_RATE_HZ;
     use crate::v24::glottis::{FREQUENCY, JITTER};
     use crate::v24::synth::NUM_CHUNK_SAMPLES;
     use crate::v24::tract::TractTube;
     synth.reset();
     let shapes = (synth.stepper.smooth, synth.stepper.shapes_every);
+    let singing = singing.filter(|_| synth.glottis.masses.as_ref().is_some_and(|m| m.hold.is_some()));
+    let mut samples = 0;
     let mut play = |t: &TractTube, g: &[f64], out: &mut [f64]| {
+        if let Some(on_note) = singing {
+            let held = &mut synth.glottis.masses.as_mut().unwrap().hold;
+            let now = on_note(samples as f64 / f64::from(AUDIO_SAMPLING_RATE_HZ));
+            feedback(held, now);
+            samples += out.len();
+        }
         if let Some(share) = share {
             synth.glottis.statics[JITTER].x = share * g[FREQUENCY];
         }
@@ -411,6 +489,17 @@ pub(crate) fn render_v24_trial(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_spoken_interruption_releases_the_last_notes_correction() {
+        let mut held = Some(crate::v24::masses::PitchHold { cents: 37. });
+        feedback(&mut held, true);
+        assert_eq!(held.as_ref().unwrap().cents, 37.);
+        feedback(&mut held, false);
+        assert!(held.is_none());
+        feedback(&mut held, true);
+        assert_eq!(held.unwrap().cents, 0.);
+    }
 
     /// Another pressure and a new copy of the voice share only geometry. Changed geometry must take the ordinary path.
     #[test]
@@ -499,6 +588,29 @@ mod tests {
         fn between(from: &Self::Tube, to: &Self::Tube, share: (f64, f64)) -> Self::Tube {
             (from.0 + share.1 * (to.0 - from.0), share.1 - share.0, to.2)
         }
+    }
+
+    #[test]
+    fn a_repeated_tract_still_follows_the_incisors_and_cutting_planes() {
+        let tract = Toy { incisor: 2.5, made: 0., found: false };
+        let frames = Arc::new(Shapes::new(3));
+        let sing = |parameters: &[f64]| {
+            let mut pool = GeometryPool::sharing(&tract, 1, Some(frames.clone()));
+            pool.told = true;
+            parameters.iter().map(|&p| {
+                pool.submit(&[p]);
+                pool.next(true).unwrap().0
+            }).collect::<Vec<_>>()
+        };
+        assert_eq!(sing(&[3., -1., 4.]), [33., 29., 44.]);
+        assert_eq!(sing(&[3., -1., -2.]), [33., 29., 28.]);
+        assert_eq!(sing(&[5., -1., 4.]), [55., 49., 44.]);
+        assert_eq!(frames.tubes.lock().unwrap().len(), 3);
+        assert!(frames.entry(3., &[-1.], Some(&[3.])).is_some());
+        assert!(frames.entry(3., &[-1.], Some(&[4.])).is_none());
+        assert!(frames.entry(3., &[-1.], None).is_none());
+        assert!(frames.entry(4., &[-1.], Some(&[3.])).is_none());
+        assert!(frames.entry(3., &[f64::from_bits((-1f64).to_bits() + 1)], Some(&[3.])).is_none());
     }
 
     /**
@@ -602,4 +714,3 @@ mod tests {
         }
     }
 }
-

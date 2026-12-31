@@ -1,7 +1,6 @@
 /*
-    A speaker's anatomy from thirteen measures (VocalTractLab 2.4's AnatomyParams.cpp; the owner, 13 November 2026: "We
-    also need to separate, in the interface, a section for the *physiology of the speaking voice* (things that define male
-    vs female, et cetera ...)"; "add the changeability to the physiology parameters"): the lips' width, the mandible's
+    A speaker's anatomy from thirteen measures (VocalTractLab 2.4's AnatomyParams.cpp; 13 November 2026, give
+    adjustable speaker physiology its own section in the interface): the lips' width, the mandible's
     height, the lower and upper molars', the palate's height and depth, the hard and the soft palate's lengths, the
     pharynx's and the larynx's lengths, the larynx's width, the vocal folds' length and the angle between mouth and
     pharynx (cm, degrees). Read from a tract (`of`, getFrom); made from an age and a sex (`from_age`, calcFromAge: its
@@ -77,8 +76,7 @@ impl Asked {
         sex's were measured (src/children.rs lay_folds_at: their length, their rest pitch, and what goes with them)
         and its piriform fossa, nose and trachea brought with its tract (lay_airways)
         -- until 18 November 2026 an age laid the tract alone, a child's small tract sounded by a man's folds at a
-        man's pitch (the owner, of the live voice at 8.5 years: "credible as normal only in the most remote,
-        pubescent sense"). -> the measures as laid. */
+        man's pitch (the 8.5-year setting sounded at best like an unusual adolescent). -> the measures as laid. */
     // (And the airways the curves leave the adult's: its piriform fossa, its nose, its trachea.)
     pub fn lay_on(&self, speaker: &mut super::speaker::Speaker) -> [f64; NUM_ANATOMY_PARAMS] {
         let reference = speaker.tract.clone();

@@ -13,7 +13,7 @@ use super::synth::{StepRecord, Stepper, Synthesizer, NUM_CHUNK_SAMPLES};
 use super::tract::{TractTube, VocalTract, FRAME_PARAMS};
 use super::glottis::NUM_CONTROL_PARAMS;
 use super::tube::Tube;
-use crate::live::GeometryPool;
+use crate::live::{GeometryPool, Shapes};
 use std::cell::UnsafeCell;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
@@ -73,6 +73,10 @@ impl Pipeline {
         For `synth` as it stands (its stepper cloned: reset it first), its geometry on `workers` threads up to `lookahead`
         frames ahead. */
     pub fn new(tract: &VocalTract, synth: &Synthesizer, workers: usize, lookahead: usize) -> Pipeline {
+        Self::sharing(tract, synth, workers, lookahead, None)
+    }
+
+    pub(crate) fn sharing(tract: &VocalTract, synth: &Synthesizer, workers: usize, lookahead: usize, trial: Option<Arc<Shapes<TractTube>>>) -> Pipeline {
         let ring = Arc::new(Ring {
             slots: (0..CAPACITY).map(|_| UnsafeCell::new(StepRecord::default())).collect(),
             head: AtomicUsize::new(0),
@@ -89,7 +93,7 @@ impl Pipeline {
         let (tract, shared) = (tract.clone(), ring.clone());
         let writer = std::thread::Builder::new()
             .name("vocal-tract-front".into())
-            .spawn(move || front(rx, heard_tx, &tract, &mut stepper, over, &shared, workers, lookahead))
+            .spawn(move || front(rx, heard_tx, &tract, &mut stepper, over, &shared, workers, lookahead, trial))
             .expect("the front's thread");
         Pipeline { frames: Some(tx), heard, ring, writer: Some(writer), taken: 0, holding: false }
     }
@@ -178,8 +182,8 @@ impl Drop for Pipeline {
 
     SAFETY: the slot lies outside [tail, head): the reader is done with it. */
 #[allow(clippy::too_many_arguments)]
-fn front(rx: Receiver<Frame>, heard: SyncSender<TractTube>, tract: &VocalTract, stepper: &mut Stepper, over: usize, ring: &Ring, workers: usize, lookahead: usize) {
-    let mut pool = GeometryPool::new(tract, workers);
+fn front(rx: Receiver<Frame>, heard: SyncSender<TractTube>, tract: &VocalTract, stepper: &mut Stepper, over: usize, ring: &Ring, workers: usize, lookahead: usize, trial: Option<Arc<Shapes<TractTube>>>) {
+    let mut pool = GeometryPool::sharing(tract, workers, trial);
     pool.told = stepper.smooth;
     pool.every = stepper.shapes_every.min(lookahead.max(1) as u64 + 1);
     let mut waiting: std::collections::VecDeque<Frame> = std::collections::VecDeque::with_capacity(lookahead + 2);

@@ -1,6 +1,6 @@
 /*
-    A wide-open glottis held under a lung pressure, on the neutral tract (the owner, 13 November 2026: "High chink area
-    blew up the model"; the live voice at a lower displacement of 0.2713 cm and a chink area of 0.202 cm^2 went to NaN at 3
+    A wide-open glottis held under a lung pressure, on the neutral tract (13 November 2026, a large glottal chink
+    caused instability; the live voice at a lower displacement of 0.2713 cm and a chink area of 0.202 cm^2 went to NaN at 3
     and 4 steps a sample, not at 1 or 2): each chunk's output and glottal pressures, at the steps and with the TDS options
     asked, and where the sound is first not finite.
     With STEPWISE=1, stepped here step by step as the synthesizer steps (Synthesizer::step), the upper glottal section's
@@ -32,6 +32,17 @@ use musebots_vocaltract::v24::tube::{Tube, FIRST_PHARYNX_SECTION, FIRST_TRACHEA_
     (BANDS=1: the last 16384 samples' level and their third-octave bands from 100 Hz to 16 kHz, dB.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    probe(&args, |name| std::env::var(name).ok());
+}
+
+#[derive(Debug)]
+pub struct Work {
+    pub bounded: bool,
+    pub section: usize,
+    pub absorbed: Vec<f64>,
+}
+
+pub fn probe(args: &[String], get: impl Fn(&str) -> Option<String>) -> Option<Work> {
     let mut sp = Speaker::read(&args[0]).expect("speaker");
     let (n, seconds): (usize, f64) = (args[1].parse().unwrap(), args[2].parse().unwrap());
     let x_bottom: f64 = args.get(3).and_then(|x| x.parse().ok()).unwrap_or(0.2713);
@@ -57,17 +68,17 @@ fn main() {
             other => panic!("{other}?"),
         }
     }
-    if let Some(c) = std::env::var("RECOVERY_CUTOFF").ok().and_then(|x| x.parse().ok()) {
+    if let Some(c) = get("RECOVERY_CUTOFF").and_then(|x| x.parse().ok()) {
         synth.tds.options.bernoulli_cutoff_hz = c;
     }
     synth.set_oversampling(n);
-    let tract_params: Vec<f64> = match std::env::var("VOWEL") {
-        Ok(v) => sp.tract.shape(&v).expect("a shape of the speaker's").to_vec(),
-        Err(_) => sp.tract.param.iter().map(|p| p.neutral).collect(),
+    let tract_params: Vec<f64> = match get("VOWEL") {
+        Some(v) => sp.tract.shape(&v).expect("a shape of the speaker's").to_vec(),
+        None => sp.tract.param.iter().map(|p| p.neutral).collect(),
     };
-    let mut g: Vec<f64> = match std::env::var("GLOTTIS") {
-        Ok(name) => sp.glottis.shapes.iter().find(|(n, _)| *n == name).expect("a glottal shape of the speaker's").1.clone(),
-        Err(_) => sp.glottis.control.iter().map(|p| p.neutral).collect(),
+    let mut g: Vec<f64> = match get("GLOTTIS") {
+        Some(name) => sp.glottis.shapes.iter().find(|(n, _)| *n == name).expect("a glottal shape of the speaker's").1.clone(),
+        None => sp.glottis.control.iter().map(|p| p.neutral).collect(),
     };
     if args.get(3).map_or(true, |a| a != "-") {
         g[2] = x_bottom;
@@ -75,16 +86,16 @@ fn main() {
     if args.get(4).map_or(true, |a| a != "-") {
         g[4] = chink;
     }
-    if let Some(v) = std::env::var("X_TOP").ok().and_then(|x| x.parse().ok()) {
+    if let Some(v) = get("X_TOP").and_then(|x| x.parse().ok()) {
         g[3] = v;
     }
-    let lungs: f64 = std::env::var("PRESSURE").ok().and_then(|x| x.parse().ok()).unwrap_or(8000.0);
-    if let Some(r) = std::env::var("REL_AMP").ok().and_then(|x| x.parse().ok()) {
+    let lungs: f64 = get("PRESSURE").and_then(|x| x.parse().ok()).unwrap_or(8000.0);
+    if let Some(r) = get("REL_AMP").and_then(|x| x.parse().ok()) {
         g[6] = r;
     }
     let mut tract = sp.tract.clone();
     let chunks = (seconds * 48000.0 / NUM_CHUNK_SAMPLES as f64) as usize;
-    if std::env::var("STEPWISE").is_ok() {
+    if get("STEPWISE").is_some() {
         tract.calculate(&tract_params);
         let mut tube = Tube::new();
         tube.set_from_tract(&tract.tube());
@@ -93,7 +104,7 @@ fn main() {
         let rate = 48000.0 * n as f64;
         let mut kept: Vec<f64> = Vec::new();
         let mut at = 0usize;
-        let monitor = std::env::var("MONITOR").map_or(false, |v| v == "1");
+        let monitor = get("MONITOR").is_some_and(|v| v == "1");
         if monitor {
             let cutoff = synth.tds.options.bernoulli_cutoff_hz;
             synth.tds.monitor_power(cutoff);
@@ -137,7 +148,8 @@ fn main() {
             }
             synth.stepper.finish();
         }
-        println!("steps {n}: {}", if at < kept.len() + 1 && kept.last().map_or(false, |p| !(p.abs() < 1e5)) { format!("|p| past 1e5 dPa at {:.4} s", at as f64 / rate) } else { "bounded throughout".into() });
+        let bounded = kept.last().is_some_and(|p| p.abs() < 1e5);
+        println!("steps {n}: {}", if !bounded { format!("|p| past 1e5 dPa at {:.4} s", at as f64 / rate) } else { "bounded throughout".into() });
         let m = kept.len().saturating_sub(64);
         let w = 4096.min(m);
         let x: Vec<f64> = kept[m - w..m].to_vec();
@@ -165,18 +177,20 @@ fn main() {
         if blocks.len() > 4 {
             let b = &blocks[blocks.len() - 5..];
             let sum = |v: &Vec<f64>| v.iter().sum::<f64>();
+            let absorbed: Vec<_> = (1..5).map(|k| sum(&b[k].1) - sum(&b[k - 1].1)).collect();
             println!(
                 "power above {:.0} Hz, by 1024 steps: stored at most {} erg; Bernoulli's terms took {} erg, the viscous losses {} erg",
                 synth.tds.options.bernoulli_cutoff_hz,
                 b[1..].iter().map(|x| format!("{:.3e}", x.0)).collect::<Vec<_>>().join(" "),
-                (1..5).map(|k| format!("{:.3e}", sum(&b[k].1) - sum(&b[k - 1].1))).collect::<Vec<_>>().join(" "),
+                absorbed.iter().map(|x| format!("{x:.3e}")).collect::<Vec<_>>().join(" "),
                 (1..5).map(|k| format!("{:.3e}", b[k].2 - b[k - 1].2)).collect::<Vec<_>>().join(" ")
             );
             let (last, before) = (&b[4].1, &b[3].1);
             let (section, given) = (0..last.len()).map(|i| (i, last[i] - before[i])).fold((0, 0.0f64), |w, x| if x.1 < w.1 { x } else { w });
             println!("in the last block, Bernoulli's terms gave most at section {section}: {:.3e} erg", -given);
+            return Some(Work { bounded, section, absorbed });
         }
-        return;
+        return None;
     }
     let mut out = vec![0.0; NUM_CHUNK_SAMPLES];
     let mut first_bad = None;
@@ -191,7 +205,7 @@ fn main() {
         if first_bad.is_none() && !(peak < 100.0) {
             first_bad = Some(t);
         }
-        let every: usize = std::env::var("EVERY").ok().and_then(|x| x.parse().ok()).unwrap_or(20);
+        let every: usize = get("EVERY").and_then(|x| x.parse().ok()).unwrap_or(20);
         if c % every == 0 || (first_bad.is_some() && first_bad.unwrap() == t) {
             let (_, l) = synth.glottis.tube_data();
             println!(
@@ -204,7 +218,7 @@ fn main() {
         }
     }
     println!("steps {n}: {}", first_bad.map_or("finite throughout".to_string(), |t| format!("not finite from {t:.3} s")));
-    if std::env::var("BANDS").is_ok() && heard.len() >= 16384 {
+    if get("BANDS").is_some() && heard.len() >= 16384 {
         let x = &heard[heard.len() - 16384..];
         let rms = (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt();
         let power: Vec<f64> = (0..8192)
@@ -229,4 +243,5 @@ fn main() {
             .collect();
         println!("level {:.2} dB; bands {}", 20.0 * rms.log10(), bands.join(" "));
     }
+    None
 }

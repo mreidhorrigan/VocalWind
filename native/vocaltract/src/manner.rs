@@ -1,9 +1,9 @@
 /*
     A manner of speaking, laid on an utterance: what a speaker changes beyond the words -- how long each kind of sound
     lasts, where the pitch lies and how far and how fast it moves, how hard the lungs press and how the folds are held,
-    how far each vowel reaches from the neutral tract, and the tract's setting (the owner, 26 November 2026: "we need
-    credible and diverse speaking voices, including diversity of rhythm, emotion, and speaker physiometrics, and the full
-    complexity of parameters that change in speech"; "Precise, intelligible, and diverse articulation are required";
+    how far each vowel reaches from the neutral tract, and the tract's setting (26 November 2026, vary speaker
+    anatomy, rhythm, emotion and the full set of changing speech controls while retaining distinct, precise and
+    intelligible articulation;
     research/VOCALWIND_SPEAKING.md). A manner is numbers alone: who speaks so, and in what state, is worked out where
     the measured speakers are (voices/measured-speech.json; src/speaking.rs), each number a measured
     speaker's change from their own neutral reading, or given directly as `manner=KEY:VALUE,...`. None given, nothing is
@@ -19,8 +19,8 @@
         over each utterance (semitones a second, about the utterance's middle), where its last nucleus ends, and how
         fast it approaches each target (a factor on the pitch's time constant's inverse);
       - **the breath's lead** (the rules' lung pressure: v24::segments from_segments_with): how long before a run of
-        sounds the lungs begin to press, a stated input in the place of the rules' own lead (the owner, 26 November
-        2026: "Explicit input."). VocalTractLab's leads, 40 to 100 ms by the first sound's kind, are made for a glottis
+        sounds the lungs begin to press, a stated input in the place of the rules' own lead (26 November 2026,
+        take the lead time from explicit input). VocalTractLab's leads, 40 to 100 ms by the first sound's kind, are made for a glottis
         that swings by formula as soon as there is pressure; folds the air must set swinging begin only once the
         pressure has passed their threshold, and the sooner the more pressure there is, so that a speaker's breath
         begins earlier, or presses harder. The time a body's voice takes to arrive at a pressure is read on the engine
@@ -41,9 +41,8 @@
         Scherbaum & C. Neuschaefer-Rube 2017, "Manipulation of the prosodic features of vocal tract length, nasality
         and articulatory precision using articulatory synthesis", Computer Speech & Language 41, 116-127,
         doi:10.1016/j.csl.2016.06.004, their equation 2) whose first two resonances stand that far (`reached`). Nothing
-        bounds it but the tract itself (the owner, 26 November 2026: "the only bounds should be what is physically
-        possible"; "We never want to bound based on which inputs we've modelled outputs for - the point of a physical
-        model is to be able to go out of distribution"); the consonants' targets are left as they are;
+        bounds it but the tract itself (26 November 2026, use physical limits so that the model can also operate
+        beyond previously sampled inputs); the consonants' targets are left as they are;
       - **a whisper and a fry** (the curves and the pitch): the folds taken toward the body’s whisper posture by the
         whisper's share; a share of each utterance's end at the fry's own pitch, its lung pressure by a factor and its
         folds toward the speaker's pressed shape (research/VOCALWIND_SPEAKING.md, 8: what was measured of each);

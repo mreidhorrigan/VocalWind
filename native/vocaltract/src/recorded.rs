@@ -61,7 +61,7 @@ pub fn document(text: &str, language: &str) -> String {
 }
 
 /// The reader asked for its phones alone: nothing here is sounded, so its pitch and its levels are none's.
-fn phones_alone() -> Settings {
+pub fn phones_alone() -> Settings {
     Settings { base_hz: 1.0, pitch_levels_st: [0.0; crate::ssml::LEVELS], volume_levels_db: [0.0; crate::ssml::LEVELS], f0_tau_s: 1.0, intonation: Intonation::None, timing: Timing::Espeak, manner: None, performer: Performer::default(), returns: None, leans: None, threshold_kpa: None }
 }
 

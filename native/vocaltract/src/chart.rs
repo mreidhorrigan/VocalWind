@@ -357,7 +357,7 @@ fn say(voice: &Voice, settings: &Settings, tail_s: f64, language: &str, asked: &
     let Some(range) = asked_among(&one.sounds, asked.framed()) else {
         return Ok(refused(format!("read together with what is beside it: {}", one.sounds.iter().map(|s| s.phone.as_str()).collect::<Vec<_>>().join(" "))));
     };
-    let (sound, mut synth) = voice.sound(&tract, &one.score, &one.curves, Trace::breath());
+    let (sound, mut synth) = voice.sound_performed(&tract, &reading, &one, Trace::breath(), None);
     let breath = synth.passive.as_mut().map(|passive| passive.trace.take_breath()).unwrap_or_default();
     if breath.is_empty() {
         return Err("the chart is read off the passive core's record of the breath: acoustics=vocalwind is asked for".into());

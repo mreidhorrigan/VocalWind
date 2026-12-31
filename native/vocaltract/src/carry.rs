@@ -432,8 +432,8 @@ pub fn least_closable_areas(t: &TractTube) -> [f64; TRIPLE] {
 pub const ROUNDED_FROM: f64 = 0.5;
 
 /**
-    The bounds a vowel's tuning holds each of its parameters within (the owner, 24 November 2026: "We shouldn't be
-    allowing tunings to take parameters out of reasonable bounds" -- a child's vowels had reached their resonances
+    The bounds a vowel's tuning holds each of its parameters within (24 November 2026, keep fit parameters within
+    plausible limits -- a child's vowels had reached their resonances
     through lips a millimetre apart, each parameter free over its whole mechanical range): the span that parameter has
     over the body's own measured vowels (`shapes`: its speakers' vowel shapes as this tract carries them, each with its
     rounding where its place on the chart gives one), with where the tuning starts (`start`: a shape begun outside

@@ -33,6 +33,8 @@
     (src/parting.rs, voices/voice-returns.json). The habits of measured actors (actors=03:1,10:3, state=anger:0.5,
     way=breathy:0.4, reader=JD2:plain) supply a manner, a base_hz and a tail, the last two overridden where stated.
     Reader names the measured baseline for the habits. The body and its physics are still asked for separately.
+    Where the calibrated muscles supply pitch feedback it follows only fully pitched notes outside laughter.
+    pitchhold=1 keeps it throughout, pitchhold=0 leaves it off. Speech retains its pitch contour in either case.
     A setting given again holds over the one before it. Writes 32-bit float samples, raw, at the version's
     rate; says what its acoustics' thread cost, in instructions a sample, and, built with the feature `tally`, by the
     step's pieces (src/tally.rs); prints what it read as JSON: its rate, each phone, each mark, where each utterance begins, what was
@@ -107,7 +109,7 @@ fn read(document: &str, args: &[String], settings: &Settings) -> Result<Reading,
     (account=1: the energy's account said at the score's end, erg -- what the breath gave, what the losses took, what the
     walls' and folds' motion gave: v24::passive::EnergyAccount.) */
 /// 2.4's speaker's reading performed and sounded (v24::voice), what its acoustics cost and what its energy's account says told; and how long it took to read (s).
-fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[String], began: Instant) -> Result<(Sounded, f64), String> {
+fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[String], began: Instant) -> Result<(Sounded, f64, Option<usize>), String> {
     if let Some((model, _)) = &voice.core {
         eprintln!("vtl-say: {} at {} steps a sample", model.named(), voice.steps());
     }
@@ -115,6 +117,7 @@ fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[St
     let performed = tally::whole(tally::Piece::Planning, || voice.perform(reading, settings, &mut tract, number(args, "tail")?))?;
     let read_s = began.elapsed().as_secs_f64();
     let mut sounded = Vec::new();
+    let mut cores = None;
     let mut history = musebots_vocaltract::v24::voice::History::default();
     let mut folds = String::new();
     for (n, said) in performed.into_iter().enumerate() {
@@ -154,7 +157,7 @@ fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[St
             trace.follow_openings();
         }
         let from = Counts::now();
-        let (audio, mut synth) = tally::whole(tally::Piece::Sound, || voice.sound_next(&tract, &said.score, &said.curves, trace, &mut history));
+        let (audio, mut synth) = tally::whole(tally::Piece::Sound, || voice.sound_performed(&tract, reading, &said, trace, Some(&mut history)));
         if let Some(meter) = synth.glottis.masses.as_ref().and_then(|m| m.exposure.as_ref()) {
             eprintln!("vtl-say: {}", meter.report());
         }
@@ -182,6 +185,7 @@ fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[St
         }
         if voice.core.is_some() {
             let n = synth.cores();
+            cores = Some(n);
             eprintln!("vtl-say: the passive core's acoustics on {n} core{}", if n == 1 { "" } else { "s" });
             if let Some(cost) = cost {
                 eprintln!("vtl-say: its thread: {}", cost.report(audio.len() as f64, "sample", None));
@@ -200,7 +204,7 @@ fn sounded(voice: &Voice, reading: &mut Reading, settings: &Settings, args: &[St
     if let Some(file) = asked(args, "folds") {
         std::fs::write(file, folds).map_err(|e| format!("folds={file}: {e}"))?;
     }
-    Ok((sounded, read_s))
+    Ok((sounded, read_s, cores))
 }
 
 /*
@@ -219,7 +223,7 @@ fn main() {
     let version = asked(&args, "version").unwrap_or_else(|| refuse("version= is asked for (none is assumed)"));
     let document = std::fs::read_to_string(&args[1]).unwrap_or_else(|e| fail(format!("{}: {e}", args[1])));
     let began = Instant::now();
-    let (rate, lead_s, reading, (utterances, read_s)) = match version {
+    let (rate, lead_s, reading, (utterances, read_s, _)) = match version {
         "2.4" => {
             Settings::asked(&args).unwrap_or_else(|e| refuse(e));
             let (voice, settings) = tally::whole(tally::Piece::Speaker, || Voice::reader(&args[0], &args)).unwrap_or_else(|e| fail(e));

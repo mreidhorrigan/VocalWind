@@ -19,6 +19,10 @@ const MESH_SURFACES: [usize; 10] = [TONGUE, UPPER_TEETH, LOWER_TEETH, UPPER_LIP,
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if compare(&args).is_err() { std::process::exit(1); }
+}
+
+pub(crate) fn compare(args: &[String]) -> Result<(usize, usize, usize), ()> {
     let sp = Speaker::read(&args[0]).expect("speaker");
     let dir = std::path::Path::new(&args[1]);
     let mut tract = sp.tract.clone();
@@ -78,6 +82,7 @@ fn main() {
         if parted.is_empty() { String::new() } else { format!(" -- the first parted: {}", parted[0]) }
     );
     if !parted.is_empty() || same != cuts.len() || theirs.len() != cuts.len() {
-        std::process::exit(1);
+        return Err(());
     }
+    Ok((shapes.len(), files, cuts.len()))
 }

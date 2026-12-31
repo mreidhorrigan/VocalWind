@@ -29,9 +29,9 @@ use musebots_vocaltract::blend::{self, Sung, Voices};
 use musebots_vocaltract::corpora::Performer;
 use musebots_vocaltract::singers;
 use musebots_vocaltract::v24::anatomy;
-use musebots_vocaltract::v24::glottis::{REST_F0, REST_LENGTH};
+use musebots_vocaltract::v24::glottis::REST_F0;
 use musebots_vocaltract::v24::masses::NAMES;
-use musebots_vocaltract::v24::speaker::{set_triangular_statics, Speaker};
+use musebots_vocaltract::v24::speaker::{set_folds_at_rest, set_triangular_statics, Speaker};
 use serde_json::json;
 
 /*
@@ -54,62 +54,68 @@ fn main() {
             println!("{}", json!({ "speakers": speakers }));
         }
         ["write", out, asked, ref options @ ..] => {
-            let weights = blend::weights(asked).unwrap_or_else(|e| fail(e));
-            let option = |key: &str| options.iter().find_map(|a| a.strip_prefix(&format!("{key}=")));
-            if let Some(o) = options.iter().find(|a| !["language=", "clarity=", "performer=", "singer=", "chart="].iter().any(|k| a.starts_with(k))) {
-                fail(format!("{o}: not language=, clarity=, performer=, singer= or chart="));
-            }
-            let streaming = match option("chart") {
-                None => cfg!(target_family = "wasm"),
-                Some("all") => false,
-                Some("phrase") if option("language").is_some() => true,
-                _ => fail("chart=all or chart=phrase with language=".into()),
-            };
-            let sung = option("language").map(|language| Sung {
-                language: language.to_string(),
-                clarity: option("clarity").map(|c| c.parse().unwrap_or_else(|_| fail(format!("clarity={c}: not a number")))).unwrap_or(0.0),
-                performer: option("performer").map(|p| Performer::read(p).unwrap_or_else(|e| fail(e))).unwrap_or_default(),
-            });
-            let home = blend::synthesis_home();
-            #[cfg(not(target_arch = "wasm32"))]
-            let prepared = blend::prepared::body(&voices, &home, asked, sung.as_ref(), streaming);
-            #[cfg(target_arch = "wasm32")]
-            let prepared = voices.prepare(&home, asked, sung.as_ref(), streaming);
-            let (mut text, made) = prepared.unwrap_or_else(|e| fail(e));
-            let body = Speaker::parse(&text).unwrap_or_else(|e| fail(format!("the blend does not read back: {e}")));
-            let singer = option("singer").map(|asked| {
-                let mut parts = asked.splitn(3, ':');
-                let (voice_type, q) = match (parts.next(), parts.next()) {
-                    (Some(t), Some(q)) => (t, q),
-                    _ => fail(format!("singer={asked}: TYPE:Q1,Q2[,Q3][:height=CM,tract=MM,folds=MM]")),
-                };
-                let given = parts.next().map(|g| singers::Given::parse(g).unwrap_or_else(|e| fail(format!("singer={asked}: {e}")))).unwrap_or_default();
-                let q: Vec<f64> = q.split(',').map(|x| x.trim().parse().unwrap_or_else(|_| fail(format!("singer={asked}: {x} is not a number")))).collect();
-                let quantiles = match q[..] {
-                    [a, b] => [a, b, singers::MIDDLE],
-                    [a, b, c] => [a, b, c],
-                    _ => fail(format!("singer={asked}: two or three quantiles, its tract's, its folds' and its height's")),
-                };
-                let s = |k: usize| body.glottis.statics[k].x;
-                let reach = singers::bodies().reach_of(option("language").unwrap_or(""), weights.iter().filter(|(_, w)| *w > 0.0).map(|(id, _)| id.as_str()));
-                let c = singers::bodies().cast(voice_type, quantiles, &given, &anatomy::of(&body.tract), s(REST_LENGTH), s(REST_F0), reach).unwrap_or_else(|e| fail(e));
-                let measures: Vec<String> = c.measures.iter().map(|x| x.to_string()).collect();
-                let masses = body.triangular.as_ref().map(|t| {
-                    let statics = singers::bodies().masses_statics(&t.masses.statics, c.masses);
-                    let mut root = body.root.clone();
-                    set_triangular_statics(&mut root, &statics).unwrap_or_else(|e| fail(format!("its masses: {e}")));
-                    text = blend::write(&root);
-                    json!({ "size": c.masses, "statics": NAMES.iter().zip(statics).map(|(n, v)| (n.to_string(), json!(v))).collect::<serde_json::Map<_, _>>() })
-                });
-                let given = json!({ "height_cm": given.height_cm, "tract_mm": given.tract_mm, "folds_mm": given.folds_mm });
-                json!({ "type": voice_type, "quantiles": quantiles, "given": given, "reach": [reach.0, reach.1], "pharynx_measured": c.pharynx_measured, "pharynx": c.pharynx, "tract": c.tract, "folds": c.folds, "height_cm": c.height_cm, "tract_mm": c.tract_mm, "folds_mm": c.folds_mm, "held": c.held, "anatomy": measures.join(","), "statics": { "rest_length": c.rest_length, "rest_f0": c.rest_f0 }, "masses": masses })
-            });
+            let (text, description) = prepare(&voices, out, asked, options).unwrap_or_else(|e| fail(e));
             std::fs::write(out, text).unwrap_or_else(|e| fail(format!("{out}: {e}")));
-            let total: f64 = weights.iter().map(|(_, w)| w).sum();
-            let weights: serde_json::Map<String, serde_json::Value> = weights.into_iter().map(|(id, w)| (id, json!(w / total))).collect();
-            let sung = sung.map(|g| json!({ "language": g.language, "clarity": g.clarity, "shapes": made.sung, "by_nearest": made.by_nearest, "performers": made.performers.iter().map(|(id, p)| (id.clone(), json!(p.to_string()))).collect::<serde_json::Map<_, _>>(), "not_said": made.not_said }));
-            println!("{}", json!({ "file": out, "weights": weights, "sung": sung, "made": made.lacking, "missed": made.missed, "singer": singer }));
+            println!("{description}");
         }
         _ => fail("usage: vtl-blend list | write <out.speaker> <id=weight,...> [language=<tag>] [chart=all|phrase] [clarity=<0..>] [performer=<name[:share],...>] [singer=<type>:<q1>,<q2>[,<q3>][:height=<cm>,tract=<mm>,folds=<mm>]]".into()),
     }
+}
+
+/** Prepare the exact bytes and report used by the command. */
+fn prepare(voices: &Voices, out: &str, asked: &str, options: &[&str]) -> Result<(String, serde_json::Value), String> {
+    let weights = blend::weights(asked)?;
+    let option = |key: &str| options.iter().find_map(|a| a.strip_prefix(&format!("{key}=")));
+    if let Some(o) = options.iter().find(|a| !["language=", "clarity=", "performer=", "singer=", "chart="].iter().any(|k| a.starts_with(k))) {
+        return Err(format!("{o}: not language=, clarity=, performer=, singer= or chart="));
+    }
+    let streaming = match option("chart") {
+        None => cfg!(target_family = "wasm"),
+        Some("all") => false,
+        Some("phrase") if option("language").is_some() => true,
+        _ => return Err("chart=all or chart=phrase with language=".into()),
+    };
+    let sung = option("language").map(|language| Ok::<_, String>(Sung {
+        language: language.to_string(),
+        clarity: option("clarity").map(|c| c.parse().map_err(|_| format!("clarity={c}: not a number"))).transpose()?.unwrap_or(0.0),
+        performer: option("performer").map(Performer::read).transpose()?.unwrap_or_default(),
+    })).transpose()?;
+    let home = blend::synthesis_home();
+    #[cfg(not(target_arch = "wasm32"))]
+    let prepared = blend::prepared::body(voices, &home, asked, sung.as_ref(), streaming);
+    #[cfg(target_arch = "wasm32")]
+    let prepared = voices.prepare(&home, asked, sung.as_ref(), streaming);
+    let (mut text, made) = prepared?;
+    let body = Speaker::parse(&text).map_err(|e| format!("the blend does not read back: {e}"))?;
+    let singer = option("singer").map(|asked| {
+        let mut parts = asked.splitn(3, ':');
+        let (voice_type, q) = match (parts.next(), parts.next()) {
+            (Some(t), Some(q)) => (t, q),
+            _ => return Err(format!("singer={asked}: TYPE:Q1,Q2[,Q3][:height=CM,tract=MM,folds=MM]")),
+        };
+        let given = parts.next().map(|g| singers::Given::parse(g).map_err(|e| format!("singer={asked}: {e}"))).transpose()?.unwrap_or_default();
+        let q: Vec<f64> = q.split(',').map(|x| x.trim().parse().map_err(|_| format!("singer={asked}: {x} is not a number"))).collect::<Result<_, _>>()?;
+        let quantiles = match q[..] {
+            [a, b] => [a, b, singers::MIDDLE],
+            [a, b, c] => [a, b, c],
+            _ => return Err(format!("singer={asked}: two or three quantiles, its tract's, its folds' and its height's")),
+        };
+        let reach = singers::bodies().reach_of(option("language").unwrap_or(""), weights.iter().filter(|(_, w)| *w > 0.0).map(|(id, _)| id.as_str()));
+        let c = singers::bodies().cast(voice_type, quantiles, &given, &anatomy::of(&body.tract), body.glottis.statics[REST_F0].x, reach)?;
+        let measures: Vec<String> = c.measures.iter().map(|x| x.to_string()).collect();
+        let mut root = body.root.clone();
+        set_folds_at_rest(&mut root, [c.rest_length, c.rest_f0]).map_err(|e| format!("its folds: {e}"))?;
+        let masses = body.triangular.as_ref().map(|t| {
+            let statics = singers::bodies().masses_statics(&t.masses.statics, c.masses);
+            set_triangular_statics(&mut root, &statics).map_err(|e| format!("its masses: {e}"))?;
+            Ok::<_, String>(json!({ "size": c.masses, "statics": NAMES.iter().zip(statics).map(|(n, v)| (n.to_string(), json!(v))).collect::<serde_json::Map<_, _>>() }))
+        }).transpose()?;
+        text = blend::write(&root);
+        let given = json!({ "height_cm": given.height_cm, "tract_mm": given.tract_mm, "folds_mm": given.folds_mm });
+        Ok::<_, String>(json!({ "type": voice_type, "quantiles": quantiles, "given": given, "reach": [reach.0, reach.1], "pharynx_measured": c.pharynx_measured, "pharynx": c.pharynx, "tract": c.tract, "folds": c.folds, "height_cm": c.height_cm, "tract_mm": c.tract_mm, "folds_mm": c.folds_mm, "held": c.held, "anatomy": measures.join(","), "statics": { "rest_length": c.rest_length, "rest_f0": c.rest_f0 }, "masses": masses }))
+    }).transpose()?;
+    let total: f64 = weights.iter().map(|(_, w)| w).sum();
+    let weights: serde_json::Map<String, serde_json::Value> = weights.into_iter().map(|(id, w)| (id, json!(w / total))).collect();
+    let sung = sung.map(|g| json!({ "language": g.language, "clarity": g.clarity, "shapes": made.sung, "by_nearest": made.by_nearest, "performers": made.performers.iter().map(|(id, p)| (id.clone(), json!(p.to_string()))).collect::<serde_json::Map<_, _>>(), "not_said": made.not_said }));
+    Ok((text, json!({ "file": out, "weights": weights, "sung": sung, "made": made.lacking, "missed": made.missed, "singer": singer })))
 }

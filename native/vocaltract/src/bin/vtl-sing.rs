@@ -25,7 +25,7 @@
                legato=0.03 portamento=0.06 vibrato_hz=0 vibrato_cents=0 anticipation=0.05 tail=0.3 workers=2 mended=1 */
 use musebots_vocaltract::live;
 use musebots_vocaltract::sing::{self, Singing, SungNote};
-use musebots_vocaltract::v24::setup;
+use musebots_vocaltract::v24::{setup, speaker::Speaker, voice::{asked, number}};
 use std::time::Instant;
 
 /*
@@ -58,29 +58,48 @@ fn main() {
     if args.iter().any(|a| a.starts_with("cores=")) {
         musebots_vocaltract::counters::prefer_performance_cores();
     }
-    let get = |k: &str| -> String {
-        args.iter().rev().find_map(|a| a.strip_prefix(&format!("{k}=")).map(str::to_string)).unwrap_or_else(|| {
-            eprintln!("vtl-sing: {k}= is asked for (none is assumed)");
-            std::process::exit(2)
-        })
-    };
-    let num = |k: &str| -> f64 { get(k).parse().unwrap_or_else(|_| panic!("{k}: not a number")) };
-    let refused = |e: String| -> ! {
+    let score = std::fs::read_to_string(&args[1]).expect("score");
+    let sung = render(&args, &score, Speaker::read).unwrap_or_else(|e| {
         eprintln!("vtl-sing: {e}");
         std::process::exit(2)
-    };
-    let folds = setup::masses_asked(&args).unwrap_or_else(|e| refused(e));
-    let solver = match args.iter().rev().find_map(|a| a.strip_prefix("solver=")) {
+    });
+    if let Some(n) = sung.cores {
+        eprintln!("vtl-sing: the passive core's acoustics on {n} core{}", if n == 1 { "" } else { "s" });
+        if n > 1 {
+            let (helped, all) = sung.help;
+            eprintln!("vtl-sing: its main thread stepped {helped} of its other parts' {all} stages");
+        }
+    }
+    let bytes: Vec<u8> = sung.samples.iter().flat_map(|x| x.to_le_bytes()).collect();
+    std::fs::write(&args[2], bytes).expect("write");
+    let secs = sung.samples.len() as f64 / sung.rate;
+    let (version, wall, rate) = (sung.version, sung.wall, sung.rate);
+    println!("vtl-sing: {version}, {} notes, {secs:.2} s sung in {wall:.2} s ({:.2} times real time) at {rate} Hz", sung.notes, secs / wall);
+}
+
+struct Render<'a> {
+    version: &'a str,
+    notes: usize,
+    rate: f64,
+    wall: f64,
+    samples: Vec<f32>,
+    cores: Option<usize>,
+    help: (u64, u64),
+}
+
+/** The score and the body may already be in memory. Return the sound
+    and the thread counts which the command reports. */
+fn render<'a>(args: &'a [String], score: &str, load: impl FnOnce(&str) -> Result<Speaker, String>) -> Result<Render<'a>, String> {
+    use musebots_vocaltract::v24::{constants::AUDIO_SAMPLING_RATE_HZ, synth::NUM_CHUNK_SAMPLES};
+    let get = |k: &str| asked(args, k).ok_or_else(|| format!("{k}= is asked for (none is assumed)"));
+    let folds = setup::masses_asked(args)?;
+    let solver = match asked(args, "solver") {
         None | Some("envelope") => musebots_vocaltract::v24::tds::Solver::Envelope,
         Some("tree") => musebots_vocaltract::v24::tds::Solver::Tree,
-        Some(x) => {
-            eprintln!("vtl-sing: solver={x}: envelope (2.4's order) or tree (the tube's own)");
-            std::process::exit(2)
-        }
+        Some(x) => return Err(format!("solver={x}: envelope (2.4's order) or tree (the tube's own)")),
     };
-    let mended = num("mended") != 0.0;
-    let notes: Vec<SungNote> = std::fs::read_to_string(&args[1])
-        .expect("score")
+    let mended = number(args, "mended")? != 0.0;
+    let notes: Vec<SungNote> = score
         .lines()
         .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
         .map(|l| {
@@ -89,64 +108,49 @@ fn main() {
         })
         .collect();
     let s = Singing {
-        glottis_shape: get("glottis"),
-        tau_s: num("tau"),
-        onset_s: num("onset"),
-        release_s: num("release"),
-        legato_gap_s: num("legato"),
-        portamento_s: num("portamento"),
-        vibrato_hz: num("vibrato_hz"),
-        vibrato_cents: num("vibrato_cents"),
-        anticipation_s: num("anticipation"),
+        glottis_shape: get("glottis")?.into(),
+        tau_s: number(args, "tau")?,
+        onset_s: number(args, "onset")?,
+        release_s: number(args, "release")?,
+        legato_gap_s: number(args, "legato")?,
+        portamento_s: number(args, "portamento")?,
+        vibrato_hz: number(args, "vibrato_hz")?,
+        vibrato_cents: number(args, "vibrato_cents")?,
+        anticipation_s: number(args, "anticipation")?,
     };
-    let workers = num("workers") as usize;
-    let version = get("version");
-    let oversampling = num("oversampling") as usize;
+    let workers = number(args, "workers")? as usize;
+    let version = get("version")?;
+    let oversampling = number(args, "oversampling")? as usize;
     let t0 = Instant::now();
-    let (audio, rate) = match version.as_str() {
-        "2.4" => {
-            use musebots_vocaltract::v24::synth::NUM_CHUNK_SAMPLES;
-            let mut sp = musebots_vocaltract::v24::speaker::Speaker::read(&args[0]).unwrap_or_else(|e| panic!("{e}"));
-            sp.tract.mended = mended;
-            sp.glottis.mended = mended;
-            setup::lay_body(&mut sp, &args, &folds, &args[0]).unwrap_or_else(|e| refused(e));
-            let larynx = setup::larynx_asked(&args, folds.on).unwrap_or_else(|e| refused(e));
-            let mut frames = sing::frames_every(&sp.tract, &sp.glottis.shapes, &notes, &s, num("tail"), NUM_CHUNK_SAMPLES as f64 / 48000.0).unwrap_or_else(|e| panic!("{e}"));
-            let modal_weight = if s.glottis_shape == "modal" { 1.0 } else { 0.0 };
-            larynx.lay_on_frames(&mut frames, modal_weight, &sp.glottis);
-            let mut synth = musebots_vocaltract::v24::synth::Synthesizer::new(sp.glottis.clone(), musebots_vocaltract::v24::tds::TdsModel::new());
-            let passive = musebots_vocaltract::v24::passive::PassiveModel::acoustics(&args);
-            if let Some(switches) = &passive {
-                let (model, needed) = setup::vocalwind(&sp.tract, &sp.glottis, synth.tds.options, switches);
-                let name = model.named();
-                synth.use_vocalfork(model);
-                synth.set_oversampling(needed.max(oversampling));
-                eprintln!("vtl-sing: {name} at {} steps a sample", needed.max(oversampling));
-            } else {
-                synth.set_oversampling(oversampling.max(1));
-            }
-            synth.tds.options.solver = solver;
-            larynx.give(&mut synth);
-            let late = synth.latency_samples().round() as usize;
-            let audio = live::render_v24_jittered(&sp.tract, &mut synth, &frames, workers, 8, larynx.jitter);
-            if passive.is_some() {
-                let n = synth.cores();
-                eprintln!("vtl-sing: the passive core's acoustics on {n} core{}", if n == 1 { "" } else { "s" });
-                if n > 1 {
-                    let (helped, all) = synth.helped();
-                    eprintln!("vtl-sing: its main thread stepped {helped} of its other parts' {all} stages");
-                }
-            }
-            (audio[late.min(audio.len())..].to_vec(), 48000.0)
-        }
-        x => {
-            eprintln!("vtl-sing: version={x}: expected 2.4");
-            std::process::exit(2)
-        }
-    };
-    let wall = t0.elapsed().as_secs_f64();
-    let bytes: Vec<u8> = audio.iter().flat_map(|x| (*x as f32).to_le_bytes()).collect();
-    std::fs::write(&args[2], bytes).expect("write");
-    let secs = audio.len() as f64 / rate;
-    println!("vtl-sing: {version}, {} notes, {secs:.2} s sung in {wall:.2} s ({:.2} times real time) at {rate} Hz", notes.len(), secs / wall);
+    if version != "2.4" {
+        return Err(format!("version={version}: expected 2.4"));
+    }
+    let rate = f64::from(AUDIO_SAMPLING_RATE_HZ);
+    let mut sp = load(&args[0])?;
+    sp.tract.mended = mended;
+    sp.glottis.mended = mended;
+    setup::lay_body(&mut sp, args, &folds, &args[0])?;
+    let larynx = setup::larynx_asked(args, folds.on)?;
+    let mut frames = sing::frames_every(&sp.tract, &sp.glottis.shapes, &notes, &s, number(args, "tail")?, NUM_CHUNK_SAMPLES as f64 / rate)?;
+    let modal_weight = if s.glottis_shape == "modal" { 1.0 } else { 0.0 };
+    larynx.lay_on_frames(&mut frames, modal_weight, &sp.glottis);
+    let mut synth = musebots_vocaltract::v24::synth::Synthesizer::new(sp.glottis.clone(), musebots_vocaltract::v24::tds::TdsModel::new());
+    let passive = musebots_vocaltract::v24::passive::PassiveModel::acoustics(args);
+    if let Some(switches) = &passive {
+        let (model, needed) = setup::vocalwind(&sp.tract, &sp.glottis, synth.tds.options, switches);
+        let name = model.named();
+        synth.use_vocalfork(model);
+        synth.set_oversampling(needed.max(oversampling));
+        eprintln!("vtl-sing: {name} at {} steps a sample", needed.max(oversampling));
+    } else {
+        synth.set_oversampling(oversampling.max(1));
+    }
+    synth.tds.options.solver = solver;
+    larynx.give(&mut synth);
+    let late = synth.latency_samples().round() as usize;
+    let audio = live::render_v24_jittered(&sp.tract, &mut synth, &frames, workers, 8, larynx.jitter);
+    let cores = passive.as_ref().map(|_| synth.cores());
+    let help = synth.helped();
+    let samples = audio[late.min(audio.len())..].iter().map(|&x| x as f32).collect();
+    Ok(Render { version, notes: notes.len(), rate, wall: t0.elapsed().as_secs_f64(), samples, cores, help })
 }

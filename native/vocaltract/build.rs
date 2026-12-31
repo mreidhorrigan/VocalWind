@@ -58,7 +58,23 @@ fn registry_constants() {
     };
     let write = |list: &str, out: String| std::fs::write(format!("{}/registry-{list}.rs", std::env::var("OUT_DIR").expect("OUT_DIR")), out).expect("written");
     let (constants, levels) = (read(CONSTANTS), read(LEVELS));
-    for (list, names) in [("tissue", TISSUE), ("level", LEVEL), ("manner", MANNER)] {
+    const INITIAL_MS: &[(&str, &str)] = &[("CLOSURE_MS", "mandarin-initial-closure"), ("FRICATION_MS", "mandarin-initial-frication"), ("ASPIRATION_MS", "mandarin-initial-aspiration")];
+    const INITIAL_CV: &[(&str, &str)] = &[("CLOSURE_CV", "mandarin-cv-closure"), ("FRICATION_CV", "mandarin-cv-frication")];
+    let phases = |id: &str, unit: &str| -> Vec<f64> {
+        let entry = &constants["constants"][id];
+        assert_eq!(entry["unit"], unit, "{id}");
+        serde_json::from_value(entry["value"].clone()).unwrap_or_else(|why| panic!("the registry: {id}, a Mandarin initial's phases: {why}"))
+    };
+    let lasting = INITIAL_MS.iter().map(|(name, id)| (name, phases(id, "ms"))).map(|(name, row)| format!("const {name}: [f64; {}] = {row:?};\n", row.len()));
+    let shared = INITIAL_CV.iter().map(|(name, id)| format!("const {name}: [f64; FRICATION_MS.len() * PAIR] = {:?};\n", phases(id, "%")));
+    write("initials", lasting.chain(shared).collect());
+    const FRICATION: &[(&str, &str)] = &[
+        ("CENTRE_PERCENT", "mandarin-frication-middle"),
+        ("WINDOW_MS", "mandarin-frication-window"),
+        ("LOW_HZ", "mandarin-frication-low"),
+        ("HIGH_HZ", "mandarin-frication-high"),
+    ];
+    for (list, names) in [("tissue", TISSUE), ("level", LEVEL), ("manner", MANNER), ("frication", FRICATION)] {
         write(list, names.iter().map(|(name, id)| said(name, id, &constants["constants"][*id])).collect());
     }
     write("rendered", RENDERED.iter().map(|(name, method, setting)| said(name, &format!("{method}.{setting}"), &levels["methods"][*method]["settings"][*setting])).collect());

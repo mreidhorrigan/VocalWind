@@ -15,6 +15,10 @@ const KINDS: usize = 2;
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: v24_lf_pulse_parity pulses.f64");
+    if compare(&path).is_err() { std::process::exit(1); }
+}
+
+pub(crate) fn compare(path: &str) -> Result<usize, ()> {
     let reference: Vec<f64> = std::fs::read(&path).expect("the C++'s pulses").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
     let pulses = OPEN_QUOTIENTS.len() * SPEED_QUOTIENTS.len() * TILTS.len() * KINDS;
     assert_eq!(reference.len(), pulses * SAMPLES, "the C++'s pulses: {pulses} of {SAMPLES} samples");
@@ -40,6 +44,7 @@ fn main() {
     println!("v24_lf_pulse_parity: {same} of {} samples identical; the largest {largest:.1}", reference.len());
     if let Some((oq, sq, tl, derivative, i, ours, theirs)) = first {
         println!("v24_lf_pulse_parity: first difference at OQ {oq}, SQ {sq}, TL {tl}, derivative {derivative}, sample {i}: {ours:e} against the C++'s {theirs:e}");
-        std::process::exit(1);
+        return Err(());
     }
+    Ok(reference.len())
 }

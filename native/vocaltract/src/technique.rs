@@ -330,13 +330,16 @@ impl Gestures {
         self.techniques.contains(&Technique::Inhale)
     }
 
+    pub fn laughing(&self) -> bool {
+        self.techniques.iter().any(|t| matches!(t, Technique::Laugh { depth, .. } if *depth > 0.))
+    }
+
     /** Coordinate the thorax for active laughs and individual
     respiratory movements. Preserve a requested boundary model. */
     pub(crate) fn breathing<'a>(&self, requested: Option<&'a str>, coupled: bool) -> Option<&'a str> {
-        let laugh = self.techniques.iter().any(|t| matches!(t, Technique::Laugh { depth, .. } if *depth > 0.));
         match requested {
             Some("pressure") => None,
-            None if coupled && (laugh || self.motion.chest()) => Some("thorax"),
+            None if coupled && (self.laughing() || self.motion.chest()) => Some("thorax"),
             other => other,
         }
     }

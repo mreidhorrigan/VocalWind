@@ -1,7 +1,7 @@
 /*
     The vowel space checked on the engine (src/vowel_space.rs; research/VOCALWIND_LANGUAGES.md, design 4), its anchors
-    placed by their sound (languages/vowel-space.json `anchors.placed`; the owner, 15 November 2026: "Proceed according to
-    your recommendation"). Resonances as carry::resonances finds them (the glottis closed, an impulse of flow, the
+    placed by their sound (languages/vowel-space.json `anchors.placed`; 15 November 2026, use the proposed vowel
+    placement). Resonances as carry::resonances finds them (the glottis closed, an impulse of flow, the
     radiated flow's peaks); a speaker's vowels' places from their own first two.
       1. each of a speaker's vowels rebuilt from its others where its sound puts it (the interpolation alone; those at its
          symbol's place left out too), its first three resonances in cents from its own;
@@ -11,8 +11,8 @@
          puts its symbol among its others;
       r-colouring: the speaker's rhotic shape (languages/vowel-space.json `anchors.rhotic`) where its sound puts it, and
          the space's r-coloured vowels beside their uncoloured;
-      4. separation (the owner, 15 November 2026: "separation of sounds within a language (e.g., on the vowel chart) is
-         important for intelligibility"): each language's vowels as the voice says them now (the language's table, the
+      4. separation (15 November 2026, keep vowels in each language far enough apart to remain
+         intelligible): each language's vowels as the voice says them now (the language's table, the
          speaker's shape or its stand-in), from the space at their letters' places, and from the space where the
          language's measured speakers put them (languages/vowel-places.json) at clarity 0, 1 and the most measured, each
          one's nearest other in Bark (F1, F2); and as the voice says them on the speaker made to sing the language

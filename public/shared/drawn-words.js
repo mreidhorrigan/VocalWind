@@ -1,6 +1,6 @@
-// The words a drawing writes, each registered once where it is drawn and each a figure's own to change (the owner,
-// 29 November 2026: "I need a method for direct-editing all figure content and settings; make sure the tools are
-// factored appropriately"; docs/PRINT_FIGURES.md, "Every word a figure's own"). A module that draws words exports
+// The words a drawing writes, each registered once where it is drawn and each a figure's own to change (29
+// November 2026, let editors change each figure’s content and settings directly through shared
+// tools; docs/PRINT_FIGURES.md, "Every word a figure's own"). A module that draws words exports
 // them as its defaults; a drawing takes `words`, any of them given again, and writes what wordsOf gives.
 
 // Words more than one kind of drawing writes, registered here once: the axes' names, and a panel's letter before its

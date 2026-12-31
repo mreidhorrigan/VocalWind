@@ -236,7 +236,7 @@ export function renderEnvelope(figure,made,{style,page}){
   const levelsFrom=figure.levelsFrom??LEVELS_FROM[0];
   if(!LEVELS_FROM.includes(levelsFrom))throw new Error(`${figure.id}: its levels are from the ${LEVELS_FROM.join(' or the ')}; got ${levelsFrom}`);
   // (`pitchSaid`: each voice's name ends with its pitch as measured, so that voices set at one pitch are seen to be:
-  // the owner, 25 November 2026, "same pitch needs to match pitch exactly".)
+  // 25 November 2026, align equal pitches exactly.)
   const word=wordsOf(ENVELOPE_WORDS,figure.words);
   const views=made.map(voice=>envelopeView(voice,{maxHz,envelope:voice.voice.envelope??envelope,harmonics,formantName:n=>fillWord(word.formant,{n})}))
     .map(view=>figure.pitchSaid&&view.f0Hz?{...view,label:fillWord(word.pitchLabel,{label:view.label,f0:FUNDAMENTAL,hz:view.f0Hz.toFixed(PITCH_DECIMALS)})}:view)

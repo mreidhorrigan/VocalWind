@@ -28,6 +28,10 @@ const ABOVE_HZ: f64 = 730.0;
 // (how far the masses swung, so that a parity of folds that never moved is not taken for one)
 fn main() {
     let path = std::env::args().nth(1).expect("usage: two_mass_parity states.f64");
+    if compare(&path).is_err() { std::process::exit(1); }
+}
+
+pub(crate) fn compare(path: &str) -> Result<(usize, f64), ()> {
     let reference: Vec<f64> = std::fs::read(&path).expect("the C++'s states").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
     assert_eq!(reference.len(), 2 * STEPS * RECORD, "the C++'s states: two passes of {STEPS} steps, {RECORD} values each");
     let dt = 1.0 / RATE_HZ;
@@ -75,6 +79,7 @@ fn main() {
     println!("two_mass_parity: {same} of {total} values identical; the lower mass swung to {swing:.4} cm");
     if let Some((pass, n, k, ours, theirs)) = first {
         println!("two_mass_parity: first difference in pass {pass}, step {n}, value {k}: {ours:e} against the C++'s {theirs:e}");
-        std::process::exit(1);
+        return Err(());
     }
+    Ok((total, swing))
 }

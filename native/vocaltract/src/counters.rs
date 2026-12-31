@@ -1,7 +1,6 @@
 /*
-    What a piece of work costs the processor, counted by the processor (the owner, 12 November 2026: "We need a more
-    efficient and reliable benchmarking approach than raw timing on this machine"; "There are never going to be 'perfect
-    machine conditions'"). Wall-clock time on a shared Mac measures the other sessions' runs as much as the code: under
+    What a piece of work costs the processor, counted by the processor (12 November 2026, use efficient counters
+    that remain reliable under varying machine load). Wall-clock time on a shared Mac measures the other sessions' runs as much as the code: under
     a load of 9 the same step timed 5.6 us one hour and 12 the next. The kernel keeps, for each thread, the instructions
     it retired and the cycles it ran, on the performance cores and on the efficiency cores apart, with its time on core
     and its energy (xnu's per-thread counts, proc_pidinfo PROC_PIDTHREADCOUNTS, macOS 13 on): counted only while the

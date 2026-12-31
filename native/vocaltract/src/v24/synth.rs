@@ -16,7 +16,7 @@ use super::flesh::{self, Flesh};
 use super::glottis::{Glottis2025, FREQUENCY, NUM_CONTROL_PARAMS, PRESSURE, REGISTER};
 use super::masses::MIDDLE_OF_A_STEP;
 use super::passive::parallel::{Crew, MAIN_COST, MAIN_COST_WITH_TUBE};
-use super::passive::PassiveModel;
+use super::passive::{PassiveModel, Trace, TraceStep};
 use super::pipeline::Records;
 use super::tds::{Radiation, TdsModel, TubeCoefficients};
 use super::tract::{TractTube, VocalTract};
@@ -349,6 +349,7 @@ pub struct Synthesizer {
     pub glottis: Glottis2025,
     pub tds: TdsModel,
     pub passive: Option<Box<PassiveModel>>,
+    pub(super) tds_trace: Option<Box<Trace>>,
     pub stepper: Stepper,
     record: Box<StepRecord>,
     output_flow: Vec<f64>,
@@ -387,6 +388,7 @@ impl Synthesizer {
             glottis,
             tds,
             passive: None,
+            tds_trace: None,
             stepper,
             record: Box::default(),
             output_flow: vec![0.0; TDS_BUFFER_LENGTH],
@@ -426,8 +428,8 @@ impl Synthesizer {
     /**
         VocalFork 3.0 from here on (reset): its acoustics in place of 2.4's network, and its glottis's jitter the
         cycle-to-cycle variation it is (Glottis2025::jitter_band_limited), not white phase noise. Its glottis takes
-        whatever lung pressure it is given (the owner, 15 November 2026, of lifting the speaker files' 16,000 dPa for
-        VocalWind: "Open it now"): 2.4's range, a slider's of its program, held every note asked louder at 16,000 dPa,
+        whatever lung pressure it is given (15 November 2026, lift the speaker files’ 16,000 dPa limit for
+        VocalWind): 2.4's range, a slider's of its program, held every note asked louder at 16,000 dPa,
         where a singer's loud high notes are measured at twice that (public/shared/vocal/sung-pressure.js). 2.4's own
         glottis keeps it. And whatever pitch it is given: 2.4's range, 40 to 600 Hz, sang every note above D5 at 600 Hz,
         where trained women's ranges reach 1,320 Hz on the mean (Sulter, Schutte & Miller 1995, voices/
@@ -583,7 +585,7 @@ impl Synthesizer {
                 input.end(Piece::Front, 0);
                 total = match self.passive.as_mut() {
                     Some(p) => Self::step_passive(&mut self.glottis, p, &self.record),
-                    None => Self::step(&mut self.glottis, &mut self.tds, &self.record),
+                    None => Self::step(&mut self.glottis, &mut self.tds, &self.record, self.tds_trace.as_deref_mut()),
                 };
                 self.fine(total);
             }
@@ -641,7 +643,7 @@ impl Synthesizer {
                 input.end(Piece::Record, 0);
                 total = match self.passive.as_mut() {
                     Some(p) => Self::step_passive(&mut self.glottis, p, record),
-                    None => Self::step(&mut self.glottis, &mut self.tds, record),
+                    None => Self::step(&mut self.glottis, &mut self.tds, record, self.tds_trace.as_deref_mut()),
                 };
                 self.fine(total);
             }
@@ -650,7 +652,7 @@ impl Synthesizer {
     }
 
     /// One step of the glottis and the acoustics from its record: the flow they radiate (mouth, nostrils and skin).
-    fn step(glottis: &mut Glottis2025, tds: &mut TdsModel, record: &StepRecord) -> f64 {
+    fn step(glottis: &mut Glottis2025, tds: &mut TdsModel, record: &StepRecord, trace: Option<&mut Trace>) -> f64 {
         for (k, p) in glottis.control.iter_mut().enumerate() {
             p.x = record.glottis[k];
         }
@@ -667,7 +669,19 @@ impl Synthesizer {
             tds.section_pressure(FIRST_PHARYNX_SECTION),
         ];
         glottis.inc_time(tds.time_step, &pressure);
-        tds.proceed_time_step_with(&record.tube).total
+        let out = tds.proceed_time_step_with(&record.tube).total;
+        if let Some(log) = trace {
+            log.write_step(&record.tube, TraceStep {
+                areas: area,
+                flow: tds.section_flow_out(UPPER_GLOTTIS_SECTION),
+                out,
+                jet: tds.breath_now(),
+                contact: glottis.derived.contact_cm2,
+                turbulence: 0.,
+                pressures: [tds.section_pressure(LAST_TRACHEA_SECTION), tds.section_pressure(FIRST_PHARYNX_SECTION)],
+            });
+        }
+        out
     }
 
     /**

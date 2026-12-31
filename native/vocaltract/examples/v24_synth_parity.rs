@@ -16,6 +16,10 @@ use std::time::Instant;
     (VTL_NO_LOWPASS=out.f64: the passage made without the 12 kHz low-pass, and written there, to look at.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    compare(&args);
+}
+
+pub(crate) fn compare(args: &[String]) -> (usize, usize, usize) {
     let speaker = Speaker::read(&args[0]).expect("speaker");
     let mut tract = speaker.tract;
     let frames = std::fs::read_to_string(&args[1]).expect("frames");
@@ -63,4 +67,5 @@ fn main() {
         acoustics_s,
         100.0 * acoustics_s / audio_s
     );
+    (out.len(), reference.len(), identical)
 }

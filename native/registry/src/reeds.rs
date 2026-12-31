@@ -334,6 +334,15 @@ pub fn tongue_loss(loss: f64, opening: f64, reed: f64, mass: f64) -> f64 { loss 
     (physics/equations.json `tongue-touch-share`). */
 pub fn tongue_touch(push: f64, opening: f64) -> f64 { 1.0 - push / opening }
 
+/**
+    Where the surface of a tongue stands that holds a reed's tip at `held` with no pressure across the reed, both over
+    its opening at rest (physics/equations.json `tongue-surface`): past that place by as much as its flesh gives before it
+    bears the reed's own force there, toward the lay where it presses, away from it where its suction pulls. */
+pub fn tongue_surface(held: f64, stiffness: f64, exponent: f64) -> f64 {
+    let bent = 1.0 - held;
+    held - bent.signum() * (bent.abs() / stiffness).powf(1.0 / exponent)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

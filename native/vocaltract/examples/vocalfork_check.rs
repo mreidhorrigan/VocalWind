@@ -24,14 +24,11 @@ use musebots_vocaltract::v24::tds::{Options, TdsModel, TubeCoefficients};
 use musebots_vocaltract::v24::tract::VocalTract;
 use musebots_vocaltract::v24::tube::Tube;
 
-/// FORK_SWITCHES's switches, each key=value.
-fn fork_switches() -> Vec<String> {
-    std::env::var("FORK_SWITCHES").unwrap_or_default().split_whitespace().map(String::from).collect()
-}
+type Parameters<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 /// VocalFork's network on `template`, laid as FORK_SWITCHES asks (trachea=: PassiveModel::layout_switches).
-fn laid(template: &Tube, mut options: Options) -> PassiveModel {
-    PassiveModel::layout_switches(&mut options, &fork_switches());
+fn laid(template: &Tube, mut options: Options, switches: &[String]) -> PassiveModel {
+    PassiveModel::layout_switches(&mut options, switches);
     PassiveModel::new(template, options)
 }
 
@@ -66,9 +63,9 @@ fn coefficients(tube: &Tube) -> TubeCoefficients {
 
 /// The steps a sample VocalFork asks over every shape of the speaker (the most of them).
 // (the speaker's folds' two sections' lengths, as its glottis lays them)
-fn fork_steps(sp: &Speaker) -> usize {
+fn fork_steps(sp: &Speaker, switches: &[String], show: bool) -> usize {
     let template = tube_of(&sp.tract, &sp.tract.param.iter().map(|p| p.neutral).collect::<Vec<_>>());
-    let mut model = laid(&template, TdsModel::new().options);
+    let mut model = laid(&template, TdsModel::new().options, switches);
     let mut glottis = sp.glottis.clone();
     glottis.calc_geometry();
     let (lengths, _) = glottis.tube_data();
@@ -76,7 +73,7 @@ fn fork_steps(sp: &Speaker) -> usize {
     for (name, v) in sp.tract.shapes.iter() {
         let k = coefficients(&tube_of(&sp.tract, v));
         let n = model.steps_needed(&k, &lengths);
-        if std::env::var("FORK_SHAPES").is_ok() {
+        if show {
             let (node, what, f) = model.highest_mode(&k, &lengths);
             println!("  {name}: {n} steps; its highest mode {:.0} kHz at node {node}, {what}; lips {:.4} cm2, nostrils {:.4}", f / 1000.0, k.area[74], k.area[93]);
         }
@@ -104,28 +101,29 @@ fn fork_steps(sp: &Speaker) -> usize {
     (FORK_TRACE=1: VocalFork's account chunk by chunk from 0.29 s)
 
     (FORK_TIME=1: how long the render took against the sound it made) */
-fn render(sp: &Speaker, v: &Voice, fork: Option<usize>, account: bool) -> (Vec<f64>, Option<EnergyAccount>, bool) {
+fn render(sp: &Speaker, v: &Voice, fork: Option<usize>, account: bool, switches: &[String], get: Parameters) -> (Vec<f64>, Option<EnergyAccount>, bool) {
     let mut tract = sp.tract.clone();
     tract.mended = true;
     let mut glottis = sp.glottis.clone();
     glottis.mended = true;
-    if let Some(j) = std::env::var("FORK_JITTER").ok().and_then(|x| x.parse::<f64>().ok()) {
+    if let Some(j) = get("FORK_JITTER").and_then(|x| x.parse::<f64>().ok()) {
         glottis.statics[musebots_vocaltract::v24::glottis::JITTER].x = j;
     }
     let mut tds = TdsModel::new();
-    if std::env::var("FORK_NOISE").map_or(false, |x| x == "0") {
+    if get("FORK_NOISE").is_some_and(|x| x == "0") {
         tds.options.generate_noise_sources = false;
     }
-    if std::env::var("FORK_WALLS").map_or(false, |x| x == "0") {
+    if get("FORK_WALLS").is_some_and(|x| x == "0") {
         tds.options.soft_walls = false;
     }
-    let white = std::env::var("FORK_WHITE_JITTER").is_ok();
+    let white = get("FORK_WHITE_JITTER").is_some();
+    let trace = get("FORK_TRACE").map(|x| x.parse::<f64>().unwrap_or(0.29));
     glottis.jitter_band_limited = !white;
     let mut synth = Synthesizer::new(glottis.clone(), tds);
     let params: Vec<f64> = tract.shape(&v.vowel).expect("a shape of the speaker's").to_vec();
     if let Some(n) = fork {
-        let mut model = laid(&tube_of(&tract, &params), synth.tds.options);
-        model.take_switches(&fork_switches());
+        let mut model = laid(&tube_of(&tract, &params), synth.tds.options, switches);
+        model.take_switches(switches);
         if account {
             model.account = Some(Box::default());
         }
@@ -161,7 +159,7 @@ fn render(sp: &Speaker, v: &Voice, fork: Option<usize>, account: bool) -> (Vec<f
         }
         let made = if c == 0 { 0 } else { NUM_CHUNK_SAMPLES };
         synth.add_tract(&mut tract, &params, &g, &mut out[..made]);
-        if std::env::var("FORK_TRACE").map_or(false, |x| t >= x.parse::<f64>().unwrap_or(0.29)) {
+        if trace.is_some_and(|from| t >= from) {
             if let Some(a) = synth.passive.as_ref().and_then(|p| p.account.as_ref()) {
                 let (_, area) = synth.glottis.tube_data();
                 println!("  {t:.4} s: glottal areas {:.2e} {:.2e}; energy {:.4e}; summed lungs {:.4e}, volumes {:.4e}, geometry {:.4e}, losses {:.4e}; worst residual {:.2e}; peak out {:.3e}", area[0], area[1], a.energy, a.lungs, a.volumes, a.geometry, a.losses, a.worst_residual, out[..made].iter().fold(0.0f64, |m, x| m.max(x.abs())));
@@ -173,7 +171,7 @@ fn render(sp: &Speaker, v: &Voice, fork: Option<usize>, account: bool) -> (Vec<f
         }
         heard.extend_from_slice(&out[..made]);
     }
-    if std::env::var("FORK_TIME").is_ok() {
+    if get("FORK_TIME").is_some() {
         eprintln!("  {}: {:.2} s of sound in {:.2} s", if fork.is_some() { "VocalFork" } else { "2.4 at 192 kHz" }, heard.len() as f64 / 48000.0, began.elapsed().as_secs_f64());
     }
     let account = synth.passive.as_ref().and_then(|p| p.account.as_ref().map(|a| (**a).clone()));
@@ -241,8 +239,8 @@ fn high_band(x: &[f64]) -> [f64; 7] {
 }
 
 /// FORK_WRITE=folder: a vowel's two renders written there as raw 64-bit floats at 48 kHz, for study.
-fn write_for_study(vowel: &str, x24: &[f64], xf: &[f64]) {
-    if let Ok(dir) = std::env::var("FORK_WRITE") {
+fn write_for_study(vowel: &str, x24: &[f64], xf: &[f64], get: Parameters) {
+    if let Some(dir) = get("FORK_WRITE") {
         let raw = |x: &[f64]| x.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>();
         std::fs::write(format!("{dir}/{vowel}-2.4.f64"), raw(x24)).unwrap();
         std::fs::write(format!("{dir}/{vowel}-vocalfork.f64"), raw(xf)).unwrap();
@@ -259,9 +257,24 @@ fn write_for_study(vowel: &str, x24: &[f64], xf: &[f64]) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let sp = Speaker::read(&args[0]).expect("speaker");
+    check(&sp, &args, &|name| std::env::var(name).ok());
+}
+
+#[derive(Default, Debug)]
+pub struct Report {
+    pub accounts: Vec<(bool, f64)>,
+    pub changes: Vec<(f64, f64)>,
+    pub bounded: Vec<(bool, bool)>,
+    pub spectra: Vec<(f64, f64, Vec<f64>)>,
+}
+
+pub fn check(sp: &Speaker, args: &[String], get: Parameters) -> Report {
+    let mut output = Report::default();
+    let switches: Vec<_> = get("FORK_SWITCHES").unwrap_or_default().split_whitespace().map(String::from).collect();
+    let render = |body: &Speaker, v: &Voice, fork, account| render(body, v, fork, account, &switches, get);
     let mode = args.get(1).map(String::as_str).unwrap_or("compare");
     let vowels: Vec<String> = args.get(2).map_or(vec!["a".into(), "i".into(), "u".into()], |s| s.split(',').map(String::from).collect());
-    let n = fork_steps(&sp).max(std::env::var("FORK_STEPS").ok().and_then(|x| x.parse().ok()).unwrap_or(0));
+    let n = fork_steps(sp, &switches, get("FORK_SHAPES").is_some()).max(get("FORK_STEPS").and_then(|x| x.parse().ok()).unwrap_or(0));
     println!("{}: VocalFork at {} steps a sample ({} kHz), over its {} shapes", args[0].rsplit('/').next().unwrap(), n, 48 * n, sp.tract.shapes.len());
     let sung = |vowel: &str| Voice { vowel: vowel.into(), glottis: "modal".into(), lungs: 8000.0, seconds: 0.5, open: None, snap: None };
     match mode {
@@ -269,6 +282,7 @@ fn main() {
             for vowel in &vowels {
                 let (x, a, fine) = render(&sp, &Voice { seconds: 0.3, ..sung(vowel) }, Some(n), true);
                 let a = a.unwrap();
+                output.accounts.push((fine, a.worst_residual / a.peak));
                 println!(
                     "/{vowel}/: {} samples, {}; the identity's worst residual {:.1e} of the peak energy ({:.3e} erg); summed (erg): lungs {:.3e}, volumes {:.3e}, geometry {:.3e}, losses {:.3e}; energy now {:.3e}",
                     x.len(),
@@ -286,11 +300,12 @@ fn main() {
         "nudged" => {
             let worst = |a: &[f64], b: &[f64]| a.iter().zip(b).fold(0.0f64, |m, (x, y)| m.max((x - y).abs())) / a.iter().fold(0.0f64, |m, x| m.max(x.abs()));
             for vowel in &vowels {
-                let open = std::env::var("FORK_OPEN").ok().map(|x| x.split(',').map(|y| y.parse::<f64>().expect("a number")).collect::<Vec<_>>()).map(|o| (o[0], o[1], o[2], o[3] != 0.0));
+                let open = get("FORK_OPEN").map(|x| x.split(',').map(|y| y.parse::<f64>().expect("a number")).collect::<Vec<_>>()).map(|o| (o[0], o[1], o[2], o[3] != 0.0));
                 let voice = Voice { seconds: 0.3, open, ..sung(vowel) };
                 let more = Voice { lungs: voice.lungs * (1.0 + 1e-13), vowel: voice.vowel.clone(), glottis: voice.glottis.clone(), ..voice };
                 let fork = worst(&render(&sp, &voice, Some(n), false).0, &render(&sp, &more, Some(n), false).0);
                 let tds = worst(&render(&sp, &voice, None, false).0, &render(&sp, &more, None, false).0);
+                output.changes.push((fork, tds));
                 println!("/{vowel}/: the lungs' pressure a part in 1e13 higher moves the sound by {fork:.1e} of its peak (VocalFork), {tds:.1e} (2.4's network)");
             }
         }
@@ -302,7 +317,7 @@ fn main() {
                     println!("/{vowel}/: 2.4 {}, VocalFork {}", if f24 { "fine" } else { "NOT fine" }, if ff { "fine" } else { "NOT fine" });
                     continue;
                 }
-                write_for_study(vowel, &x24, &xf);
+                write_for_study(vowel, &x24, &xf, get);
                 let ((l24, b24), (lf, bf)) = (bands(&x24), bands(&xf));
                 let d: Vec<f64> = b24.iter().zip(&bf).map(|(a, b)| b - a).collect();
                 let below5: Vec<f64> = d[..14].iter().map(|x| x.abs()).collect();
@@ -315,10 +330,11 @@ fn main() {
                     sorted[sorted.len() - 1],
                     d.iter().map(|x| format!("{x:+.1}")).collect::<Vec<_>>().join(" ")
                 );
+                output.spectra.push((lf - l24, sorted[sorted.len() / 2], d));
             }
         }
         "high" => {
-            let female = std::env::var("FORK_SEX").map_or(false, |x| x == "female");
+            let female = get("FORK_SEX").is_some_and(|x| x == "female");
             let measured = if female { [-32.7, -30.6, -28.4, -27.7, -31.4, -36.1, -42.4] } else { [-29.7, -27.2, -27.2, -31.6, -36.7, -40.7, -46.1] };
             let show = |b: &[f64]| b.iter().map(|x| format!("{x:.1}")).collect::<Vec<_>>().join(" ");
             let (mut sums, mut heard) = ([[0.0f64; 7]; 2], 0);
@@ -329,7 +345,7 @@ fn main() {
                     println!("/{vowel}/: 2.4 {}, VocalFork {}; left out", if f24 { "fine" } else { "NOT fine" }, if ff { "fine" } else { "NOT fine" });
                     continue;
                 }
-                write_for_study(vowel, &x24, &xf);
+                write_for_study(vowel, &x24, &xf, get);
                 let (h24, hf) = (high_band(&x24), high_band(&xf));
                 println!("/{vowel}/, 5.0-20.2 kHz, dB re its whole: 2.4 {}; VocalFork {}", show(&h24), show(&hf));
                 for b in 0..7 {
@@ -356,8 +372,9 @@ fn main() {
                     continue;
                 }
                 let (_, _, f24) = render(&sp, v, None, false);
-                let keep = std::env::var("FORK_NO_ACCOUNT").is_err();
+                let keep = get("FORK_NO_ACCOUNT").is_none();
                 let (x, a, ff) = render(&sp, v, Some(n), keep);
+                output.bounded.push((f24, ff));
                 let a = a.unwrap_or_default();
                 let peak = x.iter().fold(0.0f64, |m, v| m.max(v.abs()));
                 println!("{what}: 2.4 at 192 kHz {}; VocalFork {} (peak {peak:.3}), the identity's worst residual {:.1e}", if f24 { "bounded" } else { "RAN AWAY" }, if ff { "bounded" } else { "RAN AWAY" }, a.worst_residual / a.peak);
@@ -365,7 +382,7 @@ fn main() {
         }
         "mode" => {
             let template = tube_of(&sp.tract, &sp.tract.param.iter().map(|p| p.neutral).collect::<Vec<_>>());
-            let mut model = laid(&template, TdsModel::new().options);
+            let mut model = laid(&template, TdsModel::new().options, &switches);
             let mut glottis = sp.glottis.clone();
             glottis.calc_geometry();
             let (lengths, _) = glottis.tube_data();
@@ -381,4 +398,5 @@ fn main() {
         }
         other => panic!("{other}?"),
     }
+    output
 }

@@ -16,7 +16,7 @@ const CRATE=fileURLToPath(new URL('.',import.meta.url));
 export const VOICE_SPECTRA_TARGET=process.env.CARGO_TARGET_DIR||join(CARGO_CACHE,checkoutFolder('voice-spectra'));
 const BINARY=join(VOICE_SPECTRA_TARGET,'release','voice-spectra');
 // The tract's answer read every 10 Hz up to 24 kHz, the Nyquist frequency of the voices sung through it (48 kHz): all
-// of what they can sound (the owner, 19 November 2026, of the voices cut off at 8 kHz: "That seems wrong").
+// of what they can sound (19 November 2026, investigate the unexpected 8 kHz voice cutoff).
 const TRACT_TO_HZ=24000;
 const TRACT_STEP_HZ=10;
 // Cargo niced, two jobs at most: the machine is shared.

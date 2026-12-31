@@ -1,8 +1,7 @@
 /*
-    A singer's body between measured speakers (the owner, 15 November 2026: "it should not just be a single woman-man
-    sex-weight but rather reflect interpolation between any specific speaker instance, in case we find more diversity
-    later"; "the blending system should be able to take arbitrary new speakers ... architecture and infrastructure happen in
-    Rust while loading constants and speaker representations from configuration files"). The speakers are files, named
+    A singer's body between measured speakers (15 November 2026, interpolate among any measured speakers,
+    including future additions. Rust implements the blend and reads speaker data and constants from
+    configuration). The speakers are files, named
     in voices/speakers.json with what is known of each; a blend weighs any number of them, every number of each file
     (its anatomy, its articulatory parameters' ranges and neutral values, every shape, its glottis's parameters and
     shapes) by its speaker's weight, and is itself a speaker file, which every tool reads as it reads any other. A
@@ -12,8 +11,8 @@
     order among their kind. A speaker's file is read with the vowel shapes learned for it (its `learned` files: shapes
     carried from a corpus) that it has none of; a vowel shape only some of the weighed speakers have is made for the others
     from their own vowel space (src/vowel_space.rs), where the sound of those that have it puts it among their own vowels,
-    weighed at their weights, so the body moves smoothly from a speaker with it to one without (the owner, 15 November
-    2026: "Yes, proceed"); a glide's, which the space has no place for, is their nearest's (src/phones.rs nearest_phone).
+    weighed at their weights, so the body moves smoothly from a speaker with it to one without (15 November 2026,
+    adopt the proposed interpolation); a glide's, which the space has no place for, is their nearest's (src/phones.rs nearest_phone).
     A body made to sing a language says the vowels measured speakers of it were measured saying where those speakers put
     them among their own (languages/vowel-places.json), each made from each speaker's space before the speakers are
     weighed (research/VOCALWIND_LANGUAGES.md, design 4). research/VOCALWIND_CHOIR.md. */
@@ -1390,8 +1389,8 @@ mod tests {
 
     /**
         The kept rhotic shapes (languages/espy-wilson-2000-*.json, carried and tuned by vtl-carry-area) stand within
-        reasonable bounds (the owner, 24 November 2026: "We shouldn't be allowing tunings to take parameters out of
-        reasonable bounds"): each tuned parameter within what its speaker's other vowels span and where the carrying put
+        reasonable bounds (24 November 2026, keep fit parameters within plausible
+        limits): each tuned parameter within what its speaker's other vowels span and where the carrying put
         it, the lips within its own rounding's (carry::reasonable_bounds), its velum the carried shape's, as the tool's
         tuning holds them. */
     #[test]

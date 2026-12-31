@@ -15,6 +15,7 @@ use crate::measures::Segment;
 use crate::parting::{self, Returns};
 use crate::ssml::{Reading, Settings};
 use crate::{airstreams, f0_targets, fold_law, made, muscles};
+use musebots_registry::arithmetic::ZERO;
 
 const MS_PER_S: f64 = 1000.0;
 
@@ -43,8 +44,13 @@ impl Voice {
         says others or `none`, each pitch given its folds as they sound it, and those returns given the reading
         (voices/voice-returns.json). */
     pub fn reader(file: &str, args: &[String]) -> Result<(Voice, Settings), String> {
+        Self::reader_with(file, args, |path| super::speaker::Speaker::read(path))
+    }
+
+    /// `reader` with an existing speaker, as in `Voice::asked_with`.
+    pub fn reader_with(file: &str, args: &[String], load: impl FnOnce(&str) -> Result<super::speaker::Speaker, String>) -> Result<(Voice, Settings), String> {
         let args = parting::File::open()?.spoken_on(args)?;
-        let (mut voice, mut settings) = (Voice::asked(file, &args)?, Settings::asked(&args)?);
+        let (mut voice, mut settings) = (Voice::asked_with(file, &args, load)?, Settings::asked(&args)?);
         if voice.masses.on {
             let voices = Voices::read(&blend::voices_file())?;
             let body = voices.body(file, &voice.speaker.root)?;
@@ -64,7 +70,7 @@ impl Voice {
                 m.whisper_pose = Some(pose);
             }
             if voice::asked(&args, muscles::ASKED).is_none() {
-                muscles::File::open()?.lay_on(&body, glottis)?;
+                voice.open_muscles = muscles::File::open()?.laid(&body, glottis)?.map(|found| found.opened(glottis.statics[REST_F0].x));
                 if voice::asked(&args, "pitchhold") == Some("0") {
                     if let Some(folds) = glottis.masses.as_mut() {
                         folds.hold = None;
@@ -85,7 +91,7 @@ impl Voice {
     /**
         A reading's utterances performed on `tract`, the speaker's, given whatever shapes its sounds ask for and it has not
         (made.rs; what could not be made is warned of in the reading), its sounds leaning as the voice's table has them. Each score rings down for `tail_s` past its end, its
-        lungs letting go and its pitch played on; its folds take its notes' register, and stand apart as those are breathy (parting.rs `breathy_cm`); its lungs press as
+        lungs letting go and its pitch played on; its folds take its notes' register, and stand apart as those are breathy (`opening_cm`); its lungs press as
         loud as its vowels are to be, and as hard as its notes' pitches ask; its folds are parted and shut
         by its body's returns; its airstreams move; and its manner is laid last, on the curves. */
     pub fn perform(&self, reading: &mut Reading, settings: &Settings, tract: &mut VocalTract, tail_s: f64) -> Result<Vec<Performed>, String> {
@@ -94,7 +100,7 @@ impl Voice {
             let lasts: Vec<f64> = reading.phones.iter().map(|p| p.duration_s).collect();
             reading.lean(&table.leans(&reading.sounds(), &lasts));
         }
-        let unmade = made::lay_for(tract, reading.phones.iter().map(|p| p.sampa.as_str()));
+        let unmade = made::lay_for(tract, reading.phones.iter().map(|p| p.gesture()));
         reading.warnings.extend(unmade);
         let scores = reading.scores_v24(settings, tract, pitches)?;
         let performed = |(origin_s, mut score, mut laid): (f64, GesturalScore, Laid)| -> Result<Performed, String> {
@@ -113,7 +119,11 @@ impl Voice {
                     parting::rest(&mut curves, &|s| apart(origin_s + s));
                 }
                 if !reading.notes.is_empty() {
-                    parting::rest(&mut curves, &|s| reading.breathy(MS_PER_S * (origin_s + s)) * returns.at(pressure(s)).breathy_cm());
+                    parting::rest_at_note(&mut curves, |s, hz, register| {
+                        let share = reading.breathy(MS_PER_S * (origin_s + s));
+                        if share == ZERO { return ZERO }
+                        share * self.opening_cm(hz, register).unwrap_or_else(|| returns.at(pressure(s)).breathy_cm())
+                    });
                 }
                 let manner = settings.manner.as_ref();
                 parting::lay_folds(&laid, returns, &pressure, &mut curves, glottis, manner.map_or(1., |m| m.voiced_gap), |curves| {
@@ -148,6 +158,40 @@ impl Voice {
         scores.into_iter().map(performed).collect()
     }
 
+    /** When the singer is aiming for a note, on the local clock of
+    this utterance. Spoken and partially pitched gestures still move
+    the pitch command. They carry no requirement to correct a cycle
+    against a musical target. Explicit pitchhold takes precedence. */
+    pub fn pitch_control<'a>(&self, reading: &'a Reading, phrase: &Performed) -> impl Fn(f64) -> bool + 'a {
+        let available = self.speaker.glottis.masses.as_ref().is_some_and(|m| m.hold.is_some());
+        let always = self.masses.held;
+        let origin = phrase.origin_s;
+        let laughing = self.technique.laughing().then(|| self.technique.laugh.interval(&phrase.sounds)).flatten();
+        move |at| available && (always || (reading.held_at(MS_PER_S * (origin + at)).is_some_and(|(_, share)| share == 1.)
+            && !laughing.is_some_and(|(start, duration)| at >= start && at < start + duration)))
+    }
+
+    /** Sound a reading on its existing pitch contour. The first
+    frame of a new sung passage takes up feedback from zero. Pass
+    history to carry breath and tissue exposure between phrases. */
+    pub fn sound_performed(&self, tract: &VocalTract, reading: &Reading, phrase: &Performed, trace: Trace, history: Option<&mut voice::History>) -> (Vec<f64>, super::synth::Synthesizer) {
+        let singing = self.pitch_control(reading, phrase);
+        let rendering = crate::live::Rendering { trial: None, singing: Some(&singing) };
+        self.sound_using(tract, &phrase.score, &phrase.curves, trace, rendering, history)
+    }
+
+    /** The extra half-width a sung note can sustain, by the change in the lateral cricoarytenoid
+        found on this body. Titze and Story's adduction rule displaces both margins equally.
+        Thickness cancels. A note found only at its usual adduction has zero measured travel.
+        Only a voice without measured muscles falls back to the opening for intervocalic [h]. */
+    pub fn opening_cm(&self, hz: f64, register: f64) -> Option<f64> {
+        let law = self.speaker.glottis.masses.as_ref()?.measured.as_ref()?;
+        let [ta, closed] = law.muscles.as_ref()?.at(hz, register);
+        let [_, open] = self.open_muscles.as_ref()?.at(hz, register);
+        let width = |lc| law.posture(ta, lc, ZERO)[1];
+        Some((width(open) - width(closed)).max(ZERO))
+    }
+
     /// A reading performed and sounded, `tail_s` of ringing down after it: its sound, and its report by `version`.
     pub fn say(&self, reading: &mut Reading, settings: &Settings, tail_s: f64, version: &str) -> Result<(Vec<f64>, String), String> {
         let began = std::time::Instant::now();
@@ -155,7 +199,7 @@ impl Voice {
         let performed = self.perform(reading, settings, &mut tract, tail_s)?;
         let read_s = began.elapsed().as_secs_f64();
         let mut history = super::voice::History::default();
-        let sounded: Vec<(f64, Vec<f64>)> = performed.iter().map(|p| (p.origin_s, self.sound_next(&tract, &p.score, &p.curves, Trace::default(), &mut history).0)).collect();
+        let sounded: Vec<(f64, Vec<f64>)> = performed.iter().map(|p| (p.origin_s, self.sound_performed(&tract, reading, p, Trace::default(), Some(&mut history)).0)).collect();
         let (rate, lead_s) = (f64::from(AUDIO_SAMPLING_RATE_HZ), reading.reach_s);
         let sound = reading.mixed(&sounded, rate, lead_s)?;
         let report = reading.report(version, rate, lead_s, &sounded, sound.len(), (read_s, began.elapsed().as_secs_f64()));

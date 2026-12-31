@@ -511,10 +511,28 @@ pub fn lay_law(m: &mut super::masses::Masses, masses: &Masses, folds: Folds) -> 
     pressures do on them; with it their sound is no further from recorded singers' (research/VOCALWIND_DEEPER_MODELS.md,
     1.10, *The exchange*). A glottis laid by a formula does not, its corners hard. -> (the model, the steps a sample its
     physics asks: one where its network is solved a sample at a time, step=sample) */
-pub fn vocalwind(tract: &VocalTract, glottis: &Glottis2025, mut options: Options, switches: &[String]) -> (PassiveModel, usize) {
+pub fn vocalwind(tract: &VocalTract, glottis: &Glottis2025, options: Options, switches: &[String]) -> (PassiveModel, usize) {
+    vocalwind_again(tract, glottis, options, switches, None)
+}
+
+/** A series of starts with the same anatomy, shapes and switches.
+Only the network at rest can be shared. Apply the switches on every
+copy, including its own recording of the air, after cloning. */
+pub(crate) type Resting = std::sync::OnceLock<(Box<PassiveModel>, usize)>;
+
+pub(crate) fn vocalwind_again(tract: &VocalTract, glottis: &Glottis2025, mut options: Options, switches: &[String], start: Option<&Resting>) -> (PassiveModel, usize) {
     PassiveModel::layout_switches(&mut options, switches);
     let all = last(switches, "step=") != Some("sample");
-    let (mut model, needed) = PassiveModel::for_postures(tract, glottis, options, all);
+    let prepare = || PassiveModel::for_postures(tract, glottis, options, all);
+    let (mut model, needed) = if let Some(start) = start {
+        let (model, steps) = start.get_or_init(|| {
+            let (fresh, steps) = prepare();
+            (Box::new(fresh), steps)
+        });
+        ((**model).clone(), *steps)
+    } else {
+        prepare()
+    };
     model.take_switches(switches);
     if (glottis.masses.is_some() || glottis.classical.is_some()) && !switches.iter().any(|s| s.starts_with("folds=")) {
         model.folds_displace = true;

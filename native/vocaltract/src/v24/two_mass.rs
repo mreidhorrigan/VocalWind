@@ -5,8 +5,8 @@
     each fold a lower and an upper mass on springs with a cubic part, joined by a spring, their edges parallel, so that
     the glottis is a slit that opens and closes along its whole length at once. The triangular glottis (masses.rs) is
     this model with the folds meeting at the front; here it stands as that one's witness -- the same folds, what the
-    triangle adds left out -- and as the second glottis the air moves (research/VOCALWIND_DEEPER_MODELS.md, 5; the
-    owner, 20 November 2026: "including the addition of the remaining VTL features"). Where it differs from the
+    triangle adds left out -- and as the second glottis the air moves (research/VOCALWIND_DEEPER_MODELS.md, 5; 20
+    November 2026, include the outstanding VTL features). Where it differs from the
     triangular one beyond the triangle: its springs' cubic parts; the spring between the masses going as the tension
     squared; a mass whose slit is closed pushed by the pressure of the side still open to it, and damped the more all
     at once; a damping factor among its controls; a chink whose width is the upper rest displacement's. Each expression

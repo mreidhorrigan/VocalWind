@@ -24,6 +24,10 @@ const PULSE: (i32, i32) = (12000, 16);
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: v24_voice_quality_parity values.f64");
+    if compare(&path).is_err() { std::process::exit(1); }
+}
+
+pub(crate) fn compare(path: &str) -> Result<(usize, f64, f64), ()> {
     let reference: Vec<f64> = std::fs::read(&path).expect("the C++'s values").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
     let mut state = SEED;
     let signal: Vec<i16> = (0..SAMPLES)
@@ -52,6 +56,7 @@ fn main() {
     println!("v24_voice_quality_parity: {same} of {} values identical; the peak slope {:.2}, {:.2} and {:.2} dB an octave in its three parts", ours.len(), middle(0), middle(1), middle(2));
     if let Some(k) = ours.iter().zip(&reference).position(|(a, b)| a.to_bits() != b.to_bits()) {
         println!("v24_voice_quality_parity: first difference at value {k}: {:e} against the C++'s {:e}", ours[k], reference[k]);
-        std::process::exit(1);
+        return Err(());
     }
+    Ok((ours.len(), middle(0), middle(2)))
 }

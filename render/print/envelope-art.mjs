@@ -2,8 +2,8 @@
 // spectrum with its envelope", "The vowel space"):
 //   envelopeSvg    frequency across, level up: each voice's harmonics as upright strokes (or, where it has none, its
 //                  average spectrum as a curve), its spectral envelope over them, its formants named at the envelope's
-//                  peaks, each with its frequency in hertz under its name (the owner, 24 November 2026: "accompany
-//                  each F number with its frequency"), so that a formant moved is read against where another panel
+//                  peaks, each with its frequency in hertz under its name (24 November 2026, show the frequency
+//                  beside each formant number), so that a formant moved is read against where another panel
 //                  has it; `panels` stacks the voices on one frequency axis -- with, only where a figure asks them,
 //                  dotted guides down a panel where a voice's formants stand; `overlay` draws the envelopes
 //                  together, each its own dash
@@ -97,8 +97,8 @@ const frameOf=plot=>[[plot.left,plot.top],[plot.right,plot.top],[plot.right,plot
  * room over it. Each formant is named over its peak, its frequency (whole hertz) under its name, or as near as stands
  * clear of every curve, stroke and name. `emphasis` says which is the heavy mark: the `envelope` (where the voices
  * differ in it), or the `harmonics`, the envelope then thin (where the voices share an envelope and differ in where
- * their harmonics stand: the owner, 25 November 2026, of one vowel at two pitches drawn the first way: "that's the
- * same graph for both"). Returns the SVG's text.
+ * their harmonics stand: 25 November 2026, drawing one vowel at two pitches had produced identical
+ * plots). Returns the SVG's text.
  */
 export function envelopeSvg({voices,title='Spectrum and envelope',layout='panels',maxHz=DEFAULT_MAX_HZ,rangeDb=DEFAULT_RANGE_DB,guides=[],width,titled=true,emphasis='envelope',
   words={}}){
@@ -253,11 +253,10 @@ export function formantSpacingSvg({voices,title='Formant spacing',maxHz=DEFAULT_
     return line(from[0]+(to[0]-from[0])*off,from[1]+(to[1]-from[1])*off,to[0]-(to[0]-from[0])*off,to[1]-(to[1]-from[1])*off,
       {width:STROKE.thin,cls:'joined',data:{'data-formant':f.label,'data-from-hz':round(f.hz),'data-to-hz':round(other.hz)}});
   }).join(''):'';
-  // The pitch the voices are taken at, where the figure gives one (the owner, 25 November 2026, of a chart whose first
-  // formants stand near a sung pitch: "the fundamental pitch should be matched exactly"): a tick at it in every row,
+  // The pitch the voices are taken at, where the figure gives one (25 November 2026, match the fundamental
+  // exactly even near the first formants): a tick at it in every row,
   // the rows' ticks joined upright -- one pitch, where the formants' strokes lean -- and said once, beside the join,
-  // by its symbol (the owner, of the mark as it first stood: "We need a better way of indicating the fundamental
-  // frequency. Determine the usual mathematical symbol for it").
+  // by its symbol (label the fundamental with its standard mathematical symbol).
   const tick=SPACING_DOT+SPACING_CLEAR,pitch=pitchHz===null?'':`<g class="pitch" data-hz="${round(pitchHz)}">`+
     voices.map((_,index)=>line(x(pitchHz),rowY(index)-tick,x(pitchHz),rowY(index)+tick,{cls:'pitch-tick'})).join('')+
     (voices.length>1?line(x(pitchHz),rowY(0)+tick+SPACING_CLEAR,x(pitchHz),last-tick-SPACING_CLEAR,{width:STROKE.thin,cls:'pitch-joined'}):'')+

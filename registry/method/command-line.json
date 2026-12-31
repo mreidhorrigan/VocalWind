@@ -18,6 +18,8 @@
     "hostNameBytes": {"value": 256, "unit": "bytes", "kind": "setting", "reason": "Space reserved for gethostname in the local run ledger, including its terminating byte."},
     "runTitleChars": {"value": 48, "unit": "characters", "kind": "setting", "reason": "Limit the title portion of the directory name for an experiment so longer descriptions stay in its ledger."},
     "testJobs": {"value": 2, "unit": "1", "unitsInWords": "test workers", "kind": "setting", "reason": "Run at most this many test files concurrently to leave capacity for the sound engine."},
+    "testHung": {"value": 600, "unit": "s", "kind": "setting", "reason": "ours: a test whose processes have all but stood still for this long is taken for hung and stopped. No test is judged by how long it takes, since a loaded machine slows a sound one many times over (30 December 2026)."},
+    "testStirs": {"value": 5, "unit": "s", "kind": "setting", "reason": "ours: the processor time that shows a test's processes at work within that span. A waiting page or a poll uses less, and a program sharing ten cores with sixty others uses more."},
     "runPoll": {"value": 30, "unit": "s", "kind": "setting", "reason": "Default interval between status checks on a registered experiment."},
     "signalPoll": {"value": 100, "unit": "ms", "kind": "setting", "reason": "Upper bound on the interval between checks for a forwarded signal or a completed child process."},
     "logBlock": {"value": 65536, "unit": "bytes", "kind": "setting", "reason": "Read a stream of experiment output in bounded blocks to keep the ledger current."},

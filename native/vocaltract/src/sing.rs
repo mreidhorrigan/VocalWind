@@ -1,5 +1,5 @@
 /*
-    The vocal tract sung (the owner, 11 November 2026: "We want to get this modeled vocal tract to sing"): notes -- each
+    The vocal tract sung (11 November 2026, extend the tract model to singing): notes -- each
     its start and end, its pitch as a floating-point MIDI number (a microtone exactly: the geometric glottis drives its
     phase at F0, so a note sounds the frequency it is given), its vowel (one of the speaker's shapes) and its lung
     pressure -- made into VocalTractLab's frames (120 samples apart at 48 kHz): the tract's 19 parameters moving toward each vowel,

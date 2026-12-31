@@ -1,7 +1,7 @@
 /*
     The vowel space (languages/vowel-space.json; research/VOCALWIND_LANGUAGES.md, design 4; the owner, 15 November 2026):
-    every IPA vowel at its place on the IPA chart -- its row, its column, its rounding, and its rhoticity (the owner, 15
-    November 2026: "if this means the space needs extension or the addition of a dimension, extend it") -- and a
+    every IPA vowel at its place on the IPA chart -- its row, its column, its rounding, and its rhoticity (15
+    November 2026, enlarge the space or add a dimension where necessary) -- and a
     speaker's shape at any place made from its own vowels at theirs. The tongue, jaw, hyoid and velum (the 17 parameters but the lips')
     interpolated over a triangulation of the anchors by row and column, the lips by row and rounding, as VocalTractLab's
     own subspace factors a vowel (P. Birkholz 2013, PLoS ONE 8(4) e60603, doi:10.1371/journal.pone.0060603, eqs. 3-7;
@@ -9,8 +9,8 @@
     point, as the engine limits its own subspace's coordinates (limit_vowel_subspace_coord). R-colouring is a measured
     rhotic shape's displacement from the speaker's space where the shape's sound puts it (`anchors.rhotic`), added to a
     place by its rhoticity: [ɝ] [ɜ˞] is [ɜ] coloured, [ɑ˞] [ɑ]. A language's vowels may stand where measured speakers of
-    it put them (languages/vowel-places.json, `Places`), spread apart by a clarity (the owner, 15 November 2026:
-    "separation of sounds within a language (e.g., on the vowel chart) is important for intelligibility"). */
+    it put them (languages/vowel-places.json, `Places`), spread apart by a clarity (15 November 2026, keep a
+    language’s vowels sufficiently distinct for intelligibility). */
 use crate::carry;
 use crate::inventory::{self, language_file, Kind};
 use crate::marks;
@@ -1280,8 +1280,8 @@ impl SpeakerSpace {
     }
 
     /**
-        The speaker's shape at a place, brought to sound there (the owner, 16 November 2026, of design 1: "Yes,
-        proceed"): the space read at the place, the reading moved step by step until the shape made there sounds -- its
+        The speaker's shape at a place, brought to sound there (16 November 2026, adopt design
+        1): the space read at the place, the reading moved step by step until the shape made there sounds -- its
         first two resonances on the speaker's own engine -- where the speaker's map puts the place, within
         `heard.cents`. Each step Newton's, its direction from the sounds of two small moves of the reading
         (`heard.probe` across and down the chart, each toward where the space is made), taken whole or halved until it

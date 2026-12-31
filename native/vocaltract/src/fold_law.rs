@@ -1,6 +1,6 @@
 /*!
-    The fold law (design C of .claude/handoffs/trunk-vocalwind.md; the owner, 16 November 2026: "Yes, proceed with
-    design C"): the modal shape's three controls of the Geometric glottis 2025 -- its relative amplitude, phase lag and
+    The fold law (design C of .claude/handoffs/trunk-vocalwind.md; 16 November 2026, adopt design
+    C): the modal shape's three controls of the Geometric glottis 2025 -- its relative amplitude, phase lag and
     pulse shape -- read at each moment from the pitch and the lung pressure over the threshold at that pitch, from the
     table the fold fit made for each speaker (native/vocaltract/fold-fit.mjs: the level 8.5 dB a doubling of the
     pressure over threshold, Titze & Sundberg 1992; their open quotient; Sundberg & Nordenberg 2006's alpha), so that a
@@ -12,8 +12,8 @@
     are. A phrase's controls take it as far as the glottis is in its modal shape (`apply`), so that a consonant's
     glottis keeps its own. Off unless asked (vtl-stream foldlaw=SPEAKER:WEIGHT,...): no default until it is heard.
 
-    The sung folds (17 November 2026; the owner, of the singers' "ooo": "if you can trace the buzz, yes, do so";
-    "You also have access to fitting tools that you can fork and adapt"): the same law made again by the source fit
+    The sung folds (17 November 2026; trace the buzz on sung /u/ and adapt the available fitting
+    tools): the same law made again by the source fit
     (native/vocaltract/source-fit.mjs) on a glottis that holds its folds apart as a singer's are at each effort
     (Glottis2025::sung) and meets softly (Glottis2025::contact_cm), its folds' rest gap closed and the chink behind
     them a fourth control -- voices/sung-folds.json (written by sung-folds.mjs), asked by vtl-stream

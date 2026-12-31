@@ -34,22 +34,29 @@ const SAID_TO: f64 = 100.0;
     (the stretch's own estimates: those whose slice lies within it, every slice of their frames read) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    match read(&args, std::io::stdin().lock()) {
+        Ok(answer) => println!("{answer}"),
+        Err(code) => std::process::exit(code),
+    }
+}
+
+pub(crate) fn read(args: &[String], mut input: impl Read) -> Result<serde_json::Value, i32> {
     let usage = "vtl-quality rate=48000 FROM:TO[,FROM:TO...] < sound.f32";
-    let rate: i32 = args.iter().find_map(|a| a.strip_prefix("rate=")).unwrap_or_else(|| {
+    let rate: i32 = args.iter().find_map(|a| a.strip_prefix("rate=")).ok_or_else(|| {
         eprintln!("{usage}: rate= is asked for (none is assumed)");
-        std::process::exit(2)
-    }).parse().expect("rate=: a whole number of samples a second");
+        2
+    })?.parse().expect("rate=: a whole number of samples a second");
     if rate != AUDIO_SAMPLING_RATE_HZ {
         eprintln!("vtl-quality: the estimator reads a sound at {AUDIO_SAMPLING_RATE_HZ} Hz, the engine's; this one is at {rate} (resample it first)");
-        std::process::exit(2);
+        return Err(2);
     }
     let stretches: Vec<(f64, f64)> = args
         .iter()
         .find(|a| !a.starts_with("rate="))
-        .unwrap_or_else(|| {
+        .ok_or_else(|| {
             eprintln!("{usage}");
-            std::process::exit(2)
-        })
+            2
+        })?
         .split(',')
         .map(|s| {
             let (from, to) = s.split_once(':').expect("a stretch: FROM:TO");
@@ -57,7 +64,7 @@ fn main() {
         })
         .collect();
     let mut bytes = Vec::new();
-    std::io::stdin().read_to_end(&mut bytes).expect("the sound, on the standard input");
+    input.read_to_end(&mut bytes).expect("the sound, on the standard input");
     let sound: Vec<f32> = bytes.chunks_exact(SAMPLE_BYTES).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
     let per_second = AUDIO_SAMPLING_RATE_HZ as f64;
     let longest = VoiceQualityEstimator::default().wavelets[BANDS - 1].len();
@@ -89,5 +96,5 @@ fn main() {
             serde_json::json!({"from": from, "to": to, "estimates": own.len(), "median": at(MEDIAN), "quartiles": [at(LOWER_QUARTILE), at(UPPER_QUARTILE)]})
         })
         .collect();
-    println!("{}", serde_json::json!({"rate": rate, "slopes": slopes}));
+    Ok(serde_json::json!({"rate": rate, "slopes": slopes}))
 }

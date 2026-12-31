@@ -10,9 +10,8 @@
     rest -- pressed (rest under nothing, the folds parallel), normal, breathy -- with the chink between the arytenoids
     beside them. Each expression in the C++'s order.
 
-    Why it is here (19 November 2026; the owner: "most things that we are forced to model as noise, we model for lack of
-    computing power to simulate more deeply. Our model design, however, should assume that our goal is to model with
-    extreme accuracy, then make compromises ... where necessary"): a glottis laid down by a formula repeats itself
+    Why it is here (19 November 2026; aim for physical accuracy first and use noise as an approximation only
+    where computational limits require it): a glottis laid down by a formula repeats itself
     exactly, and where its folds part and meet along their whole length at once its flow's pulse begins and ends with
     corners of like strength, which cancel at regular places up its spectrum -- the tenor's [a] at C4 without its fourth
     harmonic, 28 dB under its third (research/VOCALWIND_BREATH.md). Folds moved by the air close as their own physics
@@ -216,6 +215,9 @@ impl Geometry {
     the law from measured larynges lays the thyroarytenoid's activity (MeasuredLaw::at_register); 2.4's law reads
     none of it.
 
+    `following` marks an explicit moving reference for the pitch hold. A held or approached target uses
+    the entire correction implied by the strain reached.
+
     `vowel`: The vowel being sung now, as the map reads it (`VowelSung`, the live voice's from its score: none given, its
     vowels' mean).
 
@@ -318,6 +320,7 @@ pub struct Masses {
     pub traced_dpa: [f64; TRACED_SIDES],
     pub register: f64,
     pub vowel: VowelSung,
+    pub(crate) following: bool,
     pub asked_hz: f64,
     pub modal_rest: [f64; 2],
     pub measured: Option<MeasuredLaw>,
@@ -1431,6 +1434,14 @@ pub struct PitchHold {
 }
 
 impl PitchHold {
+    /** The pitch map moves even with no integral correction. Keep
+    only the realized part of the previous correction. A lagging
+    fold can cancel that correction but cannot supply a new one
+    without a measured cycle error. */
+    fn realized(&self, standing: Option<f64>) -> f64 {
+        standing.map_or(self.cents, |s| s.clamp(self.cents.min(0.), self.cents.max(0.)))
+    }
+
     /** With the calibrated muscles the cycle is an observation interval. Limit
     the correction to a first-order response with the fastest antagonist's
     measured half-force time. The strain's speed and acceleration still have
@@ -1509,8 +1520,8 @@ impl PitchHold {
     cricoarytenoid's activities by the pitch asked and the register, in the place of the two the law is laid at
     (`ta`, `lc`) and of the register's share of the first (`ta_at_register`). With them the folds' rest is the
     law's own too (`posture`: the paper's adduction and convergence rules, its eqs. 62 and 63), in the place of the
-    speaker's modal shape's (research/VOCALWIND_DEEPER_MODELS.md 1.6, *Each note's muscles*; the owner's yes to
-    the design, 24 November 2026: "yes, you are clear to build the design").
+    speaker's modal shape's (research/VOCALWIND_DEEPER_MODELS.md 1.6, *Each note's muscles*; 24 November 2026,
+    adopt the proposed design).
 
     `margin_radiates`: The upper margin's wave carried off, where set (vtl-stream margin=radiating; `with_the_margin_radiating`): a
     fold's mucosal wave runs up its medial surface and on over its upper surface, where it dies away -- it does
@@ -1941,6 +1952,11 @@ impl MeasuredLaw {
     /// How many times as long as the rules' man's folds are, that are `length_cm` long at rest.
     pub fn size_of(length_cm: f64) -> f64 {
         length_cm / LAW_REST_LENGTH_CM
+    }
+
+    /// How long at rest (cm) folds are that are `size` times as long as the rules' man's.
+    pub fn rest_length_of(size: f64) -> f64 {
+        LAW_REST_LENGTH_CM * size
     }
 
     /**
@@ -2602,6 +2618,7 @@ impl Masses {
             traced_dpa: [0.0; TRACED_SIDES],
             register: 0.0,
             vowel: VowelSung::default(),
+            following: false,
             asked_hz: 0.0,
             modal_rest: [0.0; 2],
             measured: None,
@@ -2725,10 +2742,11 @@ impl Masses {
         let [_, _, lca, pca] = self.activities((0., 0., base));
         let activity = [Self::ct(pace.asked(), ta, lc), ta, lca, pca];
         let edge_fraction = self.edge_fraction(law);
+        let [told_hz, map_cents, hold_cents, ..] = self.traced();
         Some(super::passive::LaryngealPosture {
+            told_hz, map_cents, hold_cents, lung_dpa: self.lung_dpa,
             edge_fraction,
             thickness_cm: edge_fraction * law.rest_thickness / (1. + LAW_THICKNESS_STRAIN * pace.strain),
-            hold_cents: self.hold.as_ref().map_or(0., |h| h.cents),
             note_hz: self.asked_hz, register: self.register, activity, target: pace.asked(), strain: pace.strain,
         })
     }
@@ -2917,11 +2935,14 @@ impl Masses {
         let standing = taken.and_then(|_| self.standing_hold(f0));
         if let Some(h) = self.hold.as_mut() {
             if let Some(octaves) = taken {
-                let gain = match (start, self.reader.crossed) {
-                    (Some(a), Some(b)) if self.paced && self.measured.as_ref().is_some_and(|m| m.muscles.is_some()) => PitchHold::response(b - a),
-                    _ => PITCH_HOLD_GAIN,
+                let (base, gain) = match (start, self.reader.crossed) {
+                    (Some(a), Some(b)) if self.paced && self.measured.as_ref().is_some_and(|m| m.muscles.is_some()) => {
+                        let realized = if self.following { h.realized(standing) } else { standing.unwrap_or(h.cents) };
+                        (realized, PitchHold::response(b - a))
+                    }
+                    _ => (standing.unwrap_or(h.cents), PITCH_HOLD_GAIN),
                 };
-                h.cents = (standing.unwrap_or(h.cents) - gain * OCTAVE_CENTS * octaves).clamp(-PITCH_HOLD_MOST_CENTS, PITCH_HOLD_MOST_CENTS);
+                h.cents = (base - gain * OCTAVE_CENTS * octaves).clamp(-PITCH_HOLD_MOST_CENTS, PITCH_HOLD_MOST_CENTS);
             }
             if read.stopped {
                 h.cents = 0.0;
@@ -3296,8 +3317,8 @@ impl Masses {
     }
 
     /**
-        One step as one body with the air (research/VOCALWIND_DEEPER_MODELS.md, 1.10, *The exchange made exact*; the
-        owner's yes to its design, 20 November 2026: "Yes, proceed"): taken before the air's, from the air as it
+        One step as one body with the air (research/VOCALWIND_DEEPER_MODELS.md, 1.10, *The exchange made exact*; 20
+        November 2026, adopt the proposed exchange): taken before the air's, from the air as it
         stands at the step's start (`air`: PassiveModel::begin_exchange), so that what the folds gain over it the air
         loses, to rounding. The glottis's air is carried through its two sections (`Laid::glottal`): the flow in below
         is the flow between them and what the lower section's walls displace, the flow out above that flow less what
@@ -4226,6 +4247,19 @@ mod tests {
             assert!((midway.0 - (strain + original.0) * 0.5).abs() < 1e-14);
             m.reset_motion();
             assert_eq!(original, m.driven(&law, pitch));
+        }
+    }
+
+    #[test]
+    fn a_moving_reference_cannot_wind_the_hold_up_or_reverse_it() {
+        for sign in [-1., 1.] {
+            let held = PitchHold { cents: sign * 40. };
+            assert_eq!(held.realized(None), held.cents);
+            assert_eq!(held.realized(Some(held.cents)), held.cents);
+            assert_eq!(held.realized(Some(sign * 20.)), sign * 20.);
+            assert_eq!(held.realized(Some(sign * 100.)), held.cents);
+            assert_eq!(held.realized(Some(-sign * 100.)), 0.);
+            assert_eq!(PitchHold::default().realized(Some(sign * 100.)), 0.);
         }
     }
 

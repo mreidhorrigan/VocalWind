@@ -13,6 +13,10 @@ use musebots_vocaltract::xml;
     (2.4's tube takes the port's area as its first nose section's, floored as an area is, and reports that.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    compare(&args);
+}
+
+pub(crate) fn compare(args: &[String]) -> (usize, usize) {
     let root = xml::parse(&std::fs::read_to_string(&args[0]).expect("speaker")).expect("a speaker file");
     let mut vt = VocalTract::from_xml(root.child("vocal_tract_model").expect("vocal tract")).expect("anatomy");
     match args[1].as_str() {
@@ -35,11 +39,13 @@ fn main() {
             let text: String = lines.iter().map(|v| v.iter().map(|x| format!("{x:.17e}")).collect::<Vec<_>>().join(" ") + "\n").collect();
             std::fs::write(&args[2], text).expect("write");
             println!("v24_tract_parity: {} parameter lines", lines.len());
+            (lines.len(), lines.len())
         }
         _ => {
             let params = std::fs::read_to_string(&args[2]).expect("params");
             let tubes = std::fs::read_to_string(&args[3]).expect("tubes");
             let (mut lines, mut identical, mut worst, mut first_bad) = (0, 0, 0.0f64, None);
+            assert_eq!(params.lines().count(), tubes.lines().count());
             for (i, (p, t)) in params.lines().zip(tubes.lines()).enumerate() {
                 let p: Vec<f64> = p.split_whitespace().map(|x| x.parse().unwrap()).collect();
                 let want: Vec<f64> = t.split_whitespace().map(|x| x.parse().unwrap()).collect();
@@ -50,6 +56,7 @@ fn main() {
                 got.extend(tube.articulator.iter().map(|a| *a as u8 as f64));
                 got.extend([tube.incisor_pos_cm, tube.tongue_tip_side_elevation, tube.velum_opening_cm2.max(musebots_vocaltract::v24::tube::MIN_AREA_CM2)]);
                 assert_eq!(got.len(), 3 * NT + 3);
+                assert_eq!(got.len(), want.len());
                 let bits = got.iter().zip(&want).all(|(a, b)| a.to_bits() == b.to_bits() || (*a == 0.0 && *b == 0.0));
                 let rel = got.iter().zip(&want).map(|(a, b)| (a - b).abs() / b.abs().max(1e-3)).fold(0.0, f64::max);
                 if bits {
@@ -70,6 +77,7 @@ fn main() {
                 lines += 1;
             }
             println!("v24_tract_parity: {lines} tubes, {identical} identical, first differing {}, largest relative difference {worst:.3e}", first_bad.map(|i| i.to_string()).unwrap_or("none".into()));
+            (lines, identical)
         }
     }
 }

@@ -11,12 +11,16 @@ use musebots_vocaltract::v24::speaker::Speaker;
 // (the area's last second's third-octave bands, re its whole, from a plain DFT on a decimated grid of bins)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    measure(&args);
+}
+
+pub fn measure(args: &[String]) -> [f64; 2] {
     let sp = Speaker::read(&args[0]).expect("speaker");
     let seconds: f64 = args.get(1).and_then(|x| x.parse().ok()).unwrap_or(30.0);
     let n: usize = args.get(2).and_then(|x| x.parse().ok()).unwrap_or(5);
     let rate = 48000.0 * n as f64;
     let dt = 1.0 / rate;
-    for limited in [false, true] {
+    [false, true].map(|limited| {
         let mut g = sp.glottis.clone();
         g.mended = true;
         g.jitter_band_limited = limited;
@@ -82,5 +86,6 @@ fn main() {
             1.0 / mean,
             bands.join(" ")
         );
-    }
+        jitter
+    })
 }

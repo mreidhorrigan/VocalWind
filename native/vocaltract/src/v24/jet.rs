@@ -1,7 +1,7 @@
 /*
-    The glottis's breath noise by its jet's own laws (VocalWind; research/VOCALWIND_BREATH.md; the owner, 19 November
-    2026: "hunt and resolve, through superior physical modeling, the hash noise that has plagued the high partials of
-    VocalTractLab and its successors all the way to VocalWind"). 2.4 makes every constriction's noise by a speech
+    The glottis's breath noise by its jet's own laws (VocalWind; research/VOCALWIND_BREATH.md; 19 November 2026,
+    identify and resolve the persistent noise in upper partials from VocalTractLab to VocalWind by improving the
+    physics). 2.4 makes every constriction's noise by a speech
     synthesizer's rule (src/v24/tds.rs calc_noise_sources): a gain on v^3 a^0.5, white noise through a low-pass at a
     cutoff tuned by ear -- the glottis's 1 kHz -- rising toward its level over 3 ms and falling at once. Read cycle by
     cycle beside recorded singers (research/voice-listening/cycles.mjs; voices/measured-cycles.json), that rule's

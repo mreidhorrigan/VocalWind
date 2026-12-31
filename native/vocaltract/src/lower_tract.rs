@@ -179,8 +179,8 @@ pub struct FittedVowel {
 }
 
 /**
-    The bounds a vowel's moves (MOVED's) are held within, from its spoken shape `spoken` (the owner, 24 November 2026:
-    "We shouldn't be allowing tunings to take parameters out of reasonable bounds"): its tongue's root and body within
+    The bounds a vowel's moves (MOVED's) are held within, from its spoken shape `spoken` (24 November 2026, keep
+    fit parameters within plausible limits): its tongue's root and body within
     what the body's own vowels span (`carry::reasonable_bounds` over `vowels`, its own spoken shape among them), its
     larynx's lowering from speech to song within the least and the most the measured singers' was for it (`sung`); each
     within its parameter's range. */
@@ -587,8 +587,8 @@ mod tests {
     }
 
     /**
-        Fitted, each vowel's moves stand within its bounds (the owner, 24 November 2026: "We shouldn't be allowing
-        tunings to take parameters out of reasonable bounds"): its tongue's root and body within what the body's own
+        Fitted, each vowel's moves stand within its bounds (24 November 2026, keep fit parameters within
+        plausible limits): its tongue's root and body within what the body's own
         vowels span, its larynx's lowering within the measured singers' least and most. Two steps on JD2's [i] and [e],
         whose tongue's root the unbounded fit had taken past every spoken vowel's on the men's bodies. */
     #[test]

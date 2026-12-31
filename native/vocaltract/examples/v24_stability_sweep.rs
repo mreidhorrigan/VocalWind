@@ -1,6 +1,6 @@
 /*
-    A sweep for runaways (the owner, 13 November 2026: "fix the model's errors so there are no further detected blowup
-    cases"): on the engine itself, each of 2.4's speakers, each of its shapes and its neutral tract, its tube made once,
+    A sweep for runaways (13 November 2026, correct the model wherever the sweep detects a
+    runaway): on the engine itself, each of 2.4's speakers, each of its shapes and its neutral tract, its tube made once,
     its acoustics stepped as the synthesizer steps (Synthesizer::add_tube; the tube's own order of the solve, as accurate
     as 2.4's: research/VOCAL_TRACT_REALTIME_PLAN.md, 1), at 48 and 192 kHz, a third of a second each, its lungs rising to
     8,000 or 16,000 dPa over 12 ms:
@@ -83,7 +83,7 @@ const A4_HZ: f64 = 440.0;
     file's own folds' size, at which its map was measured. */
 const FOLDS_LEAST_AND_MOST: [f64; 2] = [0.0, 1.0];
 const TRACT_DRAWN: f64 = 0.5;
-const REST_AS_IT_IS: (f64, f64) = (1.0, 1.0);
+const OWN_REST_F0: f64 = 1.0;
 const OWN_REACH: (f64, f64) = (1.0, 1.0);
 const OWN_SIZE: f64 = 1.0;
 /**
@@ -121,6 +121,38 @@ struct Moved {
     sized: Vec<(f64, PitchMap)>,
 }
 
+#[derive(Default)]
+pub struct Parameters {
+    pub airways: Option<String>,
+    pub edge: Option<String>,
+    pub losses: Option<String>,
+    pub more: Vec<String>,
+    pub exact: bool,
+    pub area: bool,
+    pub escape: bool,
+    pub medial_steps: bool,
+    pub tension: Option<String>,
+    pub modes: Option<String>,
+    pub account: bool,
+    pub steps: Option<usize>,
+}
+
+#[derive(Debug)]
+pub struct Account {
+    pub air: f64,
+    pub folds: f64,
+    pub defect: f64,
+    pub unsettled: u64,
+}
+
+pub struct Summary {
+    pub masses: usize,
+    pub runaway: Vec<(String, String)>,
+    pub accounts: Vec<(String, Account)>,
+}
+
+const NAMES: [&str; 3] = ["JD2", "M01", "W02"];
+
 /*
     (Each speaker's tubes: its neutral tract's, then each shape's.)
 
@@ -153,10 +185,28 @@ fn main() {
     let folder = &args[0];
     let threads: usize = args.get(1).and_then(|x| x.parse().ok()).unwrap_or(3);
     let seconds: f64 = args.get(2).and_then(|x| x.parse().ok()).unwrap_or(0.3);
-    let names = ["JD2", "M01", "W02"];
-    let speakers: Vec<Speaker> = names.iter().map(|n| Speaker::read(&format!("{folder}/{n}.speaker")).expect("speaker")).collect();
+    let speakers: Vec<Speaker> = NAMES.iter().map(|n| Speaker::read(&format!("{folder}/{n}.speaker")).expect("speaker")).collect();
+    let settings = Parameters {
+        airways: std::env::var("AIRWAYS").ok(),
+        edge: std::env::var("EDGE").ok(),
+        losses: std::env::var("LOSSES").ok(),
+        more: std::env::var("SET").map(|v| v.split(',').map(String::from).collect()).unwrap_or_default(),
+        exact: std::env::var("MASSES").is_ok_and(|v| v == "exact"),
+        area: std::env::var("FILM").is_ok_and(|v| v == "area"),
+        escape: std::env::var("INERTIA").is_ok_and(|v| v == "escape"),
+        medial_steps: std::env::var("MEDIAL").is_ok_and(|v| v == "steps"),
+        tension: std::env::var("TENSION").ok(),
+        modes: std::env::var("MODES").ok(),
+        account: std::env::var("ACCOUNT").is_ok(),
+        steps: std::env::var("STEPS").ok().and_then(|x| x.parse().ok()),
+    };
+    sweep(&speakers, threads, seconds, args.get(3).map(String::as_str), args.get(4).is_some_and(|x| x == "trace"), settings);
+}
+
+fn fixed(speakers: &[Speaker]) -> (Vec<Vec<(String, Tube)>>, Vec<Job>) {
+    let names = NAMES;
     let mut tubes: Vec<Vec<(String, Tube)>> = Vec::new();
-    for sp in &speakers {
+    for sp in speakers {
         let mut tract = sp.tract.clone();
         tract.mended = true;
         let neutral: Vec<f64> = tract.param.iter().map(|p| p.neutral).collect();
@@ -273,6 +323,14 @@ fn main() {
             }
         }
     }
+    (tubes, jobs)
+}
+
+/** A request for the moving folds alone needs no fixed-glottis tubes.
+    Keep the speaker files in their original order. */
+pub fn sweep(speakers: &[Speaker], threads: usize, seconds: f64, only: Option<&str>, trace: bool, settings: Parameters) -> Summary {
+    let names = NAMES;
+    let (mut tubes, mut jobs) = if only.is_some_and(|s| s.starts_with("masses:")) { (Vec::new(), Vec::new()) } else { fixed(speakers) };
     let read = |name: &str| -> Value { serde_json::from_str(&std::fs::read_to_string(format!("{}/voices/{name}", musebots_vocaltract::home())).expect(name)).expect(name) };
     let (maps, singing, described) = (read("masses-pitch.json"), read("singing.json"), read("speakers.json"));
     let measure = &maps["measure"];
@@ -291,7 +349,7 @@ fn main() {
     let stream: Vec<String> = singing["stream"]["settings"].as_array().expect("the singer's stream").iter().map(|x| x.as_str().expect("a setting").to_string()).collect();
     let b = bodies();
     let own = anatomy::of(&speakers[0].tract);
-    let size_at = |q: f64| b.types.keys().map(move |t| b.chorister(t, [TRACT_DRAWN, q], &own, REST_AS_IT_IS.0, REST_AS_IT_IS.1, OWN_REACH).expect("a chorister").masses);
+    let size_at = |q: f64| b.types.keys().map(move |t| b.chorister(t, [TRACT_DRAWN, q], &own, OWN_REST_F0, OWN_REACH).expect("a chorister").masses);
     let sizes = [size_at(FOLDS_LEAST_AND_MOST[0]).fold(f64::INFINITY, f64::min), OWN_SIZE, size_at(FOLDS_LEAST_AND_MOST[1]).fold(0.0, f64::max)];
     let mut moved: Vec<Option<Moved>> = Vec::new();
     for (s, sp) in speakers.iter().enumerate() {
@@ -307,8 +365,8 @@ fn main() {
         if let Some(fossae) = body["fossae"].as_array() {
             tract.anatomy.fossae = Fossae::Two(std::array::from_fn(|i| Pocket { length_cm: fossae[i]["length_cm"].as_f64().expect("its fossa's length"), volume_cm3: fossae[i]["volume_cm3"].as_f64().expect("its fossa's volume") }));
         }
-        if let Ok(asked) = std::env::var("AIRWAYS") {
-            tract.anatomy.airways = Airways::named(&asked).expect("AIRWAYS=duct|men|women");
+        if let Some(asked) = &settings.airways {
+            tract.anatomy.airways = Airways::named(asked).expect("AIRWAYS=duct|men|women");
         }
         let set = tubes.len();
         tubes.push(
@@ -329,9 +387,9 @@ fn main() {
         let mut glottis = sp.glottis.clone();
         glottis.mended = true;
         triangular.lay_on(&mut glottis);
-        let edge = std::env::var("EDGE").ok().map(|v| format!("glottisedge={v}"));
-        let losses = std::env::var("LOSSES").ok().map(|v| format!("losses={v}"));
-        let more: Vec<String> = std::env::var("SET").map(|v| v.split(',').map(String::from).collect()).unwrap_or_default();
+        let edge = settings.edge.as_ref().map(|v| format!("glottisedge={v}"));
+        let losses = settings.losses.as_ref().map(|v| format!("losses={v}"));
+        let more = settings.more.iter().cloned();
         let asked: Vec<String> = stream.iter().cloned().chain([format!("tissue={}", body["walls"].as_str().expect("its walls")), format!("breath={}", default("breath"))]).chain(edge).chain(losses).chain(more).collect();
         let switches = PassiveModel::acoustics(&asked).expect("the singer's stream on VocalWind's acoustics");
         let mut options = TdsModel::new().options;
@@ -391,24 +449,29 @@ fn main() {
         eprintln!("v24_stability_sweep: {}'s folds moved by the air at sizes {}, stepped {steps} times a sample", names[s], sizes.map(|x| format!("{x:.3}")).join(", "));
         moved.push(Some(Moved { glottis, acoustics, steps, sized }));
     }
-    if let Some(only) = args.get(3) {
-        jobs.retain(|j| j.what.contains(only.as_str()));
+    if let Some(only) = only {
+        jobs.retain(|j| j.what.contains(only));
     }
-    let trace = args.get(4).is_some_and(|x| x == "trace");
     eprintln!("v24_stability_sweep: {} cases on {threads} threads, {seconds} s each", jobs.len());
     let (jobs, tubes, next, found, done) = (Arc::new(jobs), Arc::new(tubes), Arc::new(AtomicUsize::new(0)), Arc::new(Mutex::new(Vec::<(String, String)>::new())), Arc::new(AtomicUsize::new(0)));
     let glottises: Arc<Vec<Glottis2025>> = Arc::new(speakers.iter().map(|s| { let mut g = s.glottis.clone(); g.mended = true; g }).collect());
     let moved = Arc::new(moved);
+    let settings = Arc::new(settings);
+    let accounts = Arc::new(Mutex::new(Vec::new()));
     let workers: Vec<_> = (0..threads)
         .map(|_| {
+            let (settings, accounts) = (settings.clone(), accounts.clone());
             let (jobs, tubes, next, found, done, glottises, moved) = (jobs.clone(), tubes.clone(), next.clone(), found.clone(), done.clone(), glottises.clone(), moved.clone());
             std::thread::spawn(move || loop {
                 let k = next.fetch_add(1, Ordering::Relaxed);
                 let Some(job) = jobs.get(k) else { break };
-                if let Some(said) = run(job, &tubes[job.set][job.tube].1, &glottises[job.speaker], moved[job.speaker].as_ref(), seconds, trace) {
-                    let kind = job.what.split(':').next().unwrap_or("").to_string();
+                let (failure, account) = run(job, &tubes[job.set][job.tube].1, &glottises[job.speaker], moved[job.speaker].as_ref(), seconds, trace, &settings);
+                if let Some(a) = account {
+                    accounts.lock().unwrap().push((format!("{}, {:.0} dPa", job.what, job.pressure), a));
+                }
+                if let Some(said) = failure {
                     println!("RUNAWAY {}, {:.0} dPa, {} kHz: {said}", job.what, job.pressure, 48 * job.n);
-                    found.lock().unwrap().push((kind, job.what.clone()));
+                    found.lock().unwrap().push((job.what.clone(), said));
                 }
                 let d = done.fetch_add(1, Ordering::Relaxed) + 1;
                 if d % 1000 == 0 {
@@ -420,8 +483,8 @@ fn main() {
     for w in workers {
         w.join().unwrap();
     }
-    let found = found.lock().unwrap();
-    let count = |kind: &str| found.iter().filter(|(k, _)| k == kind).count();
+    let found = Arc::into_inner(found).unwrap().into_inner().unwrap();
+    let count = |kind: &str| found.iter().filter(|(what, _)| what.starts_with(kind)).count();
     let total = |kind: &str| jobs.iter().filter(|j| j.what.starts_with(kind)).count();
     println!(
         "v24_stability_sweep: runaways -- held {} of {}, turned {} of {}, larynx {} of {}, anatomy {} of {}, masses {} of {}",
@@ -436,10 +499,11 @@ fn main() {
         count("masses"),
         total("masses")
     );
+    Summary { masses: total("masses"), runaway: found, accounts: Arc::into_inner(accounts).unwrap().into_inner().unwrap() }
 }
 
 /**
-    One case stepped: None where it stayed bounded, else when and where it ran away -- traced, followed to its end
+    One case stepped with its optional account: None where it stayed bounded, else when and where it ran away -- traced, followed to its end
     whatever it did, each chunk's worst pressure, the pressures about the glottis and its flow printed. */
 /*
     (its folds moved by the air given the case's size, as vtl-blend writes a chorister's and vtl-stream lays them
@@ -463,7 +527,7 @@ fn main() {
     the folds took, which with the tract still is the exchange's own defect -- then the sums, erg.)
 
     (and the most the air pushed each mass's walls with, over the lungs' pressure) */
-fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, seconds: f64, trace: bool) -> Option<String> {
+fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, seconds: f64, trace: bool, settings: &Parameters) -> (Option<String>, Option<Account>) {
     let mut synth = match (job.size, moved) {
         (Some(k), Some(m)) => {
             let (size, map) = &m.sized[k];
@@ -471,16 +535,16 @@ fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, sec
             let statics = g.masses.as_ref().expect("its masses laid").statics;
             let mut masses = Masses::new(bodies().masses_statics(&statics, *size));
             masses.centred = true;
-            masses.exact = std::env::var("MASSES").is_ok_and(|v| v == "exact");
-            masses.wave = masses.exact && !std::env::var("FILM").is_ok_and(|v| v == "area");
-            masses.escape = masses.wave && std::env::var("INERTIA").is_ok_and(|v| v == "escape");
-            masses.plate = masses.wave && !masses.escape && !std::env::var("MEDIAL").is_ok_and(|v| v == "steps");
+            masses.exact = settings.exact;
+            masses.wave = masses.exact && !settings.area;
+            masses.escape = masses.wave && settings.escape;
+            masses.plate = masses.wave && !masses.escape && !settings.medial_steps;
             masses.hold = Some(PitchHold::default());
             masses.map = Some(map.clone());
-            if let Ok(asked) = std::env::var("TENSION") {
+            if let Some(asked) = &settings.tension {
                 let stepping = if masses.exact { "masses=exact" } else { "masses=centred" };
                 let mut asking = vec![stepping.to_string(), "acoustics=vocalwind".to_string(), format!("tension={asked}")];
-                asking.extend(std::env::var("MODES").ok().map(|modes| format!("modes={modes}")));
+                asking.extend(settings.modes.as_ref().map(|modes| format!("modes={modes}")));
                 let set = setup::masses_asked(&asking).unwrap_or_else(|e| panic!("TENSION={asked}: {e}"));
                 let folds = Folds::of_size(masses.statics[REST_LENGTH] / OWN_STATICS[REST_LENGTH]);
                 setup::lay_law(&mut masses, &set, folds).unwrap_or_else(|e| panic!("TENSION={asked}: {e}"));
@@ -489,11 +553,11 @@ fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, sec
             g.attach_masses(masses);
             let mut synth = Synthesizer::new(g, TdsModel::new());
             let mut acoustics = m.acoustics.clone();
-            if std::env::var("ACCOUNT").is_ok() {
+            if settings.account {
                 acoustics.account = Some(Box::default());
             }
             synth.use_vocalfork(acoustics);
-            synth.set_oversampling(std::env::var("STEPS").ok().and_then(|x| x.parse().ok()).unwrap_or(m.steps));
+            synth.set_oversampling(settings.steps.unwrap_or(m.steps));
             synth
         }
         _ => {
@@ -565,7 +629,7 @@ fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, sec
             break;
         }
     }
-    if let Some(a) = synth.passive.as_ref().and_then(|p| p.account.as_ref()) {
+    let account = synth.passive.as_ref().and_then(|p| p.account.as_ref()).map(|a| {
         let pressed = synth.glottis.masses.as_ref().map_or([f64::NAN; 2], |m| m.pressed);
         let cushioned = synth.glottis.masses.as_ref().map_or([f64::NAN; 2], |m| m.cushioned);
         println!(
@@ -593,6 +657,10 @@ fn run(job: &Job, tube: &Tube, glottis: &Glottis2025, moved: Option<&Moved>, sec
             cushioned[0] / job.pressure,
             cushioned[1] / job.pressure
         );
-    }
-    ran_away
+        Account {
+            air: a.worst_residual / a.peak, folds: a.worst_folds_residual / a.peak, defect: a.tract_most / a.peak,
+            unsettled: synth.glottis.masses.as_ref().map_or(0, |m| m.unsettled),
+        }
+    });
+    (ran_away, account)
 }

@@ -1,6 +1,6 @@
 /*
-    Where VocalTractLab 2.4's time-domain simulation is to be trusted (the owner, 11 November 2026, of the 12 kHz
-    low-pass: "we will need to remove that 12k lowpass as well as correct whatever flaw of the design it was masking"): a
+    Where VocalTractLab 2.4's time-domain simulation is to be trusted (11 November 2026, remove the 12 kHz filter
+    and fix the defect the 12k cutoff concealed): a
     held vowel's tube (its 50 sections from the port's 2.4 tract), its glottis closed, driven by one impulse of flow at the
     glottis, the flow radiated at the lips (and nostrils) recorded and its transfer function's resonances found -- with
     the simulation's time step at 48, 96 and 192 kHz -- beside the resonances of an exact transmission line through the

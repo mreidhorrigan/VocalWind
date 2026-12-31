@@ -572,6 +572,8 @@ fn computing(registry: &Path, out: &Path) {
         ("command-line", "buildJobs", "BUILD_JOBS", "1", "usize"),
         ("command-line", "buildNice", "BUILD_NICE", "1", "i32"),
         ("command-line", "testJobs", "TEST_JOBS", "1", "usize"),
+        ("command-line", "testHung", "TEST_HUNG_SECONDS", "s", "u32"),
+        ("command-line", "testStirs", "TEST_STIRS_SECONDS", "s", "u32"),
         ("command-line", "runPoll", "RUN_POLL_SECONDS", "s", "u32"),
         ("command-line", "signalPoll", "SIGNAL_POLL_MS", "ms", "u64"),
         ("command-line", "logBlock", "LOG_BLOCK_BYTES", "bytes", "usize"),

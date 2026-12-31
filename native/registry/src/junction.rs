@@ -4,10 +4,14 @@
     dt^2/4 T_J diag(2 alpha/dt) T_J^t). Its masses: its hole's shunt mass, and the share of its series mass the bore beside
     it did not take -- the bore took the least of its shut and its open (native/openwind-maker make.rs), so that what is
     left is never negative and its mass matrix is never indefinite -- that share the shut one's and the open one's in its
-    opening: m11 = m_s + m_a / 4, m12 = m_s - m_a / 4 on its two flows. Its flows are kept as they stand when its opening
-    moves, as its radiation's are: the series mass's own share of the energy, a fraction of a millimetre's air beside
-    one hole, changes then (research/RESEARCH_BACKLOG.md). Two holes joined as one cross (make.rs crossed) carry each
-    hole's share on its own mean flow through it, the slice's flow between them its own mass.
+    opening: m11 = m_s + m_a / 4, m12 = m_s - m_a / 4 on its two flows. Two holes joined as one cross (make.rs crossed)
+    carry each hole's share on its own mean flow through it, the slice's flow between them its own mass.
+
+    As its hole opens or shuts, a share grows or falls. What air leaves a share leaves with its motion, so that the flows
+    stand as they were; what air comes into one comes at rest, and the flows that take it up keep their momentum. So what
+    moves a hole never gives its joint energy. Its flows kept as they stood both ways, a share that grew was given its
+    energy from nowhere, that of the lightest one, nothing at one end of its hole's travel, without bound: a phrase
+    slurred fast ran away (KNOWN_ISSUES MB-WIND-032).
 
     A T-joint's block: Step (4), Infl (6), its flows (2), its shunt mass, its series share shut and open, its step, its
     opening. A cross's: Step (9), Infl (12), its flows (3), its two shunt masses and its slice's, each hole's series
@@ -27,6 +31,8 @@ const TJOINT_SERIES_OPEN: usize = TJOINT_MASSES + PAIR;
 /// A cross's block's length, and where its masses, step and openings lie in it.
 pub const CROSS_BLOCK: usize = 34;
 pub const CROSS_MASSES: usize = 24;
+/// Where a cross's holes' series shares lie, after its two shunt masses and its slice's.
+const CROSS_SERIES: usize = CROSS_MASSES + CROSS_FLOWS;
 pub const CROSS_DT: usize = 31;
 pub const CROSS_OPENING: usize = 32;
 
@@ -138,6 +144,21 @@ fn share(shut: f64, open: f64, opening: f64) -> f64 {
     shut + opening * (open - shut)
 }
 
+/** A T-joint's opening moved to `opening` in its block `b`, its flows as its air takes it (the module's: its series share is
+    on their difference), and its Step and Infl there set. */
+pub fn tjoint_moved(b: &mut [f64], alpha: [f64; TJOINT_PIPES], opening: f64) {
+    let series = |b: &[f64]| share(b[TJOINT_SERIES_SHUT], b[TJOINT_SERIES_OPEN], b[TJOINT_OPENING]);
+    let stood = series(b);
+    b[TJOINT_OPENING] = opening;
+    let stands = series(b);
+    if stands > stood {
+        let [left, right] = std::array::from_fn(|k| b[TJOINT_GAMMA + k]);
+        let (through, across) = (left + right, (left - right) * (stood / stands));
+        (b[TJOINT_GAMMA], b[TJOINT_GAMMA + 1]) = ((through + across) / TWO, (through - across) / TWO);
+    }
+    tjoint(b, alpha);
+}
+
 /// A T-joint's Step and Infl set in its block `b` from its masses, step and opening there, its ends' alphas `alpha`.
 pub fn tjoint(b: &mut [f64], alpha: [f64; TJOINT_PIPES]) {
     let m_s = b[TJOINT_MASSES];
@@ -156,13 +177,38 @@ pub fn tjoint(b: &mut [f64], alpha: [f64; TJOINT_PIPES]) {
     b[TJOINT_STEP..TJOINT_GAMMA].copy_from_slice(&infl);
 }
 
+/// A cross's two holes' series shares at the openings in its block `b`.
+fn cross_series(b: &[f64]) -> [f64; PAIR] {
+    let [shut_a, open_a, shut_b, open_b] = std::array::from_fn(|k| b[CROSS_SERIES + k]);
+    [share(shut_a, open_a, b[CROSS_OPENING]), share(shut_b, open_b, b[CROSS_OPENING + 1])]
+}
+
+/// A cross's masses on its flows, of its block `b`, its holes' series shares `series`.
+fn cross_masses(b: &[f64], series: [f64; PAIR]) -> [[f64; CROSS_FLOWS]; CROSS_FLOWS] {
+    let ([ma, mb, slice], [da, db]) = (std::array::from_fn(|k| b[CROSS_MASSES + k]), series.map(|share| share / ON_A_FLOW));
+    [[ma + da, ma - da, 0.0], [ma - da, slice + ma + mb + da + db, db - mb], [0.0, db - mb, mb + db]]
+}
+
+/** A cross's openings moved to `openings` in its block `b`, its flows as its air takes it (the module's: first what leaves
+    either hole's share, then what comes), and its Step and Infl there set. */
+pub fn cross_moved(b: &mut [f64], alpha: [f64; CROSS_PIPES], openings: [f64; PAIR]) {
+    let stood = cross_series(b);
+    b[CROSS_OPENING..CROSS_BLOCK].copy_from_slice(&openings);
+    let stands = cross_series(b);
+    if stands.iter().zip(&stood).any(|(now, then)| now > then) {
+        let flows: [f64; CROSS_FLOWS] = std::array::from_fn(|k| b[CROSS_GAMMA + k]);
+        let left = cross_masses(b, std::array::from_fn(|k| stands[k].min(stood[k]))).map(|row| project(&row, &flows));
+        let taken = inverse3(cross_masses(b, stands)).map(|row| project(&row, &left));
+        b[CROSS_GAMMA..CROSS_MASSES].copy_from_slice(&taken);
+    }
+    cross(b, alpha);
+}
+
 /**
     A cross's Step and Infl set in its block `b` from its masses, step and openings there, its ends' alphas `alpha` (the
     bore in, the bore out, the upstream hole, the downstream one). */
 pub fn cross(b: &mut [f64], alpha: [f64; CROSS_PIPES]) {
-    let [ma, mb, slice, sa, oa, sb, ob] = std::array::from_fn(|k| b[CROSS_MASSES + k]);
-    let (da, db) = (share(sa, oa, b[CROSS_OPENING]) / ON_A_FLOW, share(sb, ob, b[CROSS_OPENING + 1]) / ON_A_FLOW);
-    let m_j = [[ma + da, ma - da, 0.0], [ma - da, slice + ma + mb + da + db, db - mb], [0.0, db - mb, mb + db]];
+    let m_j = cross_masses(b, cross_series(b));
     let t = [[1.0, 0.0, -1.0, 0.0], [0.0, 0.0, -1.0, 1.0], [0.0, 1.0, 0.0, -1.0]];
     let dt = b[CROSS_DT];
     let kdt = dt.powf(SQUARED) / HALF_STEP_SQUARED;
@@ -191,6 +237,51 @@ fn inverse3(m: [[f64; CROSS_FLOWS]; CROSS_FLOWS]) -> [[f64; CROSS_FLOWS]; CROSS_
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /** However its holes move, a joint's flows hold no more than they held, whatever they were; and where no air leaves it
+        they keep their momentum. */
+    #[test]
+    fn what_moves_a_hole_gives_its_joint_nothing() {
+        let travel = [0.0, 1e-6, 0.3, 0.31, 1.0, 0.9, 0.0, 1.0, 0.5, 0.0, 1.0];
+        let flow = |k: usize, n: usize| ((3 * k + n) as f64 + 0.5).sin() * 1e-3;
+        for [shut, open] in [[40.0, 0.0], [0.0, 25.0], [40.0, 10.0]] {
+            let mut t = vec![0.0; TJOINT_BLOCK];
+            t[TJOINT_MASSES..TJOINT_DT].copy_from_slice(&[120.0, shut, open]);
+            t[TJOINT_DT] = 1e-5;
+            for (k, phi) in travel.into_iter().enumerate() {
+                (0..TJOINT_FLOWS).for_each(|n| t[TJOINT_GAMMA + n] = flow(k, n));
+                let parts = |t: &[f64]| {
+                    let (through, across) = (t[TJOINT_GAMMA] + t[TJOINT_GAMMA + 1], t[TJOINT_GAMMA] - t[TJOINT_GAMMA + 1]);
+                    let series = shut + t[TJOINT_OPENING] * (open - shut);
+                    (120.0 * through * through + series / 4.0 * across * across, series, through, series * across)
+                };
+                let (held, stood, through, across) = parts(&t);
+                tjoint_moved(&mut t, [3e-6, 2e-6, 5e-6], phi);
+                let (holds, stands, on, still) = parts(&t);
+                assert!(holds <= held * (1.0 + 1e-12) && (on - through).abs() < 1e-15, "{shut} {open} {phi}: {held} -> {holds}");
+                assert!(stands < stood || (still - across).abs() < 1e-14, "{shut} {open} {phi}: its momentum {across} -> {still}");
+            }
+        }
+        let mut c = vec![0.0; CROSS_BLOCK];
+        c[CROSS_MASSES..CROSS_DT].copy_from_slice(&[120.0, 90.0, 30.0, 40.0, 0.0, 0.0, 25.0]);
+        c[CROSS_DT] = 1e-5;
+        for (k, one) in travel.into_iter().enumerate() {
+            for (l, other) in travel.into_iter().enumerate() {
+                (0..CROSS_FLOWS).for_each(|n| c[CROSS_GAMMA + n] = flow(k * travel.len() + l, n));
+                let of = |c: &[f64]| {
+                    let (x, series) = (&c[CROSS_GAMMA..CROSS_MASSES], cross_series(c));
+                    let momentum = cross_masses(c, series).map(|row| project(&row, x));
+                    (project(x, &momentum), series, momentum)
+                };
+                let (held, stood, before) = of(&c);
+                cross_moved(&mut c, [3e-6, 2e-6, 5e-6, 4e-6], [one, other]);
+                let (holds, stands, after) = of(&c);
+                assert!(holds <= held * (1.0 + 1e-12), "{one} {other}: {held} -> {holds}");
+                let grew = stands.iter().zip(&stood).all(|(now, then)| now >= then);
+                assert!(!grew || before.iter().zip(&after).all(|(a, b)| (a - b).abs() < 1e-13), "{one} {other}: {before:?} -> {after:?}");
+            }
+        }
+    }
 
     /**
         A T-joint and a cross at rest in their scheme: Step M_Jdt^-1 M_J and Infl -dt/2 M_Jdt^-1 T_J, so M_Jdt Step = M_J

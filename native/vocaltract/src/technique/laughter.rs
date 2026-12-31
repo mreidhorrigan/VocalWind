@@ -76,10 +76,14 @@ impl LaughCall {
 
 /** Shares specify how far to travel toward this particular gesture.
 Each organ can be left to the underlying speech or singing. Times in seconds
-are relative to a call. Absolute onsets are given from the first vowel. */
+are relative to a call. Absolute onsets are given from the first selected
+vowel. Optional `nuclei` gives the first and last vowel of the bout,
+inclusive and counted from zero in each performed phrase. */
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Laugh {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nuclei: Option<[usize; PAIR]>,
     pub abdomen: f64,
     pub ribs: f64,
     pub rib_lag_s: f64,
@@ -122,6 +126,7 @@ pub struct Laugh {
 impl Default for Laugh {
     fn default() -> Self {
         Self {
+            nuclei: None,
             abdomen: 1., ribs: 1., rib_lag_s: 0., diaphragm: 1., adduct: 1., abduct: 1.,
             effort_s: None, rib_s: None, brake_s: None,
             ta: 0., lca: 0., pca: 0., ta_on_s: None, lca_on_s: None, pca_off_s: None,
@@ -184,6 +189,9 @@ impl Laugh {
         }
         if call_s <= 0.0 || voiced_s < 0.0 || decay_s < 0.0 || gesture.reserve_s < 0. {
             return Err("give a positive call length, nonnegative voicing, reserve and decay times".into());
+        }
+        if gesture.nuclei.is_some_and(|[from, last]| from > last) {
+            return Err("give the first and last nuclei of the laugh in order".into())
         }
         if calls.iter().any(|c| !c.valid()) || calls.windows(PAIR).any(|w| w[0].at_s >= w[1].at_s) {
             return Err("give laugh calls in increasing time from zero with positive lengths, nonnegative voicing and shares from 0 to 1".into());
@@ -308,11 +316,22 @@ impl Laugh {
         }
     }
 
-    pub(super) fn lay(&self, curves: &mut Curves, modal: &[f64], glottis: &Glottis2025, tract: &VocalTract, sounds: &[Segment], hz: f64, depth: f64) -> Result<(), String> {
+    /** Anchor an interruption to the spoken sounds after timing. Like
+    other movements tied to a nucleus, leave a shorter phrase alone. */
+    pub(crate) fn interval(&self, sounds: &[Segment]) -> Option<(f64, f64)> {
         let mut vowels = sounds.iter().filter(|s| s.part == Part::Nucleus);
-        let Some(first) = vowels.next() else { return Ok(()) };
-        let start = first.begin_s;
-        let duration = vowels.next_back().unwrap_or(first).end_s - start;
+        let (first, last) = match self.nuclei {
+            Some([a, b]) => (vowels.clone().nth(a)?, vowels.nth(b)?),
+            None => {
+                let start = vowels.next()?;
+                (start, vowels.next_back().unwrap_or(start))
+            }
+        };
+        Some((first.begin_s, last.end_s - first.begin_s))
+    }
+
+    pub(super) fn lay(&self, curves: &mut Curves, modal: &[f64], glottis: &Glottis2025, tract: &VocalTract, sounds: &[Segment], hz: f64, depth: f64) -> Result<(), String> {
+        let Some((start, duration)) = self.interval(sounds) else { return Ok(()) };
         let events = self.calls(hz, duration);
         let open = glottis.shape("h").ok_or("missing abducted posture")?;
         let voiced = glottis.shape("modal").ok_or("missing adducted posture")?;
@@ -346,14 +365,15 @@ impl Laugh {
                 }
             }
             let v = self.movement(&events, t, duration);
+            let breath = if self.nuclei.is_some() { depth * span } else { depth };
             if thorax {
-                let pulsed = depth * curves.glottis[PRESSURE][i];
+                let pulsed = breath * curves.glottis[PRESSURE][i];
                 curves.glottis[PRESSURE][i] -= pulsed;
                 curves.glottis[NUM_CONTROL_PARAMS][i] += pulsed * v.ribs;
                 curves.glottis[NUM_CONTROL_PARAMS + 1][i] += pulsed * v.expiration;
                 curves.glottis[NUM_CONTROL_PARAMS + PAIR][i] += pulsed.max(0.) * v.check;
             } else {
-                curves.glottis[PRESSURE][i] *= 1.0 - depth * (1.0 - v.expiration * (1.0 - v.brake));
+                curves.glottis[PRESSURE][i] *= 1.0 - breath * (1.0 - v.expiration * (1.0 - v.brake));
             }
             if voiced_weight == 0.0 { continue }
             if let Some(first) = muscles {
@@ -396,6 +416,48 @@ impl Laugh {
 mod tests {
     use super::*;
     use crate::v24::constants::LAUGH_EFFORT_HZ;
+
+    #[test]
+    fn spoken_words_either_side_keep_their_breath() {
+        use crate::v24::{glottis::FREQUENCY, speaker::Speaker, tract::NUM_PARAMS};
+        let sounds = [
+            Segment::of("a", 1, 0., 0.5), Segment::of("m", 0, 0.5, 1.),
+            Segment::of("A", 1, 1., 2.), Segment::of("n", 0, 2., 2.5),
+            Segment::of("i", 1, 2.5, 3.),
+        ];
+        let one = Laugh::read(r#"{"preset":"voiced","nuclei":[1,1]}"#).unwrap();
+        assert_eq!(one.interval(&sounds), Some((1., 1.)));
+        assert!(one.interval(&sounds[..2]).is_none());
+        let two = Laugh::read(r#"{"nuclei":[0,1]}"#).unwrap();
+        assert_eq!(two.interval(&sounds), Some((0., 2.)));
+        assert!(two.interval(&sounds[..2]).is_none());
+        assert!(Laugh::read(r#"{"nuclei":[1,0]}"#).is_err());
+        assert_eq!(Laugh::voiced().interval(&sounds), Some((0., 3.)));
+        let file = crate::blend::Voices::read(&crate::blend::voices_file()).unwrap().file(&crate::blend::synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("Skipped. JD2 is unavailable");
+            return;
+        }
+        let speaker = Speaker::read(&file).unwrap();
+        let rate = CURVE_SAMPLING_RATE as usize;
+        let n = 3 * rate;
+        for extra in [0, TRIPLE] {
+            let mut made = Curves { tract: vec![vec![0.; n]; NUM_PARAMS], glottis: vec![vec![0.; n]; NUM_CONTROL_PARAMS + extra] };
+            made.glottis[PRESSURE].fill(8000.);
+            made.glottis[FREQUENCY].fill(160.);
+            one.lay(&mut made, &vec![1.; n], &speaker.glottis, &speaker.tract, &sounds, LAUGH_EFFORT_HZ, 1.).unwrap();
+            let p = &made.glottis[PRESSURE];
+            for i in [rate / 4, 11 * rate / 4] {
+                assert!((p[i] - 8000.).abs() < 1e-6);
+                assert_eq!(made.tract[JA][i], 0.);
+            }
+            assert!(p[rate..2 * rate].iter().any(|&x| x < 4000.));
+            assert!(made.glottis[FREQUENCY].iter().all(|&x| x == 160.));
+            if extra != 0 {
+                assert!(made.glottis[NUM_CONTROL_PARAMS][rate..2 * rate].iter().any(|&x| x > 0.));
+            }
+        }
+    }
 
     #[test]
     fn voiced_train_keeps_the_release_and_individual_channels() {

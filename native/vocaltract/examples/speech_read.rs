@@ -1,7 +1,7 @@
 /*
     A spoken utterance read as the phonetics literature measures speech, one way for a recorded speaker and for the
-    engine's own (the owner, 26 November 2026: "we need credible and diverse speaking voices, including diversity of
-    rhythm, emotion, and speaker physiometrics, and the full complexity of parameters that change in speech";
+    engine's own (26 November 2026, vary physiology, rhythm, emotion and the changing speech controls to produce
+    distinct, plausible voices;
     research/VOCALWIND_SPEAKING.md). Each line of its input is one utterance, as JSON: its sound (`audio`, a 16-bit WAV
     or raw 32-bit floats at `rate`, one channel) and its segments (`segments`: each its begin and end `b`, `e` in s, its
     phone `p`, its kind `k` -- V a syllable's nucleus, C a consonant, P a pause -- and for a vowel its stress `s`, 0 none

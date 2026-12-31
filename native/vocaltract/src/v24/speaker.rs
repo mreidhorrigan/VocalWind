@@ -114,6 +114,37 @@ impl Speaker {
     }
 }
 
+/// The short names, in a speaker file, of what the laid glottis has of its folds at rest: their length (cm), their F0 (Hz).
+const FOLDS_AT_REST: [&str; 2] = ["rest_length", "rest_f0"];
+
+fn set_value(param: &mut Node, value: f64) {
+    let value = value.to_string();
+    match param.attributes.iter_mut().find(|(k, _)| k == "value") {
+        Some((_, v)) => *v = value,
+        None => param.attributes.push(("value".into(), value)),
+    }
+}
+
+/**
+    A speaker file's folds at rest made a singer's (src/singers.rs `Chorister`): the length (cm) and the F0 (Hz) `rest`
+    of each of its laid glottises. The folds the engine moves by the air take their size from that length
+    (src/v24/setup.rs `lay_body`), so that a file without it sings on its speaker's folds. */
+pub fn set_folds_at_rest(root: &mut Node, rest: [f64; FOLDS_AT_REST.len()]) -> Result<(), String> {
+    let models = root.children.iter_mut().filter(|c| c.name == "glottis_models").flat_map(|m| &mut m.children);
+    let lists = models.flat_map(|glottis| &mut glottis.children).filter(|c| c.name == "static_params");
+    let mut given = 0;
+    for param in lists.flat_map(|list| &mut list.children) {
+        if let Some(k) = FOLDS_AT_REST.iter().position(|name| param.attr("abbr") == Some(name)) {
+            set_value(param, rest[k]);
+            given += 1;
+        }
+    }
+    if given < rest.len() {
+        return Err(format!("no glottis with the static parameters {}", FOLDS_AT_REST.join(" and ")));
+    }
+    Ok(())
+}
+
 /**
     A speaker file's "Triangular glottis" given the static parameters `statics` (each by its index, its name checked):
     a singer's masses (src/singers.rs `masses_statics`), carried in its file wherever the file goes. */
@@ -132,11 +163,7 @@ pub fn set_triangular_statics(root: &mut Node, statics: &[f64; NUM_STATIC_PARAMS
         if *own != name {
             return Err(format!("the triangular glottis's static parameter {index} is '{name}', not '{own}'"));
         }
-        let value = statics[index].to_string();
-        match p.attributes.iter_mut().find(|(k, _)| k == "value") {
-            Some((_, v)) => *v = value,
-            None => p.attributes.push(("value".into(), value)),
-        }
+        set_value(p, statics[index]);
         given[index] = true;
     }
     match given.iter().position(|g| !g) {

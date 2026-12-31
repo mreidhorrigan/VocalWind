@@ -165,14 +165,19 @@ impl File {
         has its own found: with them each pitch's tension as it was told there, held by the voice to the pitch asked as a singer
         holds it. Whether they were. */
     pub fn lay_on(&self, body: &[(String, f64)], glottis: &mut Glottis2025) -> Result<bool, String> {
+        Ok(self.laid(body, glottis)?.is_some())
+    }
+
+    /// Return the same weighted notes so the singer can read how far each one could open.
+    pub(crate) fn laid(&self, body: &[(String, f64)], glottis: &mut Glottis2025) -> Result<Option<Body>, String> {
         let rest_hz = glottis.statics[REST_F0].x;
-        let Some((folds, found)) = glottis.masses.as_mut().filter(|m| m.measured.is_some()).zip(self.of(body)) else { return Ok(false) };
+        let Some((folds, found)) = glottis.masses.as_mut().filter(|m| m.measured.is_some()).zip(self.of(body)) else { return Ok(None) };
         if let Some(law) = folds.measured.as_mut() {
             law.lay_muscles(found.muscles(rest_hz));
         }
         folds.map = Some(found.pitch_map(&self.sought, rest_hz, fold_law::threshold_kpa()?));
         folds.hold = Some(PitchHold::default());
-        Ok(true)
+        Ok(Some(found))
     }
 }
 
@@ -204,11 +209,20 @@ impl Body {
 
     /// Its muscles as the law takes them, on folds that rest at `rest_hz`: at each pitch every register's, one not found so high or so low its nearest's.
     pub fn muscles(&self, rest_hz: f64) -> Muscles {
+        self.activities(rest_hz, |note| note.lc)
+    }
+
+    /// The same notes at the least adduction found to preserve voicing on all the breaths they support.
+    pub fn opened(&self, rest_hz: f64) -> Muscles {
+        self.activities(rest_hz, |note| note.opens_lc)
+    }
+
+    fn activities(&self, rest_hz: f64, lateral: impl Fn(&Note) -> f64) -> Muscles {
         let mut pitches: Vec<f64> = self.notes.iter().map(|n| n.st).collect();
         pitches.sort_by(f64::total_cmp);
         pitches.dedup();
         let registers = self.registers();
-        let of = |r: f64, st: f64| self.at(r, st).or_else(|| self.nearest(r, st).cloned()).map(|n| (r, [n.ta, n.lc]));
+        let of = |r: f64, st: f64| self.at(r, st).or_else(|| self.nearest(r, st).cloned()).map(|n| (r, [n.ta, lateral(&n)]));
         Muscles::of(pitches.iter().map(|st| (f0_hz(f0_st(rest_hz) + st), registers.iter().filter_map(|r| of(*r, *st)).collect())).collect())
     }
 
@@ -274,7 +288,7 @@ pub fn cycle(x: &[f64], asked: f64) -> (f64, f64) {
 }
 
 /// The share of its cycles the folds touch for, from their contact's fastest rise to its fastest fall, in the median; none where they never do.
-fn touching(contact: &[f64], cycle: f64) -> f64 {
+pub fn touching(contact: &[f64], cycle: f64) -> f64 {
     let moved: Vec<f64> = contact.windows(PAIR).map(|w| w[1] - w[0]).collect();
     let long = cycle.round().max(TWO) as usize;
     let most = |some: &[f64], sign: f64| (0..some.len()).max_by(|&a, &b| (sign * some[a]).total_cmp(&(sign * some[b]))).unwrap_or(0);
@@ -355,6 +369,21 @@ mod tests {
         assert_eq!(muscles.rows(), 4);
         let ta = |st: f64, register: f64| (muscles.at(hz(st), register)[0] * 1e6).round() / 1e6;
         assert_eq!([ta(0.0, 1.0), ta(12.0, 0.0), ta(0.0, 0.5), ta(1.5, 0.0), ta(1.5, 1.0)], [0.5, 0.3, 0.35, 0.25, 0.5]);
+    }
+
+    #[test]
+    fn measured_opening_follows_the_note_through_pitch_and_register() {
+        let open = |st, register, opens_lc| Note { opens_lc, ..note(st, register, 0.2) };
+        let body = Body { found: String::new(), notes: vec![
+            open(0.0, 0.0, 0.4), open(12.0, 0.0, 0.3), open(6.0, 1.0, 0.2),
+        ] };
+        let (closed, opened) = (body.muscles(110.0), body.opened(110.0));
+        let middle = 110.0 * semitone_ratio(6.0);
+        assert_eq!(closed.at(110.0, 0.0), opened.at(110.0, 0.0));
+        assert_eq!(opened.at(220.0, 1.0), [0.2, 0.2]);
+        assert!((opened.at(middle, 0.0)[1] - 0.35).abs() < 1e-12);
+        assert!((opened.at(middle, 0.5)[1] - 0.275).abs() < 1e-12);
+        assert_eq!(closed.at(middle, 0.5)[1], 0.4);
     }
 
     /// Two bodies weighed whose notes were found at other pitches have a note at each of both's, as far as both of them reach.

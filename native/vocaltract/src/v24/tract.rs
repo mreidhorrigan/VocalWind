@@ -1348,8 +1348,8 @@ impl VocalTract {
 
     /**
         The whole geometry for these parameters as the frame after the frame of `before`'s (research/
-        VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*; the owner, 5 December 2026, of the
-        designs then waiting: "yes, to the extent that they improve the physics, as always"). VocalTractLab lays its
+        VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*; 5 December 2026, use these
+        designs where they improve the physics). VocalTractLab lays its
         cutting planes anew for every frame, through the middle of the airway as it then is, and divides them into
         sections anew: between two frames a section's area changes by its walls' motion and by the planes' own, and
         seven in ten of its leaps are no wall's (`sections::tests::the_planes_motion_is_told_from_the_walls`:

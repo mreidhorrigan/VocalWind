@@ -1,7 +1,7 @@
 /*
     A singer's body's level at each vowel, pitch and lung pressure it is asked, sung on the engine as vtl-stream sings
-    a phrase (D2 of .claude/handoffs/trunk-voice-mechanical-tasks.md, approved by the owner on 16 November 2026: "a note's
-    lung pressure from its loudness" -- computed on the engine itself, as it sings). Each tone asked is one phrase: its
+    a phrase (D2 of .claude/handoffs/trunk-voice-mechanical-tasks.md, 16 November 2026, infer lung pressure from
+    the requested note level -- computed on the engine itself, as it sings). Each tone asked is one phrase: its
     vowel held at its pitch, no flutter and no time constant on its pitch, its lung pressure stepped through the
     pressures asked, `tone` seconds each, a step two points at one time; each pressure's level the mean square of the
     last `measured` seconds of its step, in dB of full scale. Its body and its singer as vtl-stream takes them: the

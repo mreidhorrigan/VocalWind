@@ -44,6 +44,9 @@ struct IpaLanguage {
     #[serde(default)]
     own: BTreeMap<String, String>,
     #[serde(default)]
+    #[cfg_attr(not(feature = "espeak"), allow(dead_code))]
+    gestures: BTreeMap<String, String>,
+    #[serde(default)]
     nearest: BTreeMap<String, String>,
     #[serde(default)]
     after: BTreeMap<String, Vec<After>>,
@@ -67,15 +70,15 @@ fn ipa_table() -> &'static IpaTable {
     IPA into the speakers' phones (VocalTractLab's German SAMPA) in a language (its BCP 47 tag, as eSpeak NG's voices
     are named, "pt-br"; or none, ""): the phones -- one, or several that share its time -- and whether they are the
     nearest of the speaker's, not its own (said in the warnings). Looked up in languages/ipa.json's own table of the full
-    tag, then of its primary subtag ("pt"), then among the phones every language shares (languages/phones.json); then as a
+    tag, the tag without any private extension, then its primary subtag ("pt"), then the phones every language shares (languages/phones.json); then as a
     letter so found with its marks (`marked`); then in the tag's and the subtag's nearest, and the shared nearest. None
-    where the speaker has nothing near. */
+    where the speaker has nothing near. Prefer a complete spelling to one with marks dropped so that a syllabic approximant stays a nucleus. */
 pub fn phones_in(ipa: &str, language: &str) -> Option<(Vec<&'static str>, bool)> {
     let tables = tables(language, true);
     let forms = forms(ipa);
     let found = |near: bool| {
-        let of = |s: &String| tables.iter().filter(|(_, nearest)| *nearest == near).find_map(|(m, _)| m.get(s));
-        forms.iter().find_map(of).map(|x| (x.split(' ').collect(), near))
+        let of = |s: &str| tables.iter().filter(|(_, nearest)| *nearest == near).find_map(|(m, _)| m.get(s));
+        std::iter::once(ipa).chain(forms.iter().map(String::as_str)).find_map(of).map(|x| (x.split(' ').collect(), near))
     };
     let marked = || marked(&space().written_out(ipa), language);
     found(false).or_else(|| marked().filter(|(_, nearest)| !nearest)).or_else(|| found(true)).or_else(marked)
@@ -158,11 +161,32 @@ fn forms(ipa: &str) -> [String; QUADRUPLE] {
     [tied, bare, tied_apart, bare_apart]
 }
 
-/// A language's own tables: its full tag's, then its primary subtag's.
+/// The Mandarin voice and its aliases in eSpeak. Do not assign Mandarin rules to Cantonese.
+pub(crate) fn mandarin(language: &str) -> bool {
+    let mut parts = language.split(['-', '_']);
+    match parts.next() {
+        Some(s) if s.eq_ignore_ascii_case("cmn") => true,
+        Some(s) if s.eq_ignore_ascii_case("zh") => parts.next().is_none_or(|s| {
+            ["cmn", "cn", "tw", "sg", "hans", "hant"].iter().any(|code| s.eq_ignore_ascii_case(code))
+        }),
+        _ => false,
+    }
+}
+
+/// The articulation shared by a sound with its own name and timing.
+#[cfg(feature = "espeak")]
+pub(crate) fn gesture(name: &str, language: &str) -> Option<&'static str> {
+    languages(language).into_iter().find_map(|l| l.gestures.get(name)).map(String::as_str)
+}
+
+/// The full tag first. An eSpeak dictionary such as en-gb-x-gbclan inherits from en-gb before en.
 fn languages(language: &str) -> Vec<&'static IpaLanguage> {
     let tag = language.to_lowercase().replace('_', "-");
-    let primary = tag.split('-').next().unwrap_or("");
+    let primary = if mandarin(&tag) { "cmn" } else { tag.split('-').next().unwrap_or("") };
     let mut names = vec![tag.as_str()];
+    if let Some((base, _)) = tag.split_once("-x-").filter(|(base, _)| *base != primary) {
+        names.push(base);
+    }
     if primary != tag {
         names.push(primary);
     }
@@ -192,6 +216,56 @@ mod tests {
             assert_eq!(p.len(), 1, "{ipa}");
             (p[0], n)
         })
+    }
+
+    #[test]
+    fn english_dictionaries_can_move_within_one_nucleus() {
+        use crate::segments::diphthong_shapes_on;
+        for (tag, ipa, ends) in [
+            ("en-gb-x-gbcwmd", "ˈei", ["e", "i"]),
+            ("en-gb-x-gbcwmd", "oɪ", ["o", "I"]),
+            ("en-gb-x-gbclan", "ˈæʊ", ["{", "U"]),
+            ("en-gb-x-gbcwmd", "əu", ["@", "u"]),
+            ("en-gb-x-gbcwmd", "ʌʊ", ["V", "U"]),
+            ("en-029", "oə", ["o", "@"]),
+            ("en-029", "ɑə", ["A", "@"]),
+            ("en-029", "ɔə", ["O", "@"]),
+            ("en-gb-x-gbclan", "eə", ["e", "@"]),
+            ("en-gb-x-gbclan", "ʊə", ["U", "@"]),
+            ("en-gb-x-rp", "ˌəʊ", ["@", "U"]),
+        ] {
+            let (name, nearest) = one(ipa, tag).unwrap();
+            assert!(!nearest, "{tag} [{ipa}]");
+            assert_eq!(diphthong_shapes_on(name, |s| ends.contains(&s)).unwrap(), ends);
+        }
+        assert_eq!(one("ei", "cmn"), Some(("eI", false)));
+        assert_eq!(one("ˈaa", "en-029"), Some(("a:", false)));
+    }
+
+    #[test]
+    fn the_same_spelling_in_first_depends_on_the_english_dictionary() {
+        for tag in ["en-GB", "en-gb-x-rp", "en-gb-x-gbclan", "EN_GB_X_GBCWMD", "en-029"] {
+            assert_eq!(one("ˈɜː", tag), Some(("3", false)), "{tag}");
+        }
+        assert_eq!(one("ˈɜː", "en-us"), Some(("3`", false)));
+        let tag = "en-gb-scotland";
+        assert_eq!(phones_in("ˈəɹ", tag), Some((vec!["@", "r\\"], false)));
+        assert_eq!(phones_in("ˈʉɹ", tag), Some((vec!["}", "r\\"], false)));
+        assert_eq!(one("ˈʉː", tag), Some(("}", false)));
+        assert_eq!(one("ʲ", tag), Some(("i_^", false)));
+    }
+
+    #[test]
+    fn one_scottish_mouth_vowel_moves_between_two_places() {
+        use crate::segments::{diphthong_shapes_on, is_nucleus};
+        let (phones, approximate) = phones_in("ˌʌʉ", "en-gb-scotland").unwrap();
+        assert!(!approximate);
+        assert_eq!(phones, ["V}"]);
+        assert!(is_nucleus(phones[0]));
+        let ends = |names: &[&str]| diphthong_shapes_on(phones[0], |shape| names.contains(&shape)).unwrap();
+        assert_eq!(ends(&["V", "}"]), ["V", "}"]);
+        assert_eq!(ends(&["a", "y"]), ["a", "y"]);
+        assert_eq!(ends(&["V}(1)", "y"]), ["V}(1)", "y"]);
     }
 
     /*
@@ -280,6 +354,11 @@ mod tests {
     #[test]
     fn every_phone_the_table_gives_is_the_speakers() {
         let table = ipa_table();
+        for (source, target) in table.languages.values().flat_map(|l| &l.gestures) {
+            let (a, b) = (crate::inventory::phone(source).unwrap(), crate::inventory::phone(target).unwrap());
+            assert_eq!(a.manner, b.manner);
+            assert_eq!(a.voiced, b.voiced);
+        }
         let maps = [inventory().ipa(), &table.nearest].into_iter().chain(table.languages.values().flat_map(|l| [&l.own, &l.nearest]));
         for m in maps {
             for (ipa, phones) in m {

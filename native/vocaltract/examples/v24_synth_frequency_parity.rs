@@ -37,6 +37,10 @@ impl Check {
     with a side branch, no Bernoulli term on the passive tube) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if compare(&args).is_err() { std::process::exit(1); }
+}
+
+pub(crate) fn compare(args: &[String]) -> Result<(usize, usize), ()> {
     assert!(args.len() == 5, "usage: v24_synth_frequency_parity speaker score.ges values.f64 transfers.txt ours.txt");
     let speaker = Speaker::read(&args[0]).expect("speaker");
     let mut vt = speaker.tract.clone();
@@ -82,9 +86,10 @@ fn main() {
     println!("v24_synth_frequency_parity: {} of {} values identical; the transfers' text {text}", check.same, check.at);
     if let Some((what, ours, theirs)) = check.first {
         println!("v24_synth_frequency_parity: first difference at {what}: {ours:e} against the C++'s {theirs:e}");
-        std::process::exit(1);
+        return Err(());
     }
     if ours != theirs {
-        std::process::exit(1);
+        return Err(());
     }
+    Ok((check.at, lines))
 }

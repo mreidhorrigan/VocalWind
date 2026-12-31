@@ -1,6 +1,6 @@
 /*
-    The folds' length as their muscles move it (VocalWind's own; the owner, 5 December 2026, of the walls: "make sure a
-    similar principle applies everywhere (nothing can press with infinite force)"). Where the folds' strain is paced
+    The folds' length as their muscles move it (VocalWind's own; 5 December 2026, apply finite force limits
+    throughout the model). Where the folds' strain is paced
     (masses.rs Masses::paced) it is a state of their body, moved each step toward the strain the law lays at the pitch
     told. Two things bound how a muscle moves it. Its speed: no faster than the muscle shortens unloaded
     (LAW_SHORTENING_PER_S, the thyroarytenoid's, shortening the folds; LAW_LENGTHENING_PER_S, the cricothyroid's,

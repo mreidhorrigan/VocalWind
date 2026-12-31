@@ -10,6 +10,7 @@ use musebots_vocaltract::gestural::VOWEL;
 use musebots_vocaltract::inventory::phone;
 use musebots_vocaltract::segments::{parse_segments, Segment};
 use musebots_vocaltract::v24::gestural::GesturalScore;
+use musebots_vocaltract::v24::glottis::REGISTER;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::synth::Synthesizer;
 use musebots_vocaltract::v24::tds::TdsModel;
@@ -38,8 +39,22 @@ fn nose_as_theirs(segments: &mut [Segment]) {
     (2.4's whole pressure recovered at a junction with a side branch, as it is.) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    compare(&args);
+}
+
+pub struct Report {
+    pub score_matches: bool,
+    pub frames_match: bool,
+    pub same: usize,
+    pub samples: usize,
+    pub expected: usize,
+    pub identical: usize,
+}
+
+pub(crate) fn compare(args: &[String]) -> Report {
     let speaker = Speaker::read(&args[0]).expect("speaker");
     let mut tract = speaker.tract.clone();
+    let mut score_matches = true;
     let text = if args[1].ends_with(".seg") {
         let mut segs = parse_segments(&std::fs::read_to_string(&args[1]).expect("segments"));
         nose_as_theirs(&mut segs);
@@ -49,6 +64,7 @@ fn main() {
         made.from_segments(&segs, &mut tract);
         let ours = made.to_xml();
         let theirs = std::fs::read_to_string(&args[4]).expect("2.4's score");
+        score_matches = ours == theirs;
         let lines = ours.lines().zip(theirs.lines()).filter(|(a, b)| a != b).count();
         println!("v24_gestural_parity: {} segments into a score in {:.2} s; its text {} ({lines} lines differ of {}, {} against {})", segs.len(), t0.elapsed().as_secs_f64(), if ours == theirs { "identical to 2.4's" } else { "differs" }, theirs.lines().count(), ours.lines().count(), theirs.lines().count());
         for (a, b) in ours.lines().zip(theirs.lines()).filter(|(a, b)| a != b).take(6) {
@@ -83,6 +99,8 @@ fn main() {
         if in_range { "" } else { " (values out of range)" },
         first.map(|(f, k)| format!("frame {f} value {k}")).unwrap_or("none".into())
     );
+    let frames_match = first.is_none() && frames.len() == theirs.len()
+        && frames.iter().zip(&theirs).all(|((tp, gp), t)| gp.len() >= REGISTER && tp.len() + REGISTER == t.len());
     let reference: Vec<f64> = std::fs::read(&args[3]).expect("audio").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
     let mut tds = TdsModel::new();
     tds.options.bound_noise_velocity = std::env::var("VTL_BOUND").is_ok();
@@ -109,4 +127,5 @@ fn main() {
         wall,
         out.len() as f64 / 48000.0
     );
+    Report { score_matches, frames_match, same, samples: out.len(), expected: reference.len(), identical }
 }

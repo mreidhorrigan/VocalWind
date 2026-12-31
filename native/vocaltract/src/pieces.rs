@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 /// A scheduled voice job can use fewer workers than the machine or command permits.
-pub(crate) fn workers(requested: usize) -> usize {
+pub fn workers(requested: usize) -> usize {
     bounded(requested, std::env::var("MUSEBOTS_FIT_THREADS").ok().as_deref())
 }
 
@@ -19,14 +19,14 @@ fn bounded(requested: usize, budget: Option<&str>) -> usize {
 
 /** Threads to share `jobs` among: half the machine's at most, and what a schedule permits. A browser's engine is told of one
     processor, whatever there are: one is asked for each job there, and as many come as its page keeps ready (`shared`). */
-pub(crate) fn several(jobs: usize) -> usize {
+pub fn several(jobs: usize) -> usize {
     let machine = std::thread::available_parallelism().ok().filter(|_| !cfg!(target_family = "wasm"));
     workers(machine.map_or(jobs, |n| n.get().div_ceil(PAIR)).min(jobs))
 }
 
 /** What `make` makes of each asked, in the order asked, shared among up to `threads`, each with what `begin` gives it to work
     on. The thread that asks works too, so that the work is done by as many as start, were it none but itself. */
-pub(crate) fn shared<A: Sync, W, S: Send>(threads: usize, asked: &[A], begin: impl Fn() -> W + Sync, make: impl Fn(&mut W, &A) -> S + Sync) -> Vec<S> {
+pub fn shared<A: Sync, W, S: Send>(threads: usize, asked: &[A], begin: impl Fn() -> W + Sync, make: impl Fn(&mut W, &A) -> S + Sync) -> Vec<S> {
     let next = AtomicUsize::new(0);
     let work = || {
         let mut on = begin();

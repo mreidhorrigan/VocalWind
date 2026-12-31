@@ -32,7 +32,12 @@ fn main() {
         eprintln!("vtl-vowels SPEAKER.speaker");
         std::process::exit(2)
     }
-    let mut speaker = Speaker::read(&args[0]).unwrap_or_else(|e| fail(e));
+    let speaker = Speaker::read(&args[0]).unwrap_or_else(|e| fail(e));
+    println!("{}", report(speaker));
+}
+
+/** The resonances of each vowel the singer can make. */
+fn report(mut speaker: Speaker) -> String {
     let t = &mut speaker.tract;
     t.mended = true;
     let shapes: Vec<(String, _)> = t.shapes.iter().filter(|(n, _)| is_vowel_shape(n)).cloned().collect();
@@ -46,5 +51,5 @@ fn main() {
             (r.len() >= 2).then(|| format!("{}:{{\"hz\":{},\"lips\":{},\"front\":{}}}", serde_json::Value::from(name.as_str()), pair(&r[..2]), shape[LD], areas(front)))
         })
         .collect();
-    println!("{{{}}}", said.join(","));
+    format!("{{{}}}", said.join(","))
 }

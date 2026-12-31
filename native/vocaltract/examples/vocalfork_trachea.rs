@@ -1,7 +1,7 @@
 /*
-    What the trachea's resolution does to what the voice hears (src/v24/passive.rs, Trachea; the owner, 14 November
-    2026: "proceed ... with the trachea redesign, maintaining, with regard to the trachea, the ability to step up the
-    accuracy for offline rendering"): a speaker's still vowels' networks in frequency (src/v24/passive/frequency.rs),
+    What the trachea's resolution does to what the voice hears (src/v24/passive.rs, Trachea; 14 November 2026,
+    redesign the trachea while retaining higher accuracy for offline
+    rendering): a speaker's still vowels' networks in frequency (src/v24/passive/frequency.rs),
     laid with the trachea one element to each of its sections (the default) and as finely as the other static ducts
     (trachea=fine), the glottis open at each area asked (cm^2, both its sections; 0 shut, where the trachea takes no
     part) so that the flow put in above it reaches the trachea, the noise silent, the losses' law the default's. For

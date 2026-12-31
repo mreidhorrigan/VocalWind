@@ -49,11 +49,11 @@
    }
   },
   "render-audit": {
-   "about": "How a render's audio is audited (native/render-audit, the Python's audit_renders.py and render_check.py ported; public/render/audit.js, the page's, its rules the same): silent, clipped, offset, cut off, clicking, a note off its asked pitch.",
+   "about": "How a render's audio is audited (native/render-audit; public/render/audit.js, the page's, its rules the same): silent, clipped, offset, cut off, clicking, a note off its asked pitch.",
    "home": "public/render/audit.js",
    "settings": {
-    "frame": {"value": 0.05, "unit": "s", "kind": "setting", "reason": "a level's frame (audit_renders.py's)"},
-    "log-add": {"value": 1e-30, "unit": "1", "kind": "setting", "reason": "the audit's addition to power or amplitude before taking its logarithm, so that silence has a finite reading (native/render-audit, audit_renders.py)"},
+    "frame": {"value": 0.05, "unit": "s", "kind": "setting", "reason": "ours: a level's frame"},
+    "log-add": {"value": 1e-30, "unit": "1", "kind": "setting", "reason": "the audit's addition to power or amplitude before taking its logarithm, so that silence has a finite reading"},
     "floor": {"value": -90, "unit": "dBFS", "kind": "setting", "reason": "the level over which a frame sounds where its mark's level is unknown"},
     "under": {"value": 30, "unit": "dB", "kind": "setting", "reason": "how far under its mark's level a frame may stand and still sound"},
     "sounding": {"value": 0.05, "unit": "share", "kind": "setting", "reason": "the share of its frames sounding under which a render is silent"},
@@ -68,16 +68,34 @@
     "part-least": {"value": 200, "unit": "1/s", "kind": "setting", "reason": "a held part shorter than one over this, a 200th of a second, is not read"},
     "highest": {"value": 2000, "unit": "Hz", "kind": "setting", "reason": "the highest pitch a period is looked for at -- for a note, twice its asked pitch where that is higher"},
     "lowest": {"value": 40, "unit": "Hz", "kind": "setting", "reason": "the lowest (25 ms)"},
-    "same": {"value": 0.9, "unit": "share", "kind": "setting", "reason": "a held part's period: the shortest lag correlating within this share of the strongest (render_check.py)"},
-    "recurs": {"value": 0.5, "unit": "share", "kind": "setting", "reason": "an error that recurs a whole number of periods away at this share of its size is its waveform's"},
-    "recurs-within": {"value": 3, "unit": "samples", "kind": "setting", "reason": "within so many samples either way"},
+    "same": {"value": 0.9, "unit": "share", "kind": "setting", "reason": "a held part's period: the shortest lag correlating within this share of the strongest"},
+    "recurs": {"value": 0.5, "unit": "share", "kind": "setting", "reason": "an error with another at this share of its size within a frame's length of it is its waveform's, a lip's or a reed's closing"},
     "near-seconds": {"value": 0.005, "unit": "s", "kind": "setting", "reason": "a click's width counted within so long either side of it"},
-    "periodMs": {"value": [0.5, 25], "unit": "ms", "kind": "setting", "reason": "ours, as audit_renders.py's: a frame's period sought between 0.5 and 25 ms (2 kHz down to 40 Hz)"},
     "clicksListed": {"value": 8, "unit": "clicks", "kind": "setting", "reason": "ours: a report lists the first eight clicks, and says there are more"}
    }
   },
+  "click-calibration": {
+   "about": "How the audit's click detector is chosen on recorded notes (native/render-audit/examples/calibrate-clicks.rs, which writes render/synthesis/click-detector.json): what the detector is given, the clicks put into each note, and which threshold and width are taken.",
+   "home": "native/render-audit/examples/calibrate-clicks.rs",
+   "settings": {
+    "order": {"value": 32, "unit": "samples", "kind": "setting", "reason": "ours: how many samples each one is predicted from, enough at 44.1 and 48 kHz for a note's strongest resonances"},
+    "frame": {"value": 0.04, "unit": "s", "kind": "setting", "reason": "ours: the frame a predictor is fitted to, a period of the lowest pitch looked for (25 ms) and more"},
+    "width-at": {"value": 0.5, "unit": "share", "kind": "setting", "reason": "ours: what stands over this share of a frame's largest error is counted in its width"},
+    "quiet": {"value": 40, "unit": "dB", "kind": "setting", "reason": "ours: a frame so far under a sound's loudest one is not judged"},
+    "thresholds": {"value": [3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40, 50, 60], "unit": "1", "unitsInWords": "spreads of the frame's errors", "kind": "setting", "reason": "ours: the errors tried as a click's, in spreads of their frame's"},
+    "widths": {"value": [1, 2, 3, 4, 5, 6, 8, 12, 16], "unit": "samples", "kind": "setting", "reason": "ours: the widest a click may be, as tried"},
+    "leasts": {"value": [0, 0.02, 0.05, 0.1, 0.15, 0.2], "unit": "share", "kind": "setting", "reason": "ours: the least a click may be beside the rms of the sound about it, as tried"},
+    "sizes": {"value": [0.05, 0.1, 0.2, 0.5, 1, 2], "unit": "share", "kind": "setting", "reason": "ours: the clicks put into each note, in shares of the sound's rms about them"},
+    "worth": {"value": 0.2, "unit": "share", "kind": "setting", "reason": "ours: the smallest of them the detector is chosen to find"},
+    "flagged": {"value": 0.0025, "unit": "share", "kind": "setting", "reason": "ours: the most recordings a detector may flag as they were, one in four hundred"},
+    "decay": {"value": 0.002, "unit": "s", "kind": "setting", "reason": "ours: how fast a step put in dies away"},
+    "ends": {"value": 0.1, "unit": "s", "kind": "setting", "reason": "ours: left out at each end of a recording, where it was cut"},
+    "join": {"value": 0.01, "unit": "s", "kind": "setting", "reason": "ours: how long one note takes to give way to the next in a slur made of two, a key's time"},
+    "beside": {"value": 5, "unit": "frames", "kind": "setting", "reason": "ours: how much of each note is kept either side of a slur"}
+   }
+  },
   "dynamic-marks": {
-   "about": "The marks beyond the scored dynamics, ppp to fff, each side: how many, the loudest velocity they reach and how their levels converge (public/shared/dynamics.js BEYOND; the winds' maker takes them from it, maker.mjs playersGiven).",
+   "about": "The marks beyond the scored dynamics, ppp to fff, each side: how many, the loudest velocity they reach and how their levels converge (public/shared/dynamics.js BEYOND; the wind maker reads these settings through Given::registered as of 30 December 2026).",
    "home": "public/shared/dynamics.js",
    "settings": {
     "marks": {"value": 5, "unit": "marks", "kind": "setting", "reason": "five beyond ppp and five beyond fff, 8 p's to 8 f's, the furthest of them rarely used and hardly told from those next to them (decided 10 October 2026)"},

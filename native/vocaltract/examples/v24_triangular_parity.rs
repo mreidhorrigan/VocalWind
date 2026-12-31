@@ -24,6 +24,10 @@ const TRIANGULAR_CONTROLS: usize = 6;
     (a sample at a time, to read the masses after each) */
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    compare(&args);
+}
+
+pub(crate) fn compare(args: &[String]) -> (usize, usize, usize) {
     let speaker = Speaker::read(&args[0]).expect("speaker");
     let block = speaker.root.child("glottis_models").and_then(|m| m.children.iter().find(|c| c.attr("type") == Some("Triangular glottis"))).expect("the speaker's Triangular glottis");
     let mut masses = Masses::from_xml(block).expect("its static parameters");
@@ -80,4 +84,5 @@ fn main() {
         reference.len(),
         first.map(|i| i.to_string()).unwrap_or("none".into()),
     );
+    (out.len(), reference.len(), identical)
 }

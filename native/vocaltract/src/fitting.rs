@@ -1,8 +1,7 @@
 /*!
-    The voice's fits (research/VOCALWIND_FITS.md; the owner, 16 November 2026: "we likely need to systematize our
-    fitting, tuning, and optimization process for impedance and other audio targets, as we did for Openwind, to avoid
-    getting caught in guess-and-test loops"; "You are clear to build L and the fitting system"; "The system must be built
-    in Rust, per our design principles"). The winds' method (research/MODEL_REFACTOR_PLAN.md, "The method") for the
+    The voice's fits (research/VOCALWIND_FITS.md; 16 November 2026, build L and a systematic Rust fitting tool
+    for impedance and other acoustic targets, following OpenWInD to avoid repeated manual
+    guesses). The winds' method (research/MODEL_REFACTOR_PLAN.md, "The method") for the
     tract: every fit computed on the engine's own network in frequency (src/v24/passive/frequency.rs: the passive core
     laid as it plays, its response as its step takes it) -- cases, each a geometry the engine lays under its measured
     conditions; targets, each a measured resonance; free parameters, each a switch with its feasible range and source in

@@ -5037,7 +5037,7 @@
    }
   },
   "clicks": {
-   "by": "render/synthesis/tools/audit_renders.py, its click rule, on each neutral reading at 16 kHz and one peak (speech-heard.mjs heardFile)",
+   "by": "native/render-audit, its click rule, on each neutral reading at 16 kHz and one peak (speech-heard.mjs heardFile)",
    "readings": 79,
    "clicked": 79,
    "sentences": {

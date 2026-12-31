@@ -69,8 +69,8 @@ pub enum Radiation {
     area as they are: a glottis closing within a few steps under a strong flow pairs the flow of before with the area
     of after -- speeds a hundred times sound's, noise as their cube, and the tract run away to NaN
     (docs/VOCAL_TRACT.md, "Found in reading"). The noise's law is a subsonic jet's; no jet of 2.4's examples comes
-    near it, and they are its own sample for sample with it. On by default (the owner, 12 November 2026: "You can
-    deploy this fix by default"); off, 2.4 as it is, as its parity checks run it.
+    near it, and they are its own sample for sample with it. On by default (12 November 2026, enable this
+    correction by default); off, 2.4 as it is, as its parity checks run it.
 
     `hisses`: The mouth's and the nose's jets' noise by their own law (src/v24/jet.rs HissLaw), none, 2.4's rule: a jet strikes the
     teeth with its whole noise from a distance of its own diameter on, nearer by the share it is of it, and past them or far
@@ -131,8 +131,8 @@ pub enum Radiation {
     v24_open_glottis.rs: each from one junction's terms). A jet regains its pressure as it slows and mixes downstream,
     over several of its widths, which a 20 kHz swing does not give it time for; and the lumped tube models its band to
     about 10 kHz (its sections' error 40 cents at 10-11 kHz). Taken only faster than 48 kHz (`passive_bernoulli()`).
-    On by default (the owner, 13 November 2026, of the model made passive: "Yes, proceed with A first, particularly
-    where it works as a more general solution to the blowup problems"); off, 2.4 as it is, as its parity checks run
+    On by default (13 November 2026, implement A first for a general solution to
+    instabilities); off, 2.4 as it is, as its parity checks run
     it. docs/VOCALTRACTLAB_FIXES.md, 8.
 
     `bernoulli_cutoff_hz`: The cutoff (Hz) of the first-order low-pass each section's dynamic pressure is taken through for
@@ -227,6 +227,7 @@ pub const GLOTTIS_JET: usize = 0;
 pub(crate) const VELIC_JET: usize = 1;
 const TONGUE_JET: usize = 2;
 const SECOND_TONGUE_JET: usize = 3;
+pub(crate) const TONGUE_JETS: [usize; PAIR] = [TONGUE_JET, SECOND_TONGUE_JET];
 pub const LIPS_JET: usize = 4;
 const DRAWN_IN: usize = LIPS_JET + 1 - TONGUE_JET;
 pub const GLOTTIS_WALL_JET: usize = LIPS_JET + DRAWN_IN + 1;
@@ -1388,7 +1389,7 @@ impl TdsModel {
         narrower area to the wider: the whole where the two meet, and less the sharper the widening -- so that
         nothing steps where the areas cross, the upstream half's term being in both branches' equations
         (calc_matrix): 2.4's half there, switched on as the pharynx narrowed to the epilarynx's area in
-        "sehr", stepped the fossa's branch: a click, render/synthesis/tools/audit_renders.py.)
+        "sehr", stepped the fossa's branch: a click, by native/render-audit.)
 
         (passive_bernoulli: 2.4's pair k (q_t - q_i) -- the dynamic pressures, rho u^2 / 2 a^2, of the
         section the flow enters and of the one it leaves -- as its two parts. The lossless exchange, q_t -
@@ -1764,7 +1765,7 @@ impl TdsModel {
             }
             _ => {}
         }
-        self.tongue_places = [TONGUE_JET, SECOND_TONGUE_JET].map(|kind| tongue[..tongues].iter().copied().find(|&n| kinds[n] == kind).map(at));
+        self.tongue_places = TONGUE_JETS.map(|kind| tongue[..tongues].iter().copied().find(|&n| kinds[n] == kind).map(at));
         for (n, mut c) in found[..count].iter().copied().enumerate() {
             c.cutoff_freq = DEFAULT_NOISE_CUTOFF_HZ;
             c.gain = 0.0;

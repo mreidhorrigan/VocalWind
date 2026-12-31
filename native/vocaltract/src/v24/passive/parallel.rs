@@ -1,6 +1,6 @@
 /*!
-    VocalWind's step on several cores (research/VOCAL_TRACT_REALTIME_PLAN.md, 6, "The step spread over cores"; the owner,
-    14 November 2026: "Ok, proceed with multicore and with the trachea redesign, ..."). Where 2.4 solves every pressure
+    VocalWind's step on several cores (research/VOCAL_TRACT_REALTIME_PLAN.md, 6, "The step spread over cores"; 14
+    November 2026, use multiple cores and redesign the trachea). Where 2.4 solves every pressure
     of the tube together each step, VocalWind's scheme, OpenWInD's, is explicit: each flow from the pressures beside it,
     each pressure from its own flows, the correction the same over B and B^T. So the network is cut into parts, each a
     run of whole elements in their order -- the main thread's the trachea, the glottis and the pharynx's first; the
@@ -28,9 +28,8 @@
     A part's step goes in four stages -- laid, corrected, solved, finished -- cut where it reads what others post, each
     begun once all it reads is posted, so that it runs through without a wait. Each stage is taken by whichever thread
     comes to it first: its worker, or the main thread where it waits on the crew and the part's worker sleeps, or has
-    left it untaken HELP spins once it could -- as the winds' crew takes a part's step (the owner, 15 November 2026, of
-    its design: "yes, proceed with this design"; "The winds have been through heavy optimization already, so we should
-    take advantage of the discoveries there"). So a worker late to a call -- woken late, or taken off its core while
+    left it untaken HELP spins once it could -- as the winds' crew takes a part's step (15 November 2026, apply
+    the scheduling lessons from the optimized wind engines). So a worker late to a call -- woken late, or taken off its core while
     others' work fills the machine -- does not hold the steps back: the main thread steps its part for it. Whoever steps
     it, a part is stepped in the same copy of the model (its `Seat`), in the same order: the same bytes. */
 

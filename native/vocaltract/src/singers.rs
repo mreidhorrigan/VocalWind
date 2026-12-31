@@ -1,7 +1,7 @@
 /*
-    A chorister's body: its voice type's measured anatomy, and its own within the measured spread (the owner, 16 November
-    2026: "have VocalWind support realistic physiological variation (even if small, to begin with) from singer to singer
-    (women and men), supported by the literature we have"; the choir's design 2, approved 15 November 2026: each voice
+    A chorister's body: its voice type's measured anatomy, and its own within the measured spread (16 November
+    2026, use published measurements of women and men to introduce even small anatomical differences between
+    singers; the choir's design 2, approved 15 November 2026: each voice
     type a registry entry of measured ranges, "a chorister a seeded draw laid on a speaker by 2.4's setFor";
     research/VOCALWIND_CHOIR.md, "Singers drawn by voice type"). voices/voice-types.json `bodies`: each voice type's
     measured tract and folds (Roers, Mürbe & Sundberg 2009), its group's -- the singers of its sex there -- and how much one
@@ -15,21 +15,20 @@
     differ by more than the singers measured (JD2's 1.2 cm, M01's 2.1), so that it is no length of theirs. Each draw a
     quantile, given (the performer's, from its seed), taken within `within` of the standard normal: feasible by
     construction. The measures are laid on the body by 2.4's setFor, held in no range of 2.4's but the pharynx's rule, as
-    the measured speakers lie outside them (vtl-stream anatomy=singer,..., src/v24/anatomy.rs set_for_unheld), its rest
-    length and F0 given its glottis (`set s.rest_length=...`). Its folds moved by the air (the masses: research/
-    VOCALWIND_DEEPER_MODELS.md, 1.9) are its speaker file's -- VocalTractLab 2.4's, a man's in all three of its speakers,
-    taken to stand for the male singers' mean folds -- given its size, its folds' length over that mean, as J. C. Lucero
-    & L. L. Koenig scale a two-mass model by the larynx's (`masses_statics`, voices/voice-types.json `bodies.masses`):
-    vtl-blend writes them into its file.
+    the measured speakers lie outside them (vtl-stream anatomy=singer,..., src/v24/anatomy.rs set_for_unheld). Its folds
+    moved by the air (the masses: research/VOCALWIND_DEEPER_MODELS.md, 1.9) are its speaker file's -- VocalTractLab
+    2.4's, a man's in all three of its speakers, taken to stand for the male singers' mean folds -- given its size, its
+    folds' length over that mean, as J. C. Lucero & L. L. Koenig scale a two-mass model by the larynx's
+    (`masses_statics`, voices/voice-types.json `bodies.masses`): vtl-blend writes them into its file, and its folds'
+    length and F0 at rest with them, from which the engine takes the size.
 
-    A singer of its own body (the owner, 23 November 2026: "have VocalWind support a flexible diversity of realistic
-    singers by adjusting physiological features. This will require determining what features need to vary together to
-    generate or customize a voice"; research/VOCALWIND_CHOIR.md, "A singer of its own body"): its height drawn with its
+    A singer of its own body (23 November 2026, identify which physiological features co-vary so singers can be
+    drawn or customized realistically; research/VOCALWIND_CHOIR.md, "A singer of its own body"): its height drawn with its
     tract, as a person's go together within a sex (`Group::height_tract_r`), about its type's measured height; and any of
     its height, its tract's length and its folds' given in its unit instead (`Given`), what is not given drawn given
     what is -- each given held within its type's measured span (`within`) and, its tract, its body's reach, and said. */
 use crate::v24::anatomy::{HARD_PALATE_LENGTH, LARYNX_LENGTH, NUM_ANATOMY_PARAMS, PHARYNX_LENGTH};
-use crate::v24::masses::{NAMES, NUM_STATIC_PARAMS};
+use crate::v24::masses::{MeasuredLaw, NAMES, NUM_STATIC_PARAMS};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -143,7 +142,8 @@ pub struct Bodies {
 
     `measures`: The thirteen measures (anatomy::ANATOMY_PARAMS) to lay on its body.
 
-    `rest_length`: Its glottis's rest length (cm) and rest F0 (Hz).
+    `rest_length`: Its folds' length at rest (cm), the rules' man's times `masses`, by which the engine sizes the folds it
+    moves by the air; and their rest F0 (Hz).
 
     `height_cm`: Its height (cm), its tract's length and its folds' (mm), as drawn or given: its tract's, its group's mean less
     its pharynx's difference as laid, times its own draw.
@@ -264,11 +264,11 @@ impl Bodies {
     }
 
     /**
-        A chorister of `voice_type` on a body whose measures are `own` (anatomy::of), whose glottis rests at
-        `rest_length` (cm) and `rest_f0` (Hz) and whose reach is `reach` (`reach_of`), its draws' quantiles `quantiles`
-        (its tract's, its folds'; each 0 to 1), its height the likeliest given its tract (`cast`, nothing given). */
-    pub fn chorister(&self, voice_type: &str, quantiles: [f64; 2], own: &[f64; NUM_ANATOMY_PARAMS], rest_length: f64, rest_f0: f64, reach: (f64, f64)) -> Result<Chorister, String> {
-        self.cast(voice_type, [quantiles[0], quantiles[1], MIDDLE], &Given::default(), own, rest_length, rest_f0, reach)
+        A chorister of `voice_type` on a body whose measures are `own` (anatomy::of), whose glottis rests at `rest_f0`
+        (Hz) and whose reach is `reach` (`reach_of`), its draws' quantiles `quantiles` (its tract's, its folds'; each 0
+        to 1), its height the likeliest given its tract (`cast`, nothing given). */
+    pub fn chorister(&self, voice_type: &str, quantiles: [f64; 2], own: &[f64; NUM_ANATOMY_PARAMS], rest_f0: f64, reach: (f64, f64)) -> Result<Chorister, String> {
+        self.cast(voice_type, [quantiles[0], quantiles[1], MIDDLE], &Given::default(), own, rest_f0, reach)
     }
 
     /**
@@ -294,7 +294,7 @@ impl Bodies {
 
         (Its height as given, else drawn given its tract: the normal about r times its tract's, in standard units.) */
     #[allow(clippy::too_many_arguments)]
-    pub fn cast(&self, voice_type: &str, quantiles: [f64; 3], given: &Given, own: &[f64; NUM_ANATOMY_PARAMS], rest_length: f64, rest_f0: f64, reach: (f64, f64)) -> Result<Chorister, String> {
+    pub fn cast(&self, voice_type: &str, quantiles: [f64; 3], given: &Given, own: &[f64; NUM_ANATOMY_PARAMS], rest_f0: f64, reach: (f64, f64)) -> Result<Chorister, String> {
         let t = self.types.get(voice_type).ok_or_else(|| format!("no measured body for {} (voices/voice-types.json `bodies.types`)", one(voice_type)))?;
         let g = &self.groups[&t.group];
         if !(reach.0 <= 1.0 && 1.0 <= reach.1) {
@@ -351,7 +351,7 @@ impl Bodies {
             measures[k] *= pharynx * tract;
         }
         measures[HARD_PALATE_LENGTH] *= tract;
-        Ok(Chorister { pharynx_measured, pharynx, tract, folds, masses, measures, rest_length: rest_length * folds, rest_f0: rest_f0 / folds, height_cm, tract_mm: typed_mm * tract, folds_mm: length, held })
+        Ok(Chorister { pharynx_measured, pharynx, tract, folds, masses, measures, rest_length: MeasuredLaw::rest_length_of(masses), rest_f0: rest_f0 / folds, height_cm, tract_mm: typed_mm * tract, folds_mm: length, held })
     }
 }
 
@@ -415,22 +415,23 @@ mod tests {
         let edge = normal_quantile(b.within.1);
         for (name, t) in &b.types {
             let g = &b.groups[&t.group];
-            let mid = b.chorister(name, [0.5, 0.5], &own, 1.2, 220.0, WIDE).unwrap();
+            let mid = b.chorister(name, [0.5, 0.5], &own, 220.0, WIDE).unwrap();
             assert!((mid.tract - 1.0).abs() < 1e-12 && (mid.folds - t.fold_mm / g.fold_mm).abs() < 1e-12, "{name}: {mid:?}");
             for k in 0..NUM_ANATOMY_PARAMS {
                 if ![PHARYNX_LENGTH, LARYNX_LENGTH, HARD_PALATE_LENGTH].contains(&k) {
                     assert_eq!(mid.measures[k], own[k], "{name}: measure {k}");
                 }
             }
-            let (low, high) = (b.chorister(name, [0.0, 0.0], &own, 1.2, 220.0, WIDE).unwrap(), b.chorister(name, [1.0, 1.0], &own, 1.2, 220.0, WIDE).unwrap());
+            let (low, high) = (b.chorister(name, [0.0, 0.0], &own, 220.0, WIDE).unwrap(), b.chorister(name, [1.0, 1.0], &own, 220.0, WIDE).unwrap());
             assert!((high.tract - 1.0 - edge * g.tract_spread).abs() < 1e-9 && (low.tract - 1.0 + edge * g.tract_spread).abs() < 1e-9, "{name}: {low:?} {high:?}");
             assert!(low.measures[PHARYNX_LENGTH] < mid.measures[PHARYNX_LENGTH] && mid.measures[PHARYNX_LENGTH] < high.measures[PHARYNX_LENGTH], "{name}");
             assert!(low.rest_length < mid.rest_length && mid.rest_length < high.rest_length && low.rest_f0 > high.rest_f0, "{name}");
-            assert!((high.rest_length * high.rest_f0 - 1.2 * 220.0).abs() < 1e-9, "{name}: a string's frequency at one stress");
+            let string = |c: &Chorister| c.rest_length * c.rest_f0;
+            assert!((string(&high) / string(&low) - 1.0).abs() < 1e-12, "{name}: a string's frequency at one stress");
         }
-        assert!(b.chorister("soprano", [0.5, 0.5], &own, 1.2, 220.0, WIDE).unwrap().pharynx < 1.0);
-        assert!(b.chorister("bass", [0.5, 0.5], &own, 1.6, 120.0, WIDE).unwrap().pharynx > 1.0);
-        assert!(b.chorister("countertenor", [0.5, 0.5], &own, 1.6, 120.0, WIDE).is_err());
+        assert!(b.chorister("soprano", [0.5, 0.5], &own, 220.0, WIDE).unwrap().pharynx < 1.0);
+        assert!(b.chorister("bass", [0.5, 0.5], &own, 120.0, WIDE).unwrap().pharynx > 1.0);
+        assert!(b.chorister("countertenor", [0.5, 0.5], &own, 120.0, WIDE).is_err());
     }
 
     /**
@@ -446,10 +447,10 @@ mod tests {
         let own: [f64; NUM_ANATOMY_PARAMS] = std::array::from_fn(|k| 1.0 + k as f64 / 10.0);
         let men = &b.groups[&b.masses.group];
         for (name, t) in &b.types {
-            let c = b.chorister(name, [0.5, 0.5], &own, 1.2, 220.0, (0.5, 2.0)).unwrap();
+            let c = b.chorister(name, [0.5, 0.5], &own, 220.0, (0.5, 2.0)).unwrap();
             let size = c.masses;
             assert!((size - t.fold_mm / men.fold_mm).abs() < 1e-12, "{name}: {c:?}");
-            let (low, high) = (b.chorister(name, [0.0, 0.0], &own, 1.2, 220.0, (0.5, 2.0)).unwrap(), b.chorister(name, [1.0, 1.0], &own, 1.2, 220.0, (0.5, 2.0)).unwrap());
+            let (low, high) = (b.chorister(name, [0.0, 0.0], &own, 220.0, (0.5, 2.0)).unwrap(), b.chorister(name, [1.0, 1.0], &own, 220.0, (0.5, 2.0)).unwrap());
             assert!(low.masses < size && size < high.masses && (high.masses / high.folds - size / c.folds).abs() < 1e-12, "{name}");
             let s = b.masses_statics(&OWN_STATICS, size);
             let by = |k: usize| s[k] / OWN_STATICS[k];
@@ -467,7 +468,7 @@ mod tests {
             }
             assert!(s[DAMPING_RATIO_1] == OWN_STATICS[DAMPING_RATIO_1] && s[DAMPING_RATIO_2] == OWN_STATICS[DAMPING_RATIO_2], "{name}");
         }
-        let size = |name: &str| b.chorister(name, [0.5, 0.5], &own, 1.2, 220.0, (0.5, 2.0)).unwrap().masses;
+        let size = |name: &str| b.chorister(name, [0.5, 0.5], &own, 220.0, (0.5, 2.0)).unwrap().masses;
         assert!(size("soprano") < size("alto") && size("alto") < 1.0 && 1.0 < size("bass"));
         assert_eq!(b.masses_statics(&OWN_STATICS, 1.0), OWN_STATICS);
     }
@@ -483,15 +484,15 @@ mod tests {
         let reach = (0.95, 1.05);
         let mut last = 0.0;
         for i in 0..=10 {
-            let c = b.chorister("bass", [i as f64 / 10.0, 0.5], &own, 1.6, 120.0, reach).unwrap();
+            let c = b.chorister("bass", [i as f64 / 10.0, 0.5], &own, 120.0, reach).unwrap();
             assert!(c.pharynx_measured > reach.1 && c.pharynx == reach.1, "{c:?}");
             let length = c.pharynx * c.tract;
             assert!(reach.0 - 1e-12 <= length && length <= reach.1 + 1e-12 && length > last, "{i}: {length}");
             last = length;
         }
-        let (held, free) = (b.chorister("soprano", [0.2, 0.5], &own, 1.2, 220.0, (0.85, 1.2)).unwrap(), b.chorister("soprano", [0.2, 0.5], &own, 1.2, 220.0, (0.5, 2.0)).unwrap());
+        let (held, free) = (b.chorister("soprano", [0.2, 0.5], &own, 220.0, (0.85, 1.2)).unwrap(), b.chorister("soprano", [0.2, 0.5], &own, 220.0, (0.5, 2.0)).unwrap());
         assert!((held.tract - free.tract).abs() < 1e-12 && held.pharynx == free.pharynx);
-        assert!(b.chorister("bass", [0.5, 0.5], &own, 1.6, 120.0, (1.01, 1.2)).is_err());
+        assert!(b.chorister("bass", [0.5, 0.5], &own, 120.0, (1.01, 1.2)).is_err());
         for (language, by) in &b.reach {
             let narrowest = b.reach_of(language, by.keys().map(String::as_str));
             assert!(by.values().all(|r| r.0 <= narrowest.0 && narrowest.1 <= r.1), "{language}");
@@ -514,18 +515,18 @@ mod tests {
         for (name, t) in &b.types {
             let g = &b.groups[&t.group];
             for (a, f) in [(0.1, 0.7), (0.5, 0.5), (0.93, 0.2)] {
-                let drawn = b.chorister(name, [a, f], &own, 1.2, 220.0, WIDE).unwrap();
+                let drawn = b.chorister(name, [a, f], &own, 220.0, WIDE).unwrap();
                 for h in [0.0, 0.3, 1.0] {
-                    let c = b.cast(name, [a, f, h], &Given::default(), &own, 1.2, 220.0, WIDE).unwrap();
+                    let c = b.cast(name, [a, f, h], &Given::default(), &own, 220.0, WIDE).unwrap();
                     assert!(c.tract == drawn.tract && c.folds == drawn.folds && c.measures == drawn.measures && c.held.is_empty(), "{name}");
                 }
             }
-            assert!((b.chorister(name, [0.5, 0.5], &own, 1.2, 220.0, WIDE).unwrap().height_cm - t.height_cm).abs() < 1e-9, "{name}");
+            assert!((b.chorister(name, [0.5, 0.5], &own, 220.0, WIDE).unwrap().height_cm - t.height_cm).abs() < 1e-9, "{name}");
             let mut pairs = Vec::new();
             for i in 0..GRID {
                 for j in 0..GRID {
                     let q = |k: usize| (k as f64 + 0.5) / GRID as f64;
-                    let c = b.cast(name, [q(i), 0.5, q(j)], &Given::default(), &own, 1.2, 220.0, WIDE).unwrap();
+                    let c = b.cast(name, [q(i), 0.5, q(j)], &Given::default(), &own, 220.0, WIDE).unwrap();
                     pairs.push((c.tract, c.height_cm));
                 }
             }
@@ -534,7 +535,7 @@ mod tests {
             let cov = pairs.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum::<f64>();
             let r = cov / (pairs.iter().map(|p| (p.0 - mx).powi(2)).sum::<f64>() * pairs.iter().map(|p| (p.1 - my).powi(2)).sum::<f64>()).sqrt();
             assert!((r - g.height_tract_r).abs() < 1e-6, "{name}: r {r} for {}", g.height_tract_r);
-            let at = |height: f64| b.cast(name, [0.5, 0.5, 0.5], &Given { height_cm: Some(height), ..Given::default() }, &own, 1.2, 220.0, WIDE).unwrap();
+            let at = |height: f64| b.cast(name, [0.5, 0.5, 0.5], &Given { height_cm: Some(height), ..Given::default() }, &own, 220.0, WIDE).unwrap();
             assert!((at(t.height_cm).tract - 1.0).abs() < 1e-9, "{name}");
             let (short, tall) = (at(t.height_cm - 2.0 * t.height_sd_cm), at(t.height_cm + 2.0 * t.height_sd_cm));
             assert!(short.tract < 1.0 && 1.0 < tall.tract && tall.height_cm == t.height_cm + 2.0 * t.height_sd_cm, "{name}: {short:?} {tall:?}");
@@ -554,15 +555,15 @@ mod tests {
         let own: [f64; NUM_ANATOMY_PARAMS] = std::array::from_fn(|k| 1.0 + k as f64 / 10.0);
         let t = &b.types["tenor"];
         let given = |text: &str| Given::parse(text).unwrap();
-        let c = b.cast("tenor", [0.5, 0.5, 0.5], &given(&format!("tract={},folds=19", t.tract_mm + 2.0)), &own, 1.2, 220.0, WIDE).unwrap();
+        let c = b.cast("tenor", [0.5, 0.5, 0.5], &given(&format!("tract={},folds=19", t.tract_mm + 2.0)), &own, 220.0, WIDE).unwrap();
         assert!((c.tract_mm - t.tract_mm - 2.0).abs() < 1e-9 && c.folds_mm == 19.0 && c.held.is_empty(), "{c:?}");
-        let c = b.cast("tenor", [0.5, 0.5, 0.5], &given("height=190,tract=150,folds=30"), &own, 1.2, 220.0, WIDE).unwrap();
+        let c = b.cast("tenor", [0.5, 0.5, 0.5], &given("height=190,tract=150,folds=30"), &own, 220.0, WIDE).unwrap();
         let edges = (normal_quantile(b.within.0), normal_quantile(b.within.1));
         assert!(c.height_cm == 190.0 && (c.folds_mm - (t.fold_mm + edges.1 * t.fold_sd_mm)).abs() < 1e-12, "{c:?}");
         assert!((c.tract - (1.0 + edges.0 * b.groups[&t.group].tract_spread)).abs() < 1e-12 && c.held.len() == 2 && c.held.iter().all(|h| h.contains("a tenor's measured span")), "{c:?}");
-        let alto = b.cast("alto", [0.5, 0.5, 0.5], &given("folds=1"), &own, 1.2, 220.0, WIDE).unwrap();
+        let alto = b.cast("alto", [0.5, 0.5, 0.5], &given("folds=1"), &own, 220.0, WIDE).unwrap();
         assert!(alto.held.len() == 1 && alto.held[0].ends_with("an alto's measured span"), "{alto:?}");
-        let held = b.cast("bass", [0.5, 0.5, 0.5], &given("tract=180"), &own, 1.6, 120.0, (0.95, 1.05)).unwrap();
+        let held = b.cast("bass", [0.5, 0.5, 0.5], &given("tract=180"), &own, 120.0, (0.95, 1.05)).unwrap();
         assert!(held.pharynx == 1.05 && held.tract == 1.0 && held.held.len() == 1 && held.held[0].contains("reach"), "{held:?}");
         assert_eq!(given(" height = 170 "), Given { height_cm: Some(170.0), ..Given::default() });
         for wrong in ["weight=80", "height=-3", "height", "tract=nothing"] {
@@ -585,7 +586,7 @@ mod tests {
             return;
         }
         let body = Speaker::read(&file).unwrap();
-        let c = bodies().chorister("bass", [0.3, 0.7], &of(&body.tract), 1.6, 120.0, (0.5, 2.0)).unwrap();
+        let c = bodies().chorister("bass", [0.3, 0.7], &of(&body.tract), 120.0, (0.5, 2.0)).unwrap();
         let measures = c.measures.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
         let laid = |text: &str| {
             let a = asked(text).unwrap().unwrap();
@@ -603,13 +604,18 @@ mod tests {
     }
 
     /**
-        A chorister's masses written into its file (as vtl-blend writes them) are read back from it to the last bit,
-        W02's man's folds given a soprano's size; the rest of the file as it was. */
+        A chorister's folds written into its file (as vtl-blend writes them) are read back from it to the last bit,
+        W02's man's masses given a soprano's size; the rest of the file as it was. And the engine moves by the air the
+        folds the chorister was cast with, whatever its speaker's: until 30 December 2026 it took their size from the
+        speaker's own length, so that a drawn tenor sang on folds a sixteenth too long, an alto an eighth too short.
+        (The tension law's two pitches are left out: the law from measured larynges lays its own.) */
     #[test]
-    fn a_choristers_masses_travel_in_its_file() {
+    fn a_choristers_folds_travel_in_its_file() {
         use crate::blend::{synthesis_home, voices_file, write, Voices};
         use crate::v24::anatomy::of;
-        use crate::v24::speaker::{set_triangular_statics, Speaker};
+        use crate::v24::masses::{F0_DIV_Q, NATURAL_F0};
+        use crate::v24::setup::{lay_body, masses_asked};
+        use crate::v24::speaker::{set_folds_at_rest, set_triangular_statics, Speaker};
         let voices = Voices::read(&voices_file()).unwrap();
         let file = voices.file(&synthesis_home(), "W02").unwrap();
         if !std::path::Path::new(&file).exists() {
@@ -618,16 +624,27 @@ mod tests {
         }
         let body = Speaker::read(&file).unwrap();
         let own = body.triangular.as_ref().unwrap().masses.statics;
-        let c = bodies().chorister("soprano", [0.5, 0.3], &of(&body.tract), 1.2, 220.0, (0.5, 2.0)).unwrap();
+        let c = bodies().chorister("soprano", [0.5, 0.3], &of(&body.tract), 220.0, (0.5, 2.0)).unwrap();
         let statics = bodies().masses_statics(&own, c.masses);
         let mut root = body.root.clone();
         set_triangular_statics(&mut root, &statics).unwrap();
         let read = Speaker::parse(&write(&root)).unwrap();
         assert_eq!(read.triangular.as_ref().unwrap().masses.statics, statics);
-        assert!(statics[crate::v24::masses::NATURAL_F0] > own[crate::v24::masses::NATURAL_F0]);
+        assert!(statics[NATURAL_F0] > own[NATURAL_F0]);
         let (mut other, mut again) = (body.root.clone(), root.clone());
         set_triangular_statics(&mut other, &own).unwrap();
         set_triangular_statics(&mut again, &own).unwrap();
         assert_eq!(write(&other), write(&again), "only the masses' statics differ");
+        let asked = ["acoustics=vocalwind", "masses=exact", "tension=measured"].map(str::to_string);
+        for name in bodies().types.keys() {
+            let c = bodies().chorister(name, [0.5, 0.3], &of(&body.tract), 220.0, (0.5, 2.0)).unwrap();
+            let mut root = body.root.clone();
+            set_folds_at_rest(&mut root, [c.rest_length, c.rest_f0]).unwrap();
+            let mut read = Speaker::parse(&write(&root)).unwrap();
+            lay_body(&mut read, &asked, &masses_asked(&asked).unwrap(), &file).unwrap();
+            let (moved, cast) = (read.glottis.masses.unwrap().statics, bodies().masses_statics(&own, c.masses));
+            let folds = (0..NUM_STATIC_PARAMS).filter(|k| ![NATURAL_F0, F0_DIV_Q].contains(k));
+            folds.for_each(|k| assert!((moved[k] / cast[k] - 1.0).abs() < 1e-12, "{name}'s {}: {}, cast with {}", NAMES[k], moved[k], cast[k]));
+        }
     }
 }

@@ -1,6 +1,6 @@
 /*
-    VocalTractLab 2.4 (the owner, 11 November 2026: "Without breaking 2.3 (which we'll preserve for various purposes as an
-    alternative), you are free to proceed with the port of 2.4"): its release of 5 December 2025 (vocaltractlab.de,
+    VocalTractLab 2.4 (11 November 2026, retain a working 2.3 while porting
+    2.4): its release of 5 December 2025 (vocaltractlab.de,
     VTL2.4.zip, its API's source; GPL-3.0), ported beside 2.3 (the crate's root modules, which stay as they are) and held to
     it sample for sample as 2.3's are (reference/v24_*.c against the strict build in the synthesis home's
     vocaltractlab-2.4). What 2.4 changed is here: the tract's geometry (its tongue, center line and cross-sections, a tube of

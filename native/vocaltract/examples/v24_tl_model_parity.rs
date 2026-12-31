@@ -108,6 +108,10 @@ fn asks() -> Vec<(SpectrumType, i32)> {
 // (a power of two from its bits: exact, as ldexp is)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if compare(&args).is_err() { std::process::exit(1); }
+}
+
+pub(crate) fn compare(args: &[String]) -> Result<usize, ()> {
     assert!(args.len() == 2, "usage: v24_tl_model_parity speaker values.f64");
     let root = xml::parse(&std::fs::read_to_string(&args[0]).expect("speaker")).expect("a speaker file");
     let mut vt = VocalTract::from_xml(root.child("vocal_tract_model").expect("vocal tract")).expect("anatomy");
@@ -199,6 +203,7 @@ fn main() {
     println!("v24_tl_model_parity: {} of {} values identical", check.same, check.at);
     if let Some((what, ours, theirs)) = check.first {
         println!("v24_tl_model_parity: first difference at {what}: {ours:e} against the C++'s {theirs:e}");
-        std::process::exit(1);
+        return Err(());
     }
+    Ok(check.at)
 }

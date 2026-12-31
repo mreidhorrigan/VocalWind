@@ -1,6 +1,6 @@
 /*
-    The reader's F0 tier as targets fitted to its contour (the owner, 15 November 2026, of the read contour: "Targets
-    fitted"; the languages session, whose reader it is, agreeing). The reader's contour -- eSpeak NG's vowels' measured
+    The reader's F0 tier as targets fitted to its contour (15 November 2026, fit targets to the read
+    contour; the languages session, whose reader it is, agreeing). The reader's contour -- eSpeak NG's vowels' measured
     F0 with lines between, over the document's pitches (ssml.rs) -- is the pitch as heard. Given to the engine as its
     targets, it was approached at the F0 time constant: delayed some five of them and narrowed wherever it moved faster
     (research/RESEARCH_BACKLOG.md, "A read contour smoothed twice"). Here each of its pieces, point to point, is one target

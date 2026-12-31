@@ -1,7 +1,7 @@
 /*
-    Where VocalTractLab 2.4's aliasing comes from (the owner, 11 November 2026: "I'm skeptical of oversampling up to
-    96kHz. Make sure we understand the reason for the noise, and we'll choose the most efficient way to mitigate it. I can
-    certainly hear the aliasing problem even at lower frequencies"). A held vowel at an F0 that does not divide 48 kHz,
+    Where VocalTractLab 2.4's aliasing comes from (11 November 2026, investigate audible aliasing even at low
+    frequencies and compare remedies by cost before choosing 96 kHz
+    oversampling). A held vowel at an F0 that does not divide 48 kHz,
     its noise sources, jitter and flutter off: what it radiates is then periodic but for what sampling folds -- a
     harmonic of the source above 24 kHz comes back between the harmonics below it -- so all that lies off the harmonics
     is aliasing. Measured three ways, each the engine's own loop (Synthesizer::addSample's, its radiation the flow's

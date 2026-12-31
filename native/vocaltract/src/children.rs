@@ -1,8 +1,7 @@
 /*
-    Children as speakers, and a body's folds at an age (the owner, 17 November 2026, of the live voice set to 8.5 years:
-    "credible as normal only in the most remote, pubescent sense"; 18 November, of setting children's pitch from measured
-    children: "yes proceed, but add children (composite or specific individuals) as speakers within the space, according
-    to the system we've been using"). A child is a speaker file like any other, weighed with the others by a blend
+    Children as speakers, and a body's folds at an age (17 November 2026, the live voice at 8.5 years sounded at
+    best like an unusual adolescent. On 18 November we chose measured child pitches and individual or composite
+    child speakers in the existing space). A child is a speaker file like any other, weighed with the others by a blend
     (src/blend.rs): a composite of the children of one age and sex that one study measured, made from the adult speakers
     of its sex (voices/speakers.json: an entry with a `child`). Its tract is VocalTractLab 2.4's growth curves at its age
     and sex, laid as 2.4 lays them, every shape carried (src/v24/anatomy.rs). Its vowels are then tuned on the engine
@@ -794,8 +793,8 @@ mod tests {
     }
 
     /**
-        Every child's kept vowels stand within reasonable bounds (the owner, 24 November 2026: "We shouldn't be allowing
-        tunings to take parameters out of reasonable bounds"): each one's lips and velum as its adult's vowel carries
+        Every child's kept vowels stand within reasonable bounds (24 November 2026, keep fit parameters within
+        plausible limits): each one's lips and velum as its adult's vowel carries
         them on the child's tract -- opened toward the neutral tract where the tuning began so -- and each other
         parameter within what the adult's vowels span there (carry::reasonable_bounds), as the tuning held them. Kept
         before, a girl of 8's [i] had its lips 0.08 cm apart where her adult's carried 0.54. */

@@ -11,8 +11,10 @@
     "ɒ": "O", "ɔː": "O", "eɪ": "e:", "oʊ": "o:", "əʊ": "o:", "ɪə": "I6", "ɪɹ": "I6", "ʊə": "U6",
     "ʊɹ": "U6", "eə": "E6", "ɛə": "E6", "ɛɹ": "E6", "eɹ": "E6", "ɑːɹ": "a:6", "ɑɹ": "a:6", "aɹ": "a:6",
     "ɔːɹ": "o:6", "ɔɹ": "o:6", "oːɹ": "o:6", "oɹ": "o:6", "ɜːɹ": "6", "ɫ": "l", "ɾ": "d",
-    "ɹ": "R", "w": "u",
-    "ɨ": "@", "ʉ": "y", "ʉu": "u:", "ɘ": "@", "ɵ": "9", "ɤ": "o", "ɞ": "9", "ɶ": "9", "ɰ": "g", "ɥ": "y", "t̪": "t", "d̪": "d", "ʈ": "t", "ɖ": "d", "c": "k",
+    "ɹ": "R", "w": "u", "ʌʉ": "aU",
+    "ei": "eI", "oɪ": "OY", "æʊ": "aU", "əu": "u:", "ʌʊ": "aU", "oə": "o6", "ɑə": "a6", "ɔə": "O6",
+    "aɚ̯": "a6", "ɑɚ̯": "a6",
+    "ɨ": "@", "ʅ": "@", "ʉ": "y", "ʉu": "u:", "ɘ": "@", "ɵ": "9", "ɤ": "o", "ɞ": "9", "ɶ": "9", "ɰ": "g", "ɥ": "y", "t̪": "t", "d̪": "d", "ʈ": "t", "ɖ": "d", "c": "k",
     "ɟ": "g", "q": "k", "ɢ": "g", "ʡ": "?", "k͡p": "p", "ɡ͡b": "b", "ɱ": "m", "n̪": "n", "p̪": "p", "b̪": "b", "ɹ̝": "R", "ɳ": "n", "ɲ": "n", "ɴ": "N", "ŋ͡m": "m", "ʙ": "b", "r": "r",
     "ʀ": "R", "ⱱ": "v", "ɽ": "d", "ɺ": "l", "ɸ": "f", "β": "v", "ʂ": "S", "ʐ": "Z", "ɕ": "S", "ʑ": "Z", "ʝ": "j", "x": "x", "ɣ": "R", "ħ": "x",
     "ʕ": "R", "ʜ": "x", "ʢ": "R", "ɬ": "S", "ɮ": "Z", "ɦ": "h", "ɧ": "S", "ʍ": "f", "ʋ": "v", "ɻ": "R", "l̪": "l", "ɭ": "l", "ʎ": "l", "ʟ": "l",
@@ -20,6 +22,32 @@
     "ǀ": "t", "ǃ": "t", "ǂ": "t", "ǁ": "t"
   },
   "languages": {
+    "cmn": {
+      "about": "Mandarin. eSpeak NG 1.52 ph_cmn uses ASCII h for aspiration and a dot for retroflexion. Initial stops release as one gesture in the reader. Glides belong to the following vowel. The retracted apical final is a voiced approximant over a high central vowel (Lee-Kim 2014). The front final still uses the high central vowel alone. For sh, zh and ch use the speaker's postalveolar gestures while keeping the Mandarin timing and labels (Lee 1999, Proctor et al. 2012, research/VOICE_EXPRESSION_PLAN.md).",
+      "gestures": {"s`": "S", "ts`": "tS", "a`": "a3`", "A`": "A3`"},
+      "own": {
+        "i.": "r\\`=",
+        "ph": "p h", "th": "t h", "kh": "k h", "tsh": "ts h", "ts.": "ts`", "ts.h": "ts` h", "s.": "s`", "tɕh": "ts\\ h",
+        "tʂ": "ts`", "tʂʰ": "ts` h", "ʈʂʰ": "ts` h", "tɕʰ": "ts\\ h", "tsʰ": "ts h",
+        "o-": "7", "ai": "aI", "ɑu": "aU", "ei": "eI", "ou": "oU", "ər": "3`",
+        "iɑ": "i_^ A", "iɑu": "i_^ aU", "iɛ": "i_^ E", "io": "i_^ o", "iou": "i_^ oU", "onɡ": "U N",
+        "uɑ": "w A", "ua": "w a", "uai": "w aI", "uə": "w @", "uei": "w eI", "uo": "w o",
+        "yu": "H u", "yæ": "H {", "yɛ": "H E", "yə": "H @", "yi": "H i"
+      },
+      "nearest": {"i̪": "1"}
+    },
+    "en-gb": {
+      "about": "The long NURSE vowel as eSpeak NG gives it in non-rhotic British English.",
+      "own": {"ɜː": "3"}
+    },
+    "en-029": {
+      "about": "In the eSpeak NG en-029 dictionary [aa] is one event in last. Its other long vowels include [ɜː] in first.",
+      "own": {"aa": "a:", "ɜː": "3"}
+    },
+    "en-gb-scotland": {
+      "about": "Scottish English in eSpeak NG writes a long open vowel with an ASCII colon, gives vowel plus r as one event in nurse, bird and sure, and can give the palatal release of a vowel as its own event.",
+      "own": {"a:": "a:", "ʌɹ": "V r\\", "əɹ": "@ r\\", "ʉɹ": "} r\\", "ʉː": "}", "ʲ": "i_^"}
+    },
     "de": {
       "about": "German (eSpeak NG's de): it writes its long /a:/ as [ɑ ɑː], a final -er as [ɜ] and /r/ as a tap [ɾ]; elsewhere a tap is a short /d/ and [ɑ] the nearest /a/.",
       "own": {

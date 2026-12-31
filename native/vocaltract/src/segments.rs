@@ -58,7 +58,12 @@ pub fn shape_said(name: &str) -> &str {
 /// A diphthong's two shapes on a speaker, each as `own_shape_on`'s.
 pub fn diphthong_shapes_on(name: &str, has: impl Fn(&str) -> bool) -> Option<[String; PAIR]> {
     let [a, b] = phone(name)?.shapes.clone()?;
-    let own = |which: usize, shape: String| Some(said_shape(name, which)).filter(|s| has(s)).unwrap_or(shape);
+    let own = |which: usize, shape: String| {
+        let local = said_shape(name, which);
+        if has(&local) { return local }
+        if has(&shape) { return shape }
+        vowel_shape_on(&shape, &has).unwrap_or(shape)
+    };
     Some([own(1, a), own(PAIR, b)])
 }
 pub fn is_diphthong(s: &str) -> bool {

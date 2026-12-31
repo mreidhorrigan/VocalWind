@@ -269,7 +269,8 @@ impl Part {
         let (words, silent) = self.words(language)?;
         let of = words.first().ok_or("a part: it has no lyrics")?.spoken_in();
         let said: String = words.iter().enumerate().map(|(k, w)| format!("<mark name=\"{k}\"/>{} ", w.written(&of))).collect();
-        let Spoken { mut reading, marked } = ssml::spoken(&format!("<speak xml:lang=\"{of}\">{said}</speak>"), s)?;
+        let wholly_sung = self.notes.iter().skip(silent).flat_map(|n| &n.pitched).all(|&(_, share)| share == 1.);
+        let Spoken { mut reading, marked } = ssml::spoken(&format!("<speak xml:lang=\"{of}\">{said}</speak>"), s, wholly_sung)?;
         reading.close_phrases();
         reading.run_on();
         let beats = self.beats(&words, &reading.phones, &marked);
@@ -550,6 +551,8 @@ mod tests {
         let last = sung.phones.last().unwrap();
         assert!((last.start_s + last.duration_s - sung.zero_s - 2.0).abs() < 1e-9, "{:?}", sung.phones.iter().map(|p| (&p.sampa, p.start_s, p.duration_s, p.first_s)).collect::<Vec<_>>());
         for (at, number) in [(0.7, 57.0), (1.2, 60.5), (1.7, 64.0)] {
+            let share = |reading: &Reading| reading.held_at(1000.0 * (at + reading.zero_s)).unwrap().1;
+            assert_eq!([share(&spoken), share(&half), share(&sung)], [0., 0.5, 1.]);
             let st = |reading: &Reading| reading.pitch_at(1000.0 * (at + reading.zero_s), &settings()).unwrap();
             let asked = crate::gestural::f0_st(440.0) + number - 69.0;
             assert!((st(&sung) - asked).abs() < 1e-9 && (st(&spoken) - asked).abs() > 0.5 && (st(&half) - 0.5 * (asked + st(&spoken))).abs() < 1e-9, "{at}");

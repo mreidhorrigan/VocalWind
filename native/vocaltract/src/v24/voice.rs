@@ -26,10 +26,12 @@ include!(concat!(env!("OUT_DIR"), "/registry-rendered.rs"));
 /**
     A speaker's voice as asked. `core`: the passive core built on the body and the steps a sample its physics asks, none
     where 2.4's own network sounds it; `oversampling`: the steps asked; `workers`: the threads that make a rendering's tract
-    ahead of its acoustics. */
+    ahead of its acoustics. `open_muscles` holds the reader's limit of adduction for breathy singing,
+    on the same pitches and registers as the body's measured muscles. */
 #[derive(Clone)]
 pub struct Voice {
     pub technique: crate::technique::Gestures,
+    pub open_muscles: Option<super::masses::Muscles>,
     #[cfg_attr(not(feature = "espeak"), expect(dead_code, reason = "the reader of documents alone lays a focus"))]
     pub(crate) focus_switches: Option<Vec<String>>,
     pub speaker: Speaker,
@@ -72,13 +74,19 @@ impl Voice {
         The speaker of `file` set up as `args` ask: `mended`, `oversampling` and `workers` asked for, `solver` 2.4's order
         (`envelope`) or the tube's own (`tree`), the body's, folds', core's and larynx's settings as setup.rs reads them. */
     pub fn asked(file: &str, args: &[String]) -> Result<Voice, String> {
+        Self::asked_with(file, args, |path| Speaker::read(path))
+    }
+
+    /** Apply the same setup to a speaker supplied by the caller, before
+    any of these settings or changes to its anatomy have been made. */
+    pub fn asked_with(file: &str, args: &[String], load: impl FnOnce(&str) -> Result<Speaker, String>) -> Result<Voice, String> {
         let solver = match asked(args, "solver") {
             None | Some("envelope") => Solver::Envelope,
             Some("tree") => Solver::Tree,
             Some(x) => return Err(format!("solver={x}: envelope (2.4's order) or tree (the tube's own)")),
         };
         let masses = setup::masses_asked(args)?;
-        let mut speaker = Speaker::read(file)?;
+        let mut speaker = load(file)?;
         let mended = number(args, "mended")? != 0.0;
         speaker.tract.mended = mended;
         speaker.glottis.mended = mended;
@@ -162,7 +170,7 @@ impl Voice {
         let focus_switches = if technique.focuses() {
             Some(PassiveModel::acoustics(args).ok_or("overtone focus needs VocalWind acoustics")?)
         } else { None };
-        Ok(Voice { speaker, masses, larynx, core, technique, focus_switches, oversampling: number(args, "oversampling")? as usize, solver, workers: number(args, "workers")? as usize })
+        Ok(Voice { speaker, masses, larynx, core, technique, focus_switches, open_muscles: None, oversampling: number(args, "oversampling")? as usize, solver, workers: number(args, "workers")? as usize })
     }
 
     /// The pitches the voice has: its glottis's pitch control's range, without its ceiling where the passive core plays it.
@@ -211,16 +219,16 @@ impl Voice {
 
     /// A held-vowel trial can supply a place to keep its first geometry.
     pub(crate) fn sound_trial(&self, tract: &VocalTract, score: &GesturalScore, curves: &Curves, trace: Trace, trial: Option<&std::sync::OnceLock<crate::live::TrialGeometry>>) -> (Vec<f64>, Synthesizer) {
-        self.sound_using(tract, score, curves, trace, trial, None)
+        self.sound_using(tract, score, curves, trace, crate::live::Rendering { trial, singing: None }, None)
     }
 
     /** A reading's next phrase. Keep the previous tissue exposure and lung volume. Acoustic
     waves and the folds' motion start afresh for this phrase, and it lasts until it has died away. */
     pub fn sound_next(&self, tract: &VocalTract, score: &GesturalScore, curves: &Curves, trace: Trace, history: &mut History) -> (Vec<f64>, Synthesizer) {
-        self.sound_using(tract, score, curves, trace, None, Some(history))
+        self.sound_using(tract, score, curves, trace, crate::live::Rendering::default(), Some(history))
     }
 
-    fn sound_using(&self, tract: &VocalTract, score: &GesturalScore, curves: &Curves, trace: Trace, trial: Option<&std::sync::OnceLock<crate::live::TrialGeometry>>, reading: Option<&mut History>) -> (Vec<f64>, Synthesizer) {
+    pub(super) fn sound_using(&self, tract: &VocalTract, score: &GesturalScore, curves: &Curves, trace: Trace, rendering: crate::live::Rendering<'_>, reading: Option<&mut History>) -> (Vec<f64>, Synthesizer) {
         let mut fresh = History::default();
         let rings = reading.is_some();
         let history = reading.unwrap_or(&mut fresh);
@@ -249,13 +257,15 @@ impl Voice {
             if self.pressure_range().0 < 0.0 {
                 synth.glottis.control[super::glottis::PRESSURE].min = f64::NEG_INFINITY;
             }
+        } else {
+            synth.tds_trace = trace.tds_log();
         }
         synth.set_oversampling(self.steps());
         synth.tds.options.solver = self.solver;
         self.larynx.give(&mut synth);
         let late = synth.latency_samples().round() as usize;
         let tract = self.technique.motion.sounding(tract);
-        let mut audio = crate::live::render_v24_trial(&tract, &mut synth, &frames, self.workers, FRAMES_AHEAD, self.larynx.jitter, trial);
+        let mut audio = crate::live::render_v24_trial(&tract, &mut synth, &frames, self.workers, FRAMES_AHEAD, self.larynx.jitter, rendering);
         if let Some(last) = frames.last().filter(|_| rings) {
             ring_down(&mut synth, &tract, last, &mut audio);
         }

@@ -13,6 +13,10 @@ use std::f64::consts::PI;
 // (2.4 as it is: its noise's speed not held under sound's.)
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    compare(&args);
+}
+
+pub(crate) fn compare(args: &[String]) -> (usize, usize, usize) {
     let root = xml::parse(&std::fs::read_to_string(&args[0]).expect("speaker")).expect("a speaker file");
     let mut vt = VocalTract::from_xml(root.child("vocal_tract_model").expect("vocal tract")).expect("anatomy");
     let reference: Vec<f64> = std::fs::read(&args[1]).expect("flows").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
@@ -79,4 +83,5 @@ fn main() {
         reference.len(),
         first_bad.map(|i| format!("sample {} ({})", i / 4, ["total", "mouth", "nostrils", "skin"][i % 4])).unwrap_or("none".into())
     );
+    (got.len(), reference.len(), identical)
 }

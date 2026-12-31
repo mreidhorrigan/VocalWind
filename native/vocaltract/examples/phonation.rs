@@ -1,10 +1,30 @@
-//! Measure an IPA vowel, a Part or a spoken English line with its physical trace.
+/*! Measure an IPA vowel, a Part or a spoken line with its physical trace.
+For speech, language= selects the reading. phones=1 shows each event,
+raw=1 keeps the original float samples. Only fully sung notes outside
+laughter use pitch correction by default. bout=1 leaves it off for
+the entire performance unless pitchhold=1 is requested. With ID:own,
+prepared=FILE uses that person's vtl-blend chart and hiss settings. A context
+comparison puts complete performances at one common gain. A one-phrase
+recording starts on its own score clock and includes the full decay
+used by vtl-say. Only that reader adds the document's starting offset. */
+#[path = "phonation/noise.rs"]
+mod noise;
+#[path = "phonation/context.rs"]
+mod context;
+#[path = "phonation/first.rs"]
+mod first;
+#[path = "phonation/characters.rs"]
+mod characters;
+#[path = "phonation/responses.rs"]
+mod responses;
 #[path = "phonation/line.rs"]
 mod line;
 #[path = "phonation/cycles.rs"]
 mod cycles;
 #[path = "phonation/reference.rs"]
 mod reference;
+#[path = "phonation/dictionaries.rs"]
+mod dictionaries;
 use musebots_registry::{
     arithmetic::{HALF, PAIR, TRIPLE, TWO},
     fourier::{hann, PartialPowers, Plan},
@@ -19,8 +39,8 @@ use musebots_vocaltract::{
     technique::FoldSite,
     v24::{
         anatomy, constants::AUDIO_SAMPLING_RATE_HZ, gestural::CURVE_SAMPLING_RATE,
-        glottis::{CHINK_AREA, FLUTTER, FREQUENCY, LOWER_END_X, REST_F0, REST_LENGTH, UPPER_END_X},
-        masses::{CYCLE_MEAN_CYCLES, FLUTTER_HZ, OCTAVE_CENTS}, passive::Trace, speaker::Speaker, tract::ADITUS, voice::Voice,
+        glottis::{CHINK_AREA, FLUTTER, FREQUENCY, LOWER_END_X, REST_F0, UPPER_END_X},
+        masses::{CYCLE_MEAN_CYCLES, FLUTTER_HZ, OCTAVE_CENTS}, passive::Trace, speaker::Speaker, tract::ADITUS, voice::{History, Voice},
     },
 };
 use std::{env, fs};
@@ -218,8 +238,7 @@ fn subject(spec: &str, options: &mut Vec<String>) -> Result<(String, String), St
         let q = |s: &str| s.parse::<f64>().ok().filter(|x| (0.0..=1.0).contains(x)).ok_or("expected a quantile");
         let model = Speaker::read(&file)?;
         let bodies = singers::bodies();
-        let rest = |k: usize| model.glottis.statics[k].x;
-        let c = bodies.chorister(name, [q(a)?, q(b)?], &anatomy::of(&model.tract), rest(REST_LENGTH), rest(REST_F0), bodies.reach_of("en", [id]))?;
+        let c = bodies.chorister(name, [q(a)?, q(b)?], &anatomy::of(&model.tract), model.glottis.statics[REST_F0].x, bodies.reach_of("en", [id]))?;
         let tract = c.measures.map(|x| x.to_string()).join(",");
         options.extend([format!("anatomy=singer,{tract}"), format!("vocal-folds=length:{}", c.rest_length)]);
         println!("draw {name} tract {:.2} mm, folds {:.2} mm, rest {:.4} cm, {:?}", c.tract_mm, c.folds_mm, c.rest_length, c.held);
@@ -253,23 +272,38 @@ fn fluctuations(sound: &[f64], rate: f64, begin: f64, end: f64, gap: &[f64], hz:
     Ok(())
 }
 
-fn write(path: &str, audio: &[f64], peak: f64) -> Result<(), String> {
-    if peak <= 0. || !audio.iter().all(|a| a.is_finite()) { return Err("silent or unstable".into()) }
+fn write(path: &str, audio: &[f64], peak: f64, raw: bool) -> Result<(), String> {
+    if audio.is_empty() || !audio.iter().all(|a| a.is_finite()) { return Err("empty or non-finite take".into()) }
     if path == "-" { return Ok(()) }
-    let pcm = audio.iter().map(|s| (s / (TWO * peak)) as f32).collect::<Vec<_>>();
+    let divisor = if raw || peak == 0. { 1. } else { TWO * peak };
+    let pcm = audio.iter().map(|s| (s / divisor) as f32).collect::<Vec<_>>();
+    if !pcm.iter().all(|x| x.is_finite()) { return Err("out of range for floating-point WAVE".into()) }
     fs::write(path, mono::wav(&pcm, AUDIO_SAMPLING_RATE_HZ as u32)?).map_err(|e| e.to_string())
+}
+
+#[test]
+fn an_intact_silent_take_is_still_a_recording() {
+    assert!(write("-", &[0.; 480], 0., true).is_ok());
+    assert!(write("-", &[], 0., true).is_err());
+    assert!(write("-", &[f64::NAN], 0., true).is_err());
 }
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = env::args().skip(1).collect();
     let (body, pitch, seconds, ipa, technique, partial, modulation, path, extra) = match args.as_slice() {
+        [command, language] if command == "inventory" => return dictionaries::inspect(language),
+        [command, file, trace] if command == "review" => return noise::review(file,trace),
+        [command, key, heard] if command == "first" => return first::report(key,heard),
+        [command, table] if matches!(command.as_str(), "characters" | "words") => return characters::report(table, command),
+        [command, key, heard] if command == "responses" => return responses::report(key,heard),
+        [command, order, destination, gap, peak] if command == "context" => return context::join(order,destination,gap,peak),
         [command, phone] if command == "reference" => return reference::measure(phone),
         [body, kind, content, technique, path, extra @ ..] if matches!(kind.as_str(), "part" | "say") =>
             (body, kind.as_str(), "", content, technique, "", "", path, extra),
         [body, pitch, seconds, ipa, technique, partial, modulation, path, extra @ ..] =>
             (body, pitch.as_str(), seconds.as_str(), ipa, technique, partial.as_str(), modulation.as_str(), path, extra),
         _ => {
-        return Err("BODY MIDI SECONDS IPA TECHNIQUE PARTIAL MODULATION_HZ OUT.wav|- [reader settings] or BODY part|say FILE|TEXT TECHNIQUE OUT.wav|- [before=old.wav] [reader settings] or reference VOWEL|bout < mono-16k.f64le".into()); }
+        return Err("BODY MIDI SECONDS IPA TECHNIQUE PARTIAL MODULATION_HZ OUT.wav|- [reader settings] or BODY part|say FILE|TEXT TECHNIQUE OUT.wav|- [before=old.wav] [reader settings] or inventory LANGUAGE < lines.txt or characters|words TRANSCRIPT.tsv or first|responses ANSWERS.tsv LISTENER.tsv or context ORDER DIR GAP_S PEAK_DBFS or review RAW.wav|- TRACE (mono-48k.f64le on stdin for -) or reference VOWEL|bout < mono-16k.f64le".into()); }
     };
     let positive = |s: &str| s.parse::<f64>().ok().filter(|x| x.is_finite() && *x > 0.).ok_or_else(|| format!("bad positive number {s}"));
     let line = matches!(pitch, "part" | "say");
@@ -277,7 +311,16 @@ fn main() -> Result<(), String> {
     let singing: serde_json::Value = serde_json::from_str(include_str!("../voices/singing.json")).map_err(|e| e.to_string())?;
     let speaking: serde_json::Value = serde_json::from_str(include_str!("../voices/speaking.json")).map_err(|e| e.to_string())?;
     let mut options = parting::File::open()?.settings;
-    let (id, file) = subject(body, &mut options)?;
+    let (id, original) = subject(body, &mut options)?;
+    let prepared = musebots_vocaltract::v24::voice::asked(extra, "prepared");
+    let file = prepared.unwrap_or(&original);
+    if prepared.is_some() {
+        let voices = blend::Voices::read(&blend::voices_file())?;
+        let weights = voices.body(file, &Speaker::read(file)?.root)?;
+        if !body.ends_with(":own") || !matches!(&weights[..], [(one, w)] if one == &id && *w > 0.) {
+            return Err("prepared= needs ID:own with that same single speaker from vtl-blend".into())
+        }
+    }
     let levels = ["0"; ssml::LEVELS].join(",");
     options.extend([
         format!("technique={technique}"),
@@ -297,41 +340,76 @@ fn main() -> Result<(), String> {
         Ok::<_, String>((a, b))
     }).transpose()?;
     let sources = extra.iter().any(|s| s == "sources=1");
+    let raw = extra.iter().any(|s| s == "raw=1");
+    let bout = extra.iter().any(|s| s == "bout=1");
+    let part = if pitch == "part" {
+        let bytes = fs::read(ipa).map_err(|e| e.to_string())?;
+        Some(serde_json::from_slice::<Part>(&bytes).map_err(|e| e.to_string())?)
+    } else { None };
+    if bout { options.push("pitchhold=0".into()); }
+    let phones = extra.iter().any(|s| s == "phones=1");
+    let language = musebots_vocaltract::v24::voice::asked(extra, "language").unwrap_or("en-us");
     let phone_bands = extra.iter().any(|s| s == "bands=1");
     let edges = extra.iter().any(|s| s == "edges=1");
     let period = extra.iter().find_map(|s| s.strip_prefix("profile_s=")).map(positive).transpose()?.or((line && edges).then_some(yin::TIME_STEP_S));
     if period.is_some_and(|p| p < yin::TIME_STEP_S) { return Err("profile_s shorter than YIN step".into()); }
     let lips = extra.iter().any(|s| s == "lips=1");
     let shapes = extra.iter().any(|s| s == "shapes=1");
-    options.extend(extra.iter().filter(|s| !s.starts_with("before=") && !s.starts_with("profile_s=") && !s.starts_with("interval_s=") && !matches!(s.as_str(), "sources=1" | "lips=1" | "bands=1" | "shapes=1" | "edges=1")).cloned());
-    let (voice, settings) = Voice::reader(&file, &options)?;
-    println!("pitch hold {}", voice.speaker.glottis.masses.as_ref().is_some_and(|m| m.hold.is_some()));
+    options.extend(extra.iter().filter(|s| !s.starts_with("before=") && !s.starts_with("profile_s=") && !s.starts_with("interval_s=") && !s.starts_with("language=") && !s.starts_with("prepared=") && !matches!(s.as_str(), "sources=1" | "lips=1" | "bands=1" | "shapes=1" | "edges=1" | "raw=1" | "phones=1" | "bout=1")).cloned());
+    let (voice, settings) = Voice::reader(file, &options)?;
     let mut reading = match pitch {
-        "say" => ssml::read(&musebots_vocaltract::recorded::document(ipa, "en-us"), &settings)?,
-        "part" => {
-            let bytes = fs::read(ipa).map_err(|e| e.to_string())?;
-            let part: Part = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
-            part.perform(Some("en-us"), &settings)?
-        }
+        "say" => ssml::read(&musebots_vocaltract::recorded::document(ipa, language), &settings)?,
+        "part" => part.ok_or("missing part")?.perform(Some(language), &settings)?,
         _ => {
             let mut part = Part::default();
             part.notes.push(Note { pitch: height, text: ipa.clone(), language: Some("en-us-fonipa".into()), end: Some(duration), pitched: vec![(0., 1.)], ..Note::default() });
             part.perform(Some("en-us"), &settings)?
         }
     };
+    if pitch == "say" {
+        if let Some(manner) = settings.manner.as_ref() { reading.retime(manner); }
+    }
+    if phones {
+        for p in &reading.phones {
+            println!("phone\t{}\t{:.4}\t{:.4}\t{}\t{}", p.text.unwrap_or_default(), p.start_s, p.duration_s, p.ipa, p.sampa);
+        }
+        for &(ms, st) in &reading.intonation { println!("tone\t{ms:.1}\t{st:.3}"); }
+        for warning in &reading.warnings { println!("warning\t{warning}"); }
+        if path == "-" && !(shapes || lips || sources || phone_bands || edges || period.is_some()) { return Ok(()) }
+    }
     let mut tract = voice.speaker.tract.clone();
     let tail = speaking["model"]["breath"]["tailS"].as_f64().ok_or("missing breath tail")?;
     let phrases = voice.perform(&mut reading, &settings, &mut tract, tail)?;
     let [said] = phrases.as_slice() else { return Err("give one continuous phrase".into()) };
+    let holding = voice.pitch_control(&reading, said);
+    let first = holding(0.);
+    let mut previous = first;
+    let mut mixed = false;
+    let step = musebots_vocaltract::v24::synth::NUM_CHUNK_SAMPLES as f64 / f64::from(AUDIO_SAMPLING_RATE_HZ);
+    for i in 0..(said.score.duration_s() / step).ceil() as usize {
+        let at = i as f64 * step;
+        let held = holding(at);
+        if i == 0 || held != previous {
+            println!("feedback\t{at:.5}\t{held}");
+            previous = held;
+            mixed |= held != first;
+        }
+    }
+    println!("pitch hold {}", if mixed { "mixed" } else if first { "true" } else { "false" });
+    if phones {
+        context::words(&reading, said.origin_s, language.ends_with("-fonipa"));
+        for s in &said.sounds { println!("timed\t{:.5}\t{:.5}\t{}", s.begin_s, s.end_s, s.phone); }
+    }
     if shapes || lips {
-        if shapes { line::shapes(said, voice.technique.motion.sounding(&tract).into_owned()); }
+        if shapes { line::shapes(said, voice.technique.motion.sounding(&tract).into_owned(), &options); }
         if lips { line::lips(said, voice.technique.motion.sounding(&tract).into_owned()); }
         if path == "-" && !sources { return Ok(()) }
     }
     let trace = if sources { Trace::breath().with_sources() } else { Trace::breath() };
     let stride = AUDIO_SAMPLING_RATE_HZ as usize * voice.steps() / CURVE_SAMPLING_RATE as usize;
     let trace = if edges { trace.with_edges(stride) } else if period.is_some() { trace.with_postures(stride) } else { trace };
-    let (audio, mut synth) = voice.sound(&tract, &said.score, &said.curves, trace);
+    let mut history = History::default();
+    let (audio, mut synth) = voice.sound_performed(&tract, &reading, said, trace, line.then_some(&mut history));
     let rate = f64::from(AUDIO_SAMPLING_RATE_HZ);
     if let Some(meter) = synth.glottis.masses.as_ref().and_then(|m| m.exposure.as_ref()) {
         println!("{}", meter.report());
@@ -385,7 +463,11 @@ fn main() -> Result<(), String> {
             println!("{name} final unloaded Hz, separate {local:.2?}, coupled {coupled:.2?}");
         }
     }
+    let peak = audio.iter().copied().map(f64::abs).fold(0., f64::max);
+    if raw { write(path, &audio, peak, true)?; }
+    let finish = || if raw { Ok(()) } else { write(path, &audio, peak, false) };
     let breath = core.trace.take_breath();
+    if phones { line::listened(&said.sounds, &audio, rate)?; }
     if phone_bands { line::bands(said, &audio, rate)?; }
     if let Some(period) = period {
         let moving_inlet = (said.curves.tract.len() > ADITUS).then(|| voice.technique.motion.sounding(&tract).into_owned());
@@ -394,14 +476,20 @@ fn main() -> Result<(), String> {
     if let Some(drives) = core.trace.take_sources() {
         line::sources(said, &audio, rate, &breath, &drives, voice.steps())?;
     }
-    let peak = audio.iter().copied().map(f64::abs).fold(0., f64::max);
-    if voice.technique.techniques.iter().any(|t| matches!(t, musebots_vocaltract::technique::Technique::Laugh { .. })) {
+    let laughing = voice.technique.laughing();
+    if bout || laughing {
         line::bout(said, &audio, rate, &breath, voice.steps())?;
+    }
+    if bout {
+        line::flow(&audio, rate, &breath, voice.steps())?;
+        println!("{body} {pitch} {ipa} {technique} peak {peak:.5}, {:?}", reading.warnings);
+        return finish()
     }
     if line {
         println!("{body} {pitch} {ipa} {technique} peak {peak:.5}, {:?}", reading.warnings);
-        line::measure(said, &audio, rate, &breath, voice.steps(), before)?;
-        return write(path, &audio, peak)
+        let tuning = line::Tuning { notes: &reading.notes, laugh: laughing.then_some(&voice.technique.laugh) };
+        line::measure(said, &audio, rate, &breath, voice.steps(), before, tuning)?;
+        return finish()
     }
     let (index, vowel) = said.sounds.iter().enumerate().find(|(_, s)| s.part == measures::Part::Nucleus).ok_or("missing vowel")?;
     let centre = HALF * (vowel.begin_s + vowel.end_s);
@@ -477,7 +565,7 @@ fn main() -> Result<(), String> {
     }
     if !moving {
         println!("no carrier-relative ratios for negligible movement of the true folds");
-        return write(path, &audio, peak)
+        return finish()
     }
     fluctuations(&audio, rate, begin, end, &gap, hz)?;
     let modulation = positive(modulation)?;
@@ -488,5 +576,5 @@ fn main() -> Result<(), String> {
     let relative = PartialPowers::new(rate,modulation,1).measure(&envelope)[0].sqrt() / total;
     println!("power modulation at {modulation} Hz relative to DC {relative:.4}");
     bands(&audio[clip(rate)], rate, hz, measured, partial.parse().map_err(|_| "integer partial")?)?;
-    write(path, &audio, peak)
+    finish()
 }

@@ -1,7 +1,7 @@
 /*
-    Whether the choristers drawn by voice type (src/singers.rs) keep every vowel they sing, on the engine (the owner, 16
-    November 2026: "have VocalWind support realistic physiological variation ... supported by the literature we have";
-    the choir's design 2: "first a check on the engine", research/VOCALWIND_CHOIR.md, "The check on the engine"). A
+    Whether the choristers drawn by voice type (src/singers.rs) keep every vowel they sing, on the engine (16
+    November 2026, base the range of physiological differences on published measurements, starting with the
+    engine check in design 2, research/VOCALWIND_CHOIR.md, "The check on the engine"). A
     speaker's body as vtl-blend makes it to sing a language (`vtl-blend write <file> JD2=1 language=la`), and for each
     voice type whose preset weighs that speaker, its choristers at the middle and the corners of their draws (tract and
     folds at the ends of `within`) laid on it by 2.4's setFor; each vowel shape's (its own and those made for the
@@ -23,7 +23,7 @@ use musebots_vocaltract::blend;
 use musebots_vocaltract::carry::{least_closable_area, resonances_fine, settings};
 use musebots_vocaltract::singers::{bodies, types_file};
 use musebots_vocaltract::v24::anatomy::{self, ANATOMY_PARAMS, HARD_PALATE_LENGTH, LARYNX_LENGTH, PHARYNX_LENGTH};
-use musebots_vocaltract::v24::glottis::{REST_F0, REST_LENGTH};
+use musebots_vocaltract::v24::glottis::REST_F0;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tract::{VocalTract, NUM_PARAMS};
 
@@ -192,11 +192,10 @@ fn main() {
             let mut own_tract = body.tract.clone();
             let own: Vec<([f64; 3], f64)> = vowels.iter().map(|v| heard(&mut own_tract, &body.tract.shape(v).unwrap_or_else(|| panic!("{id} {language}: no {v}")))).collect();
             let x = anatomy::of(&body.tract);
-            let s = |k: usize| body.glottis.statics[k].x;
             println!("{id} {language}: {} vowels [{}]", vowels.len(), vowels.join(" "));
             for t in &types {
                 for q in corners {
-                    let c = b.chorister(t, q, &x, s(REST_LENGTH), s(REST_F0), b.reach_of(language, [id])).unwrap();
+                    let c = b.chorister(t, q, &x, body.glottis.statics[REST_F0].x, b.reach_of(language, [id])).unwrap();
                     let mut tract = body.tract.clone();
                     anatomy::set_for_unheld(&c.measures, &mut tract, &body.tract);
                     let read = anatomy::of(&tract);

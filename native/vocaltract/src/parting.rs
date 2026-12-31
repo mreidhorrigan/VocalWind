@@ -64,7 +64,7 @@ use crate::rules::rules24;
 use crate::segments::Segment;
 use crate::v24::constants::{AUDIO_SAMPLING_RATE_HZ, BREATH_OPENS_TIMES};
 use crate::v24::gestural::{Curves, GesturalScore, APPROACH_ORDER, CURVE_SAMPLING_RATE, DEFAULT_TIME_CONSTANT_S as TAU_S, FIRST_SHAPE_PARAM};
-use crate::v24::glottis::{Glottis2025, CHINK_AREA, FREQUENCY, LOWER_END_X, NUM_CONTROL_PARAMS, PRESSURE, REST_F0, REST_LENGTH, UPPER_END_X};
+use crate::v24::glottis::{Glottis2025, CHINK_AREA, FREQUENCY, LOWER_END_X, NUM_CONTROL_PARAMS, PRESSURE, REGISTER, REST_F0, REST_LENGTH, UPPER_END_X};
 use crate::v24::masses::PitchMap;
 use crate::v24::passive::Trace;
 use crate::v24::segments::{Breaks, Breathy, Laid, Laying, Run, Shut, Stretch};
@@ -920,9 +920,16 @@ pub fn press(curves: &mut Curves, pressed: &dyn Fn(f64) -> f64) {
 
 /// The folds' two margins rested so much further apart at each time (cm).
 pub fn rest(curves: &mut Curves, apart: &dyn Fn(f64) -> f64) {
+    rest_at_note(curves, |s, _, _| apart(s));
+}
+
+/// Apply the same displacement at both margins, read once at the time, pitch and register of each frame.
+pub(crate) fn rest_at_note(curves: &mut Curves, apart: impl Fn(f64, f64, f64) -> f64) {
     let rate = CURVE_SAMPLING_RATE as f64;
-    for c in [LOWER_END_X, UPPER_END_X] {
-        curves.glottis[c].iter_mut().enumerate().for_each(|(i, x)| *x += apart(i as f64 / rate));
+    let controls = &mut curves.glottis;
+    for i in 0..controls[LOWER_END_X].len() {
+        let cm = apart(i as f64 / rate, controls[FREQUENCY][i], controls[REGISTER][i]);
+        for k in [LOWER_END_X, UPPER_END_X] { controls[k][i] += cm; }
     }
 }
 
@@ -955,6 +962,24 @@ pub(crate) mod tests {
     use crate::v24::segments::Stretch;
     use crate::v24::speaker::Speaker;
     use crate::v24::tract::TCX;
+
+    #[test]
+    fn both_margins_take_the_same_note_opening_with_the_pressure_untouched() {
+        let mut curves = Curves { tract: Vec::new(), glottis: vec![vec![0.0; 2]; NUM_CONTROL_PARAMS] };
+        curves.glottis[FREQUENCY] = vec![100.0, 200.0];
+        curves.glottis[REGISTER] = vec![0.0, 0.5];
+        curves.glottis[PRESSURE] = vec![6000.0, 4000.0];
+        curves.glottis[LOWER_END_X].fill(0.02);
+        let mut expected = curves.clone();
+        expected.glottis[LOWER_END_X][1] += 0.005;
+        expected.glottis[UPPER_END_X][1] += 0.005;
+        rest_at_note(&mut curves, |s, pitch, register| {
+            if s == 0.0 { return 0.0 }
+            assert_eq!((pitch, register), (200.0, 0.5));
+            0.005
+        });
+        assert_eq!(curves.glottis, expected.glottis);
+    }
 
     /// JD2 with the glottis its folds moved by the air are laid on, where the file is on this machine.
     pub(crate) fn jd2() -> Option<Speaker> {

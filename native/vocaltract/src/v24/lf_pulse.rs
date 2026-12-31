@@ -3,8 +3,8 @@
     1985, "A four-parameter model of glottal flow", STL-QPSR 26(4), 1-13): one period of the glottal flow, or of its
     derivative, from its amplitude, its open quotient, its speed quotient and its tilt. It is the vocabulary singers'
     measured flow is published in, so that the engine's own glottal flow can be read in the papers' terms, and the plain
-    source a path's test needs (research/VOCALWIND_DEEPER_MODELS.md, 5; the owner, 20 November 2026: "including the
-    addition of the remaining VTL features"). Each expression in the C++'s order, its two values of pi and its guards
+    source a path's test needs (research/VOCALWIND_DEEPER_MODELS.md, 5; 20 November 2026, include the outstanding
+    VTL features). Each expression in the C++'s order, its two values of pi and its guards
     with it. Its numbers: acoustics/tract.json `lfPulse`. */
 use super::constants::PI;
 

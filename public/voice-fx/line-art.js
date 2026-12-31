@@ -292,8 +292,8 @@ export function offStep(hz,{referenceHz,stepCents,toleranceCents=null}){
  * cents from `referenceHz`, over a dotted line at each step `stepCents` apart. Each track carries its median and its
  * root-mean-square distance from its nearest step (data-rms-off-step-cents), each step its cents. With `toleranceCents`,
  * each track says the share of its frames within that of a step (data-within-tolerance); the tolerance itself is
- * drawn -- a dashed line that far above and below each step -- only with `toleranceLines` (the owner, 24 November
- * 2026: "just one horizontal line per note would be correct"). With `noteNames` (a tuning of semitones), each step is named as a note (A3, Bb3) in place
+ * drawn -- a dashed line that far above and below each step -- only with `toleranceLines` (24 November 2026,
+ * draw one horizontal line per note). With `noteNames` (a tuning of semitones), each step is named as a note (A3, Bb3) in place
  * of its cents. The view holds the tracks but for their farthest frames (VIEW_QUANTILE). Returns the SVG's text.
  */
 export function pitchSvg({tracks,referenceHz,stepCents,toleranceCents=null,toleranceLines=false,noteNames=false,title='Pitch',width=WIDTH,height=HEIGHT,titled=true,words={}}){

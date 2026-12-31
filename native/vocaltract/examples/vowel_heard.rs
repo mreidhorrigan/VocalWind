@@ -1,6 +1,6 @@
 /*
-    A vowel made from a speaker's space brought to sound at its place (src/vowel_space.rs SpeakerSpace::heard; the owner,
-    16 November 2026, of design 1: "Yes, proceed"), checked on the engine:
+    A vowel made from a speaker's space brought to sound at its place (src/vowel_space.rs SpeakerSpace::heard; 16
+    November 2026, adopt design 1), checked on the engine:
       1. each of a speaker's own vowels rebuilt from its others where its sound puts it, as read and as brought there:
          its first three resonances in cents from its own (F1 and F2 brought; F3 left to the shape), the times sounded;
       2. each language's measured vowels (languages/vowel-places.json, clarity 0) made from the speaker's space, as read

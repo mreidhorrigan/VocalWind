@@ -436,7 +436,7 @@ fn closing_level(shut: f64, ps: f64) -> f64 {
     to the phase, 2 pi b xi sqrt(dt) each step, white to the step's Nyquist frequency, taken through a first-order
     low-pass at the voice's own f0, their gain (JITTER_GAIN) keeping the phase's wander over a cycle -- and so the
     period-to-period jitter -- as it was. Off, 2.4's as it is (its parity checks); its draws the same either way.
-    (The owner, 13 November 2026, of the design: "Yes, proceed.")
+    (13 November 2026, adopt the design.)
 
     `jitter_rate`: The low-passed kicks' rate (rad/s).
 
@@ -451,8 +451,8 @@ fn closing_level(shut: f64, ps: f64) -> f64 {
     cross the midline: a corner in the glottis's area at each point's contact and parting, 64 a cycle, which ring the
     tract's upper resonances -- measured 17 November 2026 on W02's /a/ at C5 beside TU Berlin's anechoic soprano
     (research/voice-listening/held-notes.mjs): her harmonics from 4 to 16 kHz 30 to 60 dB under the note, the
-    engine's 15 to 35 with one partial to 12 (the owner, of the singers' "ooo": "what sounds to me like aliasing";
-    "if you can trace the buzz, yes, do so"). Folds are tissue: their surfaces seal over a distance, not at a plane.
+    engine's 15 to 35 with one partial to 12 (trace the buzz suspected to be aliasing on sung
+    /u/). Folds are tissue: their surfaces seal over a distance, not at a plane.
     Asked, a point's width w over the midline is taken as c ln(1 + exp(w / c)) -- w itself well apart, nothing well
     pressed, 0.69 c where it would just touch, as surfaces whose roughness is spread exponentially close
     (Greenwood & Williamson 1966, doi:10.1098/rspa.1966.0242) -- so that the area's corners are rounded over the

@@ -12,6 +12,10 @@ use musebots_vocaltract::v24::tract::NUM_PARAMS;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if compare(&args).is_err() { std::process::exit(1); }
+}
+
+pub(crate) fn compare(args: &[String]) -> Result<usize, ()> {
     let sp = Speaker::read(&args[0]).expect("speaker");
     let reference = sp.tract.clone();
     let mut tract = sp.tract.clone();
@@ -45,7 +49,7 @@ fn main() {
     let theirs: Vec<f64> = std::fs::read(&args[1]).expect("the reference's numbers").chunks_exact(8).map(|b| f64::from_le_bytes(b.try_into().unwrap())).collect();
     if theirs.len() != out.len() {
         println!("v24_anatomy_parity: {} numbers here, {} in the reference", out.len(), theirs.len());
-        std::process::exit(1);
+        return Err(());
     }
     let differ: Vec<(usize, f64)> = out.iter().zip(&theirs).enumerate().filter(|(_, ((_, a), b))| a.to_bits() != b.to_bits()).map(|(i, ((_, a), b))| (i, (a - b).abs())).collect();
     let worst = differ.iter().fold((0usize, 0.0f64), |w, &(i, d)| if d > w.1 { (i, d) } else { w });
@@ -57,6 +61,7 @@ fn main() {
         if differ.is_empty() { ", every one the reference's to the bit".to_string() } else { format!(" -- the first: {} ({} here, {} there); the most: {} by {:.3e}", out[differ[0].0].0, out[differ[0].0].1, theirs[differ[0].0], out[worst.0].0, worst.1) }
     );
     if !differ.is_empty() {
-        std::process::exit(1);
+        return Err(());
     }
+    Ok(out.len())
 }

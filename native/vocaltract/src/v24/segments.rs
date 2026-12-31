@@ -1571,13 +1571,13 @@ impl GesturalScore {
         }
         if let Some(rest) = from.filter(|_| !connect) {
             let slowest = unhurried_tau_s(UNHURRIED_S).max(onset_tau);
-            onset_tau = furthest((onset_tau, slowest), UNHURRIED_WITHIN_S, |tau| self.begins(vt, tier, name, within, closure_begin, tau) >= rest.free_s);
+            onset_tau = furthest((onset_tau, slowest), UNHURRIED_WITHIN_S, |tau| self.begins(vt, tier, name, within, (closure_begin, closure_end), tau) >= rest.free_s);
         }
         let mut offset_tau = match release {
             Release::Within(tau) => tau,
             Release::Unhurried(tau, by) => {
                 if !connect {
-                    gb = self.begins(vt, tier, name, within, closure_begin, onset_tau);
+                    gb = self.begins(vt, tier, name, within, (closure_begin, closure_end), onset_tau);
                 }
                 let held = by.map_or(Vec::new(), |by| self.held_at(vt, tier, name, reached, (closure_begin, closure_end), by.pressed_cm));
                 let ge = closure_end.max(gb + c.shortest_gesture_s);
@@ -1588,7 +1588,7 @@ impl GesturalScore {
             }
             Release::Measured(by) => {
                 if !connect {
-                    gb = self.begins(vt, tier, name, within, closure_begin, onset_tau);
+                    gb = self.begins(vt, tier, name, within, (closure_begin, closure_end), onset_tau);
                 }
                 let mut held = self.held_at(vt, tier, name, reached, (closure_begin, closure_end), by.pressed_cm);
                 let mut there = closure_begin.max(gb + c.shortest_gesture_s);
@@ -1757,18 +1757,19 @@ impl GesturalScore {
     }
 
     /**
-        When a closing gesture begins so that its constriction is held by `closure_begin`, its walls come together there, not
-        only asked to (`Look::walls`: asked to be shut by then, a [t]'s and a [d]'s met 5 to 10 ms late on the engine): as late
-        as it may, looked for twice as far back each time and then between the last two; or, where none in the rules' reach
-        holds it by then, as they begin one (languages/rules-2.4.json `closing`). */
-    fn begins(&mut self, vt: &mut VocalTract, tier: usize, name: &str, within: Narrow, closure_begin: f64, onset_tau: f64) -> f64 {
+        The latest start that closes the walls by the beginning of the interval.
+        The two samples in `stands_by` straddle contact. Hold the target through
+        both as in `met`, or a following fricative can close the trial before
+        the stop does. Look twice as far back each time, then between the last
+        two. Where none holds, start as in the rules (languages/rules-2.4.json). */
+    fn begins(&mut self, vt: &mut VocalTract, tier: usize, name: &str, within: Narrow, (closure_begin, closure_end): (f64, f64), onset_tau: f64) -> f64 {
         let c = &rules24().closing;
         let latest = closure_begin - c.start_before_closure_s;
         if latest <= 0.0 {
             return 0.0;
         }
         let look = Look { walls: true, ..within.at };
-        let mut held = |gb: f64| self.held(vt, tier, name, gb, closure_begin, onset_tau, c.release_tau_least_s, closure_begin, (within.cm2, look));
+        let mut held = |gb: f64| self.held(vt, tier, name, gb, closure_end, onset_tau, c.release_tau_least_s, closure_begin, (within.cm2, look));
         let (mut back, mut late) = (c.start_before_closure_s, latest);
         loop {
             let gb = latest - back;
@@ -1915,6 +1916,32 @@ mod tests {
     use super::*;
     use crate::v24::glottis::PRESSURE;
     use crate::v24::tract::{HY, LD, LP, NUM_PARAMS, TCX, TCY, TTX, TTY};
+
+    /** A moving vowel under a stop that opens into a hiss. The
+        contact found at the first instant has to hold after the
+        actual length of the closure has been laid. */
+    #[test]
+    fn contact_in_a_stop_leading_to_a_hiss() {
+        let Some(mut speaker) = crate::parting::tests::speaker("W02") else { return };
+        let vt = &mut speaker.tract;
+        vt.mended = true;
+        crate::hisses::own_anatomy(vt);
+        let stop = phone("t").unwrap();
+        let name = stop.closure.as_deref().unwrap();
+        let tau = stop.rules.v24.as_ref().unwrap().onset_tau_s.unwrap_or(DEFAULT_TIME_CONSTANT_S);
+        let (begin, end) = (0.6, 0.65);
+        for (from, into) in [("o", "i"), ("u", "a"), ("a", "o")] {
+            let mut score = GesturalScore::new();
+            score.seq[VOWEL].gestures.push(gesture(0.58, 0., from, DEFAULT_TIME_CONSTANT_S, false));
+            score.seq[VOWEL].gestures.push(gesture(0.4, 0., into, DEFAULT_TIME_CONSTANT_S, false));
+            let hiss = phone("s").unwrap().oral.as_deref().unwrap();
+            put(&mut score.seq[TONGUE_TIP], gesture(0.085, 0., hiss, DEFAULT_TIME_CONSTANT_S, false), 0.59);
+            let gb = score.begins(vt, TONGUE_TIP, name, closed(), (begin, end), tau);
+            score.put_closing_gesture(TONGUE_TIP, name, gb, end, tau, tau, &[]);
+            let open = score.bounded(vt, TONGUE_TIP, begin, Look { walls: true, ..Look::default() }).0;
+            assert!(open <= closed().cm2, "{from} to {into} leaves {open} cm2 at contact");
+        }
+    }
 
     /// A voiced fricative keeps as much more of its voice as a manner asks, and all of it where what its speakers let go of it is over sooner than folds can stop and swing again.
     #[test]

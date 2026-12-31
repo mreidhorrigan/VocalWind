@@ -259,6 +259,15 @@ struct VowelSpace {
 }
 
 impl VowelSpace {
+    fn start(tract: &v24::tract::VocalTract) -> Self {
+        let mut tract = tract.clone();
+        let worker = std::thread::spawn(move || {
+            musebots_vocaltract::counters::leave_the_performance_cores();
+            space().of_speaker(&mut tract)
+        });
+        Self { sounding: Some(worker), sounded: None }
+    }
+
     /// Its space, once sounded.
     fn get(&mut self) -> Option<&Sounded> {
         if self.sounding.as_ref().is_some_and(|h| h.is_finished()) {
@@ -402,8 +411,8 @@ fn controls(v: &LiveVoice) -> String {
     the sung folds, and on the folds moved by the air where the law from measured larynges lays them, whose
     thyroarytenoid it lays and, with `muscles=`, whose rows it reads (v24::masses::MeasuredLaw::at_register,
     Muscles::at; 2.4's own law reads none of it) -- described after the file's parameters by the model's name, its
-    range the model's, as `set g.Register=` takes it: falsetto played live, on the Studio page as anywhere (the
-    owner, 22 November 2026: "Do our voices yet support falsetto? This is now a priority").)
+    range the model's, as `set g.Register=` takes it: falsetto played live, on the Studio page as anywhere (22
+    November 2026, prioritize falsetto support).)
 
     (Each parameter set by its key, as described: the glottis's the file describes, the model's first, each by its
     key, and ours after them by the model's name. Found 22 November 2026: the register made the model's ten to the
@@ -438,8 +447,7 @@ fn controls(v: &LiveVoice) -> String {
     (What its threads have cost the processor since each began -- the one that makes its samples named
     "acoustics" -- each kind of core's instructions, cycles and time on core: src/counters.rs; and, built to
     count (the feature `tally`), where its steps' work has gone since it was last asked, read and cleared:
-    src/tally.rs. The owner, 23 November 2026: "when we're optimizing for speed, we measure performance
-    mainly in instructions, operations, et cetera".)
+    src/tally.rs. On 23 November 2026 we chose instruction and operation counts as the primary speed measures.)
 
     (A phrase sung: its phones made VocalTractLab's SAMPA as the reader makes them, in its language (lang=, a
     BCP 47 tag; without one, the shared table), a sound the speaker lacks at the nearest of its, said, and a
@@ -461,44 +469,45 @@ fn controls(v: &LiveVoice) -> String {
 fn main() {
     musebots_vocaltract::counters::prefer_performance_cores();
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let get = |k: &str| -> String {
-        args.iter().rev().find_map(|a| a.strip_prefix(&format!("{k}=")).map(str::to_string)).unwrap_or_else(|| {
-            eprintln!("vtl-stream: {k}= is asked for (none is assumed)");
-            std::process::exit(2)
-        })
-    };
-    let num = |k: &str| -> f64 { get(k).parse().unwrap_or_else(|_| panic!("{k}: not a number")) };
-    let mended = num("mended") != 0.0;
-    let (workers, lookahead) = (num("workers") as usize, num("lookahead") as usize);
-    let oversampling = num("oversampling") as usize;
-    let mut space_of = VowelSpace { sounding: None, sounded: None };
-    let refused = |e: String| -> ! {
+    let trace = std::env::var(TRACE_FILE).ok();
+    if let Err(e) = serve(&args, Speaker::read, VowelSpace::start, std::io::stdin().lock(), std::io::stdout().lock(), trace.as_deref()) {
         eprintln!("vtl-stream: {e}");
         std::process::exit(2)
+    }
+}
+
+/** Serve the same protocol on files or in memory. A caller may reuse
+    the speaker and its vowel chart. Every voice owns its moving state. */
+fn serve(
+    args: &[String], load: impl FnOnce(&str) -> Result<Speaker, String>,
+    prepare_space: impl FnOnce(&v24::tract::VocalTract) -> VowelSpace,
+    input: impl BufRead, mut out: impl Write, trace: Option<&str>,
+) -> Result<(), String> {
+    let get = |k: &str| {
+        args.iter().rev().find_map(|a| a.strip_prefix(&format!("{k}="))).ok_or_else(|| format!("{k}= is asked for (none is assumed)"))
     };
-    let folds = v24::setup::masses_asked(&args).unwrap_or_else(|e| refused(e));
+    let num = |k: &str| get(k)?.parse::<f64>().map_err(|_| format!("{k}: not a number"));
+    let mended = num("mended")? != 0.0;
+    let (workers, lookahead) = (num("workers")? as usize, num("lookahead")? as usize);
+    let oversampling = num("oversampling")? as usize;
+    let folds = v24::setup::masses_asked(args)?;
     let (masses, centred, exact, classical, wave, escape, held) = (folds.on, folds.centred, folds.exact, folds.classical, folds.wave, folds.escape, folds.held);
-    let version = get("version");
+    let version = get("version")?;
     if version != "2.4" {
-        refused(format!("version {version}: expected 2.4"));
+        return Err(format!("version {version}: expected 2.4"));
     }
     let most = if v24::passive::PassiveModel::acoustics(&args).is_some() { v24::synth::MOST_OVERSAMPLING } else { 4 };
     if !(1..=most).contains(&oversampling) {
-        eprintln!("vtl-stream: 2.4 steps 1 to 4 times a sample, VocalWind and VocalFork to {} where asked", v24::synth::MOST_OVERSAMPLING);
-        std::process::exit(2)
+        return Err(format!("2.4 steps 1 to 4 times a sample, VocalWind and VocalFork to {} where asked", v24::synth::MOST_OVERSAMPLING));
     }
-    let mut speaker = Speaker::read(&args[0]).unwrap_or_else(|e| panic!("{e}"));
+    let mut speaker = load(&args[0])?;
     speaker.tract.mended = mended;
     speaker.glottis.mended = mended;
     let chart = musebots_vocaltract::blend::Chart::streamed(&speaker, &args, &folds);
-    let v24::setup::Laid { own, now } = v24::setup::lay_body(&mut speaker, &args, &folds, &args[0]).unwrap_or_else(|e| refused(e));
+    let v24::setup::Laid { own, now } = v24::setup::lay_body(&mut speaker, args, &folds, &args[0])?;
     let glottis_ranges = masses.then(|| speaker.glottis.control.iter().map(|p| (p.min, p.max, p.neutral)).collect::<Vec<_>>());
     let ranges = speaker.tract.param.iter().map(|p| (p.min, p.max, p.neutral)).collect::<Vec<_>>();
-    let mut tract = speaker.tract.clone();
-    space_of.sounding = Some(std::thread::spawn(move || {
-        musebots_vocaltract::counters::leave_the_performance_cores();
-        space().of_speaker(&mut tract)
-    }));
+    let mut space_of = prepare_space(&speaker.tract);
     let anatomy_described = format!(
         "[{}]",
         v24::anatomy::ANATOMY_PARAMS
@@ -511,30 +520,26 @@ fn main() {
     let mut tract_names: Vec<String> = speaker.tract.param.iter().map(|p| p.name.clone()).collect();
     let mut glottis_names: Vec<String> = speaker.glottis.control.iter().map(|p| p.name.clone()).collect();
     let register_range = speaker.glottis.control.get(v24::glottis::REGISTER).map(|p| (p.min, p.max, p.neutral));
-    let solver = match get("solver").as_str() {
+    let solver = match get("solver")? {
         "envelope" => Solver::Envelope,
         "tree" => Solver::Tree,
-        other => {
-            eprintln!("vtl-stream: solver={other}: envelope (2.4's order) or tree (the tube's own)");
-            std::process::exit(2)
-        }
+        other => return Err(format!("solver={other}: envelope (2.4's order) or tree (the tube's own)")),
     };
     let passive = v24::passive::PassiveModel::acoustics(&args);
-    if passive.is_some() && num("adapt") != 0.0 {
-        eprintln!("vtl-stream: acoustics=vocalwind or vocalfork steps as its physics asks, held (adapt=0)");
-        std::process::exit(2)
+    if passive.is_some() && num("adapt")? != 0.0 {
+        return Err("acoustics=vocalwind or vocalfork steps as its physics asks, held (adapt=0)".into());
     }
     let mut voice = if let Some(switches) = &passive {
         LiveVoice::new_vocalwind(speaker.tract, speaker.glottis, switches, oversampling, solver, workers, lookahead)
-    } else if num("adapt") != 0.0 {
+    } else if num("adapt")? != 0.0 {
         LiveVoice::new24_adapting(speaker.tract, speaker.glottis, oversampling, solver, workers, lookahead)
     } else {
         LiveVoice::new24(speaker.tract, speaker.glottis, oversampling, solver, workers, lookahead)
     };
     voice.set_chart(chart);
     let root = speaker.root;
-    if let Ok(path) = std::env::var(TRACE_FILE) {
-        voice.trace_to(&path).expect("the trace's file, VOCALWIND_TRACE");
+    if let Some(path) = trace {
+        voice.trace_to(path).expect("the trace's file, VOCALWIND_TRACE");
     }
     let model = root.child("vocal_tract_model").expect("a vocal tract");
     let tract_nodes: Vec<&Node> = model.child("anatomy").map(|p| p.children_named("param").collect()).unwrap_or_default();
@@ -549,7 +554,7 @@ fn main() {
         Some(r) if r.len() >= glottis_nodes.len() => params_now(&glottis_nodes, r),
         _ => params(&glottis_nodes, false, true),
     };
-    let larynx = v24::setup::larynx_asked(&args, masses).unwrap_or_else(|e| refused(e));
+    let larynx = v24::setup::larynx_asked(args, masses)?;
     let glottis_described = match (larynx.sung.is_some() || folds.law.is_some(), register_range, glottis_names.get(v24::glottis::REGISTER)) {
         (true, Some((min, max, neutral)), Some(name)) => {
             let register = format!("{{\"name\":{},\"description\":{},\"unit\":\"\",\"min\":{min},\"max\":{max},\"neutral\":{neutral}}}", json(name), json(REGISTER_SAID));
@@ -558,7 +563,7 @@ fn main() {
         _ => glottis_described,
     };
     let fold_law_described = larynx.fold_law.as_ref().map_or("null".to_string(), |l| format!("{{{}}}", l.weights().iter().map(|(id, w)| format!("{}:{w}", json(id))).collect::<Vec<_>>().join(",")));
-    voice.take_larynx(larynx).unwrap_or_else(|e| refused(e));
+    voice.take_larynx(larynx)?;
     let answered = if masses { Voices::read(&voices_file()).and_then(|v| v.body(&args[0], &root)).and_then(|body| Returns::of(&body, voice.rest_hz())) } else { Err("its folds swing by formula".into()) };
     let consonants_described = match answered {
         Ok(returns) => {
@@ -577,13 +582,11 @@ fn main() {
             *name = key(n).to_string();
         }
     }
-    let stdout = std::io::stdout();
-    let mut out = stdout.lock();
     let own_shapes = voice.shapes();
     let (mut language, mut clarity) = (String::new(), 0.0);
     writeln!(out, "{{\"rate\":{},\"frame\":{},\"oversampling\":{},\"adapting\":{},\"sings\":{},\"rules_reach_s\":{},\"shapes\":{},\"glottis\":{},{described},\"controls\":{},\"targets\":{},\"vowels\":{}}}", voice.rate, voice.frame, voice.oversampling(), voice.wanted().is_some(), voice.sings(), musebots_vocaltract::phones::RULES_REACH_24_S, list(&voice.shapes()), list(&voice.glottis_shapes()), controls(&voice), targets(&voice), vowels(&mut space_of, &language, clarity, &[], &[], true)).unwrap();
     out.flush().unwrap();
-    for line in std::io::stdin().lock().lines() {
+    for line in input.lines() {
         let Ok(line) = line else { break };
         let mut words = line.split_whitespace();
         match words.next() {
@@ -990,6 +993,7 @@ fn main() {
         }
         out.flush().unwrap();
     }
+    Ok(())
 }
 
 fn prepare<'a>(words: impl Iterator<Item = &'a str>, near: &mut Vec<String>) -> Result<Vec<&'static str>, String> {

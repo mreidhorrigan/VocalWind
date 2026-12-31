@@ -6,8 +6,8 @@
     10 ms, and the slope of a line through the five lowest octaves' greatest values over 70 ms, in decibels an octave.
     The measure VocalTractLab's own authors hold a voice quality to, and a second witness beside the cycle-by-cycle
     reading (research/voice-listening/cycles.mjs) for the line from closed to breathy (research/
-    VOCALWIND_DEEPER_MODELS.md, 1.8 and 5; the owner, 20 November 2026: "including the addition of the remaining VTL
-    features"). Each expression in the C++'s order. Its numbers: acoustics/tract.json `voiceQuality`. */
+    VOCALWIND_DEEPER_MODELS.md, 1.8 and 5; 20 November 2026, include the outstanding VTL
+    features). Each expression in the C++'s order. Its numbers: acoustics/tract.json `voiceQuality`. */
 use super::constants::{AUDIO_SAMPLING_RATE_HZ, PI};
 
 include!(concat!(env!("OUT_DIR"), "/tract-v24-voice-quality.rs"));

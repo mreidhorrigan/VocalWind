@@ -1,9 +1,8 @@
 /*
     VocalFork 3.0's acoustics (research/VOCAL_TRACT_PASSIVE_CORE.md): VocalTractLab 2.4's tube -- its trachea, pharynx
     and mouth, piriform fossa, nose and sinuses, each section as the step takes it -- on a scheme passive by
-    construction, in place of 2.4's lumped network (v24::tds). The owner, 13 November 2026: "Yes, proceed, taking care
-    that any difference in BEHAVIOUR from vocaltractlab is the result of SUPERIOR physical accuracy. We cannot deviate in
-    ways that introduce inferior physical modeling."
+    construction, in place of 2.4's lumped network (v24::tds). On 13 November 2026 we adopted the design on
+    condition that each departure from VocalTractLab improve physical accuracy.
       Each section is one element of order 2 (or more, where a section of the nose or fossa is longer than
     MAX_ELEMENT_CM, or the trachea's is laid finer: Trachea): its pressure continuous at the Gauss-Lobatto nodes (each
     node a compliance, its share of the volume), its flow at its two Gauss nodes (each an inertance); the glottis's two
@@ -14,9 +13,8 @@
     follows from Kirchhoff's law, so that the radiation's resistance couples the last element's flows and the radiation's
     inductance (radiate) -- the end's compliance against the radiation's mass, a mode of the discretization alone, near
     420 kHz where the lips close, is not there to bound the step.
-      The model is its energy (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism"; the owner, 27 November 2026:
-    "nothing can sit outside the energy account"; "This needs to be a principle embedded in the model, not a software
-    guard"). A step carries each node's air (compliance x pressure) and each edge's momentum (inertance x flow); every
+      The model is its energy (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism"; 27 November 2026, account
+    for all energy within the model itself). A step carries each node's air (compliance x pressure) and each edge's momentum (inertance x flow); every
     edge's flow is stepped alone from the pressures corrected to fourth order in time (the leapfrog's
     energy-consistent correction, every coupling in it) and its own losses, centred in time, each a resistance that is
     never negative. The nodes take the flows and the air the walls displace. The account tracks the losses, the lungs
@@ -80,10 +78,9 @@ pub mod parallel;
 pub const MAX_ELEMENT_CM: f64 = 0.45;
 
 /**
-    How finely the trachea is laid out (the owner, 14 November 2026, of laying it one element to each of its sections:
-    "proceed ... with the trachea redesign, maintaining, with regard to the trachea, the ability to step up the accuracy
-    for offline rendering (or in case a future optimization method manages to make the optimization without the
-    accuracy loss for those high-frequency registers)"). Its sections are the speaker's centimetres, its area given once
+    How finely the trachea is laid out (14 November 2026, use one element per tracheal section and retain a
+    higher accuracy option for offline rendering or future efficient high-frequency
+    work). Its sections are the speaker's centimetres, its area given once
     in each: finer elements change nothing of its shape, only how near its waves come to the continuous tube's at the
     top of the band -- its resonance at 5 kHz 0.4 cents flat laid by sections, 0.005 laid as finely as the other static
     ducts, 59 in 2.4's own lumped sections; at 10 kHz 7.1, 0.08 and 239 (a uniform tube). Through a voicing glottis
@@ -541,16 +538,26 @@ impl GlottisAir {
     itself (`Trace::breath`: the source fit's, examples/voice_range.rs; a hiss's, src/parting.rs; whether the folds swing,
     swings.rs), the glottis's flow, the flow radiated, those two pressures and the lesser of the two areas alone, kept in memory from
     the moment asked. On one core alone; a model's copy
-    keeps none. */
+    keeps none.
+
+    With the original 2.4 solver, a file records the two areas before
+    the solver's minimum, flow leaving the upper section, the pressures
+    at the top of the trachea and bottom of the pharynx, and zero for
+    turbulence storage, which belongs only to the passive core. */
 #[derive(Default)]
 pub struct Trace(Option<Sink>, Option<Box<openings::Openings>>, Option<Vec<JetSources>>, Option<Box<Postures>>);
 
 /** Measured at the paced target. Activity is CT, TA, LCA, PCA.
 The length coordinate follows target strain at the speed of muscle.
-A joint activation of antagonists is visible even at zero net pull. */
+A joint activation of antagonists is visible even at zero net pull.
+The tension command includes the body’s pressure-dependent map
+and any correction from listening to the preceding cycles. */
 #[derive(Clone, Copy, Debug)]
 pub struct LaryngealPosture {
     pub note_hz: f64,
+    pub told_hz: f64,
+    pub map_cents: f64,
+    pub lung_dpa: f64,
     pub register: f64,
     pub activity: [f64; QUADRUPLE],
     pub hold_cents: f64,
@@ -580,14 +587,51 @@ pub struct EdgeMotion {
 
 mod openings;
 
+/** A tongue passage that can direct a jet at an obstacle. The distance
+to the incisors is positive behind them, measured from the middle of the
+section. The two areas are the passage and the mean at the sites struck,
+in cm². The law of the hiss gives the fraction of the jet force power
+reaching the teeth and the relative width when it reaches them. */
+#[derive(Clone, Copy)]
+pub struct TongueJet {
+    pub behind_incisors_cm: f64,
+    pub to_lips_cm: f64,
+    pub area_cm2: f64,
+    pub struck_cm2: f64,
+    pub on_teeth: f64,
+    pub grown: f64,
+}
+
+impl TongueJet {
+    fn at(k: &TubeCoefficients, kind: usize) -> Option<Self> {
+        let g = k.constriction[..k.num_constrictions].iter()
+            .find(|g| g.kind == kind && g.diameter > 0. && g.strike_count > 0)?;
+        let at = g.narrowest;
+        let middle = HALF * k.length[at];
+        let here = k.length[tube::FIRST_PHARYNX_SECTION..at].iter().sum::<f64>() + middle;
+        Some(Self {
+            behind_incisors_cm: k.incisor_pos_cm - here,
+            to_lips_cm: k.length[at..=tube::LAST_MOUTH_SECTION].iter().sum::<f64>() - middle,
+            area_cm2: k.area[at],
+            struck_cm2: g.struck,
+            on_teeth: g.on_teeth,
+            grown: g.grown,
+        })
+    }
+}
+
 /** One step of the jet trace. The pressures are the driving terms at
 the sites of impact in dPa, summed over a jet's split strikes. The
 signed erg given back to flow also include the reaction of the air.
 Neither quantity is a reading of power radiated from the lips.
 The probes record dPa behind the incisors and below the velum, and mouth flow in
-cm³/s, excluding skin and nasal radiation. */
+cm³/s, excluding skin and nasal radiation. The two outgoing tongue
+pressures are in order of increasing passage area. Their sum excludes
+inward jets. The original tongue entry retains both directions. */
 #[derive(Default)]
 pub struct JetSources {
+    pub passages: [Option<TongueJet>; PAIR],
+    pub outward: [f64; PAIR],
     pub exit: f64,
     pub wall: f64,
     pub tongue: f64,
@@ -605,6 +649,15 @@ pub struct JetSources {
 }
 
 impl JetSources {
+    fn tongue_jets(&mut self, k: &TubeCoefficients) {
+        self.passages = super::tds::TONGUE_JETS.map(|kind| TongueJet::at(k, kind));
+        let area = |g: Option<TongueJet>| g.map_or(f64::INFINITY, |v| v.area_cm2);
+        if area(self.passages[0]) > area(self.passages[1]) {
+            self.passages.swap(0, 1);
+            self.outward.swap(0, 1);
+        }
+    }
+
     fn note(&mut self, terms: &[JetTerm], struck: &[[f64; QUADRUPLE]; JET_KINDS], dt: f64) {
         for t in terms {
             let (sides, _) = struck[t.kind].as_chunks::<PAIR>();
@@ -619,7 +672,11 @@ impl JetSources {
             for (i, _, strike) in t.strikes() {
                 let [made, held] = sides[i];
                 if made != 0. {
-                    *pressure += strike.terms(dt).1;
+                    let value = strike.terms(dt).1;
+                    *pressure += value;
+                    if let Some(i) = super::tds::TONGUE_JETS.iter().position(|&kind| kind == t.kind) {
+                        self.outward[i] += value;
+                    }
                     *work += strike.held - held;
                 }
             }
@@ -671,7 +728,54 @@ impl Clone for Trace {
     }
 }
 
+/** The two solvers lay out the air differently. Keep the glottal
+measurements from the solver that made the sound and share just the
+paths to the outlets. */
+pub(super) struct TraceStep {
+    pub areas: [f64; PAIR],
+    pub flow: f64,
+    pub out: f64,
+    pub jet: (f64, f64),
+    pub contact: f64,
+    pub turbulence: f64,
+    pub pressures: [f64; PAIR],
+}
+
 impl Trace {
+    pub(super) fn tds_log(self) -> Option<Box<Trace>> {
+        matches!(self.0, Some(Sink::File(_))).then(|| Box::new(self))
+    }
+
+    pub(super) fn write_step(&mut self, k: &TubeCoefficients, point: TraceStep) {
+        use std::io::Write;
+        let Some(Sink::File(file)) = &mut self.0 else { return };
+        let shut = |i: usize| k.area[i] <= MIN_AREA_CM2;
+        let along = |parts: &[std::ops::Range<usize>], from: Option<usize>| -> f64 {
+            if parts.iter().any(|r| r.clone().any(shut)) {
+                return f64::NAN;
+            }
+            (parts.iter().flat_map(|r| r.clone()).map(|i| k.length[i]).sum::<f64>() + from.map_or(0.0, |i| HALF * k.length[i])) / SOUND_VELOCITY_CGS
+        };
+        let (mouth_s, nose_s) = (tube::FIRST_MOUTH_SECTION..tube::LAST_MOUTH_SECTION + 1, tube::FIRST_NOSE_SECTION..tube::LAST_NOSE_SECTION + 1);
+        let (least, back, front) = narrowest(k);
+        if let Some(kept) = &mut self.1 {
+            kept.passage(shut(least).then_some((back, front)));
+        }
+        let glottis_ways = [along(&[tube::FIRST_PHARYNX_SECTION..mouth_s.end], None), along(&[tube::FIRST_PHARYNX_SECTION..mouth_s.start, nose_s.clone()], None)];
+        let behind = if back < mouth_s.start { front + 1..mouth_s.start } else { mouth_s.start..back };
+        let passage_ways = [along(&[front + 1..mouth_s.end], Some(front)), along(&[behind, nose_s.clone()], Some(if back < mouth_s.start { front } else { back }))];
+        let port = tube::FIRST_NOSE_SECTION;
+        let port_ways = [along(&[mouth_s.clone()], Some(port)), along(&[port + 1..nose_s.end], Some(port))];
+        let values: [f64; TRACE_VALUES] = [
+            point.areas[0], point.areas[1], point.flow, point.out, point.jet.0, point.jet.1, point.contact,
+            k.area[least], passage_ways[0], glottis_ways[0], point.turbulence, k.area[port],
+            passage_ways[1], glottis_ways[1], port_ways[0], port_ways[1], point.pressures[0], point.pressures[1],
+        ];
+        for v in values {
+            file.write_all(&v.to_le_bytes()).expect("the trace written");
+        }
+    }
+
     pub fn is_on(&self) -> bool {
         self.0.is_some()
     }
@@ -875,8 +979,8 @@ impl Probe {
     air they displace is the other half of the work the pressures do on them (research/VOCALWIND_DEEPER_MODELS.md,
     1.10). The tract's walls' is always taken (`moved`).
 
-    `implicit_glottis`: The glottis's edge stepped implicitly (on, since 21 November 2026 -- the owner: "Only leave something switched
-    'off' by default if it works less well than the thing switched on by default"; `glottisedge=explicit`, as it was
+    `implicit_glottis`: The glottis's edge stepped implicitly (on, since 21 November 2026 -- enable the
+    better-performing option by default; `glottisedge=explicit`, as it was
     stepped before). It is the one edge whose inertance the folds themselves set, and which, light enough
     -- a glottis wide and thin -- takes its mode with its two nodes' air past what an explicit step carries however
     the step was sized (research/VOCALWIND_DEEPER_MODELS.md, 1.10, *Found*: the runaway on the folds moved by the
@@ -940,14 +1044,14 @@ impl Probe {
     resistance, the equal-area circle a small part of it. 2.4's sections have 1.16 to 1.27 times a circle's wall
     at the median, up to 2.9 at the flattest. Held to measured tracts, the Dresden Vocal Tract Dataset's printed
     vowels: nearer their bandwidths than the circle in 29 of 30 at the first resonance (0.60 of them against 0.47;
-    research/VOCALWIND_BOUNDARY_LAYER.md, "The Dresden check"), and on since (the owner, 13 November 2026, of "on,
-    wherever the boundary layer is on": "ok, sounds fine"). It acts on the boundary layer's laws alone: with 2.4's
+    research/VOCALWIND_BOUNDARY_LAYER.md, "The Dresden check"), and on since (13 November 2026, enable this
+    whenever the boundary layer is active). It acts on the boundary layer's laws alone: with 2.4's
     losses nothing changes. The pharynx's and the mouth's sections have shapes; the trachea's, the nose's and the
     fossa's are circles still (2.4 has none for them). The yielding walls' surface stays the equal-area circle's,
     as 2.4's.
 
-    `fitted_law`: The ducts' losses by 2.4's two laws with their frequency left in (VocalWind 4.0's losses=fitted; the owner, 14
-    November 2026, of the law between 2.4's and the smooth wall's: "this sounds correct"): the DC law the resistance
+    `fitted_law`: The ducts' losses by 2.4's two laws with their frequency left in (VocalWind 4.0's losses=fitted; 14
+    November 2026, adopt the intermediate loss law between 2.4 and a smooth wall): the DC law the resistance
     at low frequencies, the AC law R_ac (A_ref / A) sqrt(f) at high ones -- as their authors fitted them to printed
     tubes' bandwidths (P. Birkholz & P. Häsner 2026, "Viscous and kinetic losses in transmission-line models of the
     vocal tract", IEEE Access 14, 133468-133479, doi:10.1109/ACCESS.2026.3728208), where 2.4 holds the AC law at
@@ -962,19 +1066,19 @@ impl Probe {
     and 1.44, the smooth wall's 0.60 and 0.82), 22 and 14 cents under their frequencies (2.4's 11 and 6 over, the
     smooth wall's 11 and 6 under); living tracts' bandwidths, Fant's formulas for them at 2.4's speakers' vowels'
     own resonances, 0.85, 0.95 and 0.80 of the first three for men and 0.83, 0.93 and 0.74 for a woman (2.4's laws
-    1.16, 1.06 and 0.76; 1.16, 1.02 and 0.66). The default (the owner, 14 November 2026, of making it the default in
-    place of 2.4's laws: "yes, seems good to me"); losses=2.4 gives 2.4's laws, kept for comparisons.
+    1.16, 1.06 and 0.76; 1.16, 1.02 and 0.66). The default (14 November 2026, use this law by default in place of
+    2.4); losses=2.4 gives 2.4's laws, kept for comparisons.
 
     `radiation_law`: The radiation at the lips and the nostrils (`radiation=`): None, VocalTractLab 2.4's piston, as the tube's
     coefficients carry it (tds.rs `radiation`); or an opening's radiation in OpenWInD's Pade form, by its category's
-    Taylor coefficients (delta, betaC: acoustics/radiation.json) -- VocalWind 4.0's step 2 (the owner, 16 November
-    2026: "yes, this seems fine to me").
+    Taylor coefficients (delta, betaC: acoustics/radiation.json) -- VocalWind 4.0's step 2 (16 November 2026,
+    adopt the proposed radiation model).
 
     `wall_tissue`: The walls' tissue (`tissue=`): their mass, damping and stiffness per unit area each VocalTractLab 2.4's
     (acoustics/tract.json, `walls`) times these -- (1, 1, 1), 2.4's own for every speaker, where none is asked; a
     woman's walls as Fant measured them, a blended body's weighed from its speakers', or walls held rigid for checks
-    (`tissue_factors`; research/VOCALWIND_BOUNDARY_LAYER.md, "The living tract's losses": the owner, 16 November
-    2026, "Good; proceed").
+    (`tissue_factors`; research/VOCALWIND_BOUNDARY_LAYER.md, "The living tract's losses": 16 November 2026, apply
+    the proposed living-tissue losses).
 
     `sinus_walls_measured`: The sinuses' walls (`sinuswalls=`): as measured, the default -- bone under a thin mucosa, J. Dang & K. Honda's
     (acoustics/tract.json, `sinusWalls`), a rigid tissue's mass factor on them (`sinus_mass_factor`) -- or, false,
@@ -993,8 +1097,8 @@ impl Probe {
     (src/fitting.rs; research/VOCALWIND_FITS.md).
 
     `cores`: The cores a synthesizer steps it over (`cores=`; 1, the default, the calling thread alone): from rest, its
-    network cut into so many parts of about equal cost, each stepped on a thread of its own (parallel::Crew; the
-    owner, 14 November 2026: "Ok, proceed with multicore ..."), its outputs to the bit what one core gives. Not
+    network cut into so many parts of about equal cost, each stepped on a thread of its own (parallel::Crew; 14
+    November 2026, use multiple cores), its outputs to the bit what one core gives. Not
     with the thermal half of the boundary layer, the measured airways (whose heat is always laid, `thermal_live`)
     nor the energy's account, which step on one core.
 
@@ -1025,8 +1129,8 @@ impl Probe {
     laid out anew, no wall's motion, and displaces nothing. Always taken: the air's mass is what a node holds
     (research/VOCAL_TRACT_PASSIVE_CORE.md, "One mechanism").
 
-    `laid_c`: The air a contact cuts off (research/VOCALWIND_DEEPER_MODELS.md, 7, *What a contact cuts off*; the owner, 5
-    December 2026: "Proceed with design two, then design one"). Where the tongue's side meets the palate, the
+    `laid_c`: The air a contact cuts off (research/VOCALWIND_DEEPER_MODELS.md, 7, *What a contact cuts off*; 5
+    December 2026, implement the second design before the first). Where the tongue's side meets the palate, the
     tract's geometry takes all that lies beside the contact out of the section's passage at once (`k.cut_off`,
     cm^2: the whole area between the walls less the passage's). No wall has moved: that air is where it was. So
     a node's walls displace air by the change of the whole -- its passage's volume and its cut-off air's together
@@ -1048,7 +1152,7 @@ impl Probe {
     summed, at their lengths as now laid: what has passed since is the rest -- `pass_air`)
 
     `cut_vented`: A wall's motion falls on the whole's air (research/VOCALWIND_DEEPER_MODELS.md, 7, *A wall's motion falls on
-    the whole's air*; the owner, 5 December 2026: "nothing can press with infinite force"). The walls bound the
+    the whole's air*; 5 December 2026, limit the force exerted on air throughout the tract). The walls bound the
     passage's air and the air beside it together, and the tract's geometry says how much of each lies between
     them, not which wall moved. What they displace as the whole between them changes is shared between the two
     by how much of the whole each is: of a part's whole changing by dW, the air beside its passage takes
@@ -1069,8 +1173,8 @@ impl Probe {
     changed hands (`surf_turned`, cm^2 at each node since its air was last summed: `carry_surface`,
     `carry_share`).
 
-    `laid_n`: The planes move and the tissue stands (research/VOCALWIND_DEEPER_MODELS.md, 7, under that name; the owner, 5
-    December 2026, of the designs then waiting: "yes, to the extent that they improve the physics, as always").
+    `laid_n`: The planes move and the tissue stands (research/VOCALWIND_DEEPER_MODELS.md, 7, under that name; 5
+    December 2026, use these designs where they improve the physics).
     VocalTractLab lays its cutting planes anew for every frame, and of a section's whole's change between two
     frames a part is the planes' own motion over tissue that stands: no wall's. The tube says how much
     (`k.anew`, summed along the frames; each element's as last laid and as it stood when its nodes' air was
@@ -1960,9 +2064,8 @@ impl PassiveModel {
 
 
     /**
-        Which acoustics a renderer's key=value arguments ask (the owner, 16 November 2026, of VocalFork's and
-        VocalWind's names used for one another: "I want to avoid confusion between the earlier VocalFork and later
-        VocalWind"; the names' design approved that day): acoustics=vocalwind, the passive core with its fitted wall-loss
+        Which acoustics a renderer's key=value arguments ask (16 November 2026, distinguish the earlier VocalFork
+        engine from VocalWind; the names' design approved that day): acoustics=vocalwind, the passive core with its fitted wall-loss
         law -- VocalWind 4.0's first step, what every score has been sung on -- or acoustics=vocalfork, the same core
         with VocalTractLab 2.4's own loss laws, VocalFork 3.0 as it was first built (as `acoustics=vocalwind losses=2.4`);
         a losses= given overrides either. -> the switches the core is to take (take_switches, layout_switches), losses=2.4
@@ -2258,8 +2361,8 @@ impl PassiveModel {
     /**
         The lungs' pressure (dPa), held at the trachea's first node; 2.4's source at its first section, the only place
         it puts one. The lungs press with what they are asked, and no more than a person's breath is measured to make
-        (acoustics/tract.json `lungs`; research/VOCALWIND_DEEPER_MODELS.md, 7, "Nothing presses without limit"; the
-        owner, 5 December 2026: "nothing can press with infinite force"): past it, at it. A pressure that is no
+        (acoustics/tract.json `lungs`; research/VOCALWIND_DEEPER_MODELS.md, 7, "Nothing presses without limit"; 5
+        December 2026, bound the pressure the lungs can exert): past it, at it. A pressure that is no
         number is none asked, and theirs stands. */
     pub fn set_pressure_source(&mut self, pressure_dpa: f64, section: i32) {
         assert!(section == tube::FIRST_TRACHEA_SECTION as i32 || pressure_dpa == 0.0, "the lungs' pressure is held at the trachea's start");
@@ -2473,7 +2576,7 @@ impl PassiveModel {
 
     /**
         A wall at its strength's limit holds its pressure (research/VOCALWIND_DEEPER_MODELS.md, 7, "Walls pressed by a
-        bounded force"; the owner, 5 December 2026: "nothing can press with infinite force"). A scored wall moves
+        bounded force"; 5 December 2026, limit the force each wall can exert). A scored wall moves
         whatever the air does: shut on air that cannot leave, it would press it without limit, the node's pressure
         rho c^2 q / V as its volume V goes to nothing. So where the air a moving node holds is past what its wall
         presses with (`press`, P), the wall gives way at that pressure: it takes whatever air the node is sent and
@@ -4517,37 +4620,23 @@ impl PassiveModel {
                 sample.nostrils = nostrils;
                 sample.nasal_areas_cm2 = tube::NASAL_APERTURES.map(|s| k.area[s]);
                 sample.mouth = mouth;
+                sample.tongue_jets(k);
             }
         }
         let open = (tube::FIRST_PHARYNX_SECTION..=tube::LAST_MOUTH_SECTION).filter(|&i| k.area[i] > MIN_AREA_CM2);
         let thinnest = if matches!(self.trace.0, Some(Sink::Breath(_))) { open.map(|i| self.section_pressure(i)).fold(f64::INFINITY, f64::min) } else { 0.0 };
         match self.trace.0.as_mut() {
             None => {}
-            Some(Sink::File(file)) => {
-                use std::io::Write;
-                let breath = self.noise.breath_now();
-                let shut = |i: usize| k.area[i] <= MIN_AREA_CM2;
-                let along = |parts: &[std::ops::Range<usize>], from: Option<usize>| -> f64 {
-                    if parts.iter().any(|r| r.clone().any(shut)) {
-                        return f64::NAN;
-                    }
-                    (parts.iter().flat_map(|r| r.clone()).map(|i| k.length[i]).sum::<f64>() + from.map_or(0.0, |i| 0.5 * k.length[i])) / SOUND_VELOCITY_CGS
-                };
-                let (mouth_s, nose_s) = (tube::FIRST_MOUTH_SECTION..tube::LAST_MOUTH_SECTION + 1, tube::FIRST_NOSE_SECTION..tube::LAST_NOSE_SECTION + 1);
-                let (least, back, front) = narrowest(k);
-                if let Some(kept) = &mut self.trace.1 {
-                    kept.passage(shut(least).then_some((back, front)));
-                }
-                let glottis_ways = [along(&[tube::FIRST_PHARYNX_SECTION..mouth_s.end], None), along(&[tube::FIRST_PHARYNX_SECTION..mouth_s.start, nose_s.clone()], None)];
-                let behind = if back < mouth_s.start { front + 1..mouth_s.start } else { mouth_s.start..back };
-                let passage_ways = [along(&[front + 1..mouth_s.end], Some(front)), along(&[behind, nose_s.clone()], Some(if back < mouth_s.start { front } else { back }))];
-                let port = tube::FIRST_NOSE_SECTION;
-                let port_ways = [along(&[mouth_s.clone()], Some(port)), along(&[port + 1..nose_s.end], Some(port))];
-                let turbulence: f64 = self.stores[..GLOTTIS_STORES].iter().sum();
-                let values: [f64; TRACE_VALUES] = [self.glottis.1[0], self.glottis.1[1], self.u[self.glottis_edge], mouth + nostrils + skin, breath.0, breath.1, self.folds_contact_cm2, k.area[least], passage_ways[0], glottis_ways[0], turbulence, k.area[port], passage_ways[1], glottis_ways[1], port_ways[0], port_ways[1], self.p[self.trachea_top], self.p[self.pharynx_bottom]];
-                for v in values {
-                    file.write_all(&v.to_le_bytes()).expect("the trace written");
-                }
+            Some(Sink::File(_)) => {
+                self.trace.write_step(k, TraceStep {
+                    areas: self.glottis.1,
+                    flow: self.u[self.glottis_edge],
+                    out: mouth + nostrils + skin,
+                    jet: self.noise.breath_now(),
+                    contact: self.folds_contact_cm2,
+                    turbulence: self.stores[..GLOTTIS_STORES].iter().sum(),
+                    pressures: [self.p[self.trachea_top], self.p[self.pharynx_bottom]],
+                });
             }
             Some(Sink::Pulses { flow, contact }) => {
                 flow.push(self.u[self.glottis_edge]);
@@ -4777,7 +4866,7 @@ pub struct Strength {
 
 /**
     A yielding wall's motion carried as its surface changes by the factor `by` (research/VOCALWIND_DEEPER_MODELS.md, 7,
-    "Nothing presses without limit"; the owner, 5 December 2026: "nothing can press with infinite force"): node `n`'s
+    "Nothing presses without limit"; 5 December 2026, bound the force on each wall): node `n`'s
     wall, its edge `e` and its spring's node `to`. A wall's spring holds the volume its surface is pushed out by, and
     its edge that volume's flow; its mass, its damping and its stiffness are per unit of its surface. Laid again on
     another surface with that volume held, the spring would be pressed by the surface's shrinking alone -- its
@@ -5554,6 +5643,44 @@ mod tests {
     }
 
     #[test]
+    fn the_narrowest_tongue_jet_is_separate_from_the_lips() {
+        let mut k = TubeCoefficients::default();
+        let mut sample = JetSources::default();
+        sample.tongue_jets(&k);
+        assert!(sample.passages.iter().all(Option::is_none));
+        let front = tube::LAST_MOUTH_SECTION;
+        let back = tube::FIRST_PHARYNX_SECTION;
+        k.length[back..=front].fill(0.5);
+        k.incisor_pos_cm = (front - back) as f64 * 0.5;
+        k.num_constrictions = 3;
+        for (i, g) in k.constriction[..3].iter_mut().enumerate() {
+            g.narrowest = front - i;
+            g.diameter = 0.25;
+            g.strike_count = 1;
+            g.kind = if i == 0 { LIPS_JET } else { crate::v24::tds::TONGUE_JETS[i - 1] };
+            g.on_teeth = 0.5 * i as f64;
+            g.struck = 1.5;
+            g.grown = 1.25;
+        }
+        k.area[front] = 0.04;
+        k.area[front - 1] = 0.13;
+        k.area[front - 2] = 0.11;
+        sample.outward = [11., 21.];
+        sample.tongue_jets(&k);
+        let g = sample.passages[0].unwrap();
+        assert_eq!(sample.outward, [21., 11.]);
+        assert_eq!(sample.passages[1].unwrap().area_cm2, 0.13);
+        assert_eq!([g.behind_incisors_cm, g.to_lips_cm, g.area_cm2, g.struck_cm2, g.on_teeth, g.grown], [0.75, 1.25, 0.11, 1.5, 1., 1.25]);
+        k.constriction[2].strike_count = 0;
+        sample.tongue_jets(&k);
+        assert_eq!(sample.passages[0].unwrap().on_teeth, 0.5);
+        assert!(sample.passages[1].is_none());
+        k.constriction[1].diameter = 0.;
+        sample.tongue_jets(&k);
+        assert!(sample.passages.iter().all(Option::is_none));
+    }
+
+    #[test]
     fn jets_sharing_a_store_take_only_their_own_work() {
         let mut model = PassiveModel::new(&Tube::new(), TdsModel::new().options);
         model.stores[0] = 1.0;
@@ -5988,8 +6115,8 @@ mod tests {
 
     /**
         A wall shut on air that cannot leave presses it no harder than its articulator presses (research/
-        VOCALWIND_DEEPER_MODELS.md, 7, "Walls pressed by a bounded force"; the owner, 5 December 2026: "nothing can
-        press with infinite force"). With walls of no limit -- the scored wall as it was -- the air shut in is
+        VOCALWIND_DEEPER_MODELS.md, 7, "Walls pressed by a bounded force"; 5 December 2026, bound wall
+        forces). With walls of no limit -- the scored wall as it was -- the air shut in is
         pressed to many times what a tongue presses with, past the air's own stiffness. With the walls' strength, at
         the lungs' nothing, 8,000 and 24,000 dPa: the air is pressed to its wall's strength and no node stands past
         it on two steps running; the walls stand off their score meanwhile, holding the air's work, and their whole
@@ -6027,8 +6154,8 @@ mod tests {
     }
 
     /**
-        Walls thrown about at random stay in the account (the owner, 5 December 2026: "make sure that the possibility
-        of blowups, and thus the need for the 'safety net', is completely eliminated"). The run's seven sections each
+        Walls thrown about at random stay in the account (5 December 2026, eliminate instability at its source so
+        the safety mechanism can be removed). The run's seven sections each
         thrown again and again to shut, to a slit or wide open, within 1 to 4 ms a throw, for 130 ms, then all left
         wide for 20 ms; four seeds, the lungs giving nothing, at 8,000 dPa and at a loud singer's 24,000. Every
         step's flow is finite and its energy no more than the lungs and the walls have given (`Pressed::step`); the
@@ -6091,8 +6218,8 @@ mod tests {
     }
 
     /**
-        A wall's own motion goes with its surface (`carry_wall`; the owner, 5 December 2026: "nothing can press with
-        infinite force"). The rule itself: a surface shrunk to a quarter keeps a quarter of its spring's contents, now
+        A wall's own motion goes with its surface (`carry_wall`; 5 December 2026, apply finite force
+        limits). The rule itself: a surface shrunk to a quarter keeps a quarter of its spring's contents, now
         and a step before, and of the flow they were made with, its momentum as it was, the rest of the room the
         air's again at each step; grown fourfold, its contents and their flow stand, its momentum a quarter. And in
         the tube: a section of the mouth narrowed to its least area within 5 ms under the lungs' 8,000 dPa, held and
@@ -6137,8 +6264,8 @@ mod tests {
     }
 
     /**
-        The lungs press no harder than a person's breath (the owner, 5 December 2026: "nothing can press with
-        infinite force"; acoustics/tract.json `lungs`): asked the greatest number there is, they hold a trumpet
+        The lungs press no harder than a person's breath (5 December 2026, bound the applied
+        force; acoustics/tract.json `lungs`): asked the greatest number there is, they hold a trumpet
         player's greatest, 25 kPa; asked as far under nothing, as much under it; a pressure that is no number leaves
         theirs as it stood. And the seven sections squeezed on their air with the lungs asked so: every step finite
         and in the account (`Pressed::step`), no node past its wall's strength on two steps running. */
@@ -6230,7 +6357,7 @@ mod tests {
 
     /**
         What a contact cuts off displaces no air (research/VOCALWIND_DEEPER_MODELS.md, 7, *What a contact cuts
-        off*; the owner, 5 December 2026: "Proceed with design two, then design one"). The lungs at 8,000 dPa and
+        off*; 5 December 2026, implement the second design before the first). The lungs at 8,000 dPa and
         the flow steady, three sections of the mouth lose two fifths of their passage within 2 ms, stand so 8 ms and
         have it back within 2 ms -- once as walls that close on the air and open again, once as a contact's cut, the
         walls where they were and what is cut off kept beside the passage. The walls' closing sends out the air they
@@ -6331,8 +6458,8 @@ mod tests {
 
     /**
         Air cut off and let back makes no energy (research/VOCALWIND_DEEPER_MODELS.md, 7, *What a contact cuts
-        off*; the owner, 5 December 2026: "make sure that the possibility of blowups, and thus the need for the
-        'safety net', is completely eliminated"). At a quiet, a common and a loud singer's breath -- the flow steady,
+        off*; 5 December 2026, eliminate runaways and the resulting need for a safety
+        mechanism). At a quiet, a common and a loud singer's breath -- the flow steady,
         or the run's last section shut on it and the air behind it still at the breath's pressure -- the run's
         sections have a share of their passage, any up to four fifths and a third of the times none, cut off or let
         back at one step, each some four times a millisecond for 80 ms: harder than any frame lays it, the walls
@@ -6878,7 +7005,7 @@ mod tests {
 
     /**
         Walls that move air beside a shut passage press next to nothing into the passage (`PassiveModel::
-        cut_vented`; the owner, 5 December 2026: "nothing can press with infinite force"). Five sections of the
+        cut_vented`; 5 December 2026, apply finite force limits). Five sections of the
         mouth are shut on the breath at 8,000 dPa within 5 ms -- a closure, as an [n]'s --, and beside the three
         between lies air a contact has cut off, a third of their width: as beside a tongue held to the palate (not
         the air under the tongue's own top, whose walls move the air in front of the tip:
@@ -6960,8 +7087,7 @@ mod tests {
 
     /**
         What the tongue's tip displaces goes in front of it, at the reader (research/VOCALWIND_DEEPER_MODELS.md, 7,
-        under that name; the owner, 5 December 2026, of the designs then waiting: "yes, to the extent that they
-        improve the physics, as always", and "You can modify the designs if needed for superior physics"). Three
+        under that name; 5 December 2026, adopt and revise these designs where doing so improves the physics). Three
         sections of the mouth shut over the air under a tongue's top, as under a tip held to the palate, the first
         with half as much again beside it that is not the tongue's. The tube's coefficients are what they are with
         that air not said to be the tongue's, to the bit -- no area is touched --, and a first reading sends
@@ -7259,8 +7385,8 @@ mod tests {
     }
 
     /**
-        What a tip's room sends presses no harder than tissue (the owner, 5 December 2026: "nothing can press with
-        infinite force"; the same plan). The lungs giving nothing, a tip rises to a closure, a contact shuts the
+        What a tip's room sends presses no harder than tissue (5 December 2026, apply finite force
+        limits; the same plan). The lungs giving nothing, a tip rises to a closure, a contact shuts the
         passage two sections in front of it, and the room's walls press five sixths of its air into the one
         section shut in between, a quarter of its width open: more than its air can take at the tongue's strength
         (asserted: with walls of no
@@ -7329,7 +7455,7 @@ mod tests {
 
     /**
         The planes' own motion displaces no air (research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the
-        tissue stands*; the owner, 5 December 2026: "yes, to the extent that they improve the physics, as always").
+        tissue stands*; 5 December 2026, adopt changes where they improve the physics).
         The breath at 8,000 dPa under an open glottis and its flow steady, three sections of the mouth lose two
         fifths of their passage within 2 ms, stand, and have it back: once by their walls' closing, and once by
         their cutting planes' own motion, the tissue standing (`Section::anew_cm2`). The walls' closing sends out

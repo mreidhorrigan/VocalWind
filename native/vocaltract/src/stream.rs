@@ -1,13 +1,13 @@
 /*
-    The voice played live (the owner, 11 November 2026: "Can you add the vocal tract to our studio page for me to test?"):
+    The voice played live (11 November 2026, make the tract playable on the Studio page for testing):
     its controls -- a vowel, or two blended, any of the speaker's shapes or one made from its vowel space (vowel_space.rs);
     a pitch, any real MIDI number; a lung pressure; a
     glottal shape; the articulators' time constant; vibrato; sounding or not -- and each of the tract's 19 parameters and
-    the glottis's own (the owner: "I'm not seeing continuous parameters for Glottis ... could rather be given as the
-    parameters (even if in addition to the presets)"): a shape sets them all, a parameter set holds until another shape
+    the glottis's own (offer continuous glottal controls alongside the
+    presets): a shape sets them all, a parameter set holds until another shape
     is chosen. All approached frame by frame as VocalTractLab approaches a score's targets (`Approach`, a fifth-order
-    critically damped system; the owner, 15 November 2026, of the dial's controls through the engine's own approach,
-    among the designs awaiting their yes: "Actually - build this first, then hand off"): the tract and the glottis's shape
+    critically damped system; 15 November 2026, implement the engine’s own smoothing of live controls before
+    handoff): the tract and the glottis's shape
     at the articulators' time constant, the pressure at its rise and fall's, F0 at the larynx's measured one
     (`F0_TIME_CONSTANT_S`), the vibrato on it as set; each frame's geometry made `lookahead` frames ahead on worker threads
     (live.rs), its samples made as they are asked for. A control changed is heard from the next frame not yet asked for:
@@ -17,16 +17,15 @@
     VocalTractLab 2.4 and VocalWind share one pipeline at 48 kHz and 120 samples a frame.
     Each frame's geometry and the accompanying records are made on a
     thread of its own (src/v24/pipeline.rs), its acoustics on the thread that asks for its samples. It reads itself as it
-    plays (`Reading`; the owner, 12 November 2026: "the page tells the user what percent of real time it's running and on
-    how many cores ... it will give an accurate reading of its own function, from which it can also choose a default until
-    overridden by the user"; "the default should be whatever sounds without artefacts; then the user can adjust"): over
+    plays (`Reading`; 12 November 2026, report the actual percentage of real time and the core count, choose an
+    artifact-free default from that measurement and let the user override it): over
     each second of its sound, how fast its samples were made by the clock on the wall as they were asked for, and each of
     its threads' share of a core. 2.4's steps a sample are its player's to choose, held; or its own (`new24_adapting`),
     from that reading, nothing measured apart: the most whose making would take no more than 70% of real time -- its cost a
     step the same at every count (research/VOCAL_TRACT_REALTIME_PLAN.md, 4) -- more at the next silence, fewer where it
     takes more than 90%, at the next silence, or at once where it has fallen behind and its sound is breaking up (to change
     them starts the tube again from rest). 2.4's 12 kHz low-pass is on at 1 alone, as 2.4 has it.
-    Or VocalWind (the owner, 15 November 2026: "Add VocalWind as an option to the webpage"): 2.4's speaker, its frames and
+    Or VocalWind (15 November 2026, offer VocalWind on the web page): 2.4's speaker, its frames and
     geometry as 2.4's, its acoustics VocalFork 3.0's (src/v24/passive.rs: its loss law, its trachea and its cores as its
     switches ask, its steps a sample its physics'), held. A 2.4 voice, or VocalWind, also sings phrases (`sing`): each
     one's phones laid out by VocalTractLab 2.4's own rules into a gestural score (src/v24/segments.rs, as a reading's are),
@@ -40,6 +39,7 @@ use crate::segments::Segment;
 use crate::v24;
 use crate::v24::tract::{NUM_MUSCLED, NUM_PARAMS};
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::Instant;
 
 /// Batch length of the pressure and oversampling tests.
@@ -61,8 +61,8 @@ pub const FRAME: usize = 110;
 
     `statics`: The glottis's static parameters -- the speaker's larynx: its folds' rest thickness, length and f0, its chink's
     length, its jitter -- each set by itself (None: the speaker's own). A person's over a conversation; the model's to
-    change (the owner, 13 November 2026: "the physiology of the speaking voice ... that a human speaking would not
-    normally be able to change in the course of one conversation although our model can").
+    change (13 November 2026, separate the physiological traits a speaker would usually keep throughout a
+    conversation).
 
     `tau_s`: The articulators' and the glottis's time constant (s), and the pressure's rise and fall (s). */
 #[derive(Clone, Debug)]
@@ -86,10 +86,9 @@ pub struct Controls {
 }
 
 /**
-    How far a phrase's folds stand open beyond their law, on lines of its own (the owner, 19 November 2026: "VocalWind
-    needs to be able to do both" -- closure and non-closure of the glottis -- "and everything in between, as a human
-    voice does; 'chink' and no chink, breathy or non-breathy. One singer should be able to transition between breathy
-    and non-breathy continuously"): what is added to the gap at the vocal processes (cm, on both edges; 2.4's own
+    How far a phrase's folds stand open beyond their law, on lines of its own (19 November 2026, allow one singer
+    to move continuously from full closure to a glottal gap and between clear and breathy
+    phonation): what is added to the gap at the vocal processes (cm, on both edges; 2.4's own
     shapes stand 0.01 pressed, 0.04 modal and 0.07 breathy) and to the chink behind them (cm2), each a line as the lung
     pressure's (s from the phrase's `at`, straight between its points, held beyond them; none: nothing added), as far
     as the glottis is in its modal shape, so that a consonant's glottis keeps its own. Less than nothing presses the
@@ -169,7 +168,7 @@ struct Engine {
     synth: Box<v24::synth::Synthesizer>,
     pipeline: v24::pipeline::Pipeline,
     sent: u64,
-    queued: VecDeque<(f64, f64, v24::masses::VowelSung)>,
+    queued: VecDeque<(f64, f64, v24::masses::VowelSung, bool)>,
     auto: Option<Box<Adapt>>,
 }
 
@@ -214,6 +213,8 @@ pub fn wanted(taken: f64, n: usize) -> usize {
 
     `first_hz`: The pitch its score begins at (Hz): what the folds are set for before it (`step_asked`).
 
+    `following` marks a moving pitch curve given directly, with no approach to its targets.
+
     `vowels`: Each of its vowel tier's gestures as its folds' pitch map names it (`vowels_mapped`). */
 struct Phrase {
     start: f64,
@@ -222,6 +223,7 @@ struct Phrase {
     making: Making,
     taken: Option<v24::gestural::Joined>,
     first_hz: f64,
+    following: bool,
     vowels: Vec<Option<usize>>,
 }
 
@@ -259,7 +261,7 @@ struct Scoring {
     `passive`: VocalWind's acoustics as asked (its passive core's switches) and its steps a sample: what `first_resonance` lays
     its network with (None but for VocalWind).
 
-    `sung`: The phrase the last frame was read from, by its start, and how far into its score that frame was (s).
+    `sung` holds the phrase's start, the time in its score (s) and whether this frame follows a moving reference.
 
     `origin_s`: Where its engine's first sample falls on its clock (s): 0, or where its steps a sample were changed.
 
@@ -305,7 +307,7 @@ pub struct LiveVoice {
     walls: Option<[f64; NUM_MUSCLED]>,
     passive: Option<(Vec<String>, usize)>,
     phrases: Vec<Phrase>,
-    sung: Option<(f64, f64)>,
+    sung: Option<(f64, f64, bool)>,
     origin_s: f64,
     pub clock_s: f64,
     lookahead: u64,
@@ -555,13 +557,29 @@ impl LiveVoice {
         (Built as every program builds it: v24::setup::vocalwind -- its folds, where moved by the air, displacing the
         air they move through unless folds=0 is asked.) */
     pub fn new_vocalwind(tract: v24::tract::VocalTract, glottis: v24::glottis::Glottis2025, switches: &[String], oversampling: usize, solver: v24::tds::Solver, workers: usize, lookahead: usize) -> LiveVoice {
+        Self::start_wind(tract, glottis, switches, oversampling, solver, workers, lookahead, None)
+    }
+
+    /** As new_vocalwind, for independent trials with one speaker and
+    setup. Share the rested model and up to `frames` geometries
+    with identical controls. Each new stream starts from rest
+    with its own folds, acoustic state and history. */
+    #[allow(clippy::too_many_arguments)]
+    pub fn repeated_vocalwind<'a>(tract: &'a v24::tract::VocalTract, glottis: &'a v24::glottis::Glottis2025, switches: &'a [String], oversampling: usize, solver: v24::tds::Solver, workers: usize, lookahead: usize, frames: usize) -> impl Fn() -> LiveVoice + Sync + 'a {
+        let resting = v24::setup::Resting::new();
+        let shapes = Arc::new(crate::live::Shapes::new(frames));
+        move || Self::start_wind(tract.clone(), glottis.clone(), switches, oversampling, solver, workers, lookahead, Some((&resting, &shapes)))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn start_wind(tract: v24::tract::VocalTract, glottis: v24::glottis::Glottis2025, switches: &[String], oversampling: usize, solver: v24::tds::Solver, workers: usize, lookahead: usize, start: Option<(&v24::setup::Resting, &Arc<crate::live::Shapes<v24::tract::TractTube>>)>) -> LiveVoice {
         let mut voice = LiveVoice::new24(tract, glottis, 1, solver, workers, lookahead);
         let scoring = &voice.scoring;
         let Engine { synth, pipeline, .. } = &mut voice.engine;
-        let (model, needed) = v24::setup::vocalwind(&scoring.tract, &scoring.glottis, synth.tds.options, switches);
+        let (model, needed) = v24::setup::vocalwind_again(&scoring.tract, &scoring.glottis, synth.tds.options, switches, start.map(|s| s.0));
         synth.use_vocalfork(model);
         synth.set_oversampling(needed.max(oversampling));
-        *pipeline = v24::pipeline::Pipeline::new(&scoring.tract, synth, workers, lookahead);
+        *pipeline = v24::pipeline::Pipeline::sharing(&scoring.tract, synth, workers, lookahead, start.map(|s| Arc::clone(s.1)));
         voice.passive = Some((switches.to_vec(), needed.max(oversampling)));
         voice
     }
@@ -695,8 +713,8 @@ impl LiveVoice {
         over the phrase, 2.4's percent (None: its speaker's shapes' own, 25 in 2.4's speakers) -- Klatt's three sinusoids
         (v24::glottis: 12.7, 7.1 and 4.7 Hz, each half a percent of F0 at 25, 26 cents either way together) laid on the F0
         given, a speech synthesizer's device against a held vowel's sameness. A singer's line is its pitch whole, and on
-        it they are heard as tones that are no harmonic's (the owner, 16 November 2026, of a Kyrie sung with little
-        vibrato: "There's aliasing, I think"; "on some of the lower notes more than the higher notes"): a bass's D3 with
+        it they are heard as tones that are no harmonic's (16 November 2026, a Kyrie with little vibrato
+        suggested aliasing, particularly on some low notes): a bass's D3 with
         them, all that is not a harmonic 22 dB under its harmonics and over them from 2 to 8 kHz, each partial there a
         cluster of side tones; without, 31 dB under. -> its score's (start, length) on the clock, and how much of its
         score had passed before it came (s: the voice already stepping beyond its start). */
@@ -801,7 +819,8 @@ impl LiveVoice {
         let late = (self.stepping_at() - start).max(0.0);
         let k = self.phrases.partition_point(|p| p.start <= start);
         let vowels = self.vowels_mapped(&making);
-        self.phrases.insert(k, Phrase { start, length, curves, making, taken: None, first_hz, vowels });
+        let following = f0_tau_s == 0. && f0.iter().any(|p| p.1 != f0[0].1);
+        self.phrases.insert(k, Phrase { start, length, curves, making, taken: None, first_hz, following, vowels });
         Ok((start, length, late))
     }
 
@@ -1241,7 +1260,7 @@ impl LiveVoice {
         let first = !std::mem::replace(&mut self.asked_once, true);
         let at = self.stepping_at();
         let now = self.phrases.iter().rev().find(|p| p.start <= at && at < p.start + p.length).map(|p| p.start);
-        if let Some((start, t_s)) = self.sung.take().filter(|(start, _)| now != Some(*start)) {
+        if let Some((start, t_s, _)) = self.sung.take().filter(|(start, ..)| now != Some(*start)) {
             if let Some(k) = self.phrases.iter().position(|p| p.start == start) {
                 let p = self.phrases.remove(k);
                 self.left_at(&p.making, p.taken.as_ref(), t_s);
@@ -1257,7 +1276,7 @@ impl LiveVoice {
             p.taken = Some(from);
         }
         if let Some(p) = self.phrases.iter().rev().find(|p| p.start <= at) {
-            self.sung = Some((p.start, at - p.start));
+            self.sung = Some((p.start, at - p.start, p.following));
             let mapped = |k: usize| p.vowels.get(k).copied().flatten();
             self.vowel_asked = p.making.score.vowels_at(at - p.start).map_or_else(Default::default, |(before, now, share)| v24::masses::VowelSung { from: before.and_then(mapped), to: mapped(now), share });
             let (t, g) = v24::gestural::params_at(&p.curves, at - p.start);
@@ -1376,7 +1395,7 @@ impl LiveVoice {
 
         (its folds' control after the frame, where traced: `trace_to`)
 
-        (The safety net (the owner, 13 November 2026: "Yes, provide the safety net"): a model gone unstable -- its
+        (The safety net (13 November 2026, include the temporary safety mechanism): a model gone unstable -- its
         pressures far beyond its breath's, or its sound not finite -- started again from rest at once, the frame
         silent, and said (`unstable`). This protects the VocalTractLab 2.4 network,
         which keeps no account of its energy. The original cases involved its glottis held
@@ -1402,7 +1421,7 @@ impl LiveVoice {
                 let asked: Vec<f64> = t.iter().copied().chain(self.walls.into_iter().flatten()).collect();
                 pipeline.send(&asked, &g, if *sent == 0 { 0 } else { frame });
                 *sent += 1;
-                queued.push_back((g[FREQUENCY], g[PRESSURE], vowel));
+                queued.push_back((g[FREQUENCY], g[PRESSURE], vowel, self.sung.is_some_and(|(_, _, following)| following)));
                 continue;
             }
             let made = if self.started { frame } else { 0 };
@@ -1413,9 +1432,10 @@ impl LiveVoice {
                 }
             }
             let Engine { synth, pipeline, queued, .. } = &mut self.engine;
-            let (f0, pressure, vowel) = queued.pop_front().expect("a frame's glottis");
+            let (f0, pressure, vowel, following) = queued.pop_front().expect("a frame's glottis");
             if let Some(m) = synth.glottis.masses.as_mut() {
                 m.vowel = vowel;
+                m.following = following;
             }
             if let (Some(share), None) = (self.jitter_share, self.controls.statics[v24::glottis::JITTER]) {
                 synth.glottis.statics[v24::glottis::JITTER].x = share * f0;
@@ -1502,6 +1522,36 @@ mod tests {
         assert!((c.f[1] - before[1] * 0.5).abs() < 1e-9 * before[1].abs() && (c.f[4] - before[4] / 16.0).abs() < 1e-9 * before[4].abs());
         assert_eq!(c.toward(5.0, 0.0, dt), 5.0);
         assert_eq!(c.f, [5.0, 0.0, 0.0, 0.0, 0.0]);
+    }
+
+    /** Every repeated start is independent. A change of pressure changes the sound and leaves no motion in the next stream. */
+    #[test]
+    fn the_same_model_at_rest_gives_the_same_samples() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::v24::{speaker::Speaker, tds::Solver};
+        use super::LiveVoice;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: JD2's speaker file is not on this machine ({file})");
+            return;
+        }
+        let speaker = Speaker::read(&file).unwrap();
+        let play = |mut v: LiveVoice, dpa| {
+            v.controls.vowel = "i".into();
+            v.controls.glottis = "modal".into();
+            v.controls.pitch = 60.;
+            v.controls.pressure_dpa = dpa;
+            v.controls.sounding = true;
+            let sound = v.pull(crate::v24::synth::NUM_CHUNK_SAMPLES * 48);
+            assert!(sound.iter().all(|x| x.is_finite()) && sound.iter().any(|x| *x != 0.));
+            (v.oversampling(), sound.into_iter().map(f32::to_bits).collect::<Vec<_>>())
+        };
+        let (t, g) = (&speaker.tract, &speaker.glottis);
+        let start = LiveVoice::repeated_vocalwind(t, g, &[], 1, Solver::Envelope, 1, 4, 48);
+        let first = play(start(), 8000.);
+        assert_ne!(first, play(start(), 12000.));
+        assert_eq!(first, play(start(), 8000.));
+        assert_eq!(first, play(LiveVoice::new_vocalwind(t.clone(), g.clone(), &[], 1, Solver::Envelope, 1, 4), 8000.));
     }
 
     /**
@@ -1756,6 +1806,30 @@ mod tests {
         let (wind, held) = (sung(true), sung(false));
         assert!(power(&wind, g5) > 100.0 * power(&wind, 600.0), "VocalWind: {:.3e} at G5, {:.3e} at 600 Hz", power(&wind, g5), power(&wind, 600.0));
         assert!(power(&held, 600.0) > 100.0 * power(&held, g5), "2.4: {:.3e} at 600 Hz, {:.3e} at G5", power(&held, 600.0), power(&held, g5));
+    }
+
+    /// The hold follows a curve only during its directly commanded phrase.
+    #[test]
+    fn a_moving_reference_ends_with_its_phrase() {
+        use crate::blend::{synthesis_home, voices_file, Voices};
+        use crate::v24;
+        let file = Voices::read(&voices_file()).unwrap().file(&synthesis_home(), "JD2").unwrap();
+        let Ok(speaker) = v24::speaker::Speaker::read(&file) else { assert!(!std::path::Path::new(&file).exists()); return };
+        let mut voice = super::LiveVoice::new24(speaker.tract, speaker.glottis, 1, v24::tds::Solver::Envelope, 1, 4);
+        for (end_hz, tau, following) in [(240., 0., true), (220., 0., false), (240., 0.03, false)] {
+            let at = voice.stepping_at() + 0.6;
+            let (start, length, _) = voice.sing(at, &[("a".to_owned(), 0.4, 1)], &[(0., 220.), (0.3, end_hz)], &[(0., 8000.)], tau, None).unwrap();
+            while voice.stepping_at() < start {
+                frame_of(&mut voice);
+                assert!(voice.sung.is_none());
+            }
+            while voice.stepping_at() < start + length {
+                frame_of(&mut voice);
+                assert_eq!(voice.sung.unwrap().2, following);
+            }
+            frame_of(&mut voice);
+            assert!(voice.sung.is_none());
+        }
     }
 
     /// A physical larynx inherits no periodic pitch drive. Stopping explicit vibrato restores the unbent note.

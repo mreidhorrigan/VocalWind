@@ -5,13 +5,13 @@ use musebots_registry::pitch::semitone_ratio;
 use std::io::{self, Read};
 use std::mem::size_of;
 
-fn mono() -> Result<Vec<f64>, String> {
+pub(super) fn mono() -> Result<Vec<f64>, String> {
     let mut bytes = Vec::new();
     io::stdin().read_to_end(&mut bytes).map_err(|e| e.to_string())?;
     let mut chunks = bytes.chunks_exact(size_of::<f64>());
     let samples: Vec<_> = chunks.by_ref().map(|s| f64::from_le_bytes(s.try_into().unwrap())).collect();
     if !chunks.remainder().is_empty() || samples.is_empty() || samples.iter().any(|x| !x.is_finite()) {
-        return Err("expected intact mono f64le samples at 16 kHz".into());
+        return Err("expected intact finite mono f64le samples".into());
     }
     Ok(samples)
 }

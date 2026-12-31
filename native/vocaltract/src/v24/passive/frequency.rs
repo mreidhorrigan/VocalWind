@@ -4,10 +4,9 @@
     the sinuses, the glottis as its sections stand, the radiation -- answering a flow put into the pharynx's first node at
     a complex frequency s: with its time derivative as s (Stepping::Continuous), or as the step takes it at the model's own
     rate (Stepping::Stepped: the corrected leapfrog, the centred resistances and the thermal branches' implicit midpoint,
-    in z = e^(s dt)), which is the stepped response itself, the step's error and all. The owner, 14 November 2026, of its
-    design (the engine's own network solved at each frequency, its equations and not a second model's): "Yes, build the
-    frequency-domain solver, then continue with the optimization." A small signal's, as a transfer function is: the jets'
-    terms (Bernoulli's drops and recoveries), quadratic in the flow, take no part, nor the noise.
+    in z = e^(s dt)), which is the stepped response itself, the step's error and all. On 14 November 2026 we chose to
+    solve the engine's own network at each frequency before continuing optimization. This transfer function describes
+    small signals. It omits noise and the jet terms (Bernoulli's drops and recoveries), which are quadratic in the flow.
       The flows come out edge by edge -- each edge's flow its drive over its impedance, the radiating ends' three edges
     together as `radiate` solves them -- leaving the nodes' pressures P:
         (D sigma + (B^T Z^-1 B + Phi) C) P = (1 + z^-1)/2 Q,

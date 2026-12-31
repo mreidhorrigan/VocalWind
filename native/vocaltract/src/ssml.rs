@@ -1,5 +1,5 @@
 /*
-    SSML read aloud by the vocal tract (the owner, 11 November 2026: "If possible ..., add SSML support"). The document
+    SSML read aloud by the vocal tract (11 November 2026, support SSML where feasible). The document
     is given to eSpeak NG (src/espeak.rs) as it is, but for <sub> (its alias put in its place) and <mark>: eSpeak reads its
     words, its say-as, emphasis, breaks, rate and languages, and gives back each phone in IPA, the millisecond it begins
     and the character where its word begins. Each <prosody> and <phoneme> takes the phones whose words begin inside it, and
@@ -39,6 +39,8 @@ use musebots_registry::pitch::semitone_ratio;
 use musebots_registry::units::MS_PER_SECOND;
 
 pub use crate::phones::{phones_begun, phones_in, RULES_REACH_24_S};
+
+mod mandarin;
 
 /// The punctuation that ends a sentence, that asks, and that ends a phrase within one, in the scripts eSpeak NG reads; and a hyphen between spaces, which is a dash.
 const OVER: [char; 6] = ['.', '!', '…', '。', '！', '।'];
@@ -168,6 +170,11 @@ impl Settings {
         self.returns.as_ref().filter(|_| self.manner.as_ref().is_none_or(|m| m.breath_lead_s.is_none()))
     }
 
+    /// Preparation before the first phone, including the breath this speaker takes.
+    pub fn reach_s(&self) -> f64 {
+        RULES_REACH_24_S + self.breath_reach_s()
+    }
+
     /// The longest before its first sound a run's breath begins (s): its lead, or as long as it rises before a first vowel or a voice.
     fn breath_reach_s(&self) -> f64 {
         let breath = &crate::inventory::inventory().breath;
@@ -264,6 +271,10 @@ impl Span {
 
     `timed_by`: The speaker who times it (timing.rs), where one is asked for and measured in its language.
 
+    `mandarin_timing` uses the Mandarin closure, frication and aspiration shares where there is no full speaker table.
+
+    `closed_share` keeps the context-dependent closure as a fraction of the first phone through any further retiming.
+
     `moved_by`: How its language's speakers go from sound to sound (resonances.rs), alike.
 
     `nose_by`: When its language's speakers open the nose for it, a nasal (nasals.rs).
@@ -289,6 +300,8 @@ pub struct Phone {
     pub written: Option<(String, String)>,
     pub stand_in: Option<String>,
     pub timed_by: Option<&'static timing::Speaker>,
+    pub mandarin_timing: bool,
+    pub closed_share: Option<f64>,
     pub moved_by: Option<&'static Moves>,
     pub nose_by: Option<&'static nasals::Opens>,
     pub accented_by: Option<&'static accents::Speaker>,
@@ -316,6 +329,13 @@ pub struct Held {
 }
 
 impl Held {
+    /// The whole measuring interval lies within this note and the pitch is entirely specified throughout.
+    pub fn sung_through(&self, from_ms: f64, to_ms: f64) -> bool {
+        self.begin_ms <= from_ms && from_ms < to_ms && to_ms <= self.until_ms
+            && self.at(from_ms).1 == 1. && self.at(to_ms).1 == 1.
+            && self.pitched.iter().all(|&(t, share)| t <= from_ms || t >= to_ms || share == 1.)
+    }
+
     /// Its pitch (semitones re 1 Hz) at `ms`, and how far it is meant: wholly where nothing is said of it.
     fn at(&self, ms: f64) -> (f64, f64) {
         (self.st + Reading::along(&self.bend, ms), if self.pitched.is_empty() { 1.0 } else { Reading::along(&self.pitched, ms) })
@@ -328,7 +348,7 @@ impl Held {
 
     `intonation`: The intonation where asked, points on eSpeak's time line (ms) and the F0 at each (semitones): the
     speakers' in each third of each vowel and at each phrase's voice's end, from their median; eSpeak NG's at each vowel's
-    middle and at each phrase's voice's end, from the document's mean.
+    middle and at each phrase's voice's end, from the document's mean. In Mandarin keep the movement inside each vowel.
 
     `loudness`: How much louder than its sentence's middle one where a vowel stands makes it, by the same speakers (dB): points alike,
     in each third of each vowel. Which vowel it is does what it does on the body itself.
@@ -338,6 +358,7 @@ impl Held {
 
     `notes`: The notes it is said on, where it performs a part (part.rs), and `zero_s` where on its line that part's own
     time begins, its first onset standing before its first note. */
+#[derive(Clone)]
 pub struct Reading {
     pub phones: Vec<Phone>,
     pub utterances: Vec<(usize, usize)>,
@@ -361,17 +382,23 @@ pub(crate) struct Spoken {
 }
 
 impl Phone {
+    /// Explicit phonemes keep their own articulation in every language.
+    pub(crate) fn gesture(&self) -> &str {
+        self.written.as_ref().and_then(|(_, language)| crate::phones::gesture(&self.sampa, language)).unwrap_or(&self.sampa)
+    }
+
     /**
         The phone a speaker says (`has`: whether it has a shape of that name, a consonant's in any vowel's context): its
         own, or its stand-in where the speaker has no shape of it. */
     fn on(&self, has: impl Fn(&str) -> bool) -> String {
-        let Some(p) = crate::inventory::phone(&self.sampa) else { return self.sampa.clone() };
+        let name = self.gesture();
+        let Some(p) = crate::inventory::phone(name) else { return self.sampa.clone() };
         let lacks = match p.vowel_shape() {
-            Some(_) => segments::own_shape_on(&self.sampa, &has).is_none(),
+            Some(_) => segments::own_shape_on(name, &has).is_none(),
             None => !p.mouth_shapes().iter().all(|shape| has(&format!("{shape}(a)")) || has(shape)),
         };
         let near = self.stand_in.clone().or_else(|| crate::phones::nearest_phone(&self.sampa).map(str::to_string));
-        near.filter(|_| lacks).unwrap_or_else(|| self.sampa.clone())
+        near.filter(|_| lacks).unwrap_or_else(|| name.to_owned())
     }
 }
 
@@ -521,7 +548,7 @@ impl Reading {
     }
 
     /// Its notes' pitch at `ms` and how far it is meant: from where a syllable's own sounds end to the next note, on a line to that one's; before the first, the first's.
-    fn held_at(&self, ms: f64) -> Option<(f64, f64)> {
+    pub(crate) fn held_at(&self, ms: f64) -> Option<(f64, f64)> {
         let begun = self.notes.partition_point(|n| n.begin_ms <= ms);
         let next = self.notes.get(begun).map(|n| (n.begin_ms, n.at(n.begin_ms)));
         let Some(last) = begun.checked_sub(1).map(|k| &self.notes[k]) else { return next.map(|n| n.1) };
@@ -862,7 +889,7 @@ impl Reading {
     }
 
     /// What is written from `at` in the text up to `next`, where the reader's next word begins, without its tags: a word, or several said as one.
-    pub(crate) fn written_at(&self, at: i32, next: Option<i32>) -> String {
+    pub fn written_at(&self, at: i32, next: Option<i32>) -> String {
         let place = |at: i32| (at.max(1) as usize - 1).min(self.written.len());
         let to = next.map_or(self.written.len(), place);
         let mut tagged = false;
@@ -880,7 +907,7 @@ impl Reading {
         the `kept` ones, which are eSpeak's. The reading is then one utterance, its pauses its own. A sound of no kind the
         speakers were heard to make, and one that no speaker times, keep eSpeak's lengths. */
     pub(crate) fn lay_lengths(&mut self, kept: &[bool]) {
-        if self.phones.iter().all(|p| p.timed_by.is_none()) {
+        if self.phones.iter().all(|p| p.timed_by.is_none() && !p.mandarin_timing) {
             return;
         }
         let all = self.sounds();
@@ -890,13 +917,21 @@ impl Reading {
             let before = k.checked_sub(1).map(|b| &self.phones[b]).filter(|b| b.closes.is_some());
             before.and_then(|b| b.timed_by).filter(|s| s.pause_share >= MOSTLY).map_or(0.0, |s| s.pause_s)
         };
-        let lengths: Vec<f64> = (0..self.phones.len())
+        let mut lengths: Vec<f64> = (0..self.phones.len())
             .map(|k| match spoken.binary_search(&k) {
                 Ok(at) => self.phones[k].timed_by.and_then(|s| s.lasts_s(&sounds, at, &self.phones[k].sampa)).unwrap_or(self.phones[k].duration_s),
                 _ if kept[k] => self.phones[k].duration_s,
                 _ => pause(k),
             })
             .collect();
+        for k in 1..self.phones.len() {
+            let (p, gap) = (&self.phones[k], &self.phones[k - 1]);
+            if p.mandarin_timing && gap.ipa.is_empty() && !kept[k - 1] && gap.duration_s < PHRASE_PAUSE_S {
+                let extra = (gap.duration_s - lengths[k - 1]).max(0.);
+                mandarin::give_closure(&self.phones[k..], &mut lengths[k..], extra);
+            }
+        }
+        mandarin::affricates(&mut self.phones, &mut lengths);
         self.relay(&lengths);
         self.through();
         let first = self.phones.iter().position(|p| !p.ipa.is_empty());
@@ -1125,7 +1160,7 @@ impl Reading {
     A mark: the start of the first word after it, else the end of the last phone; on the output's time line.
 
     Utterances: the phones between eSpeak's pauses. */
-pub(crate) fn spoken(doc: &str, s: &Settings) -> Result<Spoken, String> {
+pub(crate) fn spoken(doc: &str, s: &Settings, wholly_sung: bool) -> Result<Spoken, String> {
     let mut out = String::new();
     let mut count: i32 = 0;
     let emit = |out: &mut String, count: &mut i32, x: &str| {
@@ -1214,14 +1249,22 @@ pub(crate) fn spoken(doc: &str, s: &Settings) -> Result<Spoken, String> {
             }
             _ => {}
         }
-        emit(&mut out, &mut count, raw);
+        if matches!(local.as_str(), "speak" | "p" | "s" | "lang") && attrs.iter().any(|(k, v)| k == "xml:lang" && mandarin::voice(v) != v) {
+            let changed: String = attrs.iter().map(|(k, v)| {
+                let value = if k == "xml:lang" { mandarin::voice(v) } else { v };
+                format!(" {k}=\"{}\"", escape(value).replace('"', "&quot;"))
+            }).collect();
+            emit(&mut out, &mut count, &format!("<{name}{changed}{}>", if empty { "/" } else { "" }));
+        } else {
+            emit(&mut out, &mut count, raw);
+        }
         if empty {
             continue;
         }
         let voice = matches!(local.as_str(), "p" | "s" | "lang") && attrs.iter().any(|(k, _)| k == "xml:lang");
         if voice {
             let l = attrs.iter().find(|(k, _)| k == "xml:lang").map(|(_, v)| v.clone()).unwrap_or_default();
-            emit(&mut out, &mut count, &format!("<voice xml:lang=\"{}\">", escape(&l).replace('"', "&quot;")));
+            emit(&mut out, &mut count, &format!("<voice xml:lang=\"{}\">", escape(mandarin::voice(&l)).replace('"', "&quot;")));
         }
         if local == "phoneme" {
             spans.push(Span { kind: "phoneme", attrs, chars: (count + 1, i32::MAX), begin_ms: None, end_ms: None });
@@ -1236,7 +1279,12 @@ pub(crate) fn spoken(doc: &str, s: &Settings) -> Result<Spoken, String> {
     let lang = lang.ok_or("<speak> names no xml:lang: the language is the document's to say")?;
     let lower = lang.to_lowercase();
     let primary = lower.split(['-', '_']).next().unwrap_or("").to_string();
-    let (events, audio, rate) = espeak::spoken(&out, &lower, s.intonation != Intonation::None).or_else(|_| espeak::spoken(&out, &primary, s.intonation != Intonation::None))?;
+    let language_at = |pos: i32| spans.iter().rev().find(|x| x.kind == "lang" && x.holds(pos)).and_then(|x| x.attr("xml:lang")).map(str::to_lowercase).unwrap_or_else(|| lower.clone());
+    let speak = |x: &str| espeak::spoken(x, mandarin::voice(&lower), s.intonation != Intonation::None)
+        .or_else(|_| espeak::spoken(x, &primary, s.intonation != Intonation::None));
+    let first = speak(&out)?;
+    let suffixes = mandarin::suffixes(&out, &first.0, &language_at);
+    let (events, audio, rate) = if suffixes.is_empty() { first } else { speak(&mandarin::stems(&out, &suffixes))? };
     let mut raw: Vec<(String, i32, i32)> = Vec::new();
     let mut last_ms = 0;
     for e in &events {
@@ -1252,11 +1300,26 @@ pub(crate) fn spoken(doc: &str, s: &Settings) -> Result<Spoken, String> {
     if s.intonation != Intonation::None {
         let samples: Vec<f64> = audio.iter().map(|&x| x as f64).collect();
         let f0 = Yin::new(rate as f64).f0(&samples);
-        for (k, (ipa, ms, _)) in raw.iter().enumerate() {
-            if !crate::phones::has_vowel_letter(ipa) {
+        let follow_nasals = !wholly_sung && s.intonation == Intonation::Speakers;
+        for (k, (ipa, ms, text)) in raw.iter().enumerate() {
+            let language = language_at(*text);
+            let mandarin = crate::phones::mandarin(&language);
+            if !(crate::phones::has_vowel_letter(ipa) || (mandarin && follow_nasals && mandarin::nasal(ipa, &language))) {
                 continue;
             }
             let end = raw.get(k + 1).map(|r| r.1).unwrap_or(last_ms) as f64;
+            if mandarin {
+                let lo = (*ms as f64 / F0_FRAME_MS).ceil() as usize;
+                let hi = ((end / F0_FRAME_MS).ceil() as usize).min(f0.len());
+                if lo < hi {
+                    intonation.extend(f0[lo..hi].windows(F0_END_FRAMES).enumerate().filter_map(|(i, frame)| {
+                        let voiced = frame.iter().all(|&x| x > 0.);
+                        let time = (lo + i + F0_END_FRAMES / 2) as f64 * F0_FRAME_MS;
+                        voiced.then(|| (time, f0_st(median(frame.to_vec()))))
+                    }));
+                }
+                continue;
+            }
             let (a, b) = (*ms as f64 + 0.25 * (end - *ms as f64), *ms as f64 + 0.75 * (end - *ms as f64));
             let (lo, hi) = ((a / F0_FRAME_MS) as usize, ((b / F0_FRAME_MS).ceil() as usize + 1).min(f0.len()));
             let mut v: Vec<f64> = if lo < hi { f0[lo..hi].iter().cloned().filter(|&x| x > 0.0).collect() } else { Vec::new() };
@@ -1283,14 +1346,13 @@ pub(crate) fn spoken(doc: &str, s: &Settings) -> Result<Spoken, String> {
             p.1 -= mean;
         }
     }
-    let language_at = |pos: i32| spans.iter().rev().find(|x| x.kind == "lang" && x.holds(pos)).and_then(|x| x.attr("xml:lang")).map(str::to_lowercase).unwrap_or_else(|| lower.clone());
     let mut phones: Vec<Phone> = Vec::new();
     for (k, (ipa, ms, text)) in raw.iter().enumerate() {
         let next = raw.get(k + 1).map(|(_, m, _)| *m).unwrap_or(last_ms);
         let duration_s = (next - ms) as f64 / 1000.0;
         let stress = if ipa.contains('ˈ') { 1 } else if ipa.contains('ˌ') { 2 } else { 0 };
         let mut stand_in: Option<String> = None;
-        let sampa: Vec<&str> = if ipa.is_empty() {
+        let mut sampa: Vec<&str> = if ipa.is_empty() {
             vec![""]
         } else {
             let language = language_at(*text);
@@ -1311,12 +1373,22 @@ pub(crate) fn spoken(doc: &str, s: &Settings) -> Result<Spoken, String> {
                 }
             }
         };
-        let share = duration_s / sampa.len() as f64;
+        let cmn = crate::phones::mandarin(&language_at(*text));
+        if cmn { mandarin::glide(phones.last_mut(), *text, &mut sampa); }
+        let release = if cmn && s.timing == Timing::Speakers { mandarin::split(ipa, &mut sampa) } else { None };
+        let accent = if cmn { sampa.iter().position(|name| segments::is_nucleus(name)).unwrap_or(0) } else { 0 };
+        let each = duration_s / sampa.len() as f64;
         for (j, x) in sampa.iter().enumerate() {
-            let start_s = *ms as f64 / 1000.0 + j as f64 * share;
-            phones.push(Phone { sampa: x.to_string(), start_s, duration_s: share, stress: if j == 0 { stress } else { 0 }, ipa: ipa.clone(), text: if ipa.is_empty() { None } else { Some(*text) }, stand_in: stand_in.clone(), ..Phone::default() });
+            let (offset, share) = match (j, release) {
+                (0, Some(h)) => (0., duration_s * (1. - h)),
+                (_, Some(h)) => (duration_s * (1. - h), duration_s * h),
+                _ => (j as f64 * each, each),
+            };
+            let start_s = *ms as f64 / MS_PER_SECOND + offset;
+            phones.push(Phone { sampa: x.to_string(), start_s, duration_s: share, stress: if j == accent { stress } else { 0 }, ipa: ipa.clone(), text: if ipa.is_empty() { None } else { Some(*text) }, stand_in: stand_in.clone(), ..Phone::default() });
         }
     }
+    mandarin::colour(&mut phones, &suffixes)?;
     phones.iter_mut().for_each(|p| p.written = p.text.map(|at| (p.sampa.clone(), language_at(at))));
     said_together(&mut phones);
     for span in spans.iter().filter(|x| x.kind == "phoneme") {
@@ -1340,6 +1412,7 @@ pub(crate) fn spoken(doc: &str, s: &Settings) -> Result<Spoken, String> {
         phones.splice(first..=last, made);
     }
     for p in phones.iter_mut().filter(|_| s.timing == Timing::Speakers) {
+        p.mandarin_timing = p.written.as_ref().is_some_and(|(_, language)| crate::phones::mandarin(language));
         p.timed_by = p.text.and_then(|at| timing::speaker(&language_at(at), &s.performer));
         p.moved_by = p.text.and_then(|at| resonances::moves(&language_at(at), &s.performer));
         p.nose_by = p.text.and_then(|at| nasals::opens(&language_at(at)));
@@ -1372,7 +1445,7 @@ pub(crate) fn spoken(doc: &str, s: &Settings) -> Result<Spoken, String> {
         }
         utterances.push((first, k));
     }
-    let reading = Reading { phones, utterances, marks, warnings, intonation, loudness: Vec::new(), leant: Default::default(), spans, volume_levels_db: s.volume_levels_db, reach_s: RULES_REACH_24_S + s.breath_reach_s(), notes: Vec::new(), zero_s: 0.0, written: out.chars().collect() };
+    let reading = Reading { phones, utterances, marks, warnings, intonation, loudness: Vec::new(), leant: Default::default(), spans, volume_levels_db: s.volume_levels_db, reach_s: s.reach_s(), notes: Vec::new(), zero_s: 0.0, written: out.chars().collect() };
     Ok(Spoken { reading, marked: user_marks })
 }
 
@@ -1388,7 +1461,7 @@ pub(crate) fn said_together(phones: &mut [Phone]) {
 
 /// Reads an SSML document as it is said by itself: its phones as eSpeak NG has them, in the lengths, the pitch and the loudness of its language's speakers where they are measured.
 pub fn read(doc: &str, s: &Settings) -> Result<Reading, String> {
-    let mut reading = spoken(doc, s)?.reading;
+    let mut reading = spoken(doc, s, false)?.reading;
     let kept = reading.close_phrases();
     reading.lay_lengths(&kept);
     reading.lay_accents();
@@ -1435,7 +1508,7 @@ impl Reading {
                 let (arrives_s, waits_cm) = s.rising().filter(|_| first).map(|returns| returns.arrives(pressure, begun_st)).unzip();
                 let gone_s = s.returns.as_ref().filter(|_| voiced(k.checked_sub(1)) && voiced(Some(k + 1))).map_or(0.0, |returns| returns.at(pressure).gone_s());
                 let timed = p.timed_by.and_then(|s| s.breaks(&sounds, k, &p.sampa, p.duration_s)).map(|b| p.leans.timed(b.stretched(times)).voiced_for(voicing, p.duration_s, gone_s));
-                let breaks = timed.or(arrives_s.map(|_| Breaks::default())).map(|b| Breaks { arrives_s, waits_cm, ..b }.labels()).unwrap_or_default();
+                let breaks = timed.or_else(|| mandarin::breaks(p)).or(arrives_s.map(|_| Breaks::default())).map(|b| Breaks { arrives_s, waits_cm, ..b }.labels()).unwrap_or_default();
                 let goes = p.moved_by.map(|m| m.goes(&p.sampa, p.duration_s, p.first_s).labels()).unwrap_or_default();
                 let placed = environment::placed(&sounds, k).filter(|name| vt.shape(&segments::said_shape(name, 1)).is_some());
                 let name = placed.unwrap_or_else(|| p.on(|x| vt.shape(x).is_some()));
@@ -1480,7 +1553,7 @@ impl Reading {
         begins, ends or turns (eSpeak's vowels' middles and phrases' ends among them) and where the phones begin and
         end, the F0 a line between -- the contour as heard, each of its pieces one target, those whose approach on the
         engine passes nearest it while it is spoken, their slopes in the tier's range `slopes` and their lines within
-        the pitches the voice has, `values` (f0_targets; the owner, 15 November 2026: "Targets fitted"). */
+        the pitches the voice has, `values` (f0_targets; 15 November 2026, fit the pitch targets). */
     /*
         (A fry's beginning is a breakpoint too.)
 
@@ -1537,6 +1610,21 @@ impl Reading {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_fully_sung_windows_have_a_tuning_target() {
+        let mut n = Held { begin_ms: 100., until_ms: 500., ..Held::default() };
+        assert!(n.sung_through(100., 500.));
+        assert!(!n.sung_through(90., 110.) && !n.sung_through(475., 510.));
+        for share in [0., 0.5, 0.999] {
+            n.pitched = vec![(100., share)];
+            assert!(!n.sung_through(150., 300.));
+            n.pitched = vec![(100., 1.), (200., 1.), (300., share), (400., 1.)];
+            assert!(n.sung_through(100., 200.) && n.sung_through(400., 475.));
+            assert!(!n.sung_through(160., 450.));
+            assert!(!n.sung_through(220., 250.));
+        }
+    }
 
     /** A mark of stress stands before its syllable, and that syllable's vowel bears it, whatever consonants begin it. */
     #[test]

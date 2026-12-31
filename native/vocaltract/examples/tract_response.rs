@@ -1,8 +1,7 @@
 /*
-    A still vowel's transfer on the engine that sings it, written as measured tracts' are (17 November 2026; the owner,
-    16 November 2026: "we likely need to systematize our fitting, tuning, and optimization process for impedance and
-    other audio targets, as we did for Openwind"; of what sounded like aliasing in the singers' "ooo": "if you can trace
-    the buzz, yes, do so"): the lips' flow for a flow put into the pharynx's first node, from the passive core's own
+    A still vowel's transfer on the engine that sings it, written as measured tracts' are (17 November 2026; 16
+    November 2026, apply the systematic OpenWInD fitting method to impedance and other acoustic targets and trace
+    the suspected aliasing on the sung /u/): the lips' flow for a flow put into the pharynx's first node, from the passive core's own
     network in frequency (PassiveModel::network, Network::response: src/v24/passive/frequency.rs), as the step takes it,
     on a grid of frequencies -- the Dresden Vocal Tract Dataset's `*-vvtf-measured.txt` layout (freq_Hz magnitude
     phase_rad), so that one reader holds the engine beside a printed tract's measurement. The glottis shut, as a sweep
