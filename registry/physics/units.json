@@ -153,6 +153,18 @@
    "source": "bipm-si-2019",
    "at": "Table 2"
   },
+  "mol": {
+   "qudt": "http://qudt.org/vocab/unit/MOL",
+   "openMath": "physical_consts1#mole",
+   "quantity": "amount of substance",
+   "names": ["mole", "moles"],
+   "factor": 1,
+   "powers": {
+    "mol": 1
+   },
+   "source": "bipm-si-2019",
+   "at": "Table 2"
+  },
   "Hz": {
    "qudt": "http://qudt.org/vocab/unit/HZ",
    "quantity": "frequency",
@@ -656,7 +668,9 @@
    "hands": "a hand",
    "harmonics": "a harmonic",
    "hits": "a hit",
+   "holdings": "a way of holding an instrument",
    "holds": "a hold",
+   "holes": "a hole, of a woodwind",
    "hops": "a hop",
    "hosts": "a host",
    "identities": "an identity",
