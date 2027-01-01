@@ -32,6 +32,27 @@ pub fn lagrange(at: f64, node: impl Fn(usize) -> f64, out: &mut [f64]) {
     }
 }
 
+/** Where what `read` gives rises through nought, between a place where it is under it and one where it is not, each with what
+    it gives there: by false position, what an end kept twice running gives halved (Illinois's), until the two stand within
+    `near` of each other, then where the line between them has it. */
+pub fn crossing(mut ends: [[f64; PAIR]; PAIR], near: f64, read: impl Fn(f64) -> f64) -> f64 {
+    let line = |[low, high]: [[f64; PAIR]; PAIR]| low[0] - low[1] * (high[0] - low[0]) / (high[1] - low[1]);
+    let mut last = None;
+    for _ in 0..f64::MANTISSA_DIGITS {
+        let at = line(ends);
+        if (ends[1][0] - ends[0][0]).abs() <= near || ends[1][1] == 0.0 {
+            return at;
+        }
+        let given = read(at);
+        let side = usize::from(given >= 0.0);
+        ends[side] = [at, given];
+        if last.replace(side) == Some(side) {
+            ends[1 - side][1] *= HALF;
+        }
+    }
+    line(ends)
+}
+
 /// Median of a nonempty sample. The input is partitioned, never copied or fully sorted.
 pub fn median(values: &mut [f64]) -> Option<f64> {
     if values.is_empty() {
@@ -87,6 +108,25 @@ mod tests {
         }
         lagrange(0.4, |j| places[j], &mut weights);
         assert_eq!(weights, [0.0, 0.0, 1.0, 0.0]);
+    }
+
+    /** A bent line's crossing is closed on in a handful of readings, whichever way its places run, and one it is given on at once. */
+    #[test]
+    fn a_crossing_is_closed_on_in_a_few_readings() {
+        for bend in [0.0, 0.4, -0.3, 2.5] {
+            for (way, root) in [(1.0, 0.123), (-1.0, 0.777), (1.0, 0.9999)] {
+                let count = std::cell::Cell::new(0);
+                let read = |x: f64| {
+                    count.set(count.get() + 1);
+                    let by = way * (x - root);
+                    by * (1.0 + bend * by.abs())
+                };
+                let ends = if way > 0.0 { [0.0, 1.0] } else { [1.0, 0.0] };
+                let at = crossing(ends.map(|x| [x, read(x)]), 1e-9, read);
+                assert!((at - root).abs() <= 1e-9 && count.get() <= 14, "{bend} {way} {root}: {at} in {}", count.get());
+            }
+        }
+        assert_eq!(crossing([[0.0, -1.0], [1.0, 0.0]], 1e-9, |_| unreachable!()), 1.0);
     }
 
     #[test]
