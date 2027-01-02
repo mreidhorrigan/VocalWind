@@ -7,7 +7,7 @@
     the surface strip by strip between its ribs, those whose box the line passes by left out: the same cuts to a few
     roundings. */
 use crate::geometry::{cross, dot3, p2, P2, P3};
-use musebots_registry::arithmetic::{PAIR, QUADRUPLE, TRIPLE};
+use musebots_registry::arithmetic::{PAIR, QUADRUPLE, QUARTER, TRIPLE};
 
 pub const MAX_TILES_X: usize = 15;
 pub const MAX_TILES_Y: usize = 15;
@@ -369,6 +369,23 @@ impl Surface {
     pub fn get(&self, rib: usize, rib_point: usize) -> P3 {
         self.coord[rib * self.num_rib_points + rib_point]
     }
+    /** What it sweeps from where its points were to where they are (cm3), each patch between four of them as far as its middle goes along the way it
+    faces, the mean of then and now: more than nothing where it goes against the turn of its ribs over its points. */
+    pub fn swept_cm3(&self, was: &[P3]) -> f64 {
+        let at = |rib: usize, k: usize| rib * self.num_rib_points + k;
+        let faces = |points: &[P3], patch: [usize; QUADRUPLE]| {
+            let [a, b, c, d] = patch.map(|k| points[k]);
+            HALF * cross(c - a, d - b)
+        };
+        let patches = (1..self.num_ribs).flat_map(|rib| (1..self.num_rib_points).map(move |k| [at(rib - 1, k - 1), at(rib, k - 1), at(rib, k), at(rib - 1, k)]));
+        patches
+            .map(|patch| {
+                let way = patch.iter().fold(P3::default(), |sum, &k| sum + (self.coord[k] - was[k]));
+                dot3(HALF * (faces(was, patch) + faces(&self.coord, patch)), QUARTER * way)
+            })
+            .sum()
+    }
+
     pub fn num_triangles(&self) -> usize {
         self.triangle_vertex.len()
     }
@@ -748,6 +765,21 @@ fn longest(q: [P2; TRIPLE]) -> (P2, P2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A floor sunk by a centimetre sweeps its own area's worth, one raised takes it back, one slid along itself nothing, and one turned over sweeps the other way.
+    #[test]
+    fn a_surface_sweeps_what_it_passes() {
+        let floor = |down: f64, along: f64, way: f64| -> Surface {
+            let mut s = Surface::new(5, 4);
+            (0..5).flat_map(|rib| (0..4).map(move |k| (rib, k))).for_each(|(rib, k)| s.set(rib, k, crate::geometry::p3(rib as f64 + along, -down, way * k as f64)));
+            s
+        };
+        let was = floor(0.0, 0.0, 1.0).coord;
+        for (down, along, swept) in [(1.0, 0.0, 12.0), (-0.5, 0.0, -6.0), (0.0, 0.3, 0.0), (0.2, 0.3, 2.4)] {
+            assert!((floor(down, along, 1.0).swept_cm3(&was) - swept).abs() < 1e-9, "{down} {along}");
+        }
+        assert!((floor(1.0, 0.0, -1.0).swept_cm3(&floor(0.0, 0.0, -1.0).coord) + 12.0).abs() < 1e-9);
+    }
     use crate::geometry::p3;
 
     /// The sides and projections of both even and odd ribs, including an exact hit and both tolerance edges.

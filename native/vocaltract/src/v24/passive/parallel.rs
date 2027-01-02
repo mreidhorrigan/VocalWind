@@ -1012,7 +1012,7 @@ impl PassiveModel {
             }
         }
         if span.glottis {
-            self.lay_glottis(k);
+            self.lay_glottis(facing(k)[0]);
         }
         for &n in &span.joins {
             let jn = self.joins[n];
@@ -1050,7 +1050,7 @@ impl PassiveModel {
             }
         }
         for &w in &span.radiating {
-            self.lay_end(k, w);
+            self.lay_end(facing(k)[1][w], w);
         }
     }
 

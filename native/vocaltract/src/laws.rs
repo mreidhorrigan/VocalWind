@@ -7,6 +7,7 @@
 use crate::cholesky::cholesky_solve;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Neg;
 use musebots_registry::arithmetic::{THREE, TRIPLE};
 
 /// A token's terms: each an unknown's place and by how much it counts.
@@ -14,6 +15,8 @@ pub type Terms = Vec<(usize, f64)>;
 
 /// How many times the squares are solved, each token weighed by its distance from the last solution.
 const PASSES: usize = 30;
+/// How little a step of `likeliest_odds` moves every unknown when it has come to its summit.
+const SETTLED: f64 = 1e-6;
 /// The weight a place's unknown is held at none with, a token's a whole unit from its sum: one that never varies in what was read stays there.
 pub const RESTS_TOKENS: f64 = 1.0;
 
@@ -48,6 +51,38 @@ pub fn nearest_sums(terms: &[Terms], said: &[f64], rests: &[f64], least: f64) ->
     }
     let far = distances(terms, said, &x);
     Some((x, far.iter().sum::<f64>() / far.len().max(1) as f64))
+}
+
+/**
+    The unknowns that make what was so or not so, one of `so` for each of `terms`, the likeliest: each token's sum the
+    logarithm of its odds, each unknown held at none by its weight in `rests`. Their likelihood has one summit, which
+    Newton's steps climb to. None where the tokens do not decide an unknown nothing holds. */
+pub fn likeliest_odds(terms: &[Terms], so: &[bool], rests: &[f64]) -> Option<Vec<f64>> {
+    let unknowns = rests.len();
+    let mut x = vec![0.0; unknowns];
+    for _ in 0..PASSES {
+        let (mut a, mut b) = (vec![0.0; unknowns * unknowns], vec![0.0; unknowns]);
+        for (at, so) in terms.iter().zip(so) {
+            let chance = (-at.iter().map(|&(k, by)| by * x[k]).sum::<f64>()).exp().ln_1p().neg().exp();
+            let (short, moves) = (f64::from(u8::from(*so)) - chance, chance * (1.0 - chance));
+            for &(i, by) in at {
+                b[i] += by * short;
+                for &(j, also) in at {
+                    a[i * unknowns + j] += moves * by * also;
+                }
+            }
+        }
+        for (k, held) in rests.iter().enumerate() {
+            b[k] -= held * x[k];
+            a[k * unknowns + k] += held;
+        }
+        let step = cholesky_solve(&mut a, &b, unknowns)?;
+        x.iter_mut().zip(&step).for_each(|(x, step)| *x += step);
+        if step.iter().all(|step| step.abs() < SETTLED) {
+            break;
+        }
+    }
+    Some(x)
 }
 
 /// What is measured of a sound in each third of it.

@@ -26,14 +26,19 @@
     between a consonant and a vowel from 353 Hz about their middles to 442 in their last fifth and 545 as they end, where
     their second stays within 100. The voice has by the commands come furthest to such a sound just there. Its first
     resonance lies under its neighbours', so that one read about its middle is never lower than where it heads: it is held
-    to no higher than the middle of those. */
-use crate::environment::anywhere;
+    to no higher than the middle of those.
+
+    And a vowel said without stress is a sound of its own. The [ʌ] of "of", "but" and "from" is half a schwa, and there are more of them than of
+    "one" and "up": taken together, a recorded woman's [ʌ] was found heading for 577 and 1,836 Hz, where her stressed ones stand at 716 and 1,641
+    in their middles and after [w] at 830 and 1,554, and a voice that went there said "wind" for "one". So each has its own command, and what is
+    written is where the stressed one heads; of a vowel hardly ever stressed, all of them together. */
+use crate::environment::{anywhere, stressed};
 use crate::inventory::{phone, Kind, Manner};
 use crate::gestural::{Target, MIN_GESTURE_DURATION_S};
 use crate::parting::HALF_WAY_TAUS;
 use crate::resonances::{ends, Moves, Pace, Sounds, Spoken, Three};
 use crate::cholesky::{cholesky_factor, cholesky_solved};
-use crate::v24::gestural::shares;
+use crate::v24::gestural::{shares, VALUE};
 use std::collections::BTreeMap;
 use musebots_registry::arithmetic::{HALF, PAIR, SIX, TRIPLE};
 
@@ -160,7 +165,7 @@ impl Rows {
             let times: Vec<f64> = heard.frames.iter().map(|f| f.0).collect();
             let mut come: Vec<Vec<(usize, f64)>> = vec![Vec::new(); times.len()];
             for (k, &command) in each.iter().enumerate() {
-                shares(&row, first_s.unwrap_or(0.0), k, &times, PASSED, &mut |frame, share| come[frame].push((command, share)));
+                shares(&row, first_s.unwrap_or(0.0), (k, VALUE), &times, PASSED, &mut |frame, share| come[frame].push((command, share)));
             }
             for (&(at_s, sound, resonances), come) in heard.frames.iter().zip(come) {
                 rows.shares.extend(come);
@@ -313,8 +318,17 @@ fn least<T>(tried: impl Iterator<Item = Result<([f64; PAIR], T), String>>) -> Re
     all.into_iter().min_by(|([a, b], _), ([c, d], _)| a.total_cmp(c).then(b.total_cmp(d))).map(|(_, x)| x).ok_or_else(|| "where the resonances are heading: nothing tried".into())
 }
 
+/// Sentences with the unstressed sounds told apart only where their speaker is heard to stress the same often enough for it to be found by itself.
+fn told_apart(said: &[Heard]) -> Vec<Heard> {
+    let mut frames: BTreeMap<&str, f64> = BTreeMap::new();
+    said.iter().flat_map(|h| h.frames.iter().map(|f| h.sounds[f.1].1.as_str())).for_each(|name| *frames.entry(name).or_default() += 1.0);
+    let alone = |name: &str| stressed(name).filter(|same| frames.get(same).copied().unwrap_or(0.0) < LEAST_FRAMES).map(str::to_string);
+    said.iter().map(|h| Heard { sounds: h.sounds.iter().map(|(at_s, name)| (*at_s, alone(name).unwrap_or_else(|| name.clone()))).collect(), frames: h.frames.clone() }).collect()
+}
+
 /// One speaker's sounds and how its resonances go between them, from its sentences.
 pub fn heading(said: &[Heard]) -> Result<Spoken, String> {
+    let said = &told_apart(said)[..];
     let twos: Vec<String> = said.iter().flat_map(|h| &h.sounds).map(|(_, name)| anywhere(name)).filter(|name| is_two(name)).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
     let first = |tau_s: f64, half_s: f64| Moves { any: Pace { tau_s, half_s }, own: BTreeMap::new(), parts: twos.iter().map(|name| (name.clone(), PART_AT_FIRST)).collect() };
     let none = BTreeMap::new();
@@ -375,7 +389,7 @@ pub fn heading(said: &[Heard]) -> Result<Spoken, String> {
     let targets = rows.solved(None, TURNS_LAST)?;
     let frames = rows.frames();
     let at = |name: &str| rows.names.get(name).filter(|&&k| frames[k] >= LEAST_FRAMES).map(|&k| targets[k].map(f64::exp2));
-    let read: std::collections::BTreeSet<&String> = said.iter().flat_map(|h| &h.sounds).map(|(_, name)| name).filter(|name| is_read(name)).collect();
+    let read: std::collections::BTreeSet<&String> = said.iter().flat_map(|h| &h.sounds).map(|(_, name)| name).filter(|name| is_read(name) && stressed(name).is_none()).collect();
     let sounds: Sounds = read.into_iter().filter_map(|name| Some((name.clone(), if is_two(name) { ends(name).iter().map(|end| at(end)).collect::<Option<Vec<Three>>>()? } else { vec![at(name)?] }))).collect();
     moves.parts.retain(|name, _| sounds.contains_key(name));
     moves.own.retain(|name, _| sounds.contains_key(name.trim_end_matches("(1)").trim_end_matches("(2)")));
@@ -428,7 +442,10 @@ mod tests {
                 Heard { sounds, frames }
             })
             .collect();
-        let found = heading(&said).unwrap();
+        let whole = heading(&said).unwrap();
+        let soft: Vec<Heard> = said.iter().enumerate().map(|(s, h)| Heard { sounds: h.sounds.iter().map(|(at, name)| (*at, if s % 2 == 0 && name == "a" || name == "i:" { crate::environment::unstressed(name) } else { name.clone() })).collect(), frames: h.frames.clone() }).collect();
+        let found = heading(&soft).unwrap();
+        assert!(found.sounds.keys().eq(whole.sounds.keys()), "a vowel never stressed is found from all of them, and none unstressed is written: {:?}", found.sounds.keys());
         assert_eq!((found.moves.pace("i:"), found.moves.pace("a"), found.moves.pace("u:"), found.moves.parts["aI"]), (any, any, slow, part));
         for (name, at) in targets {
             let own = match name.strip_suffix("(1)").map(|n| (n, 0)).or(name.strip_suffix("(2)").map(|n| (n, 1))) {

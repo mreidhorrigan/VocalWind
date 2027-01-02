@@ -6,6 +6,7 @@
 use crate::geometry::{circle_tangent, ellipse_tangent, p2, p3, P2};
 use crate::splines::{BezierCurve3D, Curve3, LineStrip2D};
 use crate::v24::tract::*;
+use musebots_registry::arithmetic::{HALF, PAIR, QUADRUPLE};
 use std::f64::consts::PI;
 
 // (2.4's tongue's constants, acoustics/tract.json "tongue" and "tongue24".)
@@ -45,6 +46,26 @@ impl VocalTract {
         let try_ = self.anatomy.tongue_root_try_slope * self.param[TCX].x + self.anatomy.tongue_root_try_intercept;
         if rule >= 1.0 { return (trx, try_) }
         (rule * trx + (1.0 - rule) * as_set.0, rule * try_ + (1.0 - rule) * as_set.1)
+    }
+
+    /** The tongue's root let go of 2.4's rule (`Anatomy::tongue_root_rule`), which is a fit of its place to its body's in the vowels of the speaker scanned and
+    ties no person's: every shape has it where the rule laid it, to stand there by itself. */
+    pub fn free_root(&mut self) {
+        if self.anatomy.tongue_root_rule <= 0.0 { return }
+        let mut shapes = std::mem::take(&mut self.shapes);
+        for (_, shape) in shapes.iter_mut() {
+            self.calculate(shape);
+            for (p, &x) in self.param.iter_mut().zip(shape.iter()) {
+                (p.x, p.limited_x) = (x, x);
+            }
+            (shape[TRX], shape[TRY]) = self.root_request();
+            for k in [TRX, TRY] {
+                let p = &mut self.param[k];
+                (p.min, p.max) = (p.min.min(shape[k]), p.max.max(shape[k]));
+            }
+        }
+        self.shapes = shapes;
+        self.anatomy.tongue_root_rule = 0.0;
     }
 
     // (2.4: down to half a centimetre, at half 2.3's rate.)
@@ -132,6 +153,24 @@ impl VocalTract {
         } else {
             0.0
         }
+    }
+
+    /// What the tongue's two sides, as each is set (TS1 to TS3), keep open together (cm2): half of what two of each would.
+    pub(crate) fn sides_channel_cm2(&self, of: usize) -> f64 {
+        self.sides(of).map(|v| HALF * self.side_channel_cm2(v)).into_iter().sum()
+    }
+
+    /// The left side's setting and the right's, of TS1 to TS3.
+    fn sides(&self, of: usize) -> [f64; PAIR] {
+        let (middle, apart) = (self.param[of].x, self.one_sided[1 + of - TS1]);
+        [middle + apart, middle - apart]
+    }
+
+    /** How far to its right (cm) the tongue's middle stands at a rib: a tongue is bent to a side by the fibres along that side drawing
+    together, evenly along it, so that it leaves its line as the square of the way from its root, and what lies under its tip goes with that. */
+    fn stands_aside_cm(&self, rib: usize) -> f64 {
+        let last = NUM_DYNAMIC_TONGUE_RIBS - 1;
+        self.one_sided[0] * (rib.min(last) as f64 / last as f64).powi(2)
     }
 
     /*
@@ -233,18 +272,13 @@ impl VocalTract {
         }
         side_index[4] = target.len() - 1;
         let target_curve = LineStrip2D::from_points(&target);
-        let mut elevation = [0.0; 5];
-        elevation[0] = 1.0;
-        elevation[1] = self.side_elevation_cm(self.param[TS1].x);
-        elevation[2] = self.side_elevation_cm(self.param[TS2].x);
-        elevation[3] = self.side_elevation_cm(self.param[TS3].x);
-        elevation[4] = elevation[3];
-        if elevation[4] > 0.0 {
-            elevation[4] = 0.0;
-        }
-        let side: Vec<P2> = (0..5).map(|i| p2(target_curve.curve_param(side_index[i] as i32), elevation[i])).collect();
-        let left_side_height = LineStrip2D::from_points(&side);
-        let right_side_height = LineStrip2D::from_points(&side);
+        let settings = [TS1, TS2, TS3].map(|k| self.sides(k));
+        let [left_side_height, right_side_height] = std::array::from_fn(|side| {
+            let [back, middle, front] = settings.map(|of| self.side_elevation_cm(of[side]));
+            let elevation = [1.0, back, middle, front, if front > 0.0 { 0.0 } else { front }];
+            let along: Vec<P2> = side_index.iter().zip(elevation).map(|(&at, height)| p2(target_curve.curve_param(at as i32), height)).collect();
+            LineStrip2D::from_points(&along)
+        });
         let rib = &mut self.tongue_rib;
         for i in 0..NUM_DYNAMIC_TONGUE_RIBS {
             let t = i as f64 / (NUM_DYNAMIC_TONGUE_RIBS - 1) as f64;
@@ -581,8 +615,9 @@ impl VocalTract {
     fn calc_tongue_ribs(&mut self) {
         const INVALID: f64 = INVALID_PROFILE_SAMPLE;
         const STANDARD_HALF_WIDTH: f64 = 1.75;
-        const MIN_HALF_WIDTH: f64 = 0.75;
-        let min_half_width_samples = (MIN_HALF_WIDTH / PROFILE_SAMPLE_LENGTH) as usize;
+        let min_half_width_samples = (TONGUE_MIN_HALF_WIDTH_CM / PROFILE_SAMPLE_LENGTH) as usize;
+        let one_sided = self.one_sided != [0.; QUADRUPLE];
+        let stands: [f64; NUM_TONGUE_RIBS] = std::array::from_fn(|i| self.stands_aside_cm(i));
         for r in self.tongue_rib.iter_mut() {
             r.left = p2(-STANDARD_HALF_WIDTH, r.left_side_height);
             r.right = p2(STANDARD_HALF_WIDTH, r.right_side_height);
@@ -614,10 +649,12 @@ impl VocalTract {
             let le = rib.left;
             a2_left[i] = 3.0 * le.y / (le.x * le.x);
             a3_left[i] = -2.0 * le.y / (le.x * le.x * le.x);
-            rib.min_x = -MIN_HALF_WIDTH;
+            rib.min_x = -TONGUE_MIN_HALF_WIDTH_CM;
             let mut last_inside = false;
-            for k in 0..N2 - min_half_width_samples {
-                let x = -0.5 * PROFILE_LENGTH + k as f64 * PROFILE_SAMPLE_LENGTH;
+            let aside = (stands[i] / PROFILE_SAMPLE_LENGTH).round() as isize;
+            let within = |k: usize| k.saturating_add_signed(aside).min(NUM_PROFILE_SAMPLES);
+            for k in 0..within(N2 - min_half_width_samples) {
+                let x = -0.5 * PROFILE_LENGTH + k as f64 * PROFILE_SAMPLE_LENGTH - stands[i];
                 let mut inside = false;
                 if upper[i][k] != INVALID && lower[i][k] != INVALID && x >= le.x {
                     let y = a2_left[i] * x * x + a3_left[i] * x * x * x;
@@ -633,10 +670,10 @@ impl VocalTract {
             let re = rib.right;
             a2_right[i] = 3.0 * re.y / (re.x * re.x);
             a3_right[i] = -2.0 * re.y / (re.x * re.x * re.x);
-            rib.max_x = MIN_HALF_WIDTH;
+            rib.max_x = TONGUE_MIN_HALF_WIDTH_CM;
             let mut last_inside = false;
-            for k in (N2 + min_half_width_samples + 1..NUM_PROFILE_SAMPLES).rev() {
-                let x = k as f64 * PROFILE_SAMPLE_LENGTH - 0.5 * PROFILE_LENGTH;
+            for k in (within(N2 + min_half_width_samples + 1)..NUM_PROFILE_SAMPLES).rev() {
+                let x = k as f64 * PROFILE_SAMPLE_LENGTH - 0.5 * PROFILE_LENGTH - stands[i];
                 let mut inside = false;
                 if upper[i][k] != INVALID && lower[i][k] != INVALID && x <= re.x {
                     let y = a2_right[i] * x * x + a3_right[i] * x * x * x;
@@ -649,11 +686,11 @@ impl VocalTract {
                 }
                 last_inside = inside;
             }
-            if rib.max_x < MIN_HALF_WIDTH {
-                rib.max_x = MIN_HALF_WIDTH;
+            if rib.max_x < TONGUE_MIN_HALF_WIDTH_CM {
+                rib.max_x = TONGUE_MIN_HALF_WIDTH_CM;
             }
-            if rib.min_x > -MIN_HALF_WIDTH {
-                rib.min_x = -MIN_HALF_WIDTH;
+            if rib.min_x > -TONGUE_MIN_HALF_WIDTH_CM {
+                rib.min_x = -TONGUE_MIN_HALF_WIDTH_CM;
             }
         }
         const LOWPASS_COEFF: f64 = 0.5;
@@ -682,8 +719,10 @@ impl VocalTract {
         for i in 1..NUM_TONGUE_RIBS {
             let r = self.tongue_rib[i];
             for k in 0..NUM_TONGUE_POINTS {
-                let z = r.min_x + (r.max_x - r.min_x) * k as f64 / (NUM_TONGUE_POINTS - 1) as f64;
-                let mut t = if k <= NUM_TONGUE_POINTS / 2 { a2_left[i] * z * z + a3_left[i] * z * z * z } else { a2_right[i] * z * z + a3_right[i] * z * z * z };
+                let own = r.min_x + (r.max_x - r.min_x) * k as f64 / (NUM_TONGUE_POINTS - 1) as f64;
+                let z = own + stands[i];
+                let on_the_left = if one_sided { own < 0.0 } else { k <= NUM_TONGUE_POINTS / 2 };
+                let mut t = if on_the_left { a2_left[i] * own * own + a3_left[i] * own * own * own } else { a2_right[i] * own * own + a3_right[i] * own * own * own };
                 let mut index = ((z + 0.5 * PROFILE_LENGTH) / PROFILE_SAMPLE_LENGTH) as i32;
                 let mut ratio = (z + 0.5 * PROFILE_LENGTH - index as f64 * PROFILE_SAMPLE_LENGTH) / PROFILE_SAMPLE_LENGTH;
                 if index < 0 {

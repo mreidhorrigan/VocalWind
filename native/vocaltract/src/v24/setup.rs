@@ -109,6 +109,9 @@ fn last<'a>(args: &'a [String], key: &str) -> Option<&'a str> {
     and 63) in the place of the speaker's modal shape's. None by default: the law's two activities, the register's
     share of the first, and the speaker's shapes.
 
+    `muscles_of`: `muscles=NAME`: those found for a body of voices/voice-muscles.json, from its folds' own rest pitch, and with them what
+    the tension is told at each pitch (crate::muscles `File::lay_on`): a singer's as a reader's are laid.
+
     `margin_radiates`: `margin=radiating`: the upper margin's wave carried off (MeasuredLaw::margin_radiates; 1.6, *The upper
     margin's wave carried off*), with tension=measured on the rules' three masses (stepped centred, or with
     `fibres=cartilages`: lumped from the section's modes the folds have no third mass to carry it to);
@@ -136,6 +139,7 @@ pub struct Masses {
     pub own_modes: bool,
     pub wedged: bool,
     pub muscles: Option<Muscles>,
+    pub muscles_of: Option<String>,
     pub margin_radiates: bool,
     pub paced: bool,
 }
@@ -236,8 +240,11 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
         Some("measured") if sectioned && plate && !own_modes => true,
         Some(other) => return Err(format!("section={other}: measured or block, where the folds are laid from their section (masses=exact tension=measured) on the wave law's plate, their modes the section's own")),
     };
-    let muscles = match last(args, "muscles=") {
+    let asked_muscles = last(args, "muscles=");
+    let muscles_of = asked_muscles.filter(|text| on_body && *text != "none" && !text.contains(':')).map(str::to_string);
+    let muscles = match asked_muscles {
         None | Some("none") => None,
+        Some(_) if muscles_of.is_some() => None,
         Some(_) if !on_body => return Err("muscles= is the law from measured larynges' (tension=measured)".to_string()),
         Some(text) => Some(Muscles::parse(text).map_err(|e| format!("muscles: {e}"))?),
     };
@@ -260,7 +267,7 @@ pub fn masses_asked(args: &[String]) -> Result<Masses, String> {
     if exact && (PassiveModel::acoustics(args).is_none() || last(args, "velocity=") == Some("0")) {
         return Err("masses=exact steps the folds and the air as one body on the passive core (acoustics=vocalwind or vocalfork), its glottis's velocity held (not velocity=0)".to_string());
     }
-    Ok(Masses { on, centred, exact, classical, wave, escape, plate, held, pitch_map, law, cover_measured, paper_contact, strung_to_wall, sectioned, own_modes, wedged, muscles, margin_radiates, paced })
+    Ok(Masses { on, centred, exact, classical, wave, escape, plate, held, pitch_map, law, cover_measured, paper_contact, strung_to_wall, sectioned, own_modes, wedged, muscles, muscles_of, margin_radiates, paced })
 }
 
 /** The triangular model adds the same three tones to every shape. A measured
@@ -412,6 +419,15 @@ pub fn lay_body(speaker: &mut Speaker, args: &[String], masses: &Masses, file: &
         if let Some(folds) = folds {
             speaker.glottis.statics[FOLDS_LENGTH].x = folds.length;
             speaker.glottis.statics[REST_F0].x *= speaks_over(folds, Folds::of_size(own), speaker.glottis.statics[REST_F0].x);
+        }
+        if let Some(body) = &masses.muscles_of {
+            if !crate::muscles::File::open()?.lay_on(&[(body.clone(), 1.0)], &mut speaker.glottis)? {
+                return Err(format!("muscles={body}: no body's of voices/voice-muscles.json"));
+            }
+            if let Some(m) = speaker.glottis.masses.as_mut() {
+                m.hold = m.hold.take().filter(|_| masses.held);
+                m.map = masses.pitch_map.clone().or(m.map.take());
+            }
         }
     }
     if let Some(asked) = last(args, "lower-tract=") {
@@ -755,6 +771,7 @@ mod tests {
             ("masses=centred muscles=110:0:0.4:0.5", "muscles= is the law from measured larynges'"),
             ("masses=centred tension=cover muscles=110:0:0.4:0.5", "muscles= is the law from measured larynges'"),
             ("masses=centred tension=measured muscles=110:0:0.4", "muscles: 110:0:0.4: a pitch and one or more registers"),
+            ("masses=centred muscles=W02", "muscles= is the law from measured larynges'"),
             ("masses=centred tension=cover margin=radiating", "margin=radiating: radiating or free, with tension=measured"),
             ("masses=centred tension=measured margin=open", "margin=open: radiating or free"),
             ("masses=exact acoustics=vocalwind tension=measured margin=radiating", "margin=radiating is the rules' three masses'"),

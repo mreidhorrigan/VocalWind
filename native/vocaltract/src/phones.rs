@@ -8,6 +8,7 @@
 /// The silence each 2.4 score begins with: its rules make every sequence begin with 100 ms of pause at least.
 pub const RULES_REACH_24_S: f64 = 0.1;
 
+use crate::environment::Class;
 use crate::inventory::{inventory, language_file};
 use crate::marks;
 use crate::segments::is_voiced;
@@ -52,12 +53,31 @@ struct IpaLanguage {
     after: BTreeMap<String, Vec<After>>,
 }
 
-/// What a language's sound is said as right after `these`, and, where it says so, right `before` one of those.
+/// A sound, or any of a kind (environment.rs `Class`).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Among {
+    Kind(Class),
+    Sound(String),
+}
+
+impl Among {
+    fn holds(&self, name: &str) -> bool {
+        match self {
+            Among::Kind(class) => class.holds(name),
+            Among::Sound(sound) => sound == name,
+        }
+    }
+}
+
+/// What a language's sound is said as right after `these`, and, where it says so, right `before` one of those, and only where that begins another word (`across`).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct After {
-    these: Vec<String>,
-    before: Option<Vec<String>>,
+    these: Vec<Among>,
+    before: Option<Vec<Among>>,
+    #[serde(default)]
+    across: bool,
     said: String,
 }
 
@@ -100,9 +120,9 @@ fn marked(ipa: &str, language: &str) -> Option<(Vec<&'static str>, bool)> {
     Some((phones, nearest || unsaid))
 }
 
-/// The phone `name` as a language says it between `last` and `next` ("" for none): another where it has one for that, or every language has between two voices; else itself.
-pub fn said_between<'a>(last: &str, name: &'a str, next: &str, language: &str) -> &'a str {
-    let holds = |rule: &&After| rule.these.iter().any(|x| x == last) && rule.before.as_ref().is_none_or(|these| these.iter().any(|x| x == next));
+/// The phone `name` as a language says it between `last` and `next` ("" for none), which begins another word or not (`across`): another where it has one for that, or every language has between two voices; else itself.
+pub fn said_between<'a>(last: &str, name: &'a str, (next, across): (&str, bool), language: &str) -> &'a str {
+    let holds = |rule: &&After| rule.these.iter().any(|x| x.holds(last)) && rule.before.as_ref().is_none_or(|these| these.iter().any(|x| x.holds(next))) && (across || !rule.across);
     let rule = languages(language).into_iter().find_map(|l| l.after.get(name)).and_then(|rules| rules.iter().find(holds));
     let voiced = || ipa_table().between_voices.get(name).filter(|_| is_voiced(last) && is_voiced(next));
     rule.map(|rule| &rule.said).or_else(voiced).map_or(name, String::as_str)
@@ -367,12 +387,15 @@ mod tests {
         }
     }
 
-    /** English's [uː] is another sound after a consonant of the tongue's tip, and between [j] and one, in the full tag as in its primary; after a lip's, a pause, after [j] before none and in German it is itself, and so is any other sound. */
+    /** English's [uː] is another sound after a consonant of the tongue's tip, and between [j] and one, in the full tag as in its primary; after a lip's, a pause, after [j] before none and in German it is itself, and so is any other sound. An American's [t]
+        between a vowel or an [ɹ] and the vowel that begins the next word is a tap; inside a word, before a pause or a consonant, after an [s] and in Britain it is not. */
     #[test]
     fn a_sound_is_said_as_another_between_some() {
         let cases = [("n", "u:", "", "en-us", "}u"), ("i_^", "u:", "z", "en", "}u"), ("i_^", "u:", "", "en", "u:"), ("i_^", "u:", "p", "en-us", "u:"), ("m", "u:", "n", "en-us", "u:"), ("", "u:", "", "en-us", "u:"), ("n", "u:", "", "de", "u:"), ("n", "i:", "", "en-us", "i:")];
-        for (last, name, next, language, said) in cases {
-            assert_eq!(said_between(last, name, next, language), said, "[{name}] between [{last}] and [{next}] in {language}");
+        let words = [("aI", "{", "en-us", "4"), ("r\\", "V", "en-us", "4"), ("aI", "", "en-us", "t"), ("aI", "m", "en-us", "t"), ("s", "{", "en-us", "t"), ("aI", "{", "en-gb", "t")];
+        let across = words.map(|(last, next, language, said)| (last, "t", (next, true), language, said)).into_iter().chain([("@", "t", ("{", false), "en-us", "t")]);
+        for (last, name, next, language, said) in cases.map(|(last, name, next, language, said)| (last, name, (next, false), language, said)).into_iter().chain(across) {
+            assert_eq!(said_between(last, name, next, language), said, "[{name}] between [{last}] and [{}] in {language}", next.0);
         }
     }
 }

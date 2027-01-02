@@ -12,16 +12,19 @@
     it put them (languages/vowel-places.json, `Places`), spread apart by a clarity (15 November 2026, keep a
     language’s vowels sufficiently distinct for intelligibility). */
 use crate::carry;
+use crate::coils;
 use crate::inventory::{self, language_file, Kind};
+use crate::made::HALVINGS;
 use crate::marks;
 use crate::segments::vowel_shape_on;
 use crate::still::Still;
 use crate::v24::tract::{LD, LP, NUM_PARAMS, TRX, VO, VS};
 use crate::v24::tract::{TractTube, VocalTract};
+use crate::varieties;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
-use musebots_registry::arithmetic::{PAIR, TRIPLE, TWO};
+use musebots_registry::arithmetic::{HALF, PAIR, QUADRUPLE, TWO};
 use musebots_registry::units::CENTS_PER_OCTAVE;
 
 /**
@@ -313,6 +316,12 @@ impl Space {
             return Err("vowel space: three corners fix the map from sound to the chart".into());
         }
         Ok(space)
+    }
+
+    /// How far apart two places are drawn on the chart.
+    pub fn apart(&self, a: Place, b: Place) -> f64 {
+        let (a, b) = (self.chart.xy(a), self.chart.xy(b));
+        (a.0 - b.0).hypot(a.1 - b.1)
     }
 
     /**
@@ -632,8 +641,9 @@ pub struct Sounded {
     first resonances' distance (cents) from those asked -- two at a place, those a measured sound has -- as begun and as
     brought, the times it was sounded in reading the space, and the least-squares steps that moved its shape's own
     parameters where reading the space did not bring it there (none where it did); the speaker's own shape it was begun
-    from, and what it weighs against another made of the same: how far past carry.json's `again_cents` its furthest miss
-    is, then its moves from that one (carry::Tuned). */
+    from, and what it weighs against another made of the same: how far past what is heard of a resonance's move (carry.json
+    `heard_cents`) its furthest miss is, then all its misses', its coils' and its moves' from that one (carry::Tuned): sound
+    first, as far as it can be heard, and of those that sound alike the one held as the language's speakers hold theirs. */
 #[derive(Clone, Debug)]
 pub struct Heard {
     pub shape: [f64; NUM_PARAMS],
@@ -644,6 +654,13 @@ pub struct Heard {
     pub tuned: usize,
     pub own: [f64; NUM_PARAMS],
     pub weighs: [f64; PAIR],
+}
+
+impl Heard {
+    /// How far (cents) the furthest of its resonances is from where it was asked.
+    pub fn furthest(&self) -> f64 {
+        self.after.iter().fold(0.0, |most: f64, c| most.max(c.abs()))
+    }
 }
 
 impl Sounded {
@@ -692,15 +709,21 @@ impl Sounded {
             (None, Some(map)) => self.space.heard_read(map, tract, map.place((goal[0], goal[1]), begin.rounding), &mut |tube| still.resonances(tube, 2))?,
             (None, None) => return Err("the vowel space: no map from a sound to its place".into()),
         };
+        let room = self.room(tract, begin);
+        let mut put = |shape: &[f64; NUM_PARAMS]| coils::put(tract, shape, &begin.coils.at, &begin.held, &room);
+        let start = match begin.stands {
+            Stands::Already => start,
+            Stands::Own => Heard { own: put(&start.own), ..start },
+            Stands::Nowhere => Heard { shape: put(&start.shape), own: put(&start.own), ..start },
+        };
         let said = &carry::settings().said;
-        let narrowest: Vec<[f64; TRIPLE]> = self.space.points.iter().map(|p| &p.1).chain([&start.shape]).map(|p| least_areas(tract, p)).collect();
-        let floor = std::array::from_fn(|k| said.least_area_share * narrowest.iter().map(|a| a[k]).fold(f64::INFINITY, f64::min));
-        let bounds: Vec<(f64, f64)> = begin.bounds.iter().zip(&start.shape).map(|(&(lo, hi), &x)| (lo.min(x), hi.max(x))).collect();
+        let coils::Room { bounds, floor } = room.with(tract, &start.shape);
+        let floor = if begin.stands == Stands::Already { self.allowed(tract, begin) } else { floor.map(|least| said.least_area_share * least) };
         let mut tuned = |shape: &[f64; NUM_PARAMS], goal: &[f64], steps: usize, difference_share: f64| {
             still.forget();
             let t = carry::Tuning { formants: goal.len(), steps, difference_share, cents_per_range: said.cents_per_range, ..carry::settings().tune.clone() };
             let t = carry::Tuning { settled_share: said.settled_share, ..t };
-            carry::tune_read(tract, shape, &start.own, goal, floor, &t, &mut |tube| still.resonances(tube, goal.len()), &begin.held, None, &bounds)
+            carry::tune_read(tract, shape, &start.own, &begin.coils, goal, floor, &t, &mut |tube| still.resonances(tube, goal.len()), &begin.held, None, &bounds)
         };
         let missed = |t: &carry::Tuned| t.cents.iter().map(|c| c * c).sum::<f64>();
         let past = |t: &carry::Tuned| t.cents.iter().fold(0.0, |most: f64, c| most.max(c.abs() - said.again_cents));
@@ -725,14 +748,76 @@ impl Sounded {
             }
             aimed.iter_mut().zip(&best.cents).for_each(|(hz, cents)| *hz *= (-cents / CENTS_PER_OCTAVE).exp2());
         }
-        let weighs = [past(&best), best.weighs - missed(&best)];
+        let weighs = weighs(&best);
         Ok(Heard { shape: best.params, before, after: best.cents, tuned: steps, weighs, ..start })
+    }
+
+    /// The room a sound's shape has: its bounds, and no narrower than the narrowest of the speaker's own vowels.
+    fn room(&self, tract: &mut VocalTract, begin: &Begin) -> coils::Room {
+        let points: Vec<[f64; NUM_PARAMS]> = self.space.points.iter().map(|p| p.1).collect();
+        coils::Room { bounds: begin.bounds.clone(), ..coils::Room::among(tract, &points) }
+    }
+
+    /// How narrow a shape begun so may come in each place (cm2; `coils::Room`): carry.json's `least_area_share` of the narrowest of the speaker's own vowels there, and of the one it is weighed from.
+    fn allowed(&self, tract: &mut VocalTract, begin: &Begin) -> [f64; QUADRUPLE] {
+        let room = self.room(tract, begin);
+        let room = begin.own.or(begin.shape).map_or(room.clone(), |own| room.with(tract, &own));
+        room.floor.map(|least| carry::settings().said.least_area_share * least)
+    }
+
+    /** A shape found before, no narrower anywhere than it may be (`allowed`): itself where it is not; else as far toward the one it is weighed from as opens it, and no further,
+        so that it is still the one that was found. */
+    pub fn opened(&self, tract: &mut VocalTract, shape: &[f64; NUM_PARAMS], begin: &Begin) -> [f64; NUM_PARAMS] {
+        let (least, own) = (self.allowed(tract, begin), begin.own.or(begin.shape).unwrap_or(*shape));
+        let toward = |share: f64| -> [f64; NUM_PARAMS] { std::array::from_fn(|k| shape[k] + share * (own[k] - shape[k])) };
+        let mut open = |share: f64| least_areas(tract, &toward(share)).iter().zip(&least).all(|(is, least)| is >= least);
+        if open(0.0) {
+            return *shape;
+        }
+        let (mut narrow, mut wide) = (0.0, 1.0);
+        for _ in 0..HALVINGS {
+            let middle = HALF * (narrow + wide);
+            *(if open(middle) { &mut wide } else { &mut narrow }) = middle;
+        }
+        toward(wide)
+    }
+
+    /// A shape with its tongue put where the language's speakers have theirs in the sound begun (`coils::put`).
+    pub fn put(&self, tract: &mut VocalTract, shape: &[f64; NUM_PARAMS], begin: &Begin) -> [f64; NUM_PARAMS] {
+        let room = self.room(tract, begin);
+        coils::put(tract, shape, &begin.coils.at, &begin.held, &room)
+    }
+
+    /// A shape begun from as it stands, not moved: how far it sounds from `goal` (Hz), and what it weighs, as `said` would leave it.
+    pub fn read_on(&self, tract: &mut VocalTract, still: &mut Still, goal: &[f64], begin: &Begin) -> Result<Heard, String> {
+        still.forget();
+        let shape = begin.shape.ok_or("no shape to read")?;
+        let (own, said) = (begin.own.unwrap_or(shape), &carry::settings().said);
+        let t = carry::Tuning { formants: goal.len(), steps: 0, cents_per_range: said.cents_per_range, ..carry::settings().tune.clone() };
+        let read = carry::tune_read(tract, &shape, &own, &begin.coils, goal, [0.0; QUADRUPLE], &t, &mut |tube| still.resonances(tube, goal.len()), &begin.held, None, &carry::whole_ranges(tract))?;
+        let weighs = weighs(&read);
+        Ok(Heard { shape, read: Place::new(0.0, 0.0, 0.0), before: read.cents.clone(), after: read.cents, soundings: 0, tuned: 0, own, weighs })
     }
 
     /// Where two resonances (Hz) lie on the chart by the speaker's map; an error where its vowels are not placed by their sound.
     pub fn placed(&self, sound: (f64, f64), rounding: f64) -> Result<Place, String> {
         Ok(self.map.as_ref().ok_or("the vowel space: no map from a sound to its place")?.place(sound, rounding))
     }
+}
+
+/// What a shape brought to a measured sound weighs against another of the same (`Heard`).
+fn weighs(t: &carry::Tuned) -> [f64; PAIR] {
+    let heard = carry::settings().said.heard_cents;
+    [t.cents.iter().fold(0.0, |most: f64, c| most.max(c.abs() - heard)), t.weighs]
+}
+
+/// Which of a beginning's shapes stand as the language's speakers hold their mouths, or are left where they are: neither, both to be put so; the one begun from, left where it sounds; or both.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Stands {
+    #[default]
+    Nowhere,
+    Own,
+    Already,
 }
 
 /**
@@ -746,6 +831,9 @@ impl Sounded {
 
     `held`: The parameters not moved.
 
+    `coils`: Where its coils and its throat are to stand (coils.rs), as the language's speakers' do, and `stands` what of it does so
+    as it is given: the rest is put so first.
+
     `bounds`: What each other parameter is kept within, or where it begins. */
 #[derive(Clone, Debug)]
 pub struct Begin {
@@ -753,6 +841,8 @@ pub struct Begin {
     pub own: Option<[f64; NUM_PARAMS]>,
     pub rounding: f64,
     pub held: Vec<usize>,
+    pub coils: coils::Asked,
+    pub stands: Stands,
     pub bounds: Vec<(f64, f64)>,
 }
 
@@ -764,7 +854,7 @@ fn least_area(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> f64 {
 }
 
 /// The same by what bounds it (carry::least_closable_areas).
-fn least_areas(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> [f64; TRIPLE] {
+pub(crate) fn least_areas(tract: &mut VocalTract, shape: &[f64; NUM_PARAMS]) -> [f64; QUADRUPLE] {
     let v: [f64; NUM_PARAMS] = std::array::from_fn(|k| shape[k].clamp(tract.param[k].min, tract.param[k].max));
     tract.calculate(&v);
     carry::least_closable_areas(&tract.tube())
@@ -892,9 +982,9 @@ impl Places {
         Ok(Places { languages, most, most_spread: (1.0 + most * clear).sqrt() })
     }
 
-    /// A language's measured vowels: its full tag's, else its primary language's ("en-us", "en").
+    /// A variety's measured vowels, or its nearest relative's.
     pub fn language(&self, tag: &str) -> Option<&LanguageVowels> {
-        self.languages.get(tag).or_else(|| self.languages.get(tag.split('-').next().unwrap_or(tag)))
+        varieties::found(&self.languages, tag)
     }
 
     /// The languages measured, by their tags.
@@ -1354,7 +1444,7 @@ impl SpeakerSpace {
             let narrowest = self.points.iter().map(|p| least_area(tract, &p.1)).fold(f64::INFINITY, f64::min);
             let anchors: Vec<([f64; NUM_PARAMS], Option<f64>)> = self.points.iter().map(|p| (p.1, None)).collect();
             let bounds = carry::reasonable_bounds(&carry::whole_ranges(tract), &anchors, None, &start);
-            if let Ok(d) = carry::tune_read(tract, &start, &start, &[t1, t2], [t.least_area_share * narrowest; TRIPLE], &t, read, &[LP, LD, VS, VO], Some(h.cents), &bounds) {
+            if let Ok(d) = carry::tune_read(tract, &start, &start, &coils::Asked::default(), &[t1, t2], [t.least_area_share * narrowest; QUADRUPLE], &t, read, &[LP, LD, VS, VO], Some(h.cents), &bounds) {
                 if d.cents[0].hypot(d.cents[1]) < size(r) {
                     for k in 0..NUM_PARAMS {
                         shape[k] += d.params[k] - start[k];
@@ -1403,6 +1493,7 @@ impl SpeakerSpace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::v24::tract::TCY;
 
     /*
         (The rhotic hook: r-coloured, its letter where it is; [ɚ] and [ɝ] written in one character, the same.)
@@ -1574,6 +1665,30 @@ mod tests {
         assert!(sp.at(s.place("ə˞").unwrap()).iter().zip(&shape).all(|(a, b)| (a - b).abs() < 1e-9));
         let (plain, half) = (sp.at(s.place("ɑ").unwrap()), sp.at(Place { rhotic: 0.5, ..s.place("ɑ").unwrap() }));
         assert!((half[0] - plain[0] - 1.0).abs() < 1e-9 && (half[LP] - plain[LP] + 0.5).abs() < 1e-9);
+    }
+
+    /** A shape found before that has come to be narrower than it may be is opened toward the one it is weighed from, and stops where it is open enough; one that is not too narrow stays
+        as it was. */
+    #[test]
+    fn a_found_shape_too_narrow_is_opened_and_no_further() {
+        const RAISED_CM: f64 = 0.05;
+        const AS_OPEN_WITHIN: f64 = 0.02;
+        let voices = crate::blend::Voices::read(&crate::blend::voices_file()).unwrap();
+        let mut tract = crate::v24::speaker::Speaker::read(&voices.file(&crate::blend::synthesis_home(), "JD2").unwrap()).unwrap().tract;
+        let sounded = Sounded { space: space().speaker(&space().anchors(|n| tract.shape(n))).unwrap(), map: None, corners: Vec::new() };
+        let own = tract.shape("i").unwrap();
+        let begin = Begin { shape: None, own: Some(own), rounding: 0.0, held: Vec::new(), coils: Default::default(), stands: Stands::Already, bounds: carry::whole_ranges(&tract) };
+        let least = sounded.allowed(&mut tract, &begin);
+        let mut on = tract.clone();
+        let mut openness = |shape: &[f64; NUM_PARAMS]| least_areas(&mut on, shape).iter().zip(&least).map(|(is, least)| is / least).fold(f64::INFINITY, f64::min);
+        let mut narrow = own;
+        while openness(&narrow) > HALF {
+            narrow[TCY] += RAISED_CM;
+        }
+        let opened = sounded.opened(&mut tract, &narrow, &begin);
+        assert!((1.0..1.0 + AS_OPEN_WITHIN).contains(&openness(&opened)), "{}", openness(&opened));
+        assert!((0..NUM_PARAMS).all(|k| k == TCY || opened[k] == own[k]) && opened[TCY] > own[TCY]);
+        assert_eq!(sounded.opened(&mut tract, &opened, &begin), opened);
     }
 
     /*

@@ -25,14 +25,14 @@
                                                   in place of its draw, the rest drawn given them (singers::Given), each
                                                   held within its type's measured span and said
     The synthesis home is MUSEBOTS_SYNTHESIS_HOME's, else the user's (blend::synthesis_home). */
-use musebots_vocaltract::blend::{self, Sung, Voices};
+use musebots_vocaltract::blend::{self, mouths, Sung, Voices};
 use musebots_vocaltract::corpora::Performer;
+use musebots_vocaltract::resonances;
 use musebots_vocaltract::singers;
-use musebots_vocaltract::v24::anatomy;
-use musebots_vocaltract::v24::glottis::REST_F0;
 use musebots_vocaltract::v24::masses::NAMES;
-use musebots_vocaltract::v24::speaker::{set_folds_at_rest, set_triangular_statics, Speaker};
+use musebots_vocaltract::v24::speaker::Speaker;
 use serde_json::json;
+use std::collections::BTreeMap;
 
 /*
     (A chorister drawn on the body: `singer=TYPE:Q1,Q2[,Q3][:height=CM,tract=MM,folds=MM]`.)
@@ -58,8 +58,27 @@ fn main() {
             std::fs::write(out, text).unwrap_or_else(|e| fail(format!("{out}: {e}")));
             println!("{description}");
         }
-        _ => fail("usage: vtl-blend list | write <out.speaker> <id=weight,...> [language=<tag>] [chart=all|phrase] [clarity=<0..>] [performer=<name[:share],...>] [singer=<type>:<q1>,<q2>[,<q3>][:height=<cm>,tract=<mm>,folds=<mm>]]".into()),
+        ["found", id, language] => {
+            let found = keep(&voices, id, language).unwrap_or_else(|e| fail(e));
+            println!("{found}");
+        }
+        _ => fail("usage: vtl-blend list | found <id> <tag> | write <out.speaker> <id=weight,...> [language=<tag>] [chart=all|phrase] [clarity=<0..>] [performer=<name[:share],...>] [singer=<type>:<q1>,<q2>[,<q3>][:height=<cm>,tract=<mm>,folds=<mm>]]".into()),
     }
+}
+
+/** A speaker's shapes for a measured language's sounds sought where it has none, begun from those it has (blend/mouths.rs), and
+kept in its file under the variety's name. */
+fn keep(voices: &Voices, id: &str, language: &str) -> Result<serde_json::Value, String> {
+    let variety = resonances::variety(language).ok_or_else(|| format!("{language}: no variety whose sounds are measured"))?;
+    let sung = Sung { language: variety.to_string(), ..Sung::default() };
+    let (_, made) = voices.prepare(&blend::synthesis_home(), &format!("{id}=1"), Some(&sung), false)?;
+    let mouths = made.mouths.get(id).filter(|m| !m.is_empty()).ok_or_else(|| format!("{variety}: no measured sounds"))?;
+    let mut kept = mouths::read(id)?;
+    kept.varieties.insert(variety.to_string(), mouths.clone());
+    let file = mouths::file(id);
+    std::fs::write(&file, mouths::written(&kept)).map_err(|e| format!("{file}: {e}"))?;
+    let cents: BTreeMap<_, _> = mouths.iter().map(|(name, m)| (name, m.cents.iter().map(|c| c.round()).collect::<Vec<_>>())).collect();
+    Ok(json!({ "file": file, "variety": variety, "performer": made.performers.get(id).map(|p| p.to_string()), "cents": cents }))
 }
 
 /** Prepare the exact bytes and report used by the command. */
@@ -101,18 +120,11 @@ fn prepare(voices: &Voices, out: &str, asked: &str, options: &[&str]) -> Result<
             _ => return Err(format!("singer={asked}: two or three quantiles, its tract's, its folds' and its height's")),
         };
         let reach = singers::bodies().reach_of(option("language").unwrap_or(""), weights.iter().filter(|(_, w)| *w > 0.0).map(|(id, _)| id.as_str()));
-        let c = singers::bodies().cast(voice_type, quantiles, &given, &anatomy::of(&body.tract), body.glottis.statics[REST_F0].x, reach)?;
-        let measures: Vec<String> = c.measures.iter().map(|x| x.to_string()).collect();
-        let mut root = body.root.clone();
-        set_folds_at_rest(&mut root, [c.rest_length, c.rest_f0]).map_err(|e| format!("its folds: {e}"))?;
-        let masses = body.triangular.as_ref().map(|t| {
-            let statics = singers::bodies().masses_statics(&t.masses.statics, c.masses);
-            set_triangular_statics(&mut root, &statics).map_err(|e| format!("its masses: {e}"))?;
-            Ok::<_, String>(json!({ "size": c.masses, "statics": NAMES.iter().zip(statics).map(|(n, v)| (n.to_string(), json!(v))).collect::<serde_json::Map<_, _>>() }))
-        }).transpose()?;
+        let (root, c, statics) = singers::bodies().laid_on(&body, voice_type, quantiles, &given, reach)?;
+        let masses = statics.map(|statics| json!({ "size": c.masses, "statics": NAMES.iter().zip(statics).map(|(n, v)| (n.to_string(), json!(v))).collect::<serde_json::Map<_, _>>() }));
         text = blend::write(&root);
         let given = json!({ "height_cm": given.height_cm, "tract_mm": given.tract_mm, "folds_mm": given.folds_mm });
-        Ok::<_, String>(json!({ "type": voice_type, "quantiles": quantiles, "given": given, "reach": [reach.0, reach.1], "pharynx_measured": c.pharynx_measured, "pharynx": c.pharynx, "tract": c.tract, "folds": c.folds, "height_cm": c.height_cm, "tract_mm": c.tract_mm, "folds_mm": c.folds_mm, "held": c.held, "anatomy": measures.join(","), "statics": { "rest_length": c.rest_length, "rest_f0": c.rest_f0 }, "masses": masses }))
+        Ok::<_, String>(json!({ "type": voice_type, "quantiles": quantiles, "given": given, "reach": [reach.0, reach.1], "pharynx_measured": c.pharynx_measured, "pharynx": c.pharynx, "tract": c.tract, "folds": c.folds, "height_cm": c.height_cm, "tract_mm": c.tract_mm, "folds_mm": c.folds_mm, "held": c.held, "anatomy": c.measured(), "statics": { "rest_length": c.rest_length, "rest_f0": c.rest_f0 }, "masses": masses }))
     }).transpose()?;
     let total: f64 = weights.iter().map(|(_, w)| w).sum();
     let weights: serde_json::Map<String, serde_json::Value> = weights.into_iter().map(|(id, w)| (id, json!(w / total))).collect();

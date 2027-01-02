@@ -12,13 +12,17 @@
     (`Found`; research/VOCALWIND_FITS.md, "The hisses' mouth shapes"). */
 use crate::carry::least_closable_area;
 use crate::inventory::{inventory, phone, Articulator, Blown};
+use crate::rules::rules24;
+use crate::still::{Noise, Still};
 use crate::{made, marks};
 use crate::v24::constants::AMBIENT_DENSITY_CGS;
-use crate::v24::tube::NUM_PHARYNX_SECTIONS;
+use crate::v24::tds::LIPS_JET;
+use crate::v24::tube::{self, NUM_PHARYNX_SECTIONS};
 use crate::v24::tract::{VocalTract, LD, NUM_PARAMS, TBX, TBY, TCX, TCY, TRX, TRY, TS2, TS3, TTX, TTY};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use musebots_registry::arithmetic::TWO;
+use musebots_registry::units::{DB_AMPLITUDE, DECADE};
 
 /// By how much each parameter of a speaker's shapes for a hiss is moved, by the shape: the same beside every vowel.
 pub type Moved = BTreeMap<String, BTreeMap<String, f64>>;
@@ -106,11 +110,21 @@ pub(crate) fn passage(oral: &str) -> Option<(f64, Articulator)> {
     (!blown.is_empty()).then_some((sum / blown.len() as f64, articulator))
 }
 
+/// Whether a hiss, by its shape's name, is made by the lower lip on the upper teeth.
+fn lip_on_teeth(name: &str) -> bool {
+    maker(name.split('(').next().unwrap_or(name)) == Some(Articulator::Lips) && made::on_teeth(name)
+}
+
+/// What a lower lip leaves open under the upper teeth, as a tract stands (cm2): its narrowest cut's, no farther forward than their edge. The tube's section there holds some of the open lips before them too, and is the wider for it: a lip raised until that is as narrow meets the other lip.
+fn behind_teeths_edge(on: &VocalTract) -> f64 {
+    on.cuts.iter().filter(|cut| cut.articulator == tube::Articulator::LowerLip && cut.pos <= on.incisor_pos_cm).map(|cut| cut.area).fold(f64::INFINITY, f64::min)
+}
+
 /**
     A hiss's shape given its passage: a channel along the tongue as wide as its braced sides keep it (tongue.rs), or beside it
     as far as a lateral's are let down, or the lower lip's on the teeth as wide as it leaves them (`lay_passages`); or two lips
-    that would shut let off until they are as far apart, nothing between them keeping it open; and its
-    articulator raised, where that is not what bounds it, until it is. Another sound's is left as it is. `on`: a tract to try it on. An error where it cannot have it. */
+    let off until they are as far apart, nothing between them keeping it open; and its
+    articulator raised, where its own passage is wider, until it is no wider, however narrow another part of the mouth is: a lip on the teeth until it lies on them, the other lip clear of it (`behind_teeths_edge`). Another sound's is left as it is. `on`: a tract to try it on. An error where it cannot have it. */
 pub fn lay_passage(on: &mut VocalTract, name: &str, shape: &mut [f64; NUM_PARAMS]) -> Result<(), String> {
     let Some((area, articulator)) = passage(name.split('(').next().unwrap_or(name)) else { return Ok(()) };
     let (height, closes) = match articulator {
@@ -140,15 +154,86 @@ pub fn lay_passage(on: &mut VocalTract, name: &str, shape: &mut [f64; NUM_PARAMS
         shape[height] = own + k as f64 * step;
         on.calculate(&shape[..]);
         let tube = on.tube();
-        made::mouth_least(name, &tube).unwrap_or_else(|| least_closable_area(&tube)) <= area * (1.0 + WITHIN)
+        let least = if lip_on_teeth(name) { behind_teeths_edge(on) } else { made::own_least(name, &tube).unwrap_or_else(|| least_closable_area(&tube)) };
+        least <= area * (1.0 + WITHIN)
     });
     if !reached {
         return Err(format!("{name}: its articulator does not reach {area:.3} cm2"));
     }
-    if made::mouth_least(name, &on.tube()).is_some() {
+    if articulator == Articulator::Lips && !lip_on_teeth(name) {
+        *shape = made::lips_let_off(on, *shape, area, false);
+    }
+    if made::by_the_body(name) {
         *shape = made::cleared(on, *shape);
     }
     Ok(())
+}
+
+/// What makes a hiss's noise, by its shape's name: the lips, the tongue's tip or its body. None of another sound's, nor of one the folds make.
+fn maker(name: &str) -> Option<Articulator> {
+    passage(name).map(|(_, by)| by).filter(|by| *by != Articulator::Glottis)
+}
+
+/// By how much more than is asked the noise of a hiss of the mouth's, laid in this shape, is the one heard (`spared`); less than nothing where it is not, or where it makes none. None of another sound's.
+pub fn spared_db(on: &mut VocalTract, still: &mut Still, name: &str, shape: &[f64; NUM_PARAMS]) -> Option<f64> {
+    let by = maker(name)?;
+    Some(spared(on, still, (name, by), shape).map_or(f64::NEG_INFINITY, |(spared_db, _)| spared_db))
+}
+
+/// What share of a breath's pressure is left as it comes to a hiss's own passage, at the least (0 to 1), as it is asked to be heard (languages/phones.json `hisses.alone`): its noise goes as that, and is no more softer than with the whole of it than it is to be louder than any other.
+pub fn left_at_least() -> f64 {
+    DECADE.powf(-inventory().hisses.alone.over_others_db / DB_AMPLITUDE)
+}
+
+/**
+    By how much more than is asked (languages/phones.json `hisses.alone`) the noise of a hiss's own passage -- the lips', the tongue's
+    nearest the teeth for its tip, or its narrowest for its body -- is the one heard, a mouth held still in this shape: over any other its
+    breath makes on its way out, and with the breath's pressure left for it and not spent before (dB, the lesser); and how far behind the
+    teeth's edge that passage ends (cm), nothing where it reaches them. None where its passage makes none. */
+fn spared(on: &mut VocalTract, still: &mut Still, (name, by): (&str, Articulator), shape: &[f64; NUM_PARAMS]) -> Option<(f64, f64)> {
+    on.calculate(shape);
+    let tube = on.tube();
+    let noises = still.noises(&tube, rules24().lungs.pressure_dpa);
+    let apart = |noise: &Noise| noise.stands.map_or(f64::INFINITY, |jet| jet.apart_cm);
+    let wide = |noise: &Noise| noise.stands.map_or(f64::INFINITY, |jet| jet.area_cm2);
+    let nearest = |noise: &Noise| if by == Articulator::TongueBody { wide(noise) } else { apart(noise).abs() };
+    let own = noises.iter().filter(|noise| (noise.kind == LIPS_JET) == (by == Articulator::Lips) && made::at_its_own(name, &tube, noise.at_cm)).min_by(|a, b| nearest(a).total_cmp(&nearest(b)))?;
+    let others = noises.iter().filter(|noise| noise.kind != own.kind).map(|noise| noise.heard_db).fold(f64::NEG_INFINITY, f64::max);
+    let left_db = DB_AMPLITUDE * (own.left / left_at_least()).log10();
+    Some(((own.heard_db - others - inventory().hisses.alone.over_others_db).min(left_db), apart(own)))
+}
+
+/**
+    A hiss of the mouth's, made so that its own noise is the one heard (languages/phones.json `hisses.alone`), of
+    the shapes `let_down` gives, its tongue so far lower (cm) where it does not make it: a tip on the teeth taken forward until its
+    passage ends at their edge, so that its air goes out between them; and the tongue let down until as much is heard of it as is
+    asked (`spared`), or as far as it is heard best. Another sound's shape is as `let_down` has it. */
+pub fn alone(on: &mut VocalTract, still: &mut Still, name: &str, let_down: impl Fn(&mut VocalTract, f64) -> Result<[f64; NUM_PARAMS], String>) -> Result<[f64; NUM_PARAMS], String> {
+    let (asked, mut best) = (inventory().hisses.alone, let_down(on, 0.0)?);
+    let Some(by) = maker(name) else { return Ok(best) };
+    let steps = (asked.at_most_cm / asked.by_cm).round() as usize;
+    let mut heard = f64::NEG_INFINITY;
+    for down in 0..=steps {
+        let Ok(mut shape) = (if down == 0 { Ok(best) } else { let_down(on, down as f64 * asked.by_cm) }) else { break };
+        let mut told = spared(on, still, (name, by), &shape);
+        for _ in 0..steps {
+            let mut further = shape;
+            further[TTX] = (shape[TTX] + asked.by_cm).min(on.param[TTX].max);
+            let behind = by == Articulator::TongueTip && made::on_teeth(name) && told.is_some_and(|(_, apart)| apart > 0.0);
+            if !behind || lay_passage(on, name, &mut further).is_err() {
+                break;
+            }
+            (shape, told) = (further, spared(on, still, (name, by), &further));
+        }
+        let spared_db = told.map_or(f64::NEG_INFINITY, |(spared_db, _)| spared_db);
+        if spared_db > heard {
+            (best, heard) = (shape, spared_db);
+        }
+        if heard >= 0.0 {
+            break;
+        }
+    }
+    Ok(best)
 }
 
 /// What VocalWind has of a tract's anatomy beside VocalTractLab's: the passage the lower lip and the tongue leave on the teeth, the mean of the hisses' the lip makes there, and what a tongue let down leaves beside it; its tongue's sides sooner to a hiss than its middle, and later away; each articulator's own time; which of its consonants are made in the throat; and how far the tongue goes with its vowel in the others.
@@ -224,7 +309,7 @@ pub fn voiceless(name: &str) -> &str {
 mod tests {
     use super::*;
     use crate::v24::speaker::Speaker;
-    use crate::v24::tract::{HY, LP};
+    use crate::v24::tract::{HY, JA, LP};
 
     /** The passages people's flow and pressure give: a fine one at the ridge, a wider one behind it, the lips' between. */
     #[test]
@@ -238,14 +323,80 @@ mod tests {
         assert!((across_folds("z").unwrap() - 0.564).abs() < 1e-3 && across_folds("T") == across_folds("f") && across_folds("a").is_none());
     }
 
-    /// JD2's tract, where its file is on this machine.
-    fn jd2() -> Option<VocalTract> {
-        let file = crate::blend::Voices::read(&crate::blend::voices_file()).unwrap().file(&crate::blend::synthesis_home(), "JD2").unwrap();
+    /// A speaker's own tract as scanned, where its file is on this machine.
+    fn scanned(speaker: &str) -> Option<VocalTract> {
+        let file = crate::blend::Voices::read(&crate::blend::voices_file()).unwrap().file(&crate::blend::synthesis_home(), speaker).unwrap();
         if !std::path::Path::new(&file).exists() {
-            eprintln!("skipped: JD2's file is not on this machine");
+            eprintln!("skipped: {speaker}'s file is not on this machine");
             return None;
         }
         Some(VocalTract { mended: true, ..Speaker::read(&file).unwrap_or_else(|e| panic!("{e}")).tract })
+    }
+
+    fn jd2() -> Option<VocalTract> {
+        scanned("JD2")
+    }
+
+    /// The narrowest two lips leave before the upper teeth, as a tract stands (cm2): of the tube's sections that begin there; nothing where its lips end at them.
+    fn before_the_teeth(on: &VocalTract) -> f64 {
+        let tube = on.tube();
+        let begins = (0..tube.length_cm.len()).map(|section| tube.length_cm[..section].iter().sum::<f64>());
+        begins.zip(&tube.area_cm2).filter(|(begins, _)| *begins > on.incisor_pos_cm).map(|(_, area)| *area).fold(f64::INFINITY, f64::min)
+    }
+
+    /** An [f] is a lower lip on the upper teeth: it lies on them as people's do, with what is open there theirs, and the upper lip stands clear of it, so that no more than a tenth of its breath's pressure is spent between the two. In each of three speakers, beside each vowel it was scanned with, its jaw as it was and let down as far as the most English has any of theirs. */
+    #[test]
+    fn a_lip_on_the_teeth_is_clear_of_the_other() {
+        const LET_DOWN_DEG: f64 = 0.6;
+        const SPENT_BETWEEN_THE_LIPS: f64 = 0.1;
+        let (area, _) = passage("ll-dental-fricative").unwrap();
+        let mut astray = Vec::new();
+        for speaker in ["JD2", "M01", "W02"] {
+            let Some(mut tract) = scanned(speaker) else { continue };
+            lay_passages(&mut tract).unwrap();
+            let mut on = tract.clone();
+            for name in ["a", "i", "u"].map(|vowel| format!("ll-dental-fricative({vowel})")) {
+                for down in [0.0, LET_DOWN_DEG] {
+                    let mut shape = tract.shape(&name).unwrap();
+                    shape[JA] -= down;
+                    lay_passage(&mut on, &name, &mut shape).unwrap();
+                    on.calculate(&shape);
+                    let (at_teeth, before) = (behind_teeths_edge(&on), before_the_teeth(&on));
+                    if (at_teeth - area).abs() > WITHIN * area || (area / before).powi(2) > SPENT_BETWEEN_THE_LIPS {
+                        astray.push(format!("{speaker} {name}, its jaw {down} degrees down: {at_teeth:.3} cm2 on the teeth, {before:.3} between the lips"));
+                    }
+                }
+            }
+        }
+        assert!(astray.is_empty(), "{}", astray.join("\n"));
+    }
+
+    /** An [f] after an [m], in the next word or the same, is made: its lips have let go of each other by a quarter of its way and stand clear until it ends, in each of three speakers ("some fish", "comfort"). */
+    #[test]
+    fn an_f_after_an_m_is_made() {
+        const LASTS_S: f64 = 0.1;
+        const EVERY: usize = 20;
+        let asked = crate::v24::segments::Laying { standing: true, parted: true, ..Default::default() };
+        let mut shut = Vec::new();
+        for speaker in ["JD2", "M01", "W02"] {
+            let Some(mut tract) = scanned(speaker) else { continue };
+            lay_passages(&mut tract).unwrap();
+            for (before, after) in [("a", "i"), ("i", "a"), ("u", "u")] {
+                let segments = ["", before, "m", "f", after, ""].map(|name| crate::segments::Segment { name: name.into(), duration_s: LASTS_S, labels: Vec::new() });
+                let mut score = crate::v24::gestural::GesturalScore::new();
+                score.from_segments_with(&segments, &mut tract, &mut |_, _| {}, &asked);
+                let stands = (EVERY / 4..EVERY).map(|k| (3.0 + k as f64 / EVERY as f64) * LASTS_S).map(|at| {
+                    let shape = score.tract_params_at(&tract, at);
+                    tract.calculate(&shape);
+                    before_the_teeth(&tract)
+                });
+                let least = stands.fold(f64::INFINITY, f64::min);
+                if least < passage("ll-dental-fricative").unwrap().0 {
+                    shut.push(format!("{speaker} [{before} m f {after}]: {least:.3} cm2 between the lips"));
+                }
+            }
+        }
+        assert!(shut.is_empty(), "{}", shut.join("\n"));
     }
 
     /** As the tongue comes to a hiss between vowels and leaves it, its groove is there before it is near and until it has gone: from the hiss's beginning to its end narrower than an approximant's passage, and at no moment pinched to under three quarters of its own, whichever vowel it goes to. */
@@ -388,7 +539,7 @@ mod tests {
                 continue;
             };
             tract.calculate(is);
-            let least = least_closable_area(&tract.tube());
+            let least = if lip_on_teeth(name) { behind_teeths_edge(&tract) } else { least_closable_area(&tract.tube()) };
             assert!((least - area).abs() < 1e-3 * area, "{name}: {least} for {area}");
             assert!(moved.iter().all(|k| [LD, TTY, TCY, TS2, TS3].contains(k)), "{name}: {moved:?}");
             brought += 1;

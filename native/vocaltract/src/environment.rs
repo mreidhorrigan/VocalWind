@@ -22,6 +22,9 @@ use serde::Deserialize;
 /// What joins a sound to its place in a name.
 const JOINED: &str = "/_";
 
+/// What ends the name of a sound said without stress, where such are told apart.
+const UNSTRESSED: &str = "unstressed";
+
 /// What a sound is, as the places tell sounds apart: a vowel or a diphthong, a lateral, a glide coloured as [ɹ] is, a nasal.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "kebab-case")]
@@ -33,7 +36,7 @@ pub enum Class {
 }
 
 impl Class {
-    fn holds(self, name: &str) -> bool {
+    pub fn holds(self, name: &str) -> bool {
         match self {
             Class::Nucleus => is_nucleus(name),
             Class::Lateral => is_lateral(name),
@@ -41,6 +44,11 @@ impl Class {
             Class::Nasal => phone(name).is_some_and(|p| p.manner == Some(Manner::Nasal)),
         }
     }
+}
+
+/// Whether the mouth is open in a sound as a vowel's is: a vowel, or a glide coloured as [ɹ] is.
+pub fn opens(name: &str) -> bool {
+    [Class::Nucleus, Class::Rhotic].into_iter().any(|class| class.holds(name))
 }
 
 /// A place in a word: which sounds are told apart in it, what comes next there, and whether a body is given shapes of them there.
@@ -75,6 +83,17 @@ pub fn shaped(name: &str) -> bool {
     split(name).1.strip_prefix(JOINED).and_then(|place| inventory().environments.get(place)).is_none_or(|e| e.shaped)
 }
 
+/// A name's sound as it is said without stress, in the same place.
+pub fn unstressed(name: &str) -> String {
+    format!("{name}{}{UNSTRESSED}", if split(name).1.is_empty() { JOINED } else { " " })
+}
+
+/// The name of which this is the sound without stress; none where it is not one.
+pub fn stressed(name: &str) -> Option<&str> {
+    let name = name.strip_suffix(UNSTRESSED)?;
+    Some(name.strip_suffix(JOINED).unwrap_or(name.trim_end()))
+}
+
 /// Another sound's name in the place this one stands in.
 pub fn beside(name: &str, other: &str) -> String {
     format!("{other}{}", split(name).1)
@@ -107,6 +126,10 @@ mod tests {
         assert_eq!([named(4), named(5), named(6), named(7), named(8)], [Some("O/_r"), None, Some("A/_N"), None, None]);
         assert!(std::ptr::eq(phone("O/_r").unwrap(), phone("O").unwrap()) && is_lateral("l/_V"));
         assert!(shaped("O/_r") && shaped("A(1)") && !shaped("aI/_N(2)"));
+        for name in ["V", "V/_N", "aI"] {
+            let soft = unstressed(name);
+            assert!(stressed(&soft) == Some(name) && stressed(name).is_none() && sound(&soft) == sound(name) && std::ptr::eq(phone(&soft).unwrap(), phone(name).unwrap()), "{soft}");
+        }
         assert_eq!((anywhere("aI/_r(2)").as_str(), anywhere("aI(2)").as_str(), sound("aI/_r"), beside("l/_V", "tt-alveolar-lateral").as_str()), ("aI(2)", "aI(2)", "aI", "tt-alveolar-lateral/_V"));
     }
 }

@@ -95,7 +95,7 @@ fn band_power(x: &[f64], lo: f64, hi: f64) -> f64 {
 }
 
 /**
-    A held note's pitch (Hz; 0 where nothing repeats): of the periods from 2 kHz to 50 Hz past the zero lag's own lobe,
+    How often a sound or a flow repeats (Hz; 0 where nothing does): of the periods from 2 kHz to 50 Hz past the zero lag's own lobe,
     the shortest whose normalized autocorrelation is within a tenth of the best (as the render audit's `sounding` takes
     it: an octave below is as periodic), refined by a parabola through its neighbours; none where the best is under a
     half. The lobe ends where the autocorrelation first falls under nothing: within it a low, smooth note correlates
@@ -105,8 +105,8 @@ fn band_power(x: &[f64], lo: f64, hi: f64) -> f64 {
     (The period: the top of the first rise within a tenth of the best, however its flank ripples -- M01's 41 with the
     jet's breath alone read 92.6 Hz for 87.3 at a ripple's top so; none where that top is a slope at the longest
     period's end: nothing repeats within the range read.) */
-fn period(x: &[f64]) -> f64 {
-    let (shortest, longest) = ((RATE / 2000.0) as usize, (RATE / 50.0) as usize);
+fn period(x: &[f64], rate: f64) -> f64 {
+    let (shortest, longest) = ((rate / 2000.0) as usize, (rate / 50.0) as usize);
     let r: Vec<f64> = (0..=longest + 1)
         .map(|lag| {
             let (a, b) = (&x[..x.len() - lag], &x[lag..]);
@@ -132,7 +132,19 @@ fn period(x: &[f64]) -> f64 {
     }
     let (before, at, after) = (r[lag - 1], r[lag], r[lag + 1]);
     let shift = 0.5 * (before - after) / (before - 2.0 * at + after).min(-1e-30);
-    RATE / (lag as f64 + shift)
+    rate / (lag as f64 + shift)
+}
+
+/**
+    A held note's pitch (Hz; 0 where nothing repeats): its sound's, or an octave under it where the folds' own flow repeats half as
+    often. Where a vowel's resonance stands at the second harmonic (a tenor's [a] from D4 to E4) the first lies 12 to 17 dB under
+    it, and the sound repeats nearly as well at half its period, though the folds swing and the note is heard at the whole. The flow
+    is read about its mean: air that never stops passing is as like itself at every lag. */
+fn pitch(sound: &[f64], flow: &[f64]) -> f64 {
+    let mean = flow.iter().sum::<f64>() / flow.len().max(1) as f64;
+    let swing: Vec<f64> = flow.iter().map(|v| v - mean).collect();
+    let (heard, folds) = (period(sound, RATE), if swing.is_empty() { 0.0 } else { period(&swing, swing.len() as f64 / MEASURED_S) });
+    if folds > 0.0 && (heard / folds).round() == 2.0 { heard / 2.0 } else { heard }
 }
 
 /**
@@ -217,7 +229,7 @@ fn sung(mut voice: LiveVoice, vowel: &str, note: &Note, how: &Sung, index: usize
     voice.controls.sounding = true;
     let mut held = voice.pull(((HELD_S - MEASURED_S) * RATE) as usize);
     voice.glottis24().expect("2.4's glottis").open_steps = (0, 0);
-    if how.flow {
+    if how.flow || how.switches.is_some() && last(&how.settings, "trace=").is_none() {
         voice.passive24().expect("flow=1: VocalWind's acoustics").trace = musebots_vocaltract::v24::passive::Trace::breath();
     }
     held.extend(voice.pull((MEASURED_S * RATE) as usize));
@@ -228,17 +240,17 @@ fn sung(mut voice: LiveVoice, vowel: &str, note: &Note, how: &Sung, index: usize
     let (steps, open) = voice.glottis24().expect("2.4's glottis").open_steps;
     let open_quotient = open as f64 / steps.max(1) as f64;
     let tail: Vec<f64> = held[held.len() - (MEASURED_S * RATE) as usize..].iter().map(|v| *v as f64).collect();
+    let flow: Vec<f64> = voice.passive24().map_or_else(Vec::new, |wind| wind.trace.take_breath()).iter().map(|b| b.flow).collect();
     if let Some(folder) = &how.sound {
         let bytes: Vec<u8> = tail.iter().flat_map(|v| (*v as f32).to_le_bytes()).collect();
         std::fs::write(format!("{folder}/{index}.f32"), bytes).expect("the note's sound");
         if how.flow {
-            let breath = voice.passive24().expect("VocalWind's acoustics").trace.take_breath();
-            let bytes: Vec<u8> = breath.iter().flat_map(|b| (b.flow as f32).to_le_bytes()).collect();
+            let bytes: Vec<u8> = flow.iter().flat_map(|v| (*v as f32).to_le_bytes()).collect();
             std::fs::write(format!("{folder}/{index}-flow.f32"), bytes).expect("the note's glottal flow");
         }
     }
     let level = 10.0 * (tail.iter().map(|v| v * v).sum::<f64>() / tail.len() as f64 + 1e-30).log10();
-    let f0 = period(&tail);
+    let f0 = pitch(&tail, &flow);
     let n = tail.len();
     let windowed: Vec<f64> = tail.iter().enumerate().map(|(i, v)| v * 0.5 * (1.0 - (2.0 * std::f64::consts::PI * i as f64 / (n - 1) as f64).cos())).collect();
     let alpha = 10.0 * ((band_power(&windowed, 1000.0, 5000.0) + 1e-30) / (band_power(&windowed, 50.0, 1000.0) + 1e-30)).log10();

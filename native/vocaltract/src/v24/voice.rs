@@ -3,7 +3,8 @@
     (parting.rs) build the engine -- the body and its folds (setup.rs `lay_body`), the passive core on it (`vocalwind`) at
     the steps its physics asks or more, its loss law as the name asks (`acoustics=vocalwind` or `vocalfork`; else 2.4's own
     network), and its larynx (`larynx_asked`). A document is performed on it by performed.rs. */
-use super::constants::AUDIO_SAMPLING_RATE_HZ;
+use super::constants::{AUDIO_SAMPLING_RATE_HZ, LUNGS_GREATEST_KPA};
+use crate::constants::DPA_PER_KPA;
 use super::gestural::{Curves, GesturalScore};
 use super::masses::bilateral::Bilateral;
 use super::masses::exposure::{Exposure, Softening};
@@ -178,9 +179,13 @@ impl Voice {
         synth::pitches(&self.speaker.glottis, self.core.is_some())
     }
 
-    /// Direction of the pressure targets the reader can request, in dPa.
+    /** The pressures the reader can ask of the breath and of each of its muscles, in dPa. Where the air moves the folds
+    the lungs' own strength bounds them; 2.4's range is that of its folds' formula. */
     pub fn pressure_range(&self) -> (f64, f64) {
-        let p = &self.speaker.glottis.control[super::glottis::PRESSURE];
+        let mut p = self.speaker.glottis.control[super::glottis::PRESSURE].clone();
+        if self.core.is_some() {
+            p.max = LUNGS_GREATEST_KPA * DPA_PER_KPA;
+        }
         if self.core.as_ref().is_some_and(|(model, _)| model.respiration().is_some()) {
             (-p.max, p.max)
         } else if self.technique.inhales() {

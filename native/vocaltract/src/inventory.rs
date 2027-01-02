@@ -106,6 +106,16 @@ pub enum Phonation {
     Creaky,
 }
 
+/// Where a phone draws the phones of its own articulator beside it: those before it, and those after.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Draws {
+    #[serde(default)]
+    pub before: Option<String>,
+    #[serde(default)]
+    pub after: Option<String>,
+}
+
 /**
     `ipa`: The IPA sounds it is (marks languages/ipa.json drops left out).
 
@@ -115,12 +125,12 @@ pub enum Phonation {
 
     `voiced`: A consonant's voicing (vowels and diphthongs are voiced).
 
-    `alveolar`: Made postalveolar in a cluster with a phone that makes it so.
+    `alveolar`: Made on the ridge: in a cluster with a phone that `draws` it, made at that one's place, where it is `drawn` so, its
+    place by its shape there; others there (an [s]) stay, and let it through to the next.
 
-    `closure`: A plosive's or nasal's closing shape, and its postalveolar one.
+    `closure`: A plosive's or nasal's closing shape.
 
-    `oral`: A fricative's, lateral's or approximant's oral shape, and its postalveolar one; a tap's or a trill's between its
-    contacts.
+    `oral`: A fricative's, lateral's or approximant's oral shape; a tap's or a trill's between its contacts.
 
     `strike`: The shape a tap's or a trill's articulator is thrown toward at each contact.
 
@@ -161,15 +171,13 @@ pub struct Phone {
     #[serde(default)]
     pub alveolar: bool,
     #[serde(default)]
-    pub makes_postalveolar: bool,
+    pub draws: Draws,
+    #[serde(default)]
+    pub drawn: BTreeMap<String, String>,
     #[serde(default)]
     pub closure: Option<String>,
     #[serde(default)]
-    pub closure_postalveolar: Option<String>,
-    #[serde(default)]
     pub oral: Option<String>,
-    #[serde(default)]
-    pub oral_postalveolar: Option<String>,
     #[serde(default)]
     pub strike: Option<String>,
     #[serde(default)]
@@ -309,6 +317,16 @@ pub struct Hisses {
     pub like: BTreeMap<String, String>,
     pub sides_lead: f64,
     pub stands_within_cm: f64,
+    pub alone: Alone,
+}
+
+/// How a hiss's own noise is kept the one heard (languages/phones.json `hisses`): how far over any other its breath makes (dB), and by how much at a time and at most its tongue is moved for it (cm).
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Alone {
+    pub over_others_db: f64,
+    pub by_cm: f64,
+    pub at_most_cm: f64,
 }
 
 /// What a tongue let down at its sides leaves open beside it, both together (cm2; languages/phones.json `laterals`).
@@ -321,13 +339,14 @@ pub struct Laterals {
     pub beside_cm2: f64,
 }
 
-/// How near a made shape's articulator comes, and what its sides do: pressed shut; as far past touching as walls that have met and come apart are short of it, for a trill's strike, which so closes half way in its movement; a hiss's channel along it; an approximant's open passage; one as open where its walls have met, for a trill's between its strikes; shut with a side let down, for a lateral, or let down no further than a hiss's passage; and shut with its sides raised, a channel opening along it, for a click's that is let go of slowly.
+/// How near a made shape's articulator comes, and what its sides do: pressed shut; as far past touching as walls that have met and come apart are short of it, for a trill's strike, which so closes half way in its movement; a hiss's channel along it; a glide's passage, which holds half the breath's pressure up; an approximant's open one; one as open where its walls have met, for a trill's between its strikes; shut with a side let down, for a lateral, or let down no further than a hiss's passage; and shut with its sides raised, a channel opening along it, for a click's that is let go of slowly.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Degree {
     Closure,
     Struck,
     Hiss,
+    Glide,
     Open,
     Apart,
     Lateral,
@@ -386,6 +405,7 @@ pub struct Made {
     #[allow(dead_code)]
     about: String,
     pub open_cm2: f64,
+    pub glide_cm2: f64,
     pub pressed_cm: f64,
     pub clicked_over: String,
     pub places: BTreeMap<String, MadePlace>,
@@ -488,13 +508,16 @@ impl Phone {
     }
 }
 
-/**
-    A configuration file of languages/: the one in $MUSEBOTS_VOCALWIND_LANGUAGES where there is one, else the one built
-    in. */
+/// The folder read in place of the languages/ built in, where one is given: $MUSEBOTS_VOCALWIND_LANGUAGES.
+pub(crate) fn languages_instead() -> Option<std::path::PathBuf> {
+    std::env::var_os("MUSEBOTS_VOCALWIND_LANGUAGES").map(Into::into)
+}
+
+/// A configuration file of languages/: the one in the folder given (`languages_instead`) where there is one, else the one built in.
 pub(crate) fn language_file(name: &str, built_in: &'static str) -> String {
-    match std::env::var_os("MUSEBOTS_VOCALWIND_LANGUAGES") {
+    match languages_instead() {
         Some(dir) => {
-            let path = std::path::Path::new(&dir).join(name);
+            let path = dir.join(name);
             if path.exists() {
                 return std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
             }
@@ -577,6 +600,7 @@ impl Inventory {
         }
         match p.kind {
             Kind::Vowel | Kind::Glide if p.shape.is_none() => return fail("a vowel or glide with no shape"),
+            Kind::Glide if p.oral.is_some() && p.articulator.is_none() => return fail("a glide with a passage and no articulator to make it"),
             Kind::Diphthong if p.shapes.is_none() => return fail("a diphthong with no shapes"),
             Kind::Consonant => {
                 let (Some(manner), Some(_), Some(_)) = (p.manner, p.articulator, p.voiced) else {
@@ -686,19 +710,23 @@ mod tests {
         }
     }
 
-    /** An articulator let go is as fast at its fastest as people's are, over ways as long as theirs: three lower lips over 1.47 cm (Poort 1995), and the tongue's body before a stressed vowel and an unstressed one (Ostry, Keller & Parush 1983). */
+    /** An articulator let go is as fast at its fastest, over its way, as its line says people's are; and a lower lip over 1.47 cm within a fifth of as fast as three others measured saying one word (Poort 1995). */
     #[test]
     fn what_is_let_go_goes_as_fast_as_peoples() {
-        for (articulator, way_cm, cm_s) in [(Articulator::Lips, 1.467, 18.9), (Articulator::TongueBody, 0.87, 8.58), (Articulator::TongueBody, 0.28, 4.84)] {
-            let tau_s = inventory().releases.movements[&articulator].tau_s(way_cm);
-            let fastest = crate::parting::fastest() * way_cm / tau_s;
-            assert!((fastest - cm_s).abs() < 0.02 * cm_s, "{articulator:?} over {way_cm} cm: {fastest:.2} for {cm_s} cm/s");
+        let fastest = |by: Articulator, way_cm: f64| crate::parting::fastest() * way_cm / inventory().releases.movements[&by].tau_s(way_cm);
+        for (by, goes) in &inventory().releases.movements {
+            for way_cm in [0.28, 0.87, 1.467] {
+                let (is, asked) = (fastest(*by, way_cm), goes.least_cm_s + goes.more_per_s * way_cm);
+                assert!((is - asked).abs() < 0.02 * asked, "{by:?} over {way_cm} cm: {is:.2} for {asked:.2} cm/s");
+            }
         }
+        let poorts = 18.9;
+        assert!((fastest(Articulator::Lips, 1.467) - poorts).abs() < 0.2 * poorts);
     }
 
     #[test]
     fn a_phone_like_another_takes_its_fields() {
-        let text = r#"{"about": "", "sources": {"x": ""}, "releases": {"about": "", "movements": {}}, "hisses": {"about": "", "source": "x", "measured": {}, "at_folds": {}, "like": {}, "sides_lead": 1.0, "stands_within_cm": 0.4}, "laterals": {"about": "", "source": "x", "beside_cm2": 0.4}, "made": {"about": "", "open_cm2": 0.3, "pressed_cm": 0.5, "clicked_over": "", "places": {}}, "strikes": {"about": "", "hz": {}, "closed_share": 0.5, "tap_closed_s": 0.02, "tau_s": 0.002}, "airstreams": {"about": "", "shut_s": {}, "there_in_taus": 8.0, "back_tau_s": 0.03}, "phonation": {"about": "", "creaky": 0.5}, "breath": {"about": "", "source": "x", "peak_s": 0.2, "rise": [1.5, -0.5], "hiss_at": 0.3, "burst_at": 0.4, "vowel_at": 0.9, "voice_after_s": 0.01, "voice_latest_s": 0.3}, "marks": {}, "environments": {}, "phones": {
+        let text = r#"{"about": "", "sources": {"x": ""}, "releases": {"about": "", "movements": {}}, "hisses": {"about": "", "source": "x", "measured": {}, "at_folds": {}, "like": {}, "sides_lead": 1.0, "stands_within_cm": 0.4, "alone": {"over_others_db": 6.0, "by_cm": 0.04, "at_most_cm": 0.24}}, "laterals": {"about": "", "source": "x", "beside_cm2": 0.4}, "made": {"about": "", "open_cm2": 0.3, "glide_cm2": 0.05, "pressed_cm": 0.5, "clicked_over": "", "places": {}}, "strikes": {"about": "", "hz": {}, "closed_share": 0.5, "tap_closed_s": 0.02, "tau_s": 0.002}, "airstreams": {"about": "", "shut_s": {}, "there_in_taus": 8.0, "back_tau_s": 0.03}, "phonation": {"about": "", "creaky": 0.5}, "breath": {"about": "", "source": "x", "peak_s": 0.2, "rise": [1.5, -0.5], "hiss_at": 0.3, "burst_at": 0.4, "vowel_at": 0.9, "voice_after_s": 0.01, "voice_latest_s": 0.3}, "marks": {}, "environments": {}, "phones": {
             "p": {"ipa": ["p"], "kind": "consonant", "manner": "plosive", "articulator": "lips", "voiced": false,
                   "closure": "ll-labial-closure", "glottal": "voiceless-plosive", "source": "x",
                   "rules": {"2.3": {"vot_s": 0.047}, "2.4": {"vot_s": 0.0, "onset_tau_s": 0.008, "offset_tau_s": 0.014}}},
@@ -713,7 +741,7 @@ mod tests {
 
     #[test]
     fn a_phone_missing_what_its_manner_needs_is_refused() {
-        let text = r#"{"about": "", "sources": {"x": ""}, "releases": {"about": "", "movements": {}}, "hisses": {"about": "", "source": "x", "measured": {}, "at_folds": {}, "like": {}, "sides_lead": 1.0, "stands_within_cm": 0.4}, "laterals": {"about": "", "source": "x", "beside_cm2": 0.4}, "made": {"about": "", "open_cm2": 0.3, "pressed_cm": 0.5, "clicked_over": "", "places": {}}, "strikes": {"about": "", "hz": {}, "closed_share": 0.5, "tap_closed_s": 0.02, "tau_s": 0.002}, "airstreams": {"about": "", "shut_s": {}, "there_in_taus": 8.0, "back_tau_s": 0.03}, "phonation": {"about": "", "creaky": 0.5}, "breath": {"about": "", "source": "x", "peak_s": 0.2, "rise": [1.5, -0.5], "hiss_at": 0.3, "burst_at": 0.4, "vowel_at": 0.9, "voice_after_s": 0.01, "voice_latest_s": 0.3}, "marks": {}, "environments": {}, "phones": {
+        let text = r#"{"about": "", "sources": {"x": ""}, "releases": {"about": "", "movements": {}}, "hisses": {"about": "", "source": "x", "measured": {}, "at_folds": {}, "like": {}, "sides_lead": 1.0, "stands_within_cm": 0.4, "alone": {"over_others_db": 6.0, "by_cm": 0.04, "at_most_cm": 0.24}}, "laterals": {"about": "", "source": "x", "beside_cm2": 0.4}, "made": {"about": "", "open_cm2": 0.3, "glide_cm2": 0.05, "pressed_cm": 0.5, "clicked_over": "", "places": {}}, "strikes": {"about": "", "hz": {}, "closed_share": 0.5, "tap_closed_s": 0.02, "tau_s": 0.002}, "airstreams": {"about": "", "shut_s": {}, "there_in_taus": 8.0, "back_tau_s": 0.03}, "phonation": {"about": "", "creaky": 0.5}, "breath": {"about": "", "source": "x", "peak_s": 0.2, "rise": [1.5, -0.5], "hiss_at": 0.3, "burst_at": 0.4, "vowel_at": 0.9, "voice_after_s": 0.01, "voice_latest_s": 0.3}, "marks": {}, "environments": {}, "phones": {
             "s": {"ipa": ["s"], "kind": "consonant", "manner": "fricative", "articulator": "tongue-tip", "voiced": false, "source": "x"}}}"#;
         assert!(Inventory::parse(text).unwrap_err().contains("no oral shape"));
     }

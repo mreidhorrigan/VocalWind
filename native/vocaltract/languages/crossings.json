@@ -1,0 +1,124 @@
+{
+ "about": "When the tongue goes from one vowel to the next across the consonants between them (src/crossings.rs): `half_s`, how long after the first vowel's end it is half way, and `tau_s`, the time constant of its movement (the reader's gestures', of the fifth order), each `s` + `per_consonant` x the consonants' length + `per_vowel` x that vowel's length. `vowels`: to a vowel; `glides`: to each glide and liquid, which has a law of its own. `off_s`: how far half of the crossings lie from each. `read`: the least way that counts as one (cm), the shares of it whose times give the time constant, and the least time told apart (s). A tracked speaker's record is read on its sound's clock, which it runs ahead of (corpora.json `coils_ahead_s`).",
+ "languages": {
+  "1995~--2024~_US_general-american": {
+   "corpus": "usc-timit",
+   "glides": {
+    "i_^": {
+     "crossing": {
+      "half_s": {
+       "per_consonant": 0.45671338846387155,
+       "per_vowel": -0.2260618103832326,
+       "s": 0.00626399431720723
+      },
+      "tau_s": {
+       "per_consonant": 0.07024380978826177,
+       "per_vowel": 0.04783149208271877,
+       "s": 0.004826236795820028
+      }
+     },
+     "crossings": 432,
+     "off_s": [
+      0.016010851724709535,
+      0.0029050682792154427
+     ]
+    },
+    "l": {
+     "crossing": {
+      "half_s": {
+       "per_consonant": 0.32215146277027784,
+       "per_vowel": -0.20565463208760043,
+       "s": 0.03709477833505117
+      },
+      "tau_s": {
+       "per_consonant": 0.04703959887468184,
+       "per_vowel": 0.035293919701262055,
+       "s": 0.009207401347391527
+      }
+     },
+     "crossings": 1048,
+     "off_s": [
+      0.024642021531210097,
+      0.0041641072165033
+     ]
+    },
+    "r\\": {
+     "crossing": {
+      "half_s": {
+       "per_consonant": 0.6476074897304362,
+       "per_vowel": -0.6002136271831044,
+       "s": 0.022622078441358388
+      },
+      "tau_s": {
+       "per_consonant": 0.0368743483286875,
+       "per_vowel": 0.003391434367044081,
+       "s": 0.012114569522842124
+      }
+     },
+     "crossings": 1100,
+     "off_s": [
+      0.029948193906995615,
+      0.005222893803371825
+     ]
+    },
+    "w": {
+     "crossing": {
+      "half_s": {
+       "per_consonant": 0.452753264804668,
+       "per_vowel": -0.45058986361923753,
+       "s": 0.04114241935484226
+      },
+      "tau_s": {
+       "per_consonant": 0.08024902079813187,
+       "per_vowel": 0.05465588338343486,
+       "s": 0.005162321243078253
+      }
+     },
+     "crossings": 436,
+     "off_s": [
+      0.02817860991413111,
+      0.0056793990401125954
+     ]
+    }
+   },
+   "vowels": {
+    "crossing": {
+     "half_s": {
+      "per_consonant": 0.5681698355320829,
+      "per_vowel": -0.4057187661614163,
+      "s": 0.029282191505380025
+     },
+     "tau_s": {
+      "per_consonant": 0.04833378933270658,
+      "per_vowel": 0.015654119980950124,
+      "s": 0.010833853506107192
+     }
+    },
+    "crossings": 11397,
+    "off_s": [
+     0.032074350733582446,
+     0.005491034328836311
+    ]
+   }
+  }
+ },
+ "read": {
+  "least_s": 0.01,
+  "least_way_cm": 0.4,
+  "shares": [
+   0.2,
+   0.8
+  ]
+ },
+ "replicate": {
+  "data": [
+   "usc-timit (languages/corpora.json): coils/ the articulograph's record of the tongue's middle and back, aligned/ when each sound was said"
+  ],
+  "kept": "here",
+  "procedure": "Of each sentence of each speaker, each vowel, consonants that are neither glides nor liquids, and vowel, glide or liquid: the coil's way from the first's middle to the last's, where it is `least_way_cm` or more; when it has gone half of it, and `shares` of it, by the time constant those stand apart. All speakers' and both coils' together, those to a vowel in one law and those to each glide and liquid in one of its own, the sums nearest them in absolute terms (src/laws.rs nearest_sums).",
+  "reads": "written by the program itself",
+  "run": [
+   "target/release/vtl-speech crossings ../data/Test-Corpora usc-timit write"
+  ]
+ }
+}

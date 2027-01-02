@@ -138,9 +138,9 @@
                                                           the paper's, the law's own)
       vtl-stream JD2.speaker ... masses=centred tension=measured muscles=HZ:REGISTER:TA:LC:...,HZ:...
                                                          (each note's thyroarytenoid and lateral cricoarytenoid
-                                                          activities by the pitch asked and the register, found for
-                                                          the body on the engine -- fold-muscles.mjs, voices/
-                                                          fold-muscles.json; the folds' rest then the law's own
+                                                          activities by the pitch asked and the register; or
+                                                          muscles=NAME, a body's of voices/voice-muscles.json, as
+                                                          found on the engine; the folds' rest then the law's own
                                                           posture, the paper's eqs. 62 and 63, in the place of the
                                                           speaker's modal shape's: 1.6, *Each note's muscles*)
       vtl-stream JD2.speaker ... masses=centred tension=measured margin=radiating

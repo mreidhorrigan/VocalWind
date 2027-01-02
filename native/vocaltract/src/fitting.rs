@@ -350,6 +350,11 @@ pub fn first_bandwidth_curve(f1: f64, sex: &str, measured: &serde_json::Value) -
     A speaker's vowel as a living tract: its shape on its own tract, its piriform fossa and its nose as it has them, the
     glottis shut, its walls as `switches` ask (tissue=) -> the network. */
 pub fn living_network(speaker: &v24::speaker::Speaker, shape: &str, switches: &[String]) -> Result<Network, String> {
+    living_network_with(speaker, shape, switches, |_| {})
+}
+
+/** As living_network, with a change of physical units applied before the wall network and time step are laid. */
+pub fn living_network_with(speaker: &v24::speaker::Speaker, shape: &str, switches: &[String], prepare: impl FnOnce(&mut PassiveModel)) -> Result<Network, String> {
     let params = speaker.tract.shape(shape).ok_or_else(|| format!("no shape {shape}"))?;
     let mut t = speaker.tract.clone();
     t.calculate(&params);
@@ -365,6 +370,7 @@ pub fn living_network(speaker: &v24::speaker::Speaker, shape: &str, switches: &[
     tds.tube_coefficients(&mut k);
     let mut model = PassiveModel::new(&tube, options);
     model.take_switches(switches);
+    prepare(&mut model);
     let mut glottis = speaker.glottis.clone();
     glottis.calc_geometry();
     let (lengths, _) = glottis.tube_data();

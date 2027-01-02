@@ -5,15 +5,18 @@
     carry.rs `resonances_fine` reads 2.4's network by the sound it makes of an impulse, and quick enough to be read some
     hundreds of times a shape. languages/carry.json `poles` has its settings. */
 use crate::carry::{self, PoleSettings, SHUT_GLOTTIS};
-use crate::v24::constants::AUDIO_SAMPLING_RATE_HZ;
+use crate::constants::WRITTEN;
+use crate::measures::BANDS_HZ;
+use crate::v24::constants::{AUDIO_SAMPLING_RATE_HZ, HEAD_TORSO_RADIATION_FILTER};
 use crate::v24::jet::{Blown, HissLaw};
 use crate::v24::passive::frequency::{Complex, Network, Stepping};
-use crate::v24::passive::PassiveModel;
+use crate::v24::passive::{PassiveModel, TongueJet};
 use crate::v24::tds::{ConstrictionGeometry, Options, TdsModel, TubeCoefficients};
 use crate::v24::tract::{TractTube, VocalTract};
-use crate::v24::tube::Tube;
-use musebots_registry::arithmetic::PAIR;
+use crate::v24::tube::{Tube, FIRST_PHARYNX_SECTION};
+use musebots_registry::arithmetic::{HALF, PAIR, TWO};
 use musebots_registry::pitch::ratio_cents;
+use musebots_registry::units::DB_PER_BEL;
 
 /**
     A tract held still.
@@ -29,6 +32,29 @@ pub struct Still {
     options: Options,
     inlets: [Option<crate::technique::Inlet>; PAIR],
     known: Option<(Vec<Complex>, Vec<Complex>)>,
+}
+
+/**
+    What one of a mouth's jets makes, the mouth held still and blown: which jet it is; how strongly it drives the air where it strikes, in a
+    natural-log band under its corner (dPa); how loud that is as the engine writes a sound, over the bands of `BANDS_HZ` (dB); what
+    share of the breath's pressure is left as it comes to the passage (0 to 1), its noise going as that; how far the passage is from the
+    glottis where it is narrowest (cm); and where it stands before the teeth. */
+#[derive(Clone, Copy)]
+pub struct Noise {
+    pub kind: usize,
+    pub dpa: f64,
+    pub heard_db: f64,
+    pub left: f64,
+    pub at_cm: f64,
+    pub stands: Option<TongueJet>,
+}
+
+/// How the engine's radiated flow (cm3/s) becomes the sound it writes, at a frequency (synth.rs `radiate`): its size.
+pub fn radiated(hz: f64) -> f64 {
+    let rate = f64::from(AUDIO_SAMPLING_RATE_HZ);
+    let turn = TWO * std::f64::consts::PI * hz / rate;
+    let (re, im) = HEAD_TORSO_RADIATION_FILTER.iter().enumerate().fold((0.0, 0.0), |(re, im), (n, tap)| (re + tap * (turn * n as f64).cos(), im - tap * (turn * n as f64).sin()));
+    WRITTEN * rate * re.hypot(im)
 }
 
 impl Still {
@@ -101,13 +127,33 @@ impl Still {
         The same with a breath through it, `pressure_dpa` above its folds; and the jets that this drives through the mouth's
         narrow passages, the narrowest's first, where each strikes and what. */
     pub fn blown(&mut self, tube: &TractTube, pressure_dpa: f64) -> (Network, Vec<(ConstrictionGeometry, Blown)>) {
+        let (k, flow) = self.breathed(tube, pressure_dpa);
+        (self.model.network_blown(&k, flow), k.jets_in_mouth().into_iter().map(|jet| (jet, k.blown(&jet, flow))).collect())
+    }
+
+    /// What each of the mouth's jets makes under such a breath, the one that is heard the loudest first: by what comes of it out of the lips and the nostrils, not by what it drives in the mouth, where a noise made behind a passage is kept.
+    pub fn noises(&mut self, tube: &TractTube, pressure_dpa: f64) -> Vec<Noise> {
+        let (k, flow) = self.breathed(tube, pressure_dpa);
+        let (network, law) = (self.model.network_blown(&k, flow), HissLaw::default());
+        let [every_hz, .., last_hz] = BANDS_HZ;
+        let heard: Vec<(f64, f64)> = (1..).map(|n| f64::from(n) * every_hz).take_while(|hz| *hz <= last_hz).map(|hz| (hz, radiated(hz).powi(2))).collect();
+        let noise = |jet: &ConstrictionGeometry| {
+            let jets = [(*jet, k.blown(jet, flow))];
+            let left = (self.model.left_at(jet.narrowest, pressure_dpa, flow) / pressure_dpa).max(0.0);
+            let at_cm = k.length[FIRST_PHARYNX_SECTION..jet.narrowest].iter().sum::<f64>() + HALF * k.length[jet.narrowest];
+            let power: f64 = heard.iter().map(|&(hz, out)| network.hissed(&jets, &law, hz) * out).sum();
+            Noise { kind: jet.kind, dpa: law.made(&jets[0].1).iter().map(|(power, _)| power).sum::<f64>().sqrt(), heard_db: DB_PER_BEL * (power * every_hz).log10(), left, at_cm, stands: TongueJet::at(&k, jet.kind) }
+        };
+        let mut each: Vec<Noise> = k.jets_in_mouth().iter().map(noise).collect();
+        each.sort_by(|a, b| b.heard_db.total_cmp(&a.heard_db));
+        each
+    }
+
+    /// A tube laid with its jets, and how fast a breath goes through it (cm3/s).
+    fn breathed(&mut self, tube: &TractTube, pressure_dpa: f64) -> (TubeCoefficients, f64) {
         let k = self.coefficients(tube, true);
         let flow = self.model.steady_flow(&k, pressure_dpa);
-        let blown = |jet: ConstrictionGeometry| {
-            let area = k.area[jet.narrowest];
-            (jet, Blown { speed: flow / area, area, diameter: jet.diameter, struck: jet.struck, on_teeth: jet.on_teeth, grown: jet.grown })
-        };
-        (self.model.network_blown(&k, flow), k.jets_in_mouth().into_iter().map(blown).collect())
+        (k, flow)
     }
 
     fn coefficients(&mut self, tube: &TractTube, jets: bool) -> TubeCoefficients {
@@ -304,8 +350,8 @@ mod tests {
 
     /**
         A hiss's mouth held still and blown on the engine, a sample a step, sounds as its jets' law and the network answer for
-        the breath that is over its folds: where one jet alone strikes, where another strikes in the same section, as the
-        tongue's does at the lips in an [f] beside [i], and where the tongue is between the teeth. */
+        the breath that is over its folds: where one jet alone strikes, where another is stopped behind its passage, as the
+        tongue's is behind the lip in an [f] beside [i], and where the tongue is between the teeth. */
     #[test]
     fn a_blown_mouth_sounds_as_its_law_and_its_network_answer() {
         let Some(speaker) = crate::parting::tests::jd2() else { return };

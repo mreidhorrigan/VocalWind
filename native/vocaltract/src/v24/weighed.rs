@@ -17,6 +17,7 @@
 use crate::gestural::Target;
 use crate::v24::gestural::{param_curve_from, param_state, Taken, APPROACH_ORDER};
 use musebots_registry::arithmetic::PAIR;
+use std::ops::RangeInclusive;
 
 /// The binomials of Leibniz's rule up to a state's last derivative, a row an order.
 const LEIBNIZ: [[f64; APPROACH_ORDER]; APPROACH_ORDER] = [[1.0, 0.0, 0.0, 0.0, 0.0], [1.0, 1.0, 0.0, 0.0, 0.0], [1.0, 2.0, 1.0, 0.0, 0.0], [1.0, 3.0, 3.0, 1.0, 0.0], [1.0, 4.0, 6.0, 4.0, 1.0]];
@@ -40,15 +41,14 @@ fn taken_up(from: Option<Taken>, targets: &[Target], weights: &[f64]) -> [Option
     [Some(Taken { state: taken.state.map(|x| x * weight), ..taken }), Some(Taken { state: still, ..taken })]
 }
 
-/// A parameter's curve through its targets (gestural.rs `param_curve_from`), each counting by its weight.
-pub(crate) fn curve(targets: &mut [Target], weights: &[f64], out: &mut [f64], final_index: usize, from: Option<Taken>) {
-    let Some([mut value, mut weight]) = sums(targets, weights) else { return param_curve_from(targets, out, final_index, from) };
+/// A parameter's curve through its targets at the score's `samples` (gestural.rs `param_curve_from`), each target counting by its weight.
+pub(crate) fn curve(targets: &mut [Target], weights: &[f64], out: &mut [f64], samples: RangeInclusive<usize>, from: Option<Taken>) {
+    let Some([mut value, mut weight]) = sums(targets, weights) else { return param_curve_from(targets, out, samples, from) };
     let [value_from, weight_from] = taken_up(from, targets, weights);
     let mut weighed = vec![1.0; out.len()];
-    param_curve_from(&mut value, out, final_index, value_from);
-    param_curve_from(&mut weight, &mut weighed, final_index, weight_from);
-    let first = from.map_or(0, |taken| (taken.at_s * crate::v24::gestural::CURVE_SAMPLING_RATE as f64).floor().max(0.0) as usize);
-    out.iter_mut().zip(&weighed).take(final_index + 1).skip(first).for_each(|(x, w)| *x /= w);
+    param_curve_from(&mut value, out, samples.clone(), value_from);
+    param_curve_from(&mut weight, &mut weighed, samples, weight_from);
+    out.iter_mut().zip(&weighed).for_each(|(x, w)| *x /= w);
 }
 
 /// Its state at `t_s` on that way (gestural.rs `param_state`): the two sums' quotient and its derivatives, by Leibniz's rule.
@@ -78,7 +78,7 @@ mod tests {
     fn read(weights: &[f64], from: Option<Taken>) -> Vec<f64> {
         let mut out = vec![0.0; (0.6 * CURVE_SAMPLING_RATE as f64) as usize + 1];
         let last = out.len() - 1;
-        curve(&mut targets(), weights, &mut out, last, from);
+        curve(&mut targets(), weights, &mut out, 0..=last, from);
         out
     }
 
@@ -88,7 +88,7 @@ mod tests {
     fn a_heavier_target_is_reached_sooner_and_left_later() {
         let mut plain = vec![0.0; read(&[1.0; 3], None).len()];
         let last = plain.len() - 1;
-        param_curve_from(&mut targets(), &mut plain, last, None);
+        param_curve_from(&mut targets(), &mut plain, 0..=last, None);
         assert_eq!(read(&[1.0; 3], None), plain);
         assert_eq!(read(&[2.0; 3], None), plain);
         let heavier = read(&[1.0, 3.0, 1.0], None);

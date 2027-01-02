@@ -8,7 +8,7 @@
     behind as [o]'s it would shut the mouth as the nose opened: it comes down as far as leaves the vowel its passage
     (`Opens::beside`), which is most of what is heard of a whole opening, and the rest of the way as the mouth shuts. */
 use crate::carry::{least_closable_areas, settings};
-use crate::corpora::of_tag;
+use crate::varieties::found;
 use crate::environment;
 use crate::inventory::{language_file, phone, Manner};
 use crate::segments::is_nucleus;
@@ -46,7 +46,12 @@ fn nasals() -> &'static Nasals {
 
 /// How a language's speakers open the nose, where it was measured.
 pub fn opens(tag: &str) -> Option<&'static Opens> {
-    of_tag(&nasals().languages, tag)
+    found(&nasals().languages, tag)
+}
+
+/// The variety whose speakers `opens` gives for a tag.
+pub fn variety(tag: &str) -> Option<&'static str> {
+    crate::varieties::whose(&nasals().languages, tag)
 }
 
 /// Whether the nasal at `k` begins its word, or the syllable of a stressed vowel.

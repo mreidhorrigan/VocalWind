@@ -28,6 +28,23 @@ pub fn stamp(text: &str) -> String {
     format!("{key:0digits$x}")
 }
 
+/** Same local input revision for the optimizer's file set and
+recording readers. Replacement, content edits and a restored
+modification time all invalidate a saved observation. */
+#[cfg(unix)]
+pub fn revision(meta: &std::fs::Metadata) -> impl Iterator<Item = u64> {
+    use std::os::unix::fs::MetadataExt;
+    [
+        meta.dev(),
+        meta.ino(),
+        meta.len(),
+        meta.mtime() as u64,
+        meta.mtime_nsec() as u64,
+        meta.ctime() as u64,
+        meta.ctime_nsec() as u64,
+    ].into_iter()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

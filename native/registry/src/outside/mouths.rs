@@ -19,21 +19,22 @@ pub struct Mouth<T = f64> {
 }
 
 /** Where `place` along a bore stands in its plane (m), its entrance at nought and running along the first axis, its
-`bends`, in their order, turning it to the second's side. */
+`bends`, in their order. A negative radius turns toward the opposite side. */
 fn stands<T: Real>(along: T, bends: &[Bend]) -> [T; PAIR] {
     let place = along.value();
     let (mut at, mut heading, mut gone) = ([ZERO; PAIR], ZERO, ZERO);
     let ahead = |at: [f64; PAIR], heading: f64, by: f64| [at[0] + by * heading.cos(), at[1] + by * heading.sin()];
     for bend in bends {
-        let turn = ((bend.to - bend.from) / bend.radius).min(PI);
-        let from = (bend.from + bend.to - turn * bend.radius) / TWO;
+        let radius = bend.radius.abs();
+        let turn = ((bend.to - bend.from) / radius).min(PI);
+        let from = (bend.from + bend.to - turn * radius) / TWO;
         if place <= from {
             break;
         }
         at = ahead(at, heading, from - gone);
-        let turned = heading + ((place - from) / bend.radius).min(turn);
+        let turned = heading + bend.radius.signum() * ((place - from) / radius).min(turn);
         at = [at[0] + bend.radius * (turned.sin() - heading.sin()), at[1] + bend.radius * (heading.cos() - turned.cos())];
-        (heading, gone) = (turned, place.min(from + turn * bend.radius));
+        (heading, gone) = (turned, place.min(from + turn * radius));
     }
     let [x, y] = ahead(at, heading, place - gone);
     let moved = along - place;
@@ -85,5 +86,8 @@ mod tests {
         near(stands(0.7 + 0.04 * PI + 0.2, &bow), [0.5, 0.08]);
         let long = [Bend { from: 0.7 - 0.01, to: 0.7 + 0.04 * PI + 0.01, radius: 0.04 }];
         near(stands(0.7 + 0.04 * PI + 0.2, &long), [0.5, 0.08]);
+        let from = bow[0].to + 0.4;
+        let second = Bend { from, to: from + 0.04 * PI, radius: -0.04 };
+        near(stands(second.to + 0.2, &[bow[0], second]), [0.5, 0.16]);
     }
 }

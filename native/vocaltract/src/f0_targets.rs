@@ -9,16 +9,17 @@
     critically damped system as 2.4 plays it (2.3's the same at one time constant), while the utterance is spoken: the
     rules' pause after its phones, where a contour falls back to the document's pitch outside a <prosody>, and the tail
     the engine plays the last target on through keep the contour's own lines. The curve is linear in the targets,
-    each column of the system the engine's own curve for one target's value or slope, so the targets are linear least
-    squares: once an utterance, no search. They are the least squares within bounds: each target's slope within the
+    each column of the system the engine's own curve for one target's value or slope (`shares`), so the targets are linear least
+    squares: once an utterance, no search. A target has to do with those alone that begin before its share is gone, so that a
+    text takes as many times longer than a phrase as it is longer. They are the least squares within bounds: each target's slope within the
     tier's range (2.4's 200 st/s, 2.3's 80) and its line, where the engine reads it (`reads`), within the pitches the
     voice has (`range`) -- the reader asks no pitch its voice has not, in its tail either (`run_on`) -- found, where the
     least with no bound lies beyond one, by the active set method (`least_within`). A target the samples hardly decide
     (a piece within a sample of the next) keeps nearly its contour's own line: the squares weigh it a millionth, by
     what it moves the curve, toward that line. */
 use crate::gestural::{f0_st, Gesture, GestureSequence, Target};
-use crate::cholesky::{cholesky_factor, cholesky_solve, cholesky_solved};
-use crate::v24::gestural::{param_curve, APPROACH_ORDER, CURVE_SAMPLING_RATE};
+use crate::cholesky::{cholesky_solve, Banded};
+use crate::v24::gestural::{param_curve, shares, APPROACH_ORDER, CURVE_SAMPLING_RATE, SLOPE, VALUE};
 
 /// How strongly each target is drawn to its contour's own line, as a share of what it moves the curve.
 const TOWARD_CONTOUR: f64 = 1e-6;
@@ -37,6 +38,12 @@ const NO_PULL: f64 = 1e-12;
     times what the method takes. The lines lie within the bounds at every one. */
 const BOUND_MOVES: usize = 8;
 
+/// How many pieces are brought to their least at a time (`least_of_all`): each but the first and the last half of them twice a round.
+const TOGETHER: usize = 16;
+
+/// How little a round may move any target for it to be the last: a hundredth of a cent, and as much a second. Each moves them some hundred times less than the one before.
+const SETTLED: f64 = 1e-4;
+
 /// A piece's value and slope among `x`, the pieces' targets in their order.
 fn line_of(x: &[f64], piece: usize) -> (f64, f64) {
     (x[PER_PIECE * piece], x[PER_PIECE * piece + 1])
@@ -53,15 +60,35 @@ pub fn samples(tier: &[Gesture]) -> usize {
     (length * CURVE_SAMPLING_RATE as f64) as usize + 1
 }
 
+/// A tier's gestures as the engine's targets.
+fn targets(tier: &[Gesture]) -> Vec<Target> {
+    tier.iter().map(|g| Target { duration: g.duration_s, value: g.d_val, slope: g.slope, tau_s: g.tau_s, ..Target::default() }).collect()
+}
+
 /// The engine's curve for a tier (st) at its first `n` samples.
 pub fn approach(tier: &[Gesture], n: usize) -> Vec<f64> {
     let mut curve = vec![0.0; n];
     if tier.is_empty() || n == 0 {
         return curve;
     }
-    let mut targets: Vec<Target> = tier.iter().map(|g| Target { duration: g.duration_s, value: g.d_val, slope: g.slope, tau_s: g.tau_s, ..Target::default() }).collect();
-    param_curve(&mut targets, &mut curve, n - 1);
+    param_curve(&mut targets(tier), &mut curve, n - 1);
     curve
+}
+
+/// What a target's value or slope of 1 moves of the samples weighed: from which of them on, and by how much each, until it is gone to a number's rounding.
+#[derive(Default)]
+struct Column {
+    first: usize,
+    moves: Vec<f64>,
+}
+
+impl Column {
+    /// Its samples times another's, added up.
+    fn by(&self, other: &Column) -> f64 {
+        let from = self.first.max(other.first);
+        let after = |c: &Column| c.moves.len().min(from - c.first);
+        self.moves[after(self)..].iter().zip(&other.moves[after(other)..]).map(|(x, y)| x * y).sum()
+    }
 }
 
 /**
@@ -111,6 +138,7 @@ struct Bound {
 /**
     The bounds of the fitted pieces' lines: where the engine reads each (`reads`), and the values and the slopes they
     are held within. */
+#[derive(Clone)]
 struct Bounds {
     reads: Vec<(f64, f64)>,
     values: (f64, f64),
@@ -182,33 +210,26 @@ impl Bounds {
     ed., Springer 2006, algorithm 16.3, doi:10.1007/978-0-387-40065-5): from `start`, every piece's line within every
     bound, toward the least on the bounds held -- none at first -- as far as the first bound met on the way, which is
     held from there; at the least on those held, the bound whose pull is the wrong way -- it holds the squares up -- is
-    let go; where none is, that is the least within the bounds. `free` is the least with no bound and `inverse` the
-    squares' matrix's: the least on the bounds held is the free one moved by each held bound's pull, so much that it
+    let go; where none is, that is the least within the bounds. `free` is the least with no bound and `squares` their
+    matrix's factor: the least on the bounds held is the free one moved by each held bound's pull, so much that it
     lies on them. */
 /*
-    (each held bound's way of moving every target: the inverse's columns of its piece, by its weights)
+    (each held bound's way of moving every target, kept beside it: what the squares' matrix takes to its weights)
 
     (the pulls: what brings the free least onto every held bound at once)
 
     (the way there: as far as the first bound met) */
-fn least_within(bounds: &Bounds, free: &[f64], inverse: &[f64], start: Vec<f64>) -> Vec<f64> {
+fn least_within(bounds: &Bounds, free: &[f64], squares: &Banded, start: Vec<f64>) -> Vec<f64> {
     let (k, pieces) = (free.len(), bounds.reads.len());
+    let way = |b: Bound| {
+        let mut on = vec![0.0; k];
+        lay(&mut on, b.piece, bounds.least(b).0);
+        squares.solved(&on)
+    };
     let mut x = start;
-    let mut held: Vec<Bound> = Vec::new();
+    let (mut held, mut ways): (Vec<Bound>, Vec<Vec<f64>>) = Default::default();
     for _ in 0..BOUND_MOVES * (k + 1) {
         let q = held.len();
-        let ways: Vec<Vec<f64>> = held
-            .iter()
-            .map(|&b| {
-                let ((value, slope), _) = bounds.least(b);
-                (0..k)
-                    .map(|j| {
-                        let (by_value, by_slope) = line_of(&inverse[j * k..(j + 1) * k], b.piece);
-                        by_value * value + by_slope * slope
-                    })
-                    .collect()
-            })
-            .collect();
         let mut among = vec![0.0; q * q];
         let mut short = vec![0.0; q];
         for (c, &b) in held.iter().enumerate() {
@@ -252,6 +273,7 @@ fn least_within(bounds: &Bounds, free: &[f64], inverse: &[f64], start: Vec<f64>)
                     x[j] += step * (least[j] - x[j]);
                 }
                 held.push(b);
+                ways.push(way(b));
                 for piece in 0..pieces {
                     let laid = bounds.laid_on(piece, &held, line_of(&x, piece));
                     lay(&mut x, piece, laid);
@@ -264,10 +286,44 @@ fn least_within(bounds: &Bounds, free: &[f64], inverse: &[f64], start: Vec<f64>)
                 match wrong {
                     Some(c) => {
                         held.remove(c);
+                        ways.remove(c);
                     }
                     None => return x,
                 }
             }
+        }
+    }
+    x
+}
+
+/**
+    The least squares within bounds of however long a tier, of `product` the squares' matrix's places, none further than `reach`
+    from its diagonal, and `right` its right side: so many pieces after another brought to their own least with the others
+    left where they stand (`least_within`), and round again until no target moves. The squares are convex and every bound is
+    on one piece alone, so that what no pieces together would better is the least of all. */
+fn least_of_all(bounds: &Bounds, product: &impl Fn(usize, usize) -> f64, reach: usize, right: &[f64], start: Vec<f64>) -> Vec<f64> {
+    let (k, pieces) = (right.len(), bounds.reads.len());
+    let mut x = start;
+    let together: Vec<(std::ops::Range<usize>, Bounds, Banded)> = (0..pieces)
+        .step_by(TOGETHER / PER_PIECE)
+        .map(|first| {
+            let bounds = Bounds { reads: bounds.reads[first..pieces.min(first + TOGETHER)].to_vec(), ..*bounds };
+            let (begin, n) = (PER_PIECE * first, PER_PIECE * bounds.reads.len());
+            let squares = Banded::factored(n, reach.min(n - 1), |p, q| product(begin + p, begin + q)).expect("what is positive definite is so in part");
+            (begin..begin + n, bounds, squares)
+        })
+        .collect();
+    for _ in 0..BOUND_MOVES * (pieces + 1) {
+        let mut moved = 0.0f64;
+        for (own, bounds, squares) in &together {
+            let others = |p: usize| (p.saturating_sub(reach)..k.min(p + reach + 1)).filter(|q| !own.contains(q)).map(|q| product(p, q) * x[q]).sum::<f64>();
+            let free = squares.solved(&own.clone().map(|p| right[p] - others(p)).collect::<Vec<f64>>());
+            let least = if bounds.hold(&free) { free } else { least_within(bounds, &free, squares, x[own.clone()].to_vec()) };
+            moved = x[own.clone()].iter().zip(&least).map(|(was, is)| (is - was).abs()).fold(moved, f64::max);
+            x[own.clone()].copy_from_slice(&least);
+        }
+        if moved < SETTLED {
+            break;
         }
     }
     x
@@ -349,92 +405,59 @@ pub fn run_on(tier: &mut Vec<Gesture>, until: f64, values: (f64, f64)) {
 /*
     (The samples weighed: those within the heard.)
 
-    Each target's value's and slope's column -- the engine's curve with that one 1 and the rest 0 -- and the first
-    sample weighed that it moves.
+    Each target's value's and slope's column: the engine's curve with that one 1 and the rest 0.
 
     (A piece that moves no sample keeps its contour's line, brought within the values; the rest are fitted.)
 
-    The squares: the columns' products, each target drawn toward its contour's line by what it moves; and their
-    least with no bound.
+    The squares: the columns' products, each target drawn toward its contour's line by what it moves, no two that share
+    no sample; and their least with no bound.
 
-    Within the bounds as it is, that is the fit; else the least within them, from the contour's own lines brought
-    within them. */
+    Within the bounds as it is, that is the fit; else the least within them, from itself brought within them. */
 pub fn fitted(lines: &[Gesture], slopes: (f64, f64), values: (f64, f64), heard: (f64, f64)) -> Vec<Gesture> {
-    let m = PER_PIECE * lines.len();
     let n = samples(lines);
-    if m == 0 {
-        return lines.to_vec();
-    }
-    let z = contour(lines, n);
-    let own: Vec<f64> = lines.iter().flat_map(|g| [g.d_val, g.slope]).collect();
     let rate = CURVE_SAMPLING_RATE as f64;
     let last = (heard.1 * rate).floor();
     let to = if last >= (n - 1) as f64 { n } else if last < 0.0 { 0 } else { last as usize + 1 };
     let from = ((heard.0 * rate).ceil().max(0.0) as usize).min(to);
-    let mut unit: Vec<Gesture> = lines.iter().map(|g| Gesture { d_val: 0.0, slope: 0.0, ..g.clone() }).collect();
-    let mut columns = Vec::with_capacity(m);
-    let mut first = Vec::with_capacity(m);
-    for j in 0..m {
-        set(&mut unit, j, 1.0);
-        let mut c = approach(&unit, n);
-        set(&mut unit, j, 0.0);
-        c[..from].fill(0.0);
-        c[to..].fill(0.0);
-        first.push(c.iter().position(|x| *x != 0.0).unwrap_or(n));
-        columns.push(c);
-    }
-    let dot = |j: usize, l: usize| -> f64 { (first[j].max(first[l])..n).map(|i| columns[j][i] * columns[l][i]).sum() };
-    let gram: Vec<f64> = (0..m * m).map(|x| if x % m >= x / m { dot(x / m, x % m) } else { 0.0 }).collect();
-    let gram = |j: usize, l: usize| gram[j.min(l) * m + j.max(l)];
-    let toward: Vec<f64> = (0..m).map(|j| (first[j]..n).map(|i| columns[j][i] * z[i]).sum()).collect();
-    let reads = reads(lines);
+    let times: Vec<f64> = (from..to).map(|i| i as f64 / rate).collect();
+    let (wanted, targets, reads) = (contour(lines, n), targets(lines), reads(lines));
+    let column = |piece: usize, unit: (f64, f64)| {
+        let mut c = Column::default();
+        shares(&targets, 0.0, (piece, unit), &times, f64::EPSILON, &mut |i, moves| {
+            if c.moves.is_empty() {
+                c.first = i;
+            }
+            c.moves.push(moves);
+        });
+        c
+    };
+    let (fitted, columns): (Vec<usize>, Vec<[Column; PER_PIECE]>) = (0..lines.len()).map(|i| (i, [VALUE, SLOPE].map(|unit| column(i, unit)))).filter(|(_, own)| own.iter().all(|c| c.by(c) != 0.0)).unzip();
+    let columns: Vec<Column> = columns.into_iter().flatten().collect();
     let mut out = lines.to_vec();
     for (g, &read) in out.iter_mut().zip(&reads) {
         (g.d_val, g.slope) = within(g.d_val, g.slope, read, values);
     }
-    let fitted: Vec<usize> = (0..lines.len()).filter(|&i| (0..PER_PIECE).all(|part| gram(PER_PIECE * i + part, PER_PIECE * i + part) != 0.0)).collect();
-    let k = PER_PIECE * fitted.len();
+    let k = columns.len();
     if k == 0 {
         return out;
     }
-    let target = |p: usize| PER_PIECE * fitted[p / PER_PIECE] + p % PER_PIECE;
-    let squares: Vec<f64> = (0..k * k).map(|x| gram(target(x / k), target(x % k)) + if x / k == x % k { TOWARD_CONTOUR * gram(target(x / k), target(x / k)) } else { 0.0 }).collect();
-    let right: Vec<f64> = (0..k).map(|p| toward[target(p)] + TOWARD_CONTOUR * gram(target(p), target(p)) * own[target(p)]).collect();
-    let mut factor = squares;
-    cholesky_factor(&mut factor, k).expect("the targets' normal equations, drawn toward the contour, are positive definite");
-    let free = cholesky_solved(&factor, &right, k);
+    let own: Vec<f64> = fitted.iter().flat_map(|&i| [lines[i].d_val, lines[i].slope]).collect();
+    let toward: Vec<f64> = columns.iter().map(|c| TOWARD_CONTOUR * c.by(c)).collect();
+    let right: Vec<f64> = (0..k).map(|p| columns[p].moves.iter().zip(&wanted[from + columns[p].first..]).map(|(x, z)| x * z).sum::<f64>() + toward[p] * own[p]).collect();
+    let reach = (0..k).map(|p| columns.partition_point(|c| c.first < columns[p].first + columns[p].moves.len()).saturating_sub(p + 1)).max().unwrap_or(0);
+    let rows: Vec<Vec<f64>> = (0..k).map(|p| (p.saturating_sub(reach)..=p).map(|q| columns[p].by(&columns[q]) + if p == q { toward[p] } else { 0.0 }).collect()).collect();
+    let product = |p: usize, q: usize| rows[p.max(q)][rows[p.max(q)].len() - 1 - p.abs_diff(q)];
+    let free = Banded::factored(k, reach, product).expect("the targets' normal equations, drawn toward the contour, are positive definite").solved(&right);
     let bounds = Bounds { reads: fitted.iter().map(|&i| reads[i]).collect(), values, slopes };
-    let least = if bounds.hold(&free) {
-        free
-    } else {
-        let mut inverse = vec![0.0; k * k];
-        for q in 0..k {
-            let mut one = vec![0.0; k];
-            one[q] = 1.0;
-            for (j, v) in cholesky_solved(&factor, &one, k).into_iter().enumerate() {
-                inverse[j * k + q] = v;
-            }
-        }
-        let within_them = |(&i, &read): (&usize, &(f64, f64))| {
-            let (value, slope) = within(lines[i].d_val, lines[i].slope.clamp(slopes.0, slopes.1), read, values);
-            [value, slope]
-        };
-        least_within(&bounds, &free, &inverse, fitted.iter().zip(&bounds.reads).flat_map(within_them).collect())
+    let brought = |x: &[f64], piece: usize| {
+        let (value, slope) = line_of(x, piece);
+        within(value, slope.clamp(slopes.0, slopes.1), bounds.reads[piece], values)
     };
-    for (p, &i) in fitted.iter().enumerate() {
-        let (value, slope) = line_of(&least, p);
-        (out[i].d_val, out[i].slope) = within(value, slope.clamp(slopes.0, slopes.1), bounds.reads[p], values);
+    let least = if bounds.hold(&free) { free } else { least_of_all(&bounds, &product, reach, &right, (0..fitted.len()).flat_map(|piece| <[f64; PER_PIECE]>::from(brought(&free, piece))).collect()) };
+    for (piece, &i) in fitted.iter().enumerate() {
+        (out[i].d_val, out[i].slope) = brought(&least, piece);
     }
     out
-}
-
-/// Target j's value (j even) or slope (j odd) of piece j / 2 set to v.
-fn set(tier: &mut [Gesture], j: usize, v: f64) {
-    if j % PER_PIECE == 0 {
-        tier[j / PER_PIECE].d_val = v;
-    } else {
-        tier[j / PER_PIECE].slope = v;
-    }
 }
 
 #[cfg(test)]
@@ -648,5 +671,35 @@ mod tests {
             run_on(&mut stays, until, values);
             assert!(stays.len() == 2 && stays[1].duration_s == 0.1, "{stays:?}");
         }
+    }
+
+    /**
+        However long a text is, its targets are the least squares within their bounds: of a hundred and fifty pieces as short and as
+        long as speech's, in a voice so narrow that many stand at its edges, none moved by itself, up or down or steeper or flatter as far as
+        its bounds allow, brings the engine's own curve nearer the contour. */
+    #[test]
+    fn no_target_of_a_long_text_would_fit_better() {
+        const PIECES: usize = 150;
+        const MOVED: f64 = 0.02;
+        let along = |k: usize, by: f64| (k as f64 * by).fract();
+        let points: Vec<(f64, f64)> = (0..=PIECES).scan(0.0, |t, k| { *t += if k == 0 { 0.0 } else { 0.005 + 0.12 * along(k, 0.618034) }; Some((*t, 80.0 + 9.0 * along(k, 0.414214))) }).collect();
+        let (tier, values) = (lines(&points), (82.0, 87.0));
+        let fit = fitted(&tier, SLOPES, values, ALL);
+        let (n, read) = (samples(&tier), reads(&tier));
+        let want = contour(&tier, n);
+        let off = |fit: &[Gesture]| approach(fit, n).iter().zip(&want).map(|(x, y)| (x - y).powi(2)).sum::<f64>();
+        let stands = off(&fit);
+        let mut at_an_edge = 0;
+        for (k, own) in fit.iter().enumerate() {
+            for (value, slope) in [(MOVED, 0.0), (-MOVED, 0.0), (0.0, MOVED), (0.0, -MOVED)] {
+                let (d_val, slope) = within(own.d_val + value, (own.slope + slope).clamp(SLOPES.0, SLOPES.1), read[k], values);
+                at_an_edge += usize::from((d_val, slope) == (own.d_val, own.slope));
+                let mut other = fit.clone();
+                other[k] = Gesture { d_val, slope, ..own.clone() };
+                assert!(off(&other) > stands - 1e-5, "piece {k} moved to {d_val} st at {slope} st/s: {} for {stands}", off(&other));
+            }
+        }
+        assert!(at_an_edge > PIECES / 4, "{at_an_edge} ways shut");
+        assert!(lines_past(&fit, values) < 1e-9);
     }
 }

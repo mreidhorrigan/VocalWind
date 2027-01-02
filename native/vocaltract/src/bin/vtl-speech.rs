@@ -32,15 +32,34 @@
           how a stress is heard: each vowel's pitch against its sentence's median (semitones), its level against its
           sentence's vowels' and its length, by its stress and its place among its phrase's stresses, each speaker's mean
           and the engine's readings'.
-      vtl-speech reached <corpora's folder> <corpus> <every Nth sentence> <body.speaker>
+      vtl-speech ahead <corpora's folder> <corpus> [<speaker> <body.speaker> <every Nth> SETTINGS]
+          how far an articulograph's record of each of the corpus's speakers runs ahead of the sound recorded with it
+          (src/ahead.rs): what languages/corpora.json says of each (`coils_ahead_s`), and every coil is read by. With a voice of
+          ours, the same of it saying every Nth of a speaker's sentences as they did: nothing, if the measure is right.
+      vtl-speech lets-go <corpora's folder> <corpus>
+          how the lips and the tongue of each of the corpus's speakers come away from a stop, a nasal or an [l] between two
+          vowels (src/coils.rs `away`): how far back they are as it opens, and how fast they go: what languages/phones.json
+          `releases` lays them by.
+      vtl-speech whose <language>
+          whose each part of saying each of the language's sounds is (src/borrowed.rs): its own speakers', a wider variety's,
+          one's that stands in for it, or nobody's but the scanned Germans' and VocalTractLab's rules.
+      vtl-speech openings <body.speaker> <how its shapes' names begin> <language>
+      vtl-speech held <body.speaker> <language>
+          how far (mm) the body holds its tongue, jaw and lips in each sound from where the language's speakers do.
+      vtl-speech reached <corpora's folder> <corpus> <every Nth sentence> <body.speaker> [each] <setting=value> ...
           how near a body's moving tract comes to what the speakers did: each sentence laid by the rules at the times it
           was said, the tract stopped in each voiced sound near its beginning, about its middle and near its end and read
           still (src/still.rs), nothing sounded: how far its first three resonances are from the speaker's there, each
           speaker's carried to the body's size by what both have for the sound (the median, cents), and how far all lie.
+          With `each`, every sound first, one a line: its sentence, the sound before it, its shape's name, the one after,
+          its length (ms) and the nine.
       vtl-speech said <corpora's folder> <corpus> <speaker> <body.speaker> <folder> <sentence>[,<sentence>...] <setting=value> ...
           those sentences said by a body as the speaker said them (src/recorded.rs `as_said`): their lengths, their pauses,
           their pitch and how loud their vowels were, so that what is unlike them is no matter of rhythm nor of melody; each
           one's sound and report in the folder, as vtl-say's, whose settings these are.
+      vtl-speech moved <corpora's folder> <corpus> <speaker> <body.speaker> <folder> <every Nth sentence> <setting=value> ...
+          those sentences performed so and not sounded: when each sound is, and where the tongue's back, middle and tip, the
+          lips and the jaw are all through it (v24::ema), a file of the folder each: for a recorded articulograph's.
       vtl-speech scoreboard <corpora's folder> <corpus> <speaker> <folder> [places] [to=<board.json>] [against=<board.json>] [tokens=<sounds.tsv>]
           the sentences `said` left in that folder, every sound beside the corpus's speakers' by every measure at once
           (src/scoreboard.rs), and that speaker beside the others: how far off each sound is, in people's own spreads, what is
@@ -50,6 +69,13 @@
       vtl-speech voicing <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]
           how much of each third of each sound is voiced (per cent), by what stands before it and after it: the
           corpus's speakers together, and the engine's readings.
+      vtl-speech releases <corpora's folder> <corpus> [<report.json> <sound.f32> ...]
+          how often each of the corpus's speakers is heard to let a plosive go, its burst clear of its closure: by what comes after it,
+          whether that is made in the same place, whether it begins another word, and which plosive; of how many; and so the engine's
+          readings given.
+      vtl-speech taps <corpora's folder> <corpus>
+          how often each goes on voicing all through a [t] or a [d] between two vowels, as an American's tap does, of how many, and how long
+          it lasts (ms): by whether the second vowel begins another word, and whether it is stressed.
       vtl-speech onsets <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]
           how each consonant breaks the voice (measures.rs `breaks`; the median, ms), by where it stands in its word: how
           long after its beginning the voice stops, how long its closure is held, its voice onset time, and how long
@@ -57,7 +83,7 @@
       vtl-speech resonances <corpora's folder> <corpus> [write]
           where each of the corpus's speakers' first three resonances are heading in each voiced sound -- a diphthong's
           twice -- and how they go from one to the next (src/heading.rs); `write` puts them in
-          languages/resonances.json. The schwa, which has no place of its own, is left out.
+          languages/resonances.json. The schwa's is where its speakers head in it on the whole: it goes with its neighbours.
       vtl-speech consonants <language> [chart]
           a document for vtl-say with every consonant the language's speakers were timed in, or every one of the IPA's
           chart: each begun on, between two vowels and ended on, by itself (folds=: whether its voice is as it is meant).
@@ -65,15 +91,24 @@
           each sound the reader says a text in, its stress, how long eSpeak NG makes it and how long the language's
           recorded speakers would (ms). */
 use musebots_vocaltract::accents;
+use musebots_vocaltract::ahead;
 use musebots_vocaltract::blend::{self, Voices};
+use musebots_vocaltract::borrowed;
+use musebots_vocaltract::coils;
 use musebots_vocaltract::corpora::{self, Corpus, Measured, Performer, Recorded};
+use musebots_vocaltract::crossings;
+use musebots_vocaltract::environment;
+use musebots_vocaltract::fitting::read_wav;
 use musebots_vocaltract::heading::heading;
-use musebots_vocaltract::inventory::{inventory, phone, Kind, Manner, Phone};
+use musebots_vocaltract::hisses::lay_passages;
+use musebots_vocaltract::inventory::{inventory, phone, Articulator, Kind, Manner, Phone};
+use musebots_vocaltract::joined::{parted, shut_or_not};
 use musebots_vocaltract::laws::{median, Thirds, ThirdsLaw};
 use musebots_vocaltract::muscles;
 use musebots_vocaltract::measures::{self, courses, Break, Course, Part, Peak, Segment, BANDS_HZ};
 use musebots_vocaltract::parting::{self, Returns};
-use musebots_vocaltract::pieces::{Work, GOES_ON, MORE_TO_DO};
+use musebots_vocaltract::phrasing;
+use musebots_vocaltract::pieces::{several, shared, Work, GOES_ON, MORE_TO_DO};
 use musebots_vocaltract::recorded::{self as readings, as_said, document, Sentence};
 use musebots_vocaltract::resonances::{self, Moves, Sounds, Spoken, Three};
 use musebots_vocaltract::rules::rules24;
@@ -81,21 +116,24 @@ use musebots_vocaltract::scoreboard::{Board, Compared, Comparison, Kind as Of, S
 use musebots_vocaltract::segments::{is_nucleus, is_voiced, said_shape, Segment as Laid};
 use musebots_vocaltract::ssml::{self, Intonation, Settings, Timing};
 use musebots_vocaltract::still::Still;
-use musebots_vocaltract::timing::{self, hisses, phrase, Beside, End, Law, Sound, Speaker as Timed, Token, Voiced};
-use musebots_vocaltract::v24::gestural::{GesturalScore, CURVE_SAMPLING_RATE};
+use musebots_vocaltract::timing::{self, hisses, phrase, Beside, End, Law, Next, Sound, Speaker as Timed, Token, Voiced};
+use musebots_vocaltract::v24::constants::AUDIO_SAMPLING_RATE_HZ;
+use musebots_vocaltract::v24::ema;
+use musebots_vocaltract::v24::gestural::{Curves, GesturalScore, CURVE_SAMPLING_RATE};
 use musebots_vocaltract::v24::glottis::Glottis2025;
+use musebots_vocaltract::v24::passive::PassiveModel;
 use musebots_vocaltract::v24::performed;
 use musebots_vocaltract::v24::segments::Laying;
 use musebots_vocaltract::v24::speaker::Speaker;
 use musebots_vocaltract::v24::tract::{VocalTract, NUM_PARAMS};
 use musebots_vocaltract::v24::voice::{asked as asked_for, number, Voice};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use musebots_registry::arithmetic::{PAIR, TRIPLE};
+use musebots_registry::arithmetic::{HALF, PAIR, TRIPLE};
 use musebots_registry::computing::USAGE;
 use musebots_registry::pitch::ratio_cents;
-use musebots_registry::units::{DECADE, MS_PER_SECOND, PERCENT, SEMITONES_PER_OCTAVE};
+use musebots_registry::units::{CENTS_PER_OCTAVE, DECADE, MS_PER_SECOND, PERCENT, SEMITONES_PER_OCTAVE};
 
 /// The digits a written number keeps.
 const DIGITS: i32 = 4;
@@ -231,20 +269,21 @@ impl Times {
 
     fn speaker(&self) -> Result<Timed, String> {
         let made: Vec<f64> = self.pauses.iter().copied().filter(|s| *s > 0.0).collect();
+        let heard = |times: &[f64]| (!times.is_empty()).then(|| median(times.to_vec()));
         Ok(Timed {
             lengths: Law::fitted(&self.lengths)?,
             onsets: Law::fitted(&self.onsets)?,
             voiced_onsets: Law::fitted(&self.voiced_onsets)?,
             closures: Law::fitted(&self.closures)?,
             voiced: timing::voicing(&self.voiced)?,
-            pause_share: made.len() as f64 / self.pauses.len().max(1) as f64,
-            pause_s: median(made),
+            pause_share: (!self.pauses.is_empty()).then(|| made.len() as f64 / self.pauses.len() as f64),
+            pause_s: heard(&made),
             stops_s: median(self.stops.clone()),
             last_voiced_s: median(self.last_voiced.clone()),
             back_in_vowel_s: median(self.back_in_vowel.clone()),
             back_in_consonant_s: median(self.back_in_consonant.clone()),
-            h_stops_s: median(self.h_stops.clone()),
-            h_back_s: median(self.h_back.clone()),
+            h_stops_s: heard(&self.h_stops),
+            h_back_s: heard(&self.h_back),
             fades_s: median(self.fades.clone()),
             fades_share: median(self.fades_share.clone()),
             breath_s: median(self.breaths.clone()),
@@ -290,9 +329,10 @@ fn timed(folder: &str, name: &str, corpus: &Corpus, speaker: &str) -> Result<(Ti
     let (half, other) = read.split_at(read.len() / 2);
     let (half, other) = (Times::of(half), Times::of(other));
     let ms = |s: f64| (MS_PER_SECOND * s).round();
+    let heard = |s: Option<f64>| s.map_or("(none heard)".to_string(), |s| ms(s).to_string());
     let line = format!(
-        "{speaker}: {} sentences; a pause where the reader's is {:.0}% of the time, {} ms; the voice stops {} ms into a voiceless consonant and {} into a last voiced plosive, is back {} ms after its end in a vowel and {} in a consonant; {} ms into an [h] and {} after it; and stops {} ms after a phrase's end, {:.0}% through its last vowel or sonorant, the breath behind a last voiceless sound halved after {}\n{}\n{}\n{}\n{}\n{}",
-        read.len(), PERCENT * all.pause_share, ms(all.pause_s), ms(all.stops_s), ms(all.last_voiced_s), ms(all.back_in_vowel_s), ms(all.back_in_consonant_s), ms(all.h_stops_s), ms(all.h_back_s), ms(all.fades_s), PERCENT * all.fades_share, ms(all.breath_s),
+        "{speaker}: {} sentences; a pause where the reader's is {}% of the time, {} ms; the voice stops {} ms into a voiceless consonant and {} into a last voiced plosive, is back {} ms after its end in a vowel and {} in a consonant; {} ms into an [h] and {} after it; and stops {} ms after a phrase's end, {:.0}% through its last vowel or sonorant, the breath behind a last voiceless sound halved after {}\n{}\n{}\n{}\n{}\n{}",
+        read.len(), all.pause_share.map_or("(none read) ".to_string(), |share| (PERCENT * share).round().to_string()), heard(all.pause_s), ms(all.stops_s), ms(all.last_voiced_s), ms(all.back_in_vowel_s), ms(all.back_in_consonant_s), heard(all.h_stops_s), heard(all.h_back_s), ms(all.fades_s), PERCENT * all.fades_share, ms(all.breath_s),
         told("lengths", &all.lengths, Law::fitted(&half.lengths).map(|l| (l, &other.lengths[..]))),
         told("voiceless onsets", &all.onsets, Law::fitted(&half.onsets).map(|l| (l, &other.onsets[..]))),
         told("voiced onsets", &all.voiced_onsets, Law::fitted(&half.voiced_onsets).map(|l| (l, &other.voiced_onsets[..]))),
@@ -300,6 +340,68 @@ fn timed(folder: &str, name: &str, corpus: &Corpus, speaker: &str) -> Result<(Ti
         told_voiced(&all.voiced, &timing::voicing(&half.voiced)?, &other.voiced)
     );
     Ok((all, line))
+}
+
+/// How often each plosive is heard let go, by what comes after it: how many, of how many.
+type LetGo = BTreeMap<(timing::Follows, String), (usize, usize)>;
+
+/// A saying's plosives told among those heard, each by how it breaks the voice (measures.rs `breaks`).
+fn let_go(heard: &mut LetGo, sounds: &[Sound], breaks: &[Option<Break>]) {
+    for (k, found) in breaks.iter().enumerate() {
+        let (Some(found), Some(follows)) = (found, timing::follows(sounds, k)) else { continue };
+        let of = heard.entry((follows, sounds[k].phone.clone())).or_default();
+        *of = (of.0 + usize::from(found.release_s.is_some()), of.1 + 1);
+    }
+}
+
+/// How often each speaker of a corpus is heard to let each plosive go, by what comes after it: the share with a burst, of how many; and, as one more, the engine's readings.
+fn releases(folder: &str, name: &str, readings: &[&str]) -> Result<(), String> {
+    let corpus = corpora::corpus(name)?;
+    let mut all: Vec<(String, LetGo)> = Vec::new();
+    for speaker in corpus.speakers.keys() {
+        let mut heard = LetGo::new();
+        for r in recorded(Path::new(folder), name, corpus, speaker) {
+            let (sound, rate, sentence) = Sentence::of(&r, &corpus.language)?;
+            let sounds: Vec<Sound> = sentence.sounds.iter().map(|p| p.sound.clone()).collect();
+            let_go(&mut heard, &sounds, &sentence.breaks(&sound, rate)?);
+        }
+        all.push((speaker.clone(), heard));
+    }
+    let mut engine = LetGo::new();
+    for pair in readings.chunks_exact(PAIR) {
+        let (sound, rate, segments) = said(pair[0], pair[1]);
+        let_go(&mut engine, &words(pair[0]), &measures::breaks(&sound, rate, &segments)?);
+    }
+    all.push(("engine".into(), engine));
+    for (speaker, heard) in &all {
+        for ((follows, phone), (let_go, of)) in heard {
+            println!("{speaker}\t{:?}\t{}\t{}\t{phone}\t{let_go}\t{of}", follows.next, if follows.same { "same" } else { "other" }, if follows.across { "across" } else { "within" });
+        }
+    }
+    Ok(())
+}
+
+/// How often each speaker of a corpus taps a [t] or a [d] between a vowel, or one coloured as [ɹ] is, and another vowel: of how many their voice goes on through it, and how long it lasts in the median (ms), by whether that vowel begins another word and is stressed.
+fn taps(folder: &str, name: &str) -> Result<(), String> {
+    let corpus = corpora::corpus(name)?;
+    let at_the_ridge = |name: &str| phone(name).is_some_and(|p| p.manner == Some(Manner::Plosive) && p.closure == phone("t").and_then(|t| t.closure.clone()));
+    for speaker in corpus.speakers.keys() {
+        let mut heard: BTreeMap<(String, bool, bool), Vec<(bool, f64)>> = BTreeMap::new();
+        for r in recorded(Path::new(folder), name, corpus, speaker) {
+            let (sound, rate, sentence) = Sentence::of(&r, &corpus.language)?;
+            let breaks = sentence.breaks(&sound, rate)?;
+            for (k, [before, here, after]) in sentence.sounds.array_windows().enumerate() {
+                let between = environment::opens(&before.sound.phone) && is_nucleus(&after.sound.phone) && at_the_ridge(&here.sound.phone);
+                let (true, Some((begin_s, end_s)), Some(stops_s)) = (between, here.said, breaks[k + 1].and_then(|found| found.stops_s)) else { continue };
+                heard.entry((here.sound.phone.clone(), here.sound.word != after.sound.word, after.sound.stress > 0)).or_default().push((stops_s >= end_s - begin_s, (end_s - begin_s) * MS_PER_SECOND));
+            }
+        }
+        for ((phone, across, stressed), all) in &heard {
+            let lasts_ms = median(all.iter().map(|x| x.1).collect());
+            println!("{speaker}\t{phone}\t{}\t{}\t{}\t{}\t{lasts_ms:.0}", if *across { "across" } else { "within" }, if *stressed { "stressed" } else { "unstressed" }, all.iter().filter(|x| x.0).count(), all.len());
+        }
+    }
+    Ok(())
 }
 
 fn timing(folder: &str, name: &str, write: bool) {
@@ -316,7 +418,8 @@ fn timing(folder: &str, name: &str, write: bool) {
             [&mut law.spread].into_iter().chain(law.contexts.values_mut()).chain(law.classes.values_mut()).chain(law.sounds.values_mut()).chain(law.within.values_mut().flatten()).chain(law.own.values_mut().flat_map(|of| of.values_mut())).chain(pairs).for_each(|x| *x = rounded(*x));
         }
         timed.voiced = timed.voiced.into_iter().map(|(name, law)| (name, rounded_law(law))).collect();
-        [&mut timed.pause_s, &mut timed.pause_share, &mut timed.stops_s, &mut timed.last_voiced_s, &mut timed.back_in_vowel_s, &mut timed.back_in_consonant_s, &mut timed.h_stops_s, &mut timed.h_back_s, &mut timed.fades_s, &mut timed.fades_share, &mut timed.breath_s].into_iter().for_each(|x| *x = rounded(*x));
+        [&mut timed.pause_s, &mut timed.pause_share, &mut timed.h_stops_s, &mut timed.h_back_s].into_iter().flatten().for_each(|x| *x = rounded(*x));
+        [&mut timed.stops_s, &mut timed.last_voiced_s, &mut timed.back_in_vowel_s, &mut timed.back_in_consonant_s, &mut timed.fades_s, &mut timed.fades_share, &mut timed.breath_s].into_iter().for_each(|x| *x = rounded(*x));
         speakers.insert(speaker, timed);
     }
     if write {
@@ -324,14 +427,12 @@ fn timing(folder: &str, name: &str, write: bool) {
     }
 }
 
-/// A speaker's voice as its returns are read: its file, on the settings of voices/voice-returns.json with its own airways and piriform fossa.
+/// A speaker's voice as its returns are read: its file, on the settings of voices/voice-returns.json with its own walls, airways and piriform fossa.
 fn voice(id: &str, settings: &[String]) -> Voice {
     let voices = Voices::read(&blend::voices_file()).unwrap_or_else(|e| fail(e));
-    let entry = voices.speakers.get(id).unwrap_or_else(|| fail(format!("{id}: no such speaker (vtl-blend list)")));
+    let own = voices.beside(&[(id.into(), 1.0)]).unwrap_or_else(|e| fail(format!("{e} (vtl-blend list)")));
     let file = voices.file(&blend::synthesis_home(), id).unwrap_or_else(|e| fail(e));
-    let airways = if entry.child.is_some() { "duct" } else { &entry.walls };
-    let fossa = voices.fossae(&[(id.into(), 1.0)]).map(|f| format!("fossa={}", f.told()));
-    let args: Vec<String> = settings.iter().cloned().chain([format!("airways={airways}")]).chain(fossa).collect();
+    let args: Vec<String> = settings.iter().cloned().chain(own).collect();
     let mut voice = Voice::asked(&file, &args).unwrap_or_else(|e| fail(e));
     if asked_for(&args, muscles::ASKED).is_none() {
         muscles::File::open().and_then(|found| found.lay_on(&[(id.into(), 1.0)], &mut voice.speaker.glottis)).unwrap_or_else(|e| fail(e));
@@ -405,12 +506,37 @@ fn part(id: &str, which: &str, asked: &[&str]) {
 
 /// What was measured of a corpus put in one of languages/' files, under its language.
 fn put(file: &str, corpus: &Corpus, measured: &impl Serialize) {
+    put_to(file, &corpus.measures, measured);
+}
+
+/// The same of the variety so named.
+fn put_to(file: &str, tag: &str, measured: &impl Serialize) {
     let file = format!("{}/languages/{file}", musebots_vocaltract::home());
     let mut now: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap_or_else(|e| fail(e))).unwrap_or_else(|e| fail(e));
-    let tag = corpus.language.split('-').next().unwrap_or_default();
     now["languages"][tag] = serde_json::to_value(measured).unwrap_or_else(|e| fail(e));
     std::fs::write(&file, written(&now)).unwrap_or_else(|e| fail(e));
     println!("written: {file} {tag}");
+}
+
+/// A variety's law of phrasing (phrasing.rs), found on a corpus's first readers and judged on its others, and, asked to, written.
+fn phrasing_of(tag: &str, file: &str, zip: &str, of: &str, write: bool) -> Result<(), String> {
+    let (told, file, zip) = (phrasing::told(), Path::new(file), Path::new(zip));
+    let read = phrasing::readers::sentences(file, told)?;
+    let (found_on, others) = read.split_at(told.found_on.min(read.len()));
+    let heard = |read: &[phrasing::readers::Read]| read.iter().map(|read| read.words.clone()).collect::<Vec<_>>();
+    let name = file.file_name().map_or(String::new(), |name| name.to_string_lossy().into_owned());
+    let mut law = told.law(&name, &heard(found_on)).ok_or("the sentences decide no law")?;
+    let (tells, [theirs, ours, both]) = law.stands(told, &heard(others));
+    println!("{} sentences, {} parts; on {} others: {:.1}% of what is uncertain told; they part them {theirs} times, the law {ours}, both {both}", found_on.len(), law.sum.len(), others.len(), PERCENT * tells);
+    let (timed, ends_s) = phrasing::readers::silences(found_on, zip, of)?;
+    law.rested(told, &timed, ends_s);
+    println!("{} sentences timed; rests {:?}; between two {:.2} s", timed.len(), law.rests, law.ends_s);
+    if write {
+        let variety = musebots_vocaltract::varieties::name(tag).ok_or_else(|| format!("{tag}: no variety"))?;
+        [&mut law.ends_s].into_iter().chain(law.sum.values_mut()).chain(law.rests.values_mut().flat_map(|rest| [&mut rest.share, &mut rest.from, &mut rest.lasts_s])).for_each(|x| *x = rounded(*x));
+        put_to("phrasing.json", variety, &law);
+    }
+    Ok(())
 }
 
 fn beside(folder: &str, name: &str, speaker: &str, id: &str) {
@@ -694,8 +820,8 @@ fn onsets(folder: &str, name: &str, every: usize, readings: &[&str]) {
 /// Where a sound is read as it goes: shares of its length (measures.rs reads a recorded one's there).
 const AT: [f64; 3] = [0.2, 0.5, 0.8];
 
-/// A sound's phone, whether a vowel follows it, and how far the body's tract is from the speaker's at each of `AT` (cents).
-type Reached = (String, bool, [Option<Three>; TRIPLE]);
+/// A sound's phone, whether a vowel follows it, how far the body's tract is from the speaker's at each of `AT` (cents), and where it stands: its sentence, its neighbours and its length.
+type Reached = (String, bool, [Option<Three>; TRIPLE], String);
 
 /// A body's own resonances for a sound of the language's, near its beginning, about its middle and near its end.
 fn own(body: &mut VocalTract, still: &mut Still, name: &str) -> Option<[Option<Three>; TRIPLE]> {
@@ -711,26 +837,43 @@ fn own(body: &mut VocalTract, still: &mut Still, name: &str) -> Option<[Option<T
     }
 }
 
-/// One sentence laid on the body by the rules at the times it was said, and its tract's resonances beside the speaker's.
-fn reached_in(r: &Recorded, corpus: &Corpus, (speaker, moves): (&Sounds, &Moves), (tract, glottis): (&mut VocalTract, &Glottis2025), still: &mut Still, sizes: &BTreeMap<String, Three>) -> Vec<Reached> {
-    let (sound, rate, segments) = segments_of(r, &corpus.language);
-    let read = measures::formants(&sound, rate, &segments).unwrap_or_else(|e| fail(e));
-    let lead = rules24().start_end_pause_s;
-    let (Some(first), mut laid, mut at) = (segments.first().map(|s| s.begin_s), vec![Laid { name: String::new(), duration_s: lead, labels: Vec::new() }], 0.0) else { return Vec::new() };
-    for s in &segments {
+/// Sounds laid on the body by the rules at the times they were said, the first `start_end_pause_s` after the score begins, the tongue going as the language's does.
+fn laid_as_said(segments: &[Segment], names: &[String], (moves, language): (&Moves, &str), (tract, glottis): (&mut VocalTract, &Glottis2025)) -> (GesturalScore, Curves) {
+    let first = segments.first().map_or(0.0, |s| s.begin_s);
+    let crosses = crossings::of(language);
+    let (mut laid, mut at) = (vec![Laid { name: String::new(), duration_s: rules24().start_end_pause_s, labels: Vec::new() }], 0.0);
+    for (s, name) in segments.iter().zip(names) {
         let begin = s.begin_s - first;
         if begin > at {
             laid.push(Laid { name: String::new(), duration_s: begin - at, labels: Vec::new() });
         }
-        laid.push(Laid { name: s.phone.clone(), duration_s: s.end_s - s.begin_s, labels: moves.goes(&s.phone, s.end_s - s.begin_s, None).labels() });
+        laid.push(Laid { name: name.clone(), duration_s: s.end_s - s.begin_s, labels: moves.goes(&s.phone, s.end_s - s.begin_s, None).labels().into_iter().chain(crosses.map(|by| by.to(&s.phone).label())).collect() });
         at = s.end_s - first;
     }
     let mut score = GesturalScore::new();
     score.from_segments_with(&laid, tract, &mut |_, _| {}, &Laying { standing: true, ..Laying::default() });
     let curves = score.curves(tract, glottis);
+    (score, curves)
+}
+
+/// Each sound's shape on a tract: its own by its place where the tract has one, else its plain one.
+fn shapes_of(sentence: &Sentence, segments: &[Segment], tract: &VocalTract) -> Vec<String> {
+    let shaped = |name: &String| tract.shape(&said_shape(name, 1)).is_some();
+    sentence.by_place().into_iter().zip(segments).map(|(placed, s)| Some(placed.phone).filter(shaped).unwrap_or(s.phone.clone())).collect()
+}
+
+/// One sentence laid on the body by the rules at the times it was said, and its tract's resonances beside the speaker's.
+fn reached_in(r: &Recorded, corpus: &Corpus, (speaker, moves): (&Sounds, &Moves), (tract, glottis): (&mut VocalTract, &Glottis2025), still: &mut Still, sizes: &BTreeMap<String, Three>) -> Vec<Reached> {
+    let (sound, rate, sentence) = heard(r, &corpus.language);
+    let segments = sentence.segments();
+    let names = shapes_of(&sentence, &segments, tract);
+    let read = measures::formants(&sound, rate, &segments).unwrap_or_else(|e| fail(e));
+    let lead = rules24().start_end_pause_s;
+    let Some(first) = segments.first().map(|s| s.begin_s) else { return Vec::new() };
+    let (_, curves) = laid_as_said(&segments, &names, (moves, &corpus.language), (tract, glottis));
     let mut out = Vec::new();
     for (k, s) in segments.iter().enumerate() {
-        let (Some(size), Some(_)) = (sizes.get(&s.phone), speaker.get(&s.phone)) else { continue };
+        let (Some(size), Some(_)) = (sizes.get(&names[k]), speaker.get(&names[k])) else { continue };
         let before_vowel = segments.get(k + 1).is_some_and(|n| n.part == Part::Nucleus);
         let far = std::array::from_fn(|i| {
             let said = read[k][i]?;
@@ -741,7 +884,9 @@ fn reached_in(r: &Recorded, corpus: &Corpus, (speaker, moves): (&Sounds, &Moves)
             let here = <Three>::try_from(still.resonances(&tract.tube(), TRIPLE)).ok()?;
             Some(std::array::from_fn(|f| ratio_cents(here[f] / (said[f].hz * size[f]))))
         });
-        out.push((s.phone.clone(), before_vowel, far));
+        let beside = |k: Option<usize>| k.and_then(|k| segments.get(k)).map(|s| s.phone.as_str()).filter(|name| !name.is_empty()).unwrap_or("|");
+        let stood = format!("{} {} {} {} {:.0}", r.id, beside(k.checked_sub(1)), names[k], beside(Some(k + 1)), MS_PER_SECOND * (s.end_s - s.begin_s));
+        out.push((s.phone.clone(), before_vowel, far, stood));
     }
     out
 }
@@ -749,7 +894,7 @@ fn reached_in(r: &Recorded, corpus: &Corpus, (speaker, moves): (&Sounds, &Moves)
 /// Sentences of a speaker's said by a body in their rhythm and their melody, each's sound and report written in `to`.
 fn said_so(folder: &str, name: &str, speaker: &str, body: &str, to: &str, sentences: &str, asked: &[String]) -> Result<(), String> {
     let corpus = corpora::corpus(name)?;
-    let (voice, settings) = Voice::reader(body, asked)?;
+    let (voice, settings) = Voice::reader_with(body, asked, |file| blend::speaking(file, Some(&corpus.language)))?;
     let tail_s = number(asked, "tail")?;
     let all = recorded(Path::new(folder), name, corpus, speaker);
     let version = asked_for(asked, "version").ok_or("version= is asked for (none is assumed)")?;
@@ -761,12 +906,73 @@ fn said_so(folder: &str, name: &str, speaker: &str, body: &str, to: &str, senten
     Ok(())
 }
 
-fn reached(folder: &str, name: &str, every: usize, file: &str) {
+/** Every so many of a speaker's sentences performed by a body as the speaker said them and not sounded, each one's sounds
+(name, beginning and end, s) and where an articulograph's six places are all through it (s, then each one's way to the front
+and up, cm) in a file of the folder. */
+fn moved(folder: &str, name: &str, speaker: &str, body: &str, to: &str, every: usize, asked: &[String]) -> Result<(), String> {
+    let corpus = corpora::corpus(name)?;
+    let (voice, settings) = Voice::reader_with(body, asked, |file| blend::speaking(file, Some(&corpus.language)))?;
+    let tail_s = number(asked, "tail")?;
+    let points = ema::coils();
+    for sentence in recorded(Path::new(folder), name, corpus, speaker).iter().step_by(every) {
+        let mut reading = as_said(sentence, &corpus.language, &settings)?;
+        let mut tract = voice.speaker.tract.clone();
+        let mut told = String::new();
+        for said in voice.perform(&mut reading, &settings, &mut tract, tail_s)? {
+            for sound in &said.sounds {
+                told += &format!("sound\t{}\t{:.4}\t{:.4}\n", sound.phone, said.origin_s + sound.begin_s, said.origin_s + sound.end_s);
+            }
+            let places = ema::places(&said.score, &said.curves, &mut voice.technique.motion.sounding(&tract).into_owned(), &points);
+            for (frame, place) in places.iter().enumerate() {
+                let place: Vec<String> = place.iter().map(|x| format!("{x:.4}")).collect();
+                told += &format!("at\t{:.4}\t{}\n", said.origin_s + frame as f64 / ema::EMA_SAMPLING_RATE_HZ, place.join("\t"));
+            }
+        }
+        let file = Path::new(to).join(format!("{}.tsv", sentence.id));
+        std::fs::write(&file, told).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    Ok(())
+}
+
+/// A body as a voice is played with it, its own anatomy laid, and the switches `settings` ask its walls, airways and pockets by: what is read of it held still is then what is heard of it.
+fn played(file: &str, settings: &[String]) -> Result<(Speaker, Vec<String>), String> {
+    let mut body = Voice::asked(file, settings)?.speaker;
+    lay_passages(&mut body.tract)?;
+    Ok((body, PassiveModel::acoustics(settings).ok_or("acoustics= is asked for (none is assumed)")?))
+}
+
+/** What a voice's resonances do as its mouth goes evenly from one shape to another: at each tenth of the way, how much of each
+resonance's own way (in its logarithm) is behind it, the first two's. */
+fn ways(file: &str, shapes: &[&str], settings: &[String]) -> Result<(), String> {
+    const STEPS: usize = 10;
+    let (mut body, switches) = played(file, settings)?;
+    let mut still = Still::new(&body.tract, &switches);
+    for pair in shapes.chunks_exact(PAIR) {
+        let [from, to] = [pair[0], pair[1]].map(|name| body.tract.shape(name).ok_or_else(|| format!("{name}: no such shape")));
+        let (from, to) = (from?, to?);
+        let mut at = Vec::new();
+        for k in 0..=STEPS {
+            let share = k as f64 / STEPS as f64;
+            let between: [f64; NUM_PARAMS] = std::array::from_fn(|m| from[m] + share * (to[m] - from[m]));
+            body.tract.calculate(&between);
+            still.forget();
+            at.push(<Three>::try_from(still.resonances(&body.tract.tube(), TRIPLE)).map_err(|_| format!("{} {}: not three resonances at {share}", pair[0], pair[1]))?.map(f64::ln));
+        }
+        let whole: Three = std::array::from_fn(|f| at[STEPS][f] - at[0][f]);
+        let sounds = |k: usize| at[k].map(|x| format!("{:.0}", x.exp())).join(" ");
+        println!("{} ({} Hz) > {} ({} Hz): {} cents", pair[0], sounds(0), pair[1], sounds(STEPS), whole.map(|x| format!("{:.0}", x * CENTS_PER_OCTAVE / std::f64::consts::LN_2)).join(" "));
+        for f in 0..PAIR {
+            println!("  resonance {}: {}", f + 1, at.iter().map(|x| format!("{:.2}", (x[f] - at[0][f]) / whole[f])).collect::<Vec<_>>().join(" "));
+        }
+    }
+    Ok(())
+}
+
+fn reached(folder: &str, name: &str, every: usize, file: &str, each: bool, settings: &[String]) {
     let corpus = corpora::corpus(name).unwrap_or_else(|e| fail(e));
     let language = resonances::language(&corpus.language).unwrap_or_else(|| fail(format!("{}: no resonances measured", corpus.language)));
-    let mut body = Speaker::parse(&std::fs::read_to_string(file).unwrap_or_else(|e| fail(e))).unwrap_or_else(|e| fail(e));
-    body.tract.mended = true;
-    let mut still = Still::new(&body.tract, &[]);
+    let (mut body, switches) = played(file, settings).unwrap_or_else(|e| fail(e));
+    let mut still = Still::new(&body.tract, &switches);
     let bodys: BTreeMap<&str, [Option<Three>; TRIPLE]> = language.phones().filter_map(|p| Some((p, own(&mut body.tract, &mut still, p)?))).collect();
     let mut all: Vec<Reached> = Vec::new();
     for (speaker, Spoken { sounds, moves }) in &language.speakers {
@@ -779,27 +985,15 @@ fn reached(folder: &str, name: &str, every: usize, file: &str) {
             .collect();
         let said = recorded(Path::new(folder), name, corpus, speaker);
         let some: Vec<&Recorded> = said.iter().step_by(every).collect();
-        let next = std::sync::atomic::AtomicUsize::new(0);
-        let threads = std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).max(1));
-        all.extend(std::thread::scope(|scope| {
-            let workers: Vec<_> = (0..threads)
-                .map(|_| {
-                    let (mut tract, glottis, some, next, sizes) = (body.tract.clone(), &body.glottis, &some, &next, &sizes);
-                    scope.spawn(move || {
-                        let mut still = Still::new(&tract, &[]);
-                        let mut out = Vec::new();
-                        while let Some(r) = some.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                            out.extend(reached_in(r, corpus, (sounds, moves), (&mut tract, glottis), &mut still, sizes));
-                        }
-                        out
-                    })
-                })
-                .collect();
-            workers.into_iter().flat_map(|w| w.join().unwrap_or_else(|_| fail("a sentence was not laid"))).collect::<Vec<_>>()
-        }));
+        let begin = || (body.tract.clone(), Still::new(&body.tract, &switches));
+        all.extend(shared(several(some.len()), &some, begin, |(tract, still), r| reached_in(r, corpus, (sounds, moves), (tract, &body.glottis), still, &sizes)).into_iter().flatten());
     }
     let mut groups: BTreeMap<(String, bool), Vec<&[Option<Three>; TRIPLE]>> = BTreeMap::new();
-    for (phone, before_vowel, far) in &all {
+    let three = |x: &Option<Three>| x.map_or("- - -".to_string(), |x| x.map(|x| format!("{x:.0}")).join(" "));
+    for (_, _, far, stood) in all.iter().filter(|_| each) {
+        println!("{stood} {}", far.each_ref().map(three).join(" "));
+    }
+    for (phone, before_vowel, far, _) in &all {
         groups.entry((phone.clone(), *before_vowel)).or_default().push(far);
     }
     println!("cents from what the speakers did: first, second and third resonance, each near the sound's beginning, about its middle and near its end");
@@ -808,7 +1002,7 @@ fn reached(folder: &str, name: &str, every: usize, file: &str) {
         println!("{phone:4} {:12} {:5} {}", if *before_vowel { "before vowel" } else { "" }, far.len(), (0..TRIPLE).map(row).collect::<Vec<_>>().join(" |"));
     }
     for f in 0..TRIPLE {
-        let size: Vec<f64> = all.iter().flat_map(|(_, _, far)| far.iter().flatten().map(|x| x[f].abs()).filter(|x| x.is_finite())).collect();
+        let size: Vec<f64> = all.iter().flat_map(|(_, _, far, _)| far.iter().flatten().map(|x| x[f].abs()).filter(|x| x.is_finite())).collect();
         println!("resonance {}: half of all within {:.0} cents", f + 1, median(size));
     }
 }
@@ -949,7 +1143,6 @@ fn resonances_of(folder: &str, name: &str, write: bool) {
         each.into_iter().map(|(speaker, t)| (speaker.clone(), t.join().unwrap_or_else(|_| fail(speaker)))).collect()
     });
     for (speaker, Spoken { moves, sounds }) in &mut speakers {
-        sounds.remove(&rules24().neutral_vowel);
         sounds.values_mut().flatten().flatten().for_each(|hz| *hz = hz.round());
         let show = |ends: &[Three]| ends.iter().map(|f| f.map(|hz| format!("{hz:.0}")).join("/")).collect::<Vec<_>>().join(" > ");
         println!("{speaker}: goes in {:.0} ms, half way {:+.0} ms after a sound's beginning; its diphthongs' second parts {:?}", MS_PER_SECOND * moves.any.tau_s, MS_PER_SECOND * moves.any.half_s, moves.parts);
@@ -959,6 +1152,318 @@ fn resonances_of(folder: &str, name: &str, write: bool) {
     if write {
         put("resonances.json", corpus, &Measured { corpus: name.into(), speakers });
     }
+}
+
+/// An articulograph's record beside a sentence, its six places at each time it was read, by the sound's clock (s), ahead of which it runs so far: the columns of its table by their coils. None where it has none.
+fn sixes(folder: &Path, corpus: &Corpus, (speaker, ahead_s): (&str, f64), id: &str) -> Result<Option<Vec<(f64, coils::Six)>>, String> {
+    const COILS: [&str; 6] = ["TT", "TB", "TD", "UL", "LL", "JAW"];
+    let file = folder.join(&corpus.folder).join("coils").join(speaker).join(format!("{id}.tsv"));
+    let Ok(text) = std::fs::read_to_string(&file) else { return Ok(None) };
+    let mut lines = text.lines().map(|line| line.split('\t'));
+    let heads: Vec<&str> = lines.next().ok_or_else(|| format!("{}: empty", file.display()))?.collect();
+    let mut at = Vec::new();
+    for coil in COILS {
+        let column = |way: &str| heads.iter().position(|head| *head == format!("{coil} {way}")).ok_or_else(|| format!("{}: no {coil} {way}", file.display()));
+        at.push([column("front")?, column("up")?]);
+    }
+    let row = |line: std::str::Split<char>| {
+        let row: Vec<f64> = line.map(|x| x.parse().unwrap_or(f64::NAN)).collect();
+        (row[0] + ahead_s, std::array::from_fn(|k| at[k].map(|column| row[column])))
+    };
+    Ok(Some(lines.map(row).collect()))
+}
+
+/// Whether the mouth stands open through a sound and its voice sounds: a vowel, a glide, a liquid.
+fn stands_open(p: &Phone) -> bool {
+    p.kind != Kind::Consonant || matches!(p.manner, Some(Manner::Lateral | Manner::Approximant))
+}
+
+/// What a sound's levels are at each of a record's rows at which the mouth stands open and the voice sounds, well inside one of `open_s`, for its lead to be read of them (ahead.rs).
+fn told_at(rows: Vec<(f64, Vec<f64>)>, levels: &[Vec<f64>], open_s: &[(f64, f64)]) -> ahead::Said {
+    let inside_s = corpora::ahead().inside_s;
+    let inside = |t: f64| open_s.iter().any(|(begin_s, end_s)| begin_s + inside_s < t && t < end_s - inside_s);
+    let told = rows.iter().enumerate().filter(|(_, (t, _))| inside(*t)).filter_map(|(at, (t, _))| {
+        let bands = levels.get((t / measures::CROSS_HOP_S).round() as usize)?;
+        let mean = bands.iter().sum::<f64>() / bands.len() as f64;
+        Some((at, bands.iter().map(|db| db - mean).collect()))
+    });
+    ahead::Said { told: told.collect(), places: rows.into_iter().map(|(_, places)| places).collect() }
+}
+
+/// How far some sentences' coils run ahead of their sound, by all of them and by every other one.
+fn tell_lead(whose: &str, said: Vec<ahead::Said>, step_s: f64) -> Result<(), String> {
+    let of = |said: &[ahead::Said]| corpora::ahead().of(said, step_s).ok_or_else(|| format!("{whose}: no shift tells the sound best"));
+    let (all, instants) = (of(&said)?, said.iter().map(|s| s.told.len()).sum::<usize>());
+    let (mut odd, mut even) = (Vec::new(), Vec::new());
+    said.into_iter().enumerate().for_each(|(k, s)| if k % PAIR == 0 { even.push(s) } else { odd.push(s) });
+    let ms = |found: ahead::Found| MS_PER_SECOND * found.ahead_s;
+    println!("{whose}: the coils run {:.1} ms ahead of the sound, and tell {:.0}% of its spectrum then, {instants} instants; by every other sentence {:.1} and {:.1}", ms(all), PERCENT * all.tells, ms(of(&even)?), ms(of(&odd)?));
+    Ok(())
+}
+
+/// How far each of a corpus's speakers' coils run ahead of the sound recorded with them (ahead.rs).
+fn ahead_of(folder: &str, name: &str) -> Result<(), String> {
+    let corpus = corpora::corpus(name)?;
+    for speaker in corpus.speakers.keys() {
+        let (mut said, mut step_s) = (Vec::new(), None);
+        for sentence in recorded(Path::new(folder), name, corpus, speaker) {
+            let Some(rows) = sixes(Path::new(folder), corpus, (speaker, 0.0), &sentence.id)?.filter(|rows| rows.iter().flat_map(|(_, six)| six.iter().flatten()).all(|cm| !cm.is_nan())) else { continue };
+            let (sound, rate) = read_wav(&sentence.sound.to_string_lossy())?;
+            let open_s: Vec<(f64, f64)> = sentence.labels.iter().filter(|l| phone(&l.phone).is_some_and(stands_open)).map(|l| (l.begin_s, l.end_s)).collect();
+            step_s = step_s.or(rows.first().zip(rows.get(1)).map(|(a, b)| b.0 - a.0));
+            said.push(told_at(rows.iter().map(|(s, six)| (*s, six.as_flattened().to_vec())).collect(), &measures::band_levels(&sound, rate)?, &open_s));
+        }
+        tell_lead(speaker, said, step_s.ok_or_else(|| format!("{speaker}: no coils read"))?)?;
+    }
+    Ok(())
+}
+
+/** The same of a voice of ours, whose shape and sound are made together: every so many of a speaker's sentences said by it in their rhythm and
+their melody. What it reads is what the measure leans by. */
+fn ahead_of_ours(folder: &str, name: &str, speaker: &str, body: &str, every: usize, asked: &[String]) -> Result<(), String> {
+    let corpus = corpora::corpus(name)?;
+    let (voice, settings) = Voice::reader_with(body, asked, |file| blend::speaking(file, Some(&corpus.language)))?;
+    let (tail_s, version) = (number(asked, "tail")?, asked_for(asked, "version").ok_or("version= is asked for (none is assumed)")?);
+    let (points, rate) = (ema::coils(), f64::from(AUDIO_SAMPLING_RATE_HZ));
+    let mut all = Vec::new();
+    for sentence in recorded(Path::new(folder), name, corpus, speaker).iter().step_by(every) {
+        let (mut shaped, mut sounded) = (as_said(sentence, &corpus.language, &settings)?, as_said(sentence, &corpus.language, &settings)?);
+        let (sound, _) = voice.say(&mut sounded, &settings, tail_s, version)?;
+        let levels = measures::band_levels(&sound[(sounded.reach_s * rate) as usize..], rate)?;
+        let mut tract = voice.speaker.tract.clone();
+        for said in voice.perform(&mut shaped, &settings, &mut tract, tail_s)? {
+            let open_s: Vec<(f64, f64)> = said.sounds.iter().filter(|s| phone(&s.phone).is_some_and(stands_open)).map(|s| (said.origin_s + s.begin_s, said.origin_s + s.end_s)).collect();
+            let places = ema::places(&said.score, &said.curves, &mut voice.technique.motion.sounding(&tract).into_owned(), &points);
+            all.push(told_at(places.into_iter().enumerate().map(|(k, at)| (said.origin_s + k as f64 / ema::EMA_SAMPLING_RATE_HZ, at)).collect(), &levels, &open_s));
+        }
+    }
+    tell_lead(body, all, 1.0 / ema::EMA_SAMPLING_RATE_HZ)
+}
+
+/** How the parts of a corpus's speakers' mouths come away from a consonant between two vowels (coils.rs `away`), a speaker's each part a line, of all it makes and of each
+manner alone: how far it has come back as the sound opens -- a stop's burst, or where a nasal's or a lateral's spectrum gives way to the vowel's --, what share that is of its whole way, and
+how fast it goes at its fastest, by how long that way is. */
+fn lets_go(folder: &str, name: &str) -> Result<(), String> {
+    let (corpus, read) = (corpora::corpus(name)?, coils::read());
+    let of = |each: &[coils::Away], what: &dyn Fn(&coils::Away) -> f64| median(each.iter().map(what).collect());
+    for speaker in corpus.speakers.keys() {
+        let ahead_s = corpus.coils_ahead_s(speaker)?;
+        let mut all: BTreeMap<Articulator, BTreeMap<String, Vec<coils::Away>>> = BTreeMap::new();
+        for sentence in recorded(Path::new(folder), name, corpus, speaker) {
+            let Some(rows) = sixes(Path::new(folder), corpus, (speaker, ahead_s), &sentence.id)? else { continue };
+            let (sound, rate, laid) = heard(&sentence, &corpus.language);
+            let segments = laid.segments();
+            let (breaks, turns) = (measures::breaks(&sound, rate, &segments)?, measures::crossings(&sound, rate, &segments)?);
+            for (k, [before, here, after]) in segments.array_windows().enumerate().filter(|(_, [before, _, after])| is_nucleus(&before.phone) && is_nucleus(&after.phone)) {
+                let Some((by, manner)) = phone(&here.phone).and_then(|p| p.articulator.zip(p.manner)) else { continue };
+                let opens_s = match manner {
+                    Manner::Plosive => breaks[k + 1].and_then(|found| found.release_s).map(|s| here.begin_s + s),
+                    Manner::Nasal | Manner::Lateral => turns[k + 1],
+                    _ => None,
+                };
+                let until_s = after.end_s.min(after.begin_s + read.goes_s);
+                let away = opens_s.and_then(|opens_s| read.away(&rows, by, (before.begin_s.max(here.begin_s - read.astray_s), here.end_s), opens_s, until_s));
+                all.entry(by).or_default().entry(format!("{manner:?}")).or_default().extend(away);
+            }
+        }
+        for (by, each) in &all {
+            let pooled: Vec<coils::Away> = each.values().flatten().copied().collect();
+            let Some((least, more)) = read.goes_by(&pooled) else { continue };
+            println!("{speaker}\t{by:?}\tall\t{}\t\t\t\t{least:.1} + {more:.1} a cm", pooled.len());
+            for (manner, each) in each.iter().filter(|(_, each)| each.len() >= read.fewest) {
+                println!("{speaker}\t{by:?}\t{manner}\t{}\t{:.2} cm gone\t{:.2} of {:.2} cm\t{:.1} cm/s", each.len(), of(each, &|a| a.gone_cm), of(each, &|a| a.gone_cm / a.way_cm), of(each, &|a| a.way_cm), of(each, &|a| a.fastest_cm_s));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A sound beside a consonant, by where it stands in its word, and which of its ends is nearer.
+type BesideIt = (String, usize);
+
+/// How a corpus's speakers hold the tongue, the jaw and the lips in each vowel, glide and liquid (coils.rs), by the articulograph's record beside their sentences.
+fn coils_of(folder: &str, name: &str, write: bool) -> Result<(), String> {
+    let (corpus, read) = (corpora::corpus(name)?, coils::read());
+    let mut speakers: BTreeMap<(String, usize), Vec<(usize, coils::Held)>> = BTreeMap::new();
+    let mut between: BTreeMap<String, Vec<coils::Sayings>> = BTreeMap::new();
+    let mut together = Vec::new();
+    for speaker in corpus.speakers.keys() {
+        let mut pairs = coils::Pairs::default();
+        let mut own: BTreeMap<String, Vec<[(BesideIt, coils::Six); TRIPLE]>> = BTreeMap::new();
+        let mut said: BTreeMap<BesideIt, Vec<coils::Six>> = BTreeMap::new();
+        let mut vowels = Vec::new();
+        let ahead_s = corpus.coils_ahead_s(speaker)?;
+        for sentence in recorded(Path::new(folder), name, corpus, speaker) {
+            let Some(rows) = sixes(Path::new(folder), corpus, (speaker, ahead_s), &sentence.id)? else { continue };
+            let (_, _, laid) = heard(&sentence, &corpus.language);
+            let at = |s: &Segment, share: f64| {
+                let at_s = s.begin_s + share * (s.end_s - s.begin_s);
+                rows.iter().min_by(|a, b| (a.0 - at_s).abs().total_cmp(&(b.0 - at_s).abs())).map(|(_, six)| *six).filter(|six| six.iter().flatten().all(|cm| !cm.is_nan()))
+            };
+            let order = laid.by_place();
+            let middle = |s: &Segment| HALF * (s.begin_s + s.end_s);
+            let half_way = |of: &Segment, vowel: &Segment, (from, until): (&Segment, &Segment)| {
+                let by = phone(&of.phone).filter(|_| is_nucleus(&vowel.phone))?.articulator?;
+                read.half_way(&rows, by, middle(vowel), (from.begin_s, until.end_s), of.end_s - read.astray_s)
+            };
+            for [one, after] in order.array_windows().filter(|[one, _]| phone(&one.phone).is_some_and(|p| matches!(p.manner, Some(Manner::Plosive | Manner::Nasal)))) {
+                pairs.alone_s.extend(half_way(one, after, (one, one)).map(|gone_s| gone_s - one.end_s));
+            }
+            for [before, one, next, after] in order.array_windows().filter(|[_, one, next, _]| parted(&one.phone, &next.phone)) {
+                let during = (one, next);
+                let [first_s, second_s] = [one, next].map(|of| half_way(of, before, during));
+                pairs.next_s.extend(first_s.zip(second_s).map(|(first_s, second_s)| (shut_or_not(Next::of(&next.phone)), second_s - first_s)));
+                pairs.gone_s.extend(half_way(one, after, during).map(|gone_s| gone_s - next.begin_s));
+            }
+            for three in order.windows(TRIPLE) {
+                let [Some(before), Some(p), Some(after)] = [0, 1, PAIR].map(|k| phone(&three[k].phone)) else { continue };
+                let plain = |p: &Phone| matches!(p.kind, Kind::Vowel | Kind::Diphthong) && !p.vowel_shape().is_some_and(blend::is_rhotic_shape);
+                let glides = matches!(p.manner, Some(Manner::Lateral | Manner::Approximant));
+                let Some(shape) = p.closure.clone().or(p.oral.clone()).filter(|_| p.kind == Kind::Consonant && !glides && plain(before) && plain(after)) else { continue };
+                let beside = |k: usize, p: &Phone, end: usize| {
+                    let (end, share) = if p.kind == Kind::Diphthong { (end, read.ends[end]) } else { (0, read.middle) };
+                    at(&three[k], share).map(|six| ((three[k].phone.clone(), end), six))
+                };
+                let through = rows.iter().filter(|(t, _)| *t >= three[1].begin_s - read.astray_s && *t <= three[1].end_s + read.astray_s).map(|(_, six)| *six);
+                if let (Some(a), Some(six), Some(b)) = (beside(0, before, 1), coils::nearest_shut(&shape, through), beside(PAIR, after, 0)) {
+                    own.entry(shape).or_default().push([a, ((three[1].phone.clone(), 0), six), b]);
+                }
+            }
+            let end = |s: &Segment, end: usize| at(s, if phone(&s.phone).is_some_and(|p| p.kind == Kind::Diphthong) { read.ends[end] } else { read.middle });
+            for (k, s) in order.iter().enumerate() {
+                let Some(p) = phone(&s.phone).filter(|p| stands_open(p)) else { continue };
+                let beside = k.checked_sub(1).and_then(|k| end(&order[k], 1)).zip(order.get(k + 1).and_then(|s| end(s, 0)));
+                if let Some((before, after)) = beside.filter(|_| matches!(p.kind, Kind::Glide | Kind::Consonant)) {
+                    let within = rows.iter().filter(|(t, _)| *t >= s.begin_s && *t <= s.end_s).map(|(_, six)| *six);
+                    said.entry((s.phone.clone(), 0)).or_default().extend(coils::most_itself(within, &before, &after));
+                    continue;
+                }
+                let shares = if p.kind == Kind::Diphthong { read.ends.to_vec() } else { vec![read.middle] };
+                for (end, share) in shares.into_iter().enumerate() {
+                    let Some(six) = at(s, share) else { continue };
+                    if matches!(p.kind, Kind::Vowel | Kind::Diphthong) {
+                        vowels.push(six);
+                    }
+                    said.entry((s.phone.clone(), end)).or_default().push(six);
+                }
+            }
+        }
+        let middle = coils::medians(&vowels.iter().map(coils::held).collect::<Vec<_>>()).ok_or_else(|| format!("{speaker}: no vowel read"))?;
+        let places = coils::middle_of(&vowels).ok_or_else(|| format!("{speaker}: no vowel read"))?;
+        let placed: BTreeMap<&BesideIt, coils::Six> = said.iter().filter(|(_, all)| all.len() >= read.fewest).filter_map(|(sound, all)| Some((sound, coils::middle_of(all)?))).collect();
+        let neighbour = |(sound, said): &(BesideIt, coils::Six)| placed.get(sound).map(|own| coils::Neighbour { own: *own, said: *said });
+        let of_their_own = |said: Vec<[(BesideIt, coils::Six); TRIPLE]>| -> Vec<coils::Between> {
+            said.iter().filter_map(|[before, at, after]| Some(coils::Between { before: neighbour(before)?, at: at.1, after: neighbour(after)? })).collect()
+        };
+        for (shape, all) in own {
+            let all = (places, of_their_own(all));
+            if let Some((share, stands)) = read.goes(std::slice::from_ref(&all)) {
+                println!("  {shape}, {} said: with its neighbours {share:.2?}, from {stands:.2?}", all.1.len());
+            }
+            between.entry(shape).or_default().push(all);
+        }
+        for (sound, all) in said.iter().filter(|(_, all)| all.len() >= read.fewest) {
+            let held = coils::medians(&all.iter().map(coils::held).collect::<Vec<_>>()).ok_or("nothing read")?;
+            speakers.entry(sound.clone()).or_default().push((all.len(), std::array::from_fn(|k| held[k] - middle[k])));
+        }
+        println!("{speaker}: {} vowels read", vowels.len());
+        println!("{speaker}: two consonants together {:?}", coils::Together::of(std::slice::from_ref(&pairs), read.fewest));
+        together.push(pairs);
+    }
+    let thousandth = |s: f64| (s * MS_PER_SECOND).round() / MS_PER_SECOND;
+    let together = coils::Together::of(&together, read.fewest).map(|t| coils::Together { next_s: t.next_s.iter().map(|(next, s)| (*next, thousandth(*s))).collect(), gone_s: thousandth(t.gone_s), alone_s: thousandth(t.alone_s), ..t });
+    println!("two consonants together: {together:?}");
+    let mut goes = BTreeMap::new();
+    for (shape, all) in &between {
+        let Some((share, stands)) = read.goes(all) else { continue };
+        let sayings = all.iter().map(|(_, all)| all.len()).filter(|n| *n >= read.fewest).sum();
+        println!("{shape}: with its neighbours {share:.2?}, from {stands:.2?}, {sayings} said");
+        let [share, stands] = [share, stands].map(|parts| parts.map(|way| way.map(|x| (x * PERCENT).round() / PERCENT)));
+        goes.insert(shape.clone(), coils::Beside { sayings, share, stands });
+    }
+    let mut sounds: BTreeMap<String, coils::Stands> = BTreeMap::new();
+    for ((sound, end), each) in &speakers {
+        let all: Vec<coils::Held> = each.iter().map(|x| x.1).collect();
+        println!("{sound} {end}: {}", all.iter().map(|held| held.map(|cm| format!("{cm:.1}")).join(" ")).collect::<Vec<_>>().join(" | "));
+        let Some(held) = coils::medians(&all).filter(|_| all.len() * PAIR > corpus.speakers.len()) else { continue };
+        let stands = sounds.entry(sound.clone()).or_insert(coils::Stands { sayings: each.iter().map(|x| x.0).sum(), held: Vec::new() });
+        stands.held.push(held.map(|cm| (cm * PERCENT).round() / PERCENT));
+    }
+    let each: Vec<Vec<coils::Held>> = speakers.values().map(|each| each.iter().map(|x| x.1).collect()).collect();
+    let apart = coils::apart(&each).ok_or("no sound of two speakers'")?.map(|cm| (cm * PERCENT).round() / PERCENT);
+    println!("one speaker from another in a sound, cm: {apart:?}");
+    if write {
+        put("coils.json", corpus, &coils::Measured { corpus: name.into(), apart, sounds, goes, together });
+    }
+    Ok(())
+}
+
+/// How far (mm) a body's coils stand, in each sound of a language, from where its speakers have them (coils.rs `astray`).
+fn held(body: &str, tag: &str) -> Result<(), String> {
+    let measured = coils::of(tag).ok_or_else(|| format!("{tag}: nobody's mouth was measured"))?;
+    let each = measured.astray(&Speaker::read(body)?.tract).ok_or("no sound of the language's")?;
+    println!("sound, mm off: jaw up, tip front, up, lips out, apart, tongue's middle front, up, back front, up");
+    let line = |cm: &[f64]| cm.iter().map(|cm| format!("{:.1}", cm * DECADE)).collect::<Vec<_>>().join("\t");
+    each.iter().for_each(|(name, off)| println!("{name}\t{}", line(off)));
+    let half: Vec<f64> = (0..measured.apart.len()).map(|k| median(each.iter().map(|(_, off)| off[k].abs()).collect())).collect();
+    println!("half of all within\t{}", line(&half));
+    Ok(())
+}
+
+/// How narrow each shape of a body whose name begins so is (cm2): its tongue's tip, the tongue behind it, its lips and teeth, and its throat; and how far its coils stand from the body's middle place (mm), as `held` has them.
+fn openings(body: &str, begins: &str, tag: &str) -> Result<(), String> {
+    let mut tract = Speaker::read(body)?.tract;
+    let measured = coils::of(tag).ok_or_else(|| format!("{tag}: nobody's mouth was measured"))?;
+    let standing = measured.standing(&tract, &|name| name.starts_with(begins)).ok_or("no sound of the language's")?;
+    println!("shape, cm2: tip, tongue, lips, throat; mm: jaw up, tip front, up, lips out, apart, tongue's middle front, up, back front, up");
+    for (name, at) in standing {
+        let shape = tract.shape(&name).ok_or_else(|| format!("{name}: no shape"))?;
+        tract.calculate(&shape);
+        let open = musebots_vocaltract::carry::least_closable_areas(&tract.tube()).map(|cm2| format!("{cm2:.3}")).join("\t");
+        println!("{name}\t{open}\t{}", at.map(|cm| format!("{:.1}", cm * DECADE)).join("\t"));
+    }
+    Ok(())
+}
+
+/// Whose each part of each sound of a variety is (borrowed.rs): the sounds, by the part and by whose.
+fn whose(tag: &str) {
+    for (part, of) in borrowed::whose(tag) {
+        let mut each: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        for (sound, whose) in of {
+            let named = whose.map_or("nobody's: a scanned German's shape, or VocalTractLab's rule".to_string(), |(relation, name)| format!("{relation:?} {name}"));
+            each.entry(named).or_default().push(sound);
+        }
+        println!("{part:?}");
+        each.iter().for_each(|(whose, sounds)| println!("  {whose}: {}", sounds.join(" ")));
+    }
+}
+
+/// When a corpus's speakers' tongues go from vowel to vowel across consonants (crossings.rs), by the articulograph's record beside their sentences: the tongue's middle and back.
+fn crossings_of(folder: &str, name: &str, write: bool) -> Result<(), String> {
+    let (corpus, read) = (corpora::corpus(name)?, crossings::read());
+    let to = |seen: &[crossings::Seen], glide: Option<&str>| read.fitted(&seen.iter().filter(|x| x.glide.as_deref() == glide).collect::<Vec<_>>());
+    let mut all = Vec::new();
+    for speaker in corpus.speakers.keys() {
+        let (before, ahead_s) = (all.len(), corpus.coils_ahead_s(speaker)?);
+        for sentence in recorded(Path::new(folder), name, corpus, speaker) {
+            let Some(rows) = sixes(Path::new(folder), corpus, (speaker, ahead_s), &sentence.id)? else { continue };
+            let [Some(first), Some(second)] = [rows.first(), rows.get(1)] else { continue };
+            for tongue in [1, PAIR] {
+                all.extend(read.seen(&sentence.labels, &crossings::Coil { from_s: first.0, every_s: second.0 - first.0, at: rows.iter().map(|(_, six)| six[tongue]).collect() }));
+            }
+        }
+        let own = to(&all[before..], None).ok_or_else(|| format!("{speaker}: too few crossings"))?;
+        println!("{speaker}: {own:.4?}");
+    }
+    let vowels = to(&all, None).ok_or("too few crossings")?;
+    let sounds: BTreeSet<&str> = all.iter().filter_map(|x| x.glide.as_deref()).collect();
+    let glides: BTreeMap<String, crossings::Found> = sounds.into_iter().filter_map(|sound| Some((sound.to_string(), to(&all, Some(sound))?))).collect();
+    println!("all: {vowels:.4?}");
+    glides.iter().for_each(|(sound, found)| println!("to {sound}: {found:.4?}"));
+    if write {
+        put("crossings.json", corpus, &crossings::Measured { corpus: name.into(), vowels, glides });
+    }
+    Ok(())
 }
 
 /// A stress as it is written before its sound: none, a primary one, or any other.
@@ -974,7 +1479,25 @@ fn read(language: &str, text: &str) {
         let each = reading.phones.iter().map(|p| format!("{}{} {:.0}", marked(p.stress), if p.sampa.is_empty() { "|" } else { &p.sampa }, MS_PER_SECOND * p.duration_s));
         println!("{whose}, ms: {}", each.collect::<Vec<_>>().join("  "));
     }
+    println!("in phrases: {}", in_phrases(&spoken));
     spoken.warnings.iter().for_each(|w| println!("  {w}"));
+}
+
+/// A reading's words, a bar where a phrase ends and, in brackets, for how long its voice rests there (ms).
+fn in_phrases(reading: &ssml::Reading) -> String {
+    let places: Vec<i32> = reading.phones.iter().filter_map(|p| p.text).collect();
+    let mut out = String::new();
+    for (k, p) in reading.phones.iter().enumerate() {
+        let begins = p.text.filter(|at| k == 0 || reading.phones[..k].iter().rev().find_map(|p| p.text) != Some(*at));
+        if let Some(at) = begins {
+            out.push_str(&reading.written_at(at, places.iter().copied().filter(|next| *next > at).min()));
+        }
+        if p.closes.is_some() {
+            let rests_s: f64 = reading.phones[k + 1..].iter().take_while(|p| p.ipa.is_empty()).map(|p| p.duration_s).sum();
+            out.push_str(&format!("| ({:.0}) ", MS_PER_SECOND * rests_s));
+        }
+    }
+    out
 }
 
 /// A document with a language's consonants, or the whole chart's, each before an open vowel, between two and after one.
@@ -1002,22 +1525,38 @@ fn main() {
         ["returns", speaker, ref asked @ .., "write"] if asked.iter().all(|a| a.contains('=')) => returns(speaker, asked, true),
         ["returns", speaker, ref asked @ ..] if asked.iter().all(|a| a.contains('=')) => returns(speaker, asked, false),
         ["returns", speaker, which @ ("arrives" | "ends" | "breaks" | "hisses"), ref asked @ .., "write"] if asked.iter().all(|a| a.contains('=')) => part(speaker, which, asked),
+        ["releases", folder, corpus, ref readings @ ..] if readings.len() % PAIR == 0 => releases(folder, corpus, readings).unwrap_or_else(|e| fail(e)),
+        ["taps", folder, corpus] => taps(folder, corpus).unwrap_or_else(|e| fail(e)),
         ["resonances", folder, corpus] => resonances_of(folder, corpus, false),
         ["resonances", folder, corpus, "write"] => resonances_of(folder, corpus, true),
+        ["crossings", folder, corpus, ref write @ ..] if matches!(write, [] | ["write"]) => crossings_of(folder, corpus, !write.is_empty()).unwrap_or_else(|e| fail(e)),
+        ["lets-go", folder, corpus] => lets_go(folder, corpus).unwrap_or_else(|e| fail(e)),
+        ["ahead", folder, corpus, speaker, body, every, ref rest @ ..] => ahead_of_ours(folder, corpus, speaker, body, every.parse().unwrap_or_else(|e| fail(e)), &args[args.len() - rest.len()..]).unwrap_or_else(|e| fail(e)),
+        ["ahead", folder, corpus] => ahead_of(folder, corpus).unwrap_or_else(|e| fail(e)),
+        ["coils", folder, corpus, ref write @ ..] if matches!(write, [] | ["write"]) => coils_of(folder, corpus, !write.is_empty()).unwrap_or_else(|e| fail(e)),
+        ["phrasing", tag, file, zip, of, ref write @ ..] if matches!(write, [] | ["write"]) => phrasing_of(tag, file, zip, of, !write.is_empty()).unwrap_or_else(|e| fail(e)),
         ["beside", folder, corpus, speaker, id] => beside(folder, corpus, speaker, id),
         ["consonants", language] => consonants(language, false).unwrap_or_else(|e| fail(e)),
         ["consonants", language, "chart"] => consonants(language, true).unwrap_or_else(|e| fail(e)),
         ["read", language, text] => read(language, text),
         ["formants", folder, corpus, every, ref readings @ ..] if readings.len() % PAIR == 0 => formants(folder, corpus, every.parse().unwrap_or_else(|e| fail(e)), readings),
         ["stresses", folder, corpus, every, ref readings @ ..] if readings.len() % PAIR == 0 => stresses(folder, corpus, every.parse().unwrap_or_else(|e| fail(e)), readings),
-        ["reached", folder, corpus, every, body] => reached(folder, corpus, every.parse().unwrap_or_else(|e| fail(e)), body),
+        ["whose", tag] => whose(tag),
+        ["openings", body, begins, tag] => openings(body, begins, tag).unwrap_or_else(|e| fail(e)),
+        ["held", body, tag] => held(body, tag).unwrap_or_else(|e| fail(e)),
+        ["reached", folder, corpus, every, body, ref asked @ ..] => reached(folder, corpus, every.parse().unwrap_or_else(|e| fail(e)), body, asked.contains(&"each"), &args),
+        ["ways", file, ref asked @ ..] => {
+            let shapes: Vec<&str> = asked.iter().copied().filter(|a| !a.contains('=')).collect();
+            ways(file, &shapes, &args).unwrap_or_else(|e| fail(e))
+        }
         ["said", folder, corpus, speaker, body, to, sentences, ref rest @ ..] => said_so(folder, corpus, speaker, body, to, sentences, &args[args.len() - rest.len()..]).unwrap_or_else(|e| fail(e)),
+        ["moved", folder, corpus, speaker, body, to, every, ref rest @ ..] => moved(folder, corpus, speaker, body, to, every.parse().unwrap_or_else(|e| fail(e)), &args[args.len() - rest.len()..]).unwrap_or_else(|e| fail(e)),
         ["scoreboard", folder, corpus, speaker, readings, ref rest @ ..] => scoreboard(folder, corpus, speaker, readings, &args[args.len() - rest.len()..]).unwrap_or_else(|e| fail(e)),
         ["onsets", folder, corpus, every, ref readings @ ..] if readings.len() % PAIR == 0 => onsets(folder, corpus, every.parse().unwrap_or_else(|e| fail(e)), readings),
         ["voicing", folder, corpus, every, ref readings @ ..] if readings.len() % PAIR == 0 => voicing(folder, corpus, every.parse().unwrap_or_else(|e| fail(e)), readings),
         ["sounds", folder, corpus, every, ref readings @ ..] if readings.len() % PAIR == 0 => sounds(folder, corpus, every.parse().unwrap_or_else(|e| fail(e)), readings),
         _ => {
-            eprintln!("vtl-speech timing <corpora's folder> <corpus> [write]\nvtl-speech accents <corpora's folder> <corpus> [write]\nvtl-speech returns <speaker> [write]\nvtl-speech returns <speaker> arrives|ends|breaks|hisses write\nvtl-speech beside <corpora's folder> <corpus> <speaker> <sentence>\nvtl-speech sounds <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech formants <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech stresses <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech said <corpora's folder> <corpus> <speaker> <body.speaker> <folder> <sentence>[,<sentence>...] <setting=value> ...\nvtl-speech reached <corpora's folder> <corpus> <every Nth sentence> <body.speaker>\nvtl-speech scoreboard <corpora's folder> <corpus> <speaker> <folder> [places] [to=<board.json>] [against=<board.json>] [tokens=<sounds.tsv>]\nvtl-speech voicing <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech onsets <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech resonances <corpora's folder> <corpus> [write]\nvtl-speech consonants <language> [chart]\nvtl-speech read <language> <text>");
+            eprintln!("vtl-speech timing <corpora's folder> <corpus> [write]\nvtl-speech accents <corpora's folder> <corpus> [write]\nvtl-speech crossings <corpora's folder> <corpus> [write]\nvtl-speech phrasing <language> <labelled sentences> <their words' times, a zip> <its folder> [write]\nvtl-speech ahead <corpora's folder> <corpus> [<speaker> <body.speaker> <every Nth> SETTINGS]\nvtl-speech lets-go <corpora's folder> <corpus>\nvtl-speech coils <corpora's folder> <corpus> [write]\nvtl-speech ways <body.speaker> <shape> <shape> ... <setting=value> ...\nvtl-speech returns <speaker> [write]\nvtl-speech returns <speaker> arrives|ends|breaks|hisses write\nvtl-speech releases <corpora's folder> <corpus> [<report.json> <sound.f32> ...]\nvtl-speech taps <corpora's folder> <corpus>\nvtl-speech beside <corpora's folder> <corpus> <speaker> <sentence>\nvtl-speech sounds <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech formants <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech stresses <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech said <corpora's folder> <corpus> <speaker> <body.speaker> <folder> <sentence>[,<sentence>...] <setting=value> ...\nvtl-speech reached <corpora's folder> <corpus> <every Nth sentence> <body.speaker> [each] <setting=value> ...\nvtl-speech moved <corpora's folder> <corpus> <speaker> <body.speaker> <folder> <every Nth sentence> <setting=value> ...\nvtl-speech scoreboard <corpora's folder> <corpus> <speaker> <folder> [places] [to=<board.json>] [against=<board.json>] [tokens=<sounds.tsv>]\nvtl-speech voicing <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech onsets <corpora's folder> <corpus> <every Nth sentence> [<report.json> <sound.f32> ...]\nvtl-speech resonances <corpora's folder> <corpus> [write]\nvtl-speech consonants <language> [chart]\nvtl-speech read <language> <text>");
             std::process::exit(USAGE)
         }
     }

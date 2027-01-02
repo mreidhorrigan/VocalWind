@@ -9,7 +9,12 @@
     before and after, and what the change of posture itself does to its energy is the muscles' work, as on the motions
     kept. A pair is left as it is where its motions would turn into one another by less than WEDGE_TURNED and either's
     square frequency would move by less than WEDGE_SPLIT of itself; what is left between two of them is read from the
-    posture itself the next time, so that nothing left out gathers. The loss, each posture's own motions' at the postures
+    posture itself the next time, so that nothing left out gathers.
+
+    What a posture makes of a motion -- how far it opens the face, its stiffness, its loss, the pitch they sound at -- is
+    led from the last posture's to this one's over as long as the motions serve (`lead`). Changed all at once it moves the
+    glottis's edges where the fold stands pushed aside by the breath, a knock at every laying: a tone at each multiple of
+    how often they are laid, heard in every voice about its pauses until 1 January 2027. The loss, each posture's own motions' at the postures
     read (`Posture::of`), is between them each motion's own share of it: positive as the whole is. */
 use super::{dot, times, Posture, MOTIONS, PUSHED, WEDGE_SPLIT, WEDGE_TURNED, WEDGE_TURNS};
 use musebots_registry::arithmetic::{PAIR, TWO};
@@ -18,26 +23,50 @@ use musebots_registry::arithmetic::{PAIR, TWO};
 pub type Motions = [f64; MOTIONS];
 
 /**
-    `motions`: Each own motion, a row, in the motions the section keeps.
+    What a posture makes of a fold's own motions.
 
     `square`: Each one's square frequency (1/s^2), and `lossy` its loss (1/s: a force on its speed, of unit mass).
 
-    `opens`: Its opening of the face at each height, and the room it gives the air over the upper margin. */
+    `opens`: Its opening of the face at each height, and the room it gives the air over the upper margin.
+
+    `sounding`: The square of the pitch they sound at (Hz^2), and `held` the posture's. */
 #[derive(Clone, Debug)]
-pub struct Own {
-    motions: Vec<f64>,
+struct Made {
     square: Motions,
     lossy: Motions,
     opens: [Motions; PUSHED],
-    sounding_hz: f64,
+    sounding: f64,
     held: f64,
+}
+
+/**
+    `motions`: Each own motion, a row, in the motions the section keeps.
+
+    `laid`: What the posture laid last makes of each; `behind` what the one before it made of them, less that; and `now`
+    what they are stepped on, led from the one to the other. */
+#[derive(Clone, Debug)]
+pub struct Own {
+    motions: Vec<f64>,
+    laid: Made,
+    behind: Made,
+    now: Made,
 }
 
 impl Default for Own {
     /// The motions the section keeps themselves, no posture laid.
     fn default() -> Own {
         let motions = (0..MOTIONS * MOTIONS).map(|i| (i / MOTIONS == i % MOTIONS) as u8 as f64).collect();
-        Own { motions, square: [0.0; MOTIONS], lossy: [0.0; MOTIONS], opens: [[0.0; MOTIONS]; PUSHED], sounding_hz: 0.0, held: 0.0 }
+        let none = Made { square: [0.0; MOTIONS], lossy: [0.0; MOTIONS], opens: [[0.0; MOTIONS]; PUSHED], sounding: 0.0, held: 0.0 };
+        Own { motions, laid: none.clone(), behind: none.clone(), now: none }
+    }
+}
+
+impl Made {
+    /// Each of its numbers and the same one of two others'.
+    fn with<'a>(&'a mut self, a: &'a Made, b: &'a Made) -> impl Iterator<Item = (&'a mut f64, (&'a f64, &'a f64))> {
+        let of = |m: &'a Made| m.opens.iter().chain([&m.square, &m.lossy]).flatten().chain([&m.sounding, &m.held]);
+        let own = self.opens.iter_mut().chain([&mut self.square, &mut self.lossy]).flatten().chain([&mut self.sounding, &mut self.held]);
+        own.zip(of(a).zip(of(b)))
     }
 }
 
@@ -55,24 +84,24 @@ fn rows(table: &mut [f64], p: usize, q: usize) -> (&mut [f64], &mut [f64]) {
 impl Own {
     /// Each motion's square frequency.
     pub fn square(&self) -> &Motions {
-        &self.square
+        &self.now.square
     }
 
     pub fn lossy(&self) -> &Motions {
-        &self.lossy
+        &self.now.lossy
     }
 
     /// Each motion's opening of the face at height `k`; past the last height, the room it gives the air over the upper margin.
     pub fn opens(&self, k: usize) -> &Motions {
-        &self.opens[k]
+        &self.now.opens[k]
     }
 
     pub fn sounding_hz(&self) -> f64 {
-        self.sounding_hz
+        self.now.sounding.sqrt()
     }
 
     pub fn held(&self) -> f64 {
-        self.held
+        self.now.held
     }
 
     /// What a posture's table of the kept motions' (its lower triangle) is between each two of these, a square table.
@@ -91,13 +120,18 @@ impl Own {
 
     /**
         Laid on `posture`: its own motions, begun from those of the last; the fold's `places` (a place or a move, in these
-        motions) and its `momentum` (one of each motion) carried over to them. */
+        motions) and its `momentum` (one of each motion) carried over to them. Stepped on as the last posture had them,
+        until they are led on (`lead`); the first posture's at once. */
     /*
         (of unit mass and none on another's: the mass between them L L^T, each motion less its share of those before it.
         Of a place the new motions' numbers are L^T's times it, of a momentum L^-1's, as the motions themselves)
 
-        (each pair's turn: `own_motions`') */
+        (each pair's turn: `own_motions`')
+
+        (what the last posture made of them carried over likewise: the openings as a momentum is, exactly; a square
+        frequency and a loss by the squares of the motions' shares, what would stand between two of them left out) */
     pub fn lay(&mut self, posture: &Posture, mut places: [&mut Motions; PAIR], momentum: &mut Motions) {
+        let first = self.now.sounding == 0.0;
         let mut l = self.between(posture.mass());
         for p in 0..MOTIONS {
             for q in 0..=p {
@@ -111,10 +145,13 @@ impl Own {
                 let (before, own) = rows(&mut self.motions, q, p);
                 own.iter_mut().zip(before).for_each(|(x, y)| *x -= share * *y);
                 momentum[p] -= share * momentum[q];
+                self.now.opens.iter_mut().for_each(|opens| opens[p] -= share * opens[q]);
             }
             let own = l[p * MOTIONS + p];
             self.motions[p * MOTIONS..][..MOTIONS].iter_mut().for_each(|x| *x /= own);
             momentum[p] /= own;
+            self.now.opens.iter_mut().for_each(|opens| opens[p] /= own);
+            (self.now.square[p], self.now.lossy[p]) = (self.now.square[p] / (own * own), self.now.lossy[p] / (own * own));
             for place in &mut places {
                 place[p] = (p..MOTIONS).map(|q| l[q * MOTIONS + p] * place[q]).sum();
             }
@@ -141,8 +178,11 @@ impl Own {
                     }
                     let (row, next) = rows(&mut self.motions, p, q);
                     turned(row, next, c, s);
-                    for x in places.iter_mut().map(|place| &mut **place).chain([&mut *momentum]) {
+                    for x in places.iter_mut().map(|place| &mut **place).chain([&mut *momentum]).chain(&mut self.now.opens) {
                         (x[p], x[q]) = (c * x[p] - s * x[q], s * x[p] + c * x[q]);
+                    }
+                    for x in [&mut self.now.square, &mut self.now.lossy] {
+                        (x[p], x[q]) = (c * c * x[p] + s * s * x[q], s * s * x[p] + c * c * x[q]);
                     }
                 }
             }
@@ -154,12 +194,21 @@ impl Own {
             let own = &self.motions[p * MOTIONS..][..MOTIONS];
             let mut on = [0.0; MOTIONS];
             times(MOTIONS, posture.lossy(), own, &mut on);
-            (self.square[p], self.lossy[p]) = (stiff[p * MOTIONS + p], dot(own, &on));
+            (self.laid.square[p], self.laid.lossy[p]) = (stiff[p * MOTIONS + p], dot(own, &on));
             for k in 0..PUSHED {
-                self.opens[k][p] = dot(posture.opens(k), own);
+                self.laid.opens[k][p] = dot(posture.opens(k), own);
             }
         }
-        (self.sounding_hz, self.held) = (posture.sounding_hz(), posture.held());
+        (self.laid.sounding, self.laid.held) = (posture.sounding_hz() * posture.sounding_hz(), posture.held());
+        if first {
+            self.now = self.laid.clone();
+        }
+        self.behind.with(&self.now, &self.laid).for_each(|(behind, (now, laid))| *behind = now - laid);
+    }
+
+    /// Led on to where `left` of the way from what the last posture made of the motions to what this one does is still to go.
+    pub fn lead(&mut self, left: f64) {
+        self.now.with(&self.laid, &self.behind).for_each(|(now, (laid, behind))| *now = laid + left * behind);
     }
 }
 
@@ -179,7 +228,7 @@ mod tests {
 
     /**
         Laid on one posture after another, a frame's step apart and then far apart: a fold's own motions are of unit mass
-        and none of it on another's; it stands where it stood, with the move and the momentum it had; and it answers the
+        and none of it on another's; it stands where it stood, its face as far open, with the move and the momentum it had; and it answers the
         air's pushes at a voice's frequencies as it does on the motions its section keeps, but for the loss between two of
         its own motions, which they leave out. */
     /*
@@ -203,7 +252,12 @@ mod tests {
             let (stood, moved) = (back(&own, &place), back(&own, &last));
             let carried = if n > 0 { heavy(&posture, &back(&own, &momentum)) } else { momentum };
             postures.read(at, mans, &mut posture);
+            let opened: [f64; PUSHED] = std::array::from_fn(|k| dot(own.opens(k), &place));
             own.lay(&posture, [&mut place, &mut last], &mut momentum);
+            if n > 0 {
+                worst[1] = worst[1].max(off(&opened, &std::array::from_fn::<f64, PUSHED, _>(|k| dot(own.opens(k), &place))));
+            }
+            own.lead(0.0);
             let whole = own.between(posture.mass());
             worst[0] = (0..MOTIONS * MOTIONS).map(|i| (whole[i] - (i / MOTIONS == i % MOTIONS) as u8 as f64).abs()).fold(worst[0], f64::max);
             worst[1] = worst[1].max(off(&stood, &back(&own, &place))).max(off(&moved, &back(&own, &last)));

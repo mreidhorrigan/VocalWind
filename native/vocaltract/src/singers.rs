@@ -27,8 +27,12 @@
     tract, as a person's go together within a sex (`Group::height_tract_r`), about its type's measured height; and any of
     its height, its tract's length and its folds' given in its unit instead (`Given`), what is not given drawn given
     what is -- each given held within its type's measured span (`within`) and, its tract, its body's reach, and said. */
-use crate::v24::anatomy::{HARD_PALATE_LENGTH, LARYNX_LENGTH, NUM_ANATOMY_PARAMS, PHARYNX_LENGTH};
+use crate::v24::anatomy::{self, HARD_PALATE_LENGTH, LARYNX_LENGTH, NUM_ANATOMY_PARAMS, PHARYNX_LENGTH};
+use crate::v24::glottis::REST_F0;
 use crate::v24::masses::{MeasuredLaw, NAMES, NUM_STATIC_PARAMS};
+use crate::v24::speaker::{set_folds_at_rest, set_triangular_statics, Speaker};
+use crate::xml::Node;
+use musebots_registry::arithmetic::{PAIR, TRIPLE};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -176,7 +180,27 @@ pub fn bodies() -> &'static Bodies {
     BODIES.get_or_init(|| Bodies::read(&types_file()).unwrap_or_else(|e| panic!("{e}")))
 }
 
+impl Chorister {
+    /// Its thirteen measures as a voice is asked to lay them on its tract (`anatomy=singer,...`).
+    pub fn measured(&self) -> String {
+        self.measures.map(|x| x.to_string()).join(",")
+    }
+}
+
 impl Bodies {
+    /** A singer drawn on a body (`cast`): the body's file with the singer's folds written in it, the singer, and the size of its folds
+    moved by the air (by masses::NAMES), where the file has them. Its tract is asked for beside the file (`Chorister::measured`). */
+    pub fn laid_on(&self, body: &Speaker, voice_type: &str, quantiles: [f64; TRIPLE], given: &Given, reach: (f64, f64)) -> Result<(Node, Chorister, Option<[f64; NUM_STATIC_PARAMS]>), String> {
+        let singer = self.cast(voice_type, quantiles, given, &anatomy::of(&body.tract), body.glottis.statics[REST_F0].x, reach)?;
+        let mut root = body.root.clone();
+        set_folds_at_rest(&mut root, [singer.rest_length, singer.rest_f0]).map_err(|e| format!("its folds: {e}"))?;
+        let statics = body.triangular.as_ref().map(|t| self.masses_statics(&t.masses.statics, singer.masses));
+        if let Some(statics) = &statics {
+            set_triangular_statics(&mut root, statics).map_err(|e| format!("its masses: {e}"))?;
+        }
+        Ok((root, singer, statics))
+    }
+
     pub fn read(path: &str) -> Result<Bodies, String> {
         Bodies::parse(&std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)
     }
@@ -267,7 +291,7 @@ impl Bodies {
         A chorister of `voice_type` on a body whose measures are `own` (anatomy::of), whose glottis rests at `rest_f0`
         (Hz) and whose reach is `reach` (`reach_of`), its draws' quantiles `quantiles` (its tract's, its folds'; each 0
         to 1), its height the likeliest given its tract (`cast`, nothing given). */
-    pub fn chorister(&self, voice_type: &str, quantiles: [f64; 2], own: &[f64; NUM_ANATOMY_PARAMS], rest_f0: f64, reach: (f64, f64)) -> Result<Chorister, String> {
+    pub fn chorister(&self, voice_type: &str, quantiles: [f64; PAIR], own: &[f64; NUM_ANATOMY_PARAMS], rest_f0: f64, reach: (f64, f64)) -> Result<Chorister, String> {
         self.cast(voice_type, [quantiles[0], quantiles[1], MIDDLE], &Given::default(), own, rest_f0, reach)
     }
 
@@ -294,7 +318,7 @@ impl Bodies {
 
         (Its height as given, else drawn given its tract: the normal about r times its tract's, in standard units.) */
     #[allow(clippy::too_many_arguments)]
-    pub fn cast(&self, voice_type: &str, quantiles: [f64; 3], given: &Given, own: &[f64; NUM_ANATOMY_PARAMS], rest_f0: f64, reach: (f64, f64)) -> Result<Chorister, String> {
+    pub fn cast(&self, voice_type: &str, quantiles: [f64; TRIPLE], given: &Given, own: &[f64; NUM_ANATOMY_PARAMS], rest_f0: f64, reach: (f64, f64)) -> Result<Chorister, String> {
         let t = self.types.get(voice_type).ok_or_else(|| format!("no measured body for {} (voices/voice-types.json `bodies.types`)", one(voice_type)))?;
         let g = &self.groups[&t.group];
         if !(reach.0 <= 1.0 && 1.0 <= reach.1) {
@@ -646,5 +670,40 @@ mod tests {
             let folds = (0..NUM_STATIC_PARAMS).filter(|k| ![NATURAL_F0, F0_DIV_Q].contains(k));
             folds.for_each(|k| assert!((moved[k] / cast[k] - 1.0).abs() < 1e-12, "{name}'s {}: {}, cast with {}", NAMES[k], moved[k], cast[k]));
         }
+    }
+
+    /// A singer asked by a body's name has that body's muscles and told tension so far over its own rest pitch as they were found over that body's, its pitch held only where that is asked too; no body's name is refused.
+    #[test]
+    fn a_singer_named_a_bodys_table_reads_it_from_its_own_rest_pitch() {
+        use crate::blend::{synthesis_home, voices_file, write, Voices};
+        use crate::v24::glottis::REST_F0;
+        use crate::v24::setup::{lay_body, masses_asked};
+        use crate::v24::speaker::{set_folds_at_rest, Speaker};
+        let voices = Voices::read(&voices_file()).unwrap();
+        let file = voices.file(&synthesis_home(), "W02").unwrap();
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("skipped: W02's file is not on this machine ({file})");
+            return;
+        }
+        let body = Speaker::read(&file).unwrap();
+        let found = crate::muscles::File::open().unwrap();
+        let laid = |rest: f64, asked: &[&str]| {
+            let asked: Vec<String> = ["acoustics=vocalwind", "masses=exact", "tension=measured", "section=measured"].iter().chain(asked).map(|s| s.to_string()).collect();
+            let mut root = body.root.clone();
+            set_folds_at_rest(&mut root, [1.0, rest]).unwrap();
+            let mut read = Speaker::parse(&write(&root)).unwrap();
+            lay_body(&mut read, &asked, &masses_asked(&asked)?, &file).map(|_| (read.glottis.statics[REST_F0].x, read.glottis.masses.unwrap()))
+        };
+        for rest in [180.0, 240.0] {
+            let (rest_hz, folds) = laid(rest, &["muscles=W02"]).unwrap();
+            assert!(folds.hold.is_none() && folds.map.is_some());
+            let law = folds.measured.unwrap();
+            for note in &found.speakers["W02"].notes {
+                let [ta, lc] = law.muscles.as_ref().unwrap().at(rest_hz * musebots_registry::pitch::semitone_ratio(note.st), note.register);
+                assert!((ta - note.ta).abs() < 1e-9 && (lc - note.lc).abs() < 1e-9, "{rest} Hz, {note:?}: {ta}, {lc}");
+            }
+            assert!(laid(rest, &["muscles=W02", "pitchhold=1"]).unwrap().1.hold.is_some());
+        }
+        assert!(laid(240.0, &["muscles=nobody"]).err().unwrap().contains("no body's"));
     }
 }

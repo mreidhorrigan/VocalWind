@@ -237,22 +237,24 @@ impl Swung {
 
     /**
         The posture stood at `at` for a step: read, and its own motions laid from it no oftener than WEDGE_HELD_FOR_S,
-        the fold's `places` and its `momentum` carried to them. -> what is left for the masses and the stiffnesses to
+        the fold's `places` and its `momentum` carried to them, what the posture makes of them led on from the last one's
+        over that long (`Own::lead`). -> what is left for the masses and the stiffnesses to
         follow: the pitch it sounds at there over that of the posture they are laid from. */
     fn stand(&mut self, law: &MeasuredLaw, to: [f64; TRIPLE], dt: f64, places: [&mut Motions; PAIR], momentum: &mut Motions) -> f64 {
         let [strain, ta, thinned] = to;
         match self {
             Swung::Kept { posture, .. } => law.read_posture(strain, ta, thinned, posture),
             Swung::Own { own, posture, at, since_s, .. } => {
-                *since_s += dt;
-                if *at != to && *since_s < WEDGE_HELD_FOR_S {
-                    return law.sounding_hz_with(strain, ta, thinned) / own.sounding_hz();
+                if *since_s < WEDGE_HELD_FOR_S {
+                    *since_s += dt;
+                    own.lead((1.0 - *since_s / WEDGE_HELD_FOR_S).max(0.0));
                 }
-                if *at != to {
+                if *at != to && *since_s >= WEDGE_HELD_FOR_S {
                     law.read_posture(strain, ta, thinned, posture);
                     own.lay(posture, places, momentum);
                     (*at, *since_s) = (to, 0.0);
                 }
+                return law.sounding_hz_with(strain, ta, thinned) / own.sounding_hz();
             }
         }
         1.0

@@ -196,7 +196,7 @@ impl Body {
     }
 
     /// A register's note at a pitch, read between the two about it; none past those found.
-    fn at(&self, register: f64, st: f64) -> Option<Note> {
+    pub fn at(&self, register: f64, st: f64) -> Option<Note> {
         let own: Vec<&Note> = self.notes.iter().filter(|n| n.register == register).collect();
         let over = own.iter().position(|n| n.st >= st)?;
         if own[over].st == st {
@@ -300,7 +300,8 @@ pub fn touching(contact: &[f64], cycle: f64) -> f64 {
     if shares.is_empty() { 0.0 } else { median(shares) }
 }
 
-/// A vowel held by a voice at a pitch, a register and a lung pressure (dPa), its folds' wander left out, heard over its last part.
+/** A vowel held by a voice at a pitch, a register and a lung pressure (dPa), its folds' wander left out, heard over its last part. What its tension came to
+be told is read as the vowel stands: let go, its folds take it with them, and where they stop it is none. */
 pub fn hold(voice: &Voice, sought: &Sought, asked: (f64, f64, f64)) -> Result<Heard, String> {
     held_samples(voice, sought, asked).map(|(heard, _)| heard)
 }
@@ -317,6 +318,7 @@ pub fn held_samples(voice: &Voice, sought: &Sought, (hz, register, dpa): (f64, f
     let mut curves = voice.curves(&tract, &score);
     curves.glottis[REGISTER].iter_mut().for_each(|x| *x = register);
     curves.glottis[FLUTTER].iter_mut().for_each(|x| *x = 0.0);
+    score.end_at(begins_s + sought.vowel_s);
     let trial = tract.trial_geometry.take();
     let (sound, mut synth) = crate::tally::whole(crate::tally::Piece::Sound, || voice.sound_trial(&tract, &score, &curves, Trace::pulses(), trial.as_deref()));
     let (flow, contact) = synth.passive.as_mut().and_then(|p| p.trace.take_pulses()).ok_or("a held vowel is read on the passive core")?;

@@ -156,6 +156,11 @@ impl Loudness {
         self.doubled_db * ratio.log2()
     }
 
+    /// How much louder they are for each doubling of their breath's pressure (dB).
+    pub fn doubled_db(&self) -> f64 {
+        self.doubled_db
+    }
+
     /// Their level at a pitch (Hz) and a lung pressure (dPa), and its spread (dB): what that pressure gives, no louder than they get at that pitch.
     pub fn at(&self, hz: f64, dpa: f64) -> (f64, f64) {
         let there = |row: &[f64]| along(&self.loudest_at, row, hz.log2());

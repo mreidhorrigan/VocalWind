@@ -1,0 +1,1506 @@
+{
+ "about": "How a language's speakers hold the tongue, the jaw and the lips in each sound (src/coils.rs), a tracked speaker's record read on its sound's clock, which it runs ahead of (corpora.json `coils_ahead_s`): `held`, how far each stands from where its speaker has it on the whole (cm; the median of the speakers' medians), a diphthong's at both ends, in this order: the jaw's height; the tongue's tip's place to the front, and its height; how far out the lips are, the two together; how far apart they are; the tongue's middle's place to the front, and its height; its back's place to the front, and its height. `apart`: how far the speakers lie from one another in each of the nine, the middlemost sound's standard deviation (cm). `sayings`: how many. `read`: where in a sound they are read (shares of its length), one held at its middle and a diphthong at its two ends, and the fewest sayings of a speaker's a sound is told by, and how far a coil has to go for half its way to be read (`moves_cm`); of a part let go, how long after its consonant it may still be on its way (`goes_s`), and the least speed told apart (`least_cm_s`: a tenth of a millimetre a row). `put`: how a voice's settings are brought to its own coils, all together by least squares: the share of its range each one's slope is read over, how far (cm) from its place a coil may be left to spare a move of a setting's whole range; how much of a tongue (cm3) lost or found by the move weighs as a coil a centimetre off its place (`cm3_per_cm`: little, since a tongue is muscle and can neither shrink nor swell, so that under a cubic centimetre is left against coils a few millimetres off; src/mouthful.rs); and how many times the throat's setting is brought, alone. In the search for a sound's shape (src/blend.rs `hold`) a coil as far from its place as the language's sounds lie apart in it weighs as the least heard miss of a resonance (carry.json `heard_cents`). `together`: of two consonants in a row that different parts of the mouth make, the first shut (a stop, a nasal): how long after the first is half way to its place the second is half way to its own (s), by what the second is (`next_s`: shut too, a hiss, a lateral); when the first is half gone again, from the second's beginning (`gone_s`), and one that a vowel follows at once, from its own end (`alone_s`) -- the medians of the speakers' medians --, and how many pairs. `goes`: of a consonant of each shape (inventory.rs `closure`, `oral`) between two vowels, where what makes it is nearest to shut within its labels or `read.astray_s` beyond them, and to the front and up, the tongue's tip, middle and back and the jaw: `stands`, how far each stands from its speaker's middle place between two vowels that stand there (cm); `share`, how far each goes with the vowels beside it: 0 not at all, 1 all the way: how much further the consonant lies with its vowels' own places over how much further those vowels lay with them that time, so that neither a coil's drift nor a whole word held back is taken for following (an instrumental variable, the vowels' names the instrument; r-coloured vowels left out, whose tip is drawn back; `read.fewest_beside`: the fewest sayings that tell it). Read on the neighbours as they were said beside it, a [t]'s tip went .95 of the way, and the voices' tongues up to 2 cm too far. Laid on what does not make the consonant, in each of its contexts (src/made.rs `hold`; research/VOICE_ACCENTS_AND_LAUGH_PLAN.md, \"The German left in English\").",
+ "languages": {
+  "1995~--2024~_US_general-american": {
+   "apart": [
+    0.05,
+    0.09,
+    0.12,
+    0.04,
+    0.06,
+    0.08,
+    0.11,
+    0.07,
+    0.12
+   ],
+   "corpus": "usc-timit",
+   "goes": {
+    "ll-dental-fricative": {
+     "sayings": 357,
+     "share": [
+      [
+       0.77,
+       0.65
+      ],
+      [
+       0.76,
+       0.81
+      ],
+      [
+       0.79,
+       0.92
+      ],
+      [
+       0.66,
+       0.42
+      ]
+     ],
+     "stands": [
+      [
+       0.0,
+       -0.02
+      ],
+      [
+       -0.03,
+       -0.03
+      ],
+      [
+       -0.03,
+       -0.03
+      ],
+      [
+       0.01,
+       0.08
+      ]
+     ]
+    },
+    "ll-labial-closure": {
+     "sayings": 714,
+     "share": [
+      [
+       0.87,
+       0.83
+      ],
+      [
+       0.93,
+       0.97
+      ],
+      [
+       0.94,
+       1.03
+      ],
+      [
+       0.58,
+       0.47
+      ]
+     ],
+     "stands": [
+      [
+       -0.0,
+       -0.04
+      ],
+      [
+       -0.04,
+       -0.02
+      ],
+      [
+       -0.05,
+       0.02
+      ],
+      [
+       -0.02,
+       0.02
+      ]
+     ]
+    },
+    "tb-velar-closure": {
+     "sayings": 495,
+     "share": [
+      [
+       0.78,
+       0.34
+      ],
+      [
+       0.83,
+       0.38
+      ],
+      [
+       0.84,
+       0.17
+      ],
+      [
+       0.86,
+       0.53
+      ]
+     ],
+     "stands": [
+      [
+       0.15,
+       0.02
+      ],
+      [
+       0.21,
+       0.37
+      ],
+      [
+       0.12,
+       0.58
+      ],
+      [
+       0.0,
+       0.01
+      ]
+     ]
+    },
+    "tt-alveolar-closure": {
+     "sayings": 1327,
+     "share": [
+      [
+       0.9,
+       0.42
+      ],
+      [
+       0.88,
+       0.75
+      ],
+      [
+       0.82,
+       0.91
+      ],
+      [
+       0.92,
+       0.51
+      ]
+     ],
+     "stands": [
+      [
+       -0.07,
+       0.27
+      ],
+      [
+       -0.04,
+       0.18
+      ],
+      [
+       0.01,
+       0.07
+      ],
+      [
+       0.03,
+       0.08
+      ]
+     ]
+    },
+    "tt-alveolar-fricative": {
+     "sayings": 598,
+     "share": [
+      [
+       0.5,
+       0.29
+      ],
+      [
+       0.52,
+       0.68
+      ],
+      [
+       0.32,
+       0.88
+      ],
+      [
+       0.1,
+       -0.03
+      ]
+     ],
+     "stands": [
+      [
+       0.08,
+       0.2
+      ],
+      [
+       0.08,
+       0.09
+      ],
+      [
+       0.11,
+       0.06
+      ],
+      [
+       0.17,
+       0.33
+      ]
+     ]
+    },
+    "tt-dental-fricative": {
+     "sayings": 143,
+     "share": [
+      [
+       0.76,
+       0.48
+      ],
+      [
+       0.8,
+       0.87
+      ],
+      [
+       0.76,
+       1.24
+      ],
+      [
+       1.48,
+       0.4
+      ]
+     ],
+     "stands": [
+      [
+       0.24,
+       0.04
+      ],
+      [
+       0.18,
+       0.06
+      ],
+      [
+       0.15,
+       0.04
+      ],
+      [
+       0.03,
+       0.07
+      ]
+     ]
+    },
+    "tt-postalveolar-fricative": {
+     "sayings": 163,
+     "share": [
+      [
+       -0.19,
+       0.13
+      ],
+      [
+       0.05,
+       0.39
+      ],
+      [
+       0.07,
+       0.58
+      ],
+      [
+       -0.06,
+       -0.17
+      ]
+     ],
+     "stands": [
+      [
+       -0.12,
+       0.36
+      ],
+      [
+       -0.11,
+       0.29
+      ],
+      [
+       0.0,
+       0.02
+      ],
+      [
+       0.13,
+       0.34
+      ]
+     ]
+    }
+   },
+   "sounds": {
+    "3`": {
+     "held": [
+      [
+       0.09,
+       -0.53,
+       0.33,
+       0.06,
+       -0.2,
+       -0.55,
+       0.32,
+       -0.36,
+       -0.03
+      ]
+     ],
+     "sayings": 852
+    },
+    "3`/_N": {
+     "held": [
+      [
+       0.05,
+       -0.69,
+       0.4,
+       0.04,
+       -0.13,
+       -0.54,
+       0.34,
+       -0.49,
+       -0.07
+      ]
+     ],
+     "sayings": 66
+    },
+    "3`/_l": {
+     "held": [
+      [
+       0.09,
+       -0.52,
+       0.35,
+       0.02,
+       -0.24,
+       -0.28,
+       0.36,
+       -0.3,
+       0.01
+      ]
+     ],
+     "sayings": 28
+    },
+    "3`/_r": {
+     "held": [
+      [
+       0.01,
+       -0.68,
+       0.31,
+       0.02,
+       -0.28,
+       -0.59,
+       0.31,
+       -0.51,
+       -0.03
+      ]
+     ],
+     "sayings": 248
+    },
+    "6": {
+     "held": [
+      [
+       0.1,
+       0.03,
+       0.02,
+       0.03,
+       -0.13,
+       0.0,
+       -0.07,
+       0.02,
+       -0.17
+      ]
+     ],
+     "sayings": 440
+    },
+    "6/_N": {
+     "held": [
+      [
+       0.06,
+       -0.19,
+       0.1,
+       -0.01,
+       0.11,
+       -0.1,
+       -0.08,
+       -0.04,
+       -0.24
+      ]
+     ],
+     "sayings": 80
+    },
+    "6/_l": {
+     "held": [
+      [
+       0.06,
+       0.19,
+       -0.18,
+       -0.03,
+       0.02,
+       0.11,
+       -0.34,
+       -0.03,
+       -0.16
+      ]
+     ],
+     "sayings": 45
+    },
+    "@": {
+     "held": [
+      [
+       0.12,
+       0.15,
+       0.01,
+       0.02,
+       -0.15,
+       0.13,
+       -0.1,
+       0.11,
+       -0.2
+      ]
+     ],
+     "sayings": 1115
+    },
+    "@/_N": {
+     "held": [
+      [
+       0.11,
+       -0.0,
+       0.17,
+       0.01,
+       -0.13,
+       -0.01,
+       0.12,
+       0.02,
+       -0.01
+      ]
+     ],
+     "sayings": 649
+    },
+    "@/_l": {
+     "held": [
+      [
+       0.12,
+       0.1,
+       -0.15,
+       0.05,
+       -0.2,
+       0.0,
+       -0.28,
+       -0.05,
+       -0.15
+      ]
+     ],
+     "sayings": 130
+    },
+    "A": {
+     "held": [
+      [
+       -0.31,
+       -0.22,
+       -0.66,
+       -0.03,
+       0.3,
+       -0.3,
+       -0.62,
+       -0.27,
+       -0.42
+      ]
+     ],
+     "sayings": 393
+    },
+    "A/_N": {
+     "held": [
+      [
+       -0.33,
+       -0.31,
+       -0.68,
+       -0.05,
+       0.19,
+       -0.34,
+       -0.71,
+       -0.31,
+       -0.44
+      ]
+     ],
+     "sayings": 101
+    },
+    "A/_l": {
+     "held": [
+      [
+       -0.34,
+       0.05,
+       -0.88,
+       -0.07,
+       0.35,
+       -0.02,
+       -1.0,
+       -0.08,
+       -0.63
+      ]
+     ],
+     "sayings": 51
+    },
+    "A/_r": {
+     "held": [
+      [
+       -0.13,
+       -0.64,
+       -0.01,
+       0.04,
+       0.01,
+       -0.58,
+       -0.04,
+       -0.49,
+       -0.11
+      ]
+     ],
+     "sayings": 327
+    },
+    "E": {
+     "held": [
+      [
+       -0.04,
+       -0.01,
+       -0.15,
+       -0.02,
+       0.19,
+       0.01,
+       -0.16,
+       0.03,
+       -0.15
+      ]
+     ],
+     "sayings": 583
+    },
+    "E/_N": {
+     "held": [
+      [
+       -0.06,
+       0.03,
+       -0.14,
+       -0.03,
+       0.13,
+       -0.01,
+       -0.17,
+       0.0,
+       -0.2
+      ]
+     ],
+     "sayings": 256
+    },
+    "E/_l": {
+     "held": [
+      [
+       -0.12,
+       0.08,
+       -0.45,
+       -0.08,
+       0.2,
+       -0.01,
+       -0.63,
+       -0.05,
+       -0.35
+      ]
+     ],
+     "sayings": 149
+    },
+    "E/_r": {
+     "held": [
+      [
+       -0.11,
+       -0.24,
+       0.19,
+       -0.02,
+       0.09,
+       -0.08,
+       0.22,
+       -0.01,
+       -0.02
+      ]
+     ],
+     "sayings": 138
+    },
+    "I": {
+     "held": [
+      [
+       0.12,
+       0.09,
+       0.09,
+       0.01,
+       -0.06,
+       0.08,
+       0.04,
+       0.08,
+       0.04
+      ]
+     ],
+     "sayings": 2032
+    },
+    "I/_N": {
+     "held": [
+      [
+       0.06,
+       0.13,
+       0.15,
+       -0.02,
+       0.02,
+       0.14,
+       0.17,
+       0.14,
+       0.08
+      ]
+     ],
+     "sayings": 829
+    },
+    "I/_l": {
+     "held": [
+      [
+       0.1,
+       0.08,
+       -0.16,
+       0.01,
+       -0.17,
+       0.02,
+       -0.35,
+       -0.03,
+       -0.11
+      ]
+     ],
+     "sayings": 149
+    },
+    "I/_r": {
+     "held": [
+      [
+       0.08,
+       -0.17,
+       0.48,
+       0.04,
+       0.05,
+       -0.18,
+       0.45,
+       -0.11,
+       0.29
+      ]
+     ],
+     "sayings": 89
+    },
+    "O": {
+     "held": [
+      [
+       -0.18,
+       -0.3,
+       -0.69,
+       0.03,
+       0.2,
+       -0.37,
+       -0.76,
+       -0.33,
+       -0.44
+      ]
+     ],
+     "sayings": 224
+    },
+    "O/_N": {
+     "held": [
+      [
+       -0.1,
+       -0.08,
+       -0.39,
+       0.01,
+       0.06,
+       -0.19,
+       -0.51,
+       -0.17,
+       -0.33
+      ]
+     ],
+     "sayings": 116
+    },
+    "O/_l": {
+     "held": [
+      [
+       -0.16,
+       -0.1,
+       -0.81,
+       -0.0,
+       0.07,
+       -0.28,
+       -1.08,
+       -0.35,
+       -0.62
+      ]
+     ],
+     "sayings": 119
+    },
+    "O/_r": {
+     "held": [
+      [
+       -0.04,
+       -0.81,
+       -0.16,
+       0.06,
+       -0.27,
+       -0.7,
+       0.07,
+       -0.6,
+       0.07
+      ]
+     ],
+     "sayings": 400
+    },
+    "OI": {
+     "held": [
+      [
+       -0.02,
+       -0.44,
+       -0.4,
+       0.06,
+       -0.15,
+       -0.42,
+       -0.2,
+       -0.39,
+       -0.01
+      ],
+      [
+       -0.05,
+       -0.08,
+       -0.1,
+       0.03,
+       0.11,
+       -0.06,
+       0.08,
+       -0.12,
+       0.24
+      ]
+     ],
+     "sayings": 105
+    },
+    "OI/_N": {
+     "held": [
+      [
+       -0.16,
+       -0.58,
+       -0.61,
+       0.06,
+       -0.08,
+       -0.41,
+       -0.51,
+       -0.42,
+       -0.01
+      ],
+      [
+       -0.07,
+       -0.36,
+       -0.26,
+       0.03,
+       0.02,
+       -0.25,
+       -0.04,
+       -0.27,
+       0.2
+      ]
+     ],
+     "sayings": 30
+    },
+    "U": {
+     "held": [
+      [
+       0.09,
+       -0.09,
+       -0.08,
+       0.04,
+       -0.11,
+       -0.1,
+       -0.1,
+       -0.08,
+       0.03
+      ]
+     ],
+     "sayings": 170
+    },
+    "U/_l": {
+     "held": [
+      [
+       0.08,
+       0.21,
+       0.07,
+       -0.08,
+       -0.12,
+       0.34,
+       0.22,
+       0.31,
+       0.34
+      ]
+     ],
+     "sayings": 51
+    },
+    "U/_r": {
+     "held": [
+      [
+       0.08,
+       -0.31,
+       0.41,
+       -0.04,
+       -0.16,
+       -0.33,
+       0.47,
+       -0.26,
+       0.2
+      ]
+     ],
+     "sayings": 100
+    },
+    "V": {
+     "held": [
+      [
+       0.07,
+       -0.03,
+       -0.15,
+       0.03,
+       -0.13,
+       -0.07,
+       -0.28,
+       -0.07,
+       -0.23
+      ]
+     ],
+     "sayings": 495
+    },
+    "V/_N": {
+     "held": [
+      [
+       -0.05,
+       -0.12,
+       -0.17,
+       0.01,
+       0.04,
+       -0.17,
+       -0.35,
+       -0.17,
+       -0.19
+      ]
+     ],
+     "sayings": 286
+    },
+    "V/_l": {
+     "held": [
+      [
+       -0.1,
+       0.12,
+       -0.32,
+       0.03,
+       0.18,
+       0.01,
+       -0.54,
+       -0.04,
+       -0.42
+      ]
+     ],
+     "sayings": 31
+    },
+    "aI": {
+     "held": [
+      [
+       -0.22,
+       -0.17,
+       -0.4,
+       -0.08,
+       0.29,
+       -0.15,
+       -0.37,
+       -0.17,
+       -0.27
+      ],
+      [
+       -0.22,
+       0.03,
+       -0.16,
+       -0.08,
+       0.38,
+       0.08,
+       -0.05,
+       0.05,
+       0.02
+      ]
+     ],
+     "sayings": 623
+    },
+    "aI/_N": {
+     "held": [
+      [
+       -0.19,
+       -0.02,
+       -0.48,
+       -0.05,
+       0.43,
+       -0.05,
+       -0.58,
+       -0.07,
+       -0.41
+      ],
+      [
+       -0.17,
+       -0.05,
+       -0.29,
+       -0.06,
+       0.38,
+       0.01,
+       -0.21,
+       0.04,
+       -0.06
+      ]
+     ],
+     "sayings": 84
+    },
+    "aI/_l": {
+     "held": [
+      [
+       -0.23,
+       -0.13,
+       -0.68,
+       -0.05,
+       0.28,
+       -0.17,
+       -0.68,
+       -0.22,
+       -0.44
+      ],
+      [
+       -0.26,
+       0.11,
+       -0.41,
+       -0.1,
+       0.38,
+       0.13,
+       -0.49,
+       0.07,
+       -0.2
+      ]
+     ],
+     "sayings": 46
+    },
+    "aU": {
+     "held": [
+      [
+       -0.22,
+       -0.05,
+       -0.56,
+       -0.11,
+       0.42,
+       -0.02,
+       -0.55,
+       0.01,
+       -0.34
+      ],
+      [
+       -0.17,
+       -0.35,
+       -0.53,
+       -0.02,
+       -0.06,
+       -0.31,
+       -0.48,
+       -0.32,
+       -0.26
+      ]
+     ],
+     "sayings": 191
+    },
+    "aU/_N": {
+     "held": [
+      [
+       -0.17,
+       0.01,
+       -0.35,
+       -0.05,
+       0.35,
+       0.11,
+       -0.35,
+       0.16,
+       -0.07
+      ],
+      [
+       -0.12,
+       -0.13,
+       -0.32,
+       -0.02,
+       0.01,
+       -0.15,
+       -0.57,
+       -0.12,
+       -0.39
+      ]
+     ],
+     "sayings": 60
+    },
+    "eI": {
+     "held": [
+      [
+       -0.12,
+       0.15,
+       0.01,
+       -0.07,
+       0.22,
+       0.18,
+       0.14,
+       0.16,
+       0.21
+      ],
+      [
+       -0.09,
+       0.13,
+       0.11,
+       -0.05,
+       0.25,
+       0.23,
+       0.24,
+       0.21,
+       0.35
+      ]
+     ],
+     "sayings": 642
+    },
+    "eI/_N": {
+     "held": [
+      [
+       -0.11,
+       0.12,
+       0.19,
+       -0.04,
+       0.38,
+       0.23,
+       0.29,
+       0.24,
+       0.19
+      ],
+      [
+       -0.11,
+       0.17,
+       0.14,
+       -0.06,
+       0.33,
+       0.24,
+       0.33,
+       0.21,
+       0.35
+      ]
+     ],
+     "sayings": 103
+    },
+    "i": {
+     "held": [
+      [
+       0.04,
+       0.23,
+       0.24,
+       -0.03,
+       0.1,
+       0.28,
+       0.44,
+       0.23,
+       0.5
+      ]
+     ],
+     "sayings": 646
+    },
+    "i:": {
+     "held": [
+      [
+       0.1,
+       0.24,
+       0.29,
+       0.02,
+       0.09,
+       0.34,
+       0.48,
+       0.26,
+       0.53
+      ]
+     ],
+     "sayings": 649
+    },
+    "i:/_N": {
+     "held": [
+      [
+       0.02,
+       0.29,
+       0.33,
+       0.0,
+       0.09,
+       0.39,
+       0.52,
+       0.31,
+       0.58
+      ]
+     ],
+     "sayings": 85
+    },
+    "i:/_l": {
+     "held": [
+      [
+       0.11,
+       0.17,
+       0.09,
+       0.0,
+       0.05,
+       0.29,
+       0.3,
+       0.27,
+       0.44
+      ]
+     ],
+     "sayings": 30
+    },
+    "i_^": {
+     "held": [
+      [
+       0.08,
+       0.29,
+       0.36,
+       0.01,
+       -0.07,
+       0.4,
+       0.61,
+       0.33,
+       0.64
+      ]
+     ],
+     "sayings": 441
+    },
+    "l": {
+     "held": [
+      [
+       0.04,
+       0.22,
+       -0.43,
+       0.0,
+       -0.18,
+       -0.03,
+       -0.73,
+       -0.16,
+       -0.64
+      ]
+     ],
+     "sayings": 866
+    },
+    "l/_V": {
+     "held": [
+      [
+       0.09,
+       0.43,
+       -0.16,
+       -0.04,
+       -0.05,
+       0.26,
+       -0.5,
+       0.13,
+       -0.46
+      ]
+     ],
+     "sayings": 1194
+    },
+    "oU": {
+     "held": [
+      [
+       -0.07,
+       -0.2,
+       -0.34,
+       0.06,
+       -0.2,
+       -0.17,
+       -0.29,
+       -0.17,
+       -0.03
+      ],
+      [
+       -0.02,
+       -0.21,
+       -0.28,
+       0.07,
+       -0.34,
+       -0.23,
+       -0.25,
+       -0.24,
+       -0.02
+      ]
+     ],
+     "sayings": 453
+    },
+    "oU/_N": {
+     "held": [
+      [
+       -0.12,
+       -0.32,
+       -0.34,
+       0.04,
+       -0.12,
+       -0.39,
+       -0.52,
+       -0.39,
+       -0.27
+      ],
+      [
+       -0.06,
+       -0.38,
+       -0.28,
+       0.04,
+       -0.26,
+       -0.43,
+       -0.41,
+       -0.42,
+       -0.23
+      ]
+     ],
+     "sayings": 81
+    },
+    "oU/_l": {
+     "held": [
+      [
+       -0.03,
+       -0.21,
+       -0.21,
+       0.05,
+       -0.14,
+       -0.24,
+       -0.4,
+       -0.2,
+       -0.14
+      ],
+      [
+       -0.06,
+       -0.01,
+       -0.42,
+       0.05,
+       -0.13,
+       -0.21,
+       -0.63,
+       -0.29,
+       -0.44
+      ]
+     ],
+     "sayings": 66
+    },
+    "r\\": {
+     "held": [
+      [
+       -0.12,
+       -0.85,
+       0.23,
+       0.02,
+       -0.07,
+       -0.71,
+       0.35,
+       -0.65,
+       -0.03
+      ]
+     ],
+     "sayings": 697
+    },
+    "r\\/_V": {
+     "held": [
+      [
+       -0.01,
+       -0.62,
+       0.3,
+       0.08,
+       -0.39,
+       -0.5,
+       0.41,
+       -0.44,
+       -0.01
+      ]
+     ],
+     "sayings": 1358
+    },
+    "u:": {
+     "held": [
+      [
+       0.07,
+       0.02,
+       0.05,
+       0.06,
+       -0.33,
+       0.06,
+       0.36,
+       0.06,
+       0.44
+      ]
+     ],
+     "sayings": 306
+    },
+    "u:/_N": {
+     "held": [
+      [
+       0.08,
+       -0.09,
+       0.01,
+       0.07,
+       -0.31,
+       -0.07,
+       0.16,
+       -0.05,
+       0.26
+      ]
+     ],
+     "sayings": 51
+    },
+    "w": {
+     "held": [
+      [
+       -0.03,
+       -0.28,
+       -0.35,
+       0.09,
+       -0.48,
+       -0.33,
+       -0.09,
+       -0.39,
+       0.24
+      ]
+     ],
+     "sayings": 736
+    },
+    "{": {
+     "held": [
+      [
+       -0.28,
+       0.04,
+       -0.45,
+       -0.08,
+       0.48,
+       0.06,
+       -0.42,
+       0.04,
+       -0.22
+      ]
+     ],
+     "sayings": 560
+    },
+    "{/_N": {
+     "held": [
+      [
+       -0.11,
+       0.11,
+       -0.03,
+       -0.06,
+       0.29,
+       0.15,
+       -0.01,
+       0.17,
+       0.15
+      ]
+     ],
+     "sayings": 418
+    },
+    "{/_l": {
+     "held": [
+      [
+       -0.21,
+       0.1,
+       -0.54,
+       -0.08,
+       0.44,
+       0.07,
+       -0.54,
+       -0.02,
+       -0.34
+      ]
+     ],
+     "sayings": 84
+    },
+    "{/_r": {
+     "held": [
+      [
+       -0.2,
+       -0.19,
+       -0.29,
+       -0.01,
+       0.13,
+       -0.18,
+       -0.24,
+       -0.1,
+       -0.22
+      ]
+     ],
+     "sayings": 32
+    },
+    "}u": {
+     "held": [
+      [
+       0.23,
+       0.14,
+       0.31,
+       0.12,
+       -0.22,
+       0.17,
+       0.43,
+       0.19,
+       0.38
+      ],
+      [
+       0.22,
+       0.06,
+       0.2,
+       0.14,
+       -0.3,
+       0.09,
+       0.29,
+       0.06,
+       0.35
+      ]
+     ],
+     "sayings": 323
+    },
+    "}u/_N": {
+     "held": [
+      [
+       0.29,
+       0.12,
+       0.32,
+       0.26,
+       -0.06,
+       0.16,
+       0.31,
+       0.15,
+       0.3
+      ],
+      [
+       0.25,
+       0.08,
+       0.27,
+       0.22,
+       -0.27,
+       0.09,
+       0.28,
+       0.07,
+       0.41
+      ]
+     ],
+     "sayings": 36
+    }
+   },
+   "together": {
+    "alone_s": 0.004,
+    "gone_s": 0.029,
+    "next_s": {
+     "closure": 0.021,
+     "hiss": 0.026,
+     "lateral": 0.063
+    },
+    "sayings": 743
+   }
+  }
+ },
+ "put": {
+  "cm3_per_cm": 2.0,
+  "cm_per_range": 0.5,
+  "slope_share": 0.01,
+  "times": 6
+ },
+ "read": {
+  "astray_s": 0.02,
+  "ends": [
+   0.25,
+   0.8
+  ],
+  "fewest": 8,
+  "fewest_beside": 30,
+  "goes_s": 0.15,
+  "least_cm_s": 1.0,
+  "middle": 0.5,
+  "moves_cm": 0.3
+ },
+ "replicate": {
+  "data": [
+   "usc-timit (languages/corpora.json): coils/ the articulograph's record of the tongue's tip, middle and back, the lips and the jaw, aligned/ when each sound was said"
+  ],
+  "kept": "here",
+  "procedure": "Of each speaker, every vowel, glide and liquid of every sentence, named by where it stands in its word (src/environment.rs), its coils read where `read` says, a glide's and a liquid's each where it is furthest from half way between the sounds beside it. The speaker's middle place is the median of all the vowels' readings; a sound's, the median of its own less that; the language's, the median of its speakers'. `goes` by Read::goes (src/coils.rs). `together` by Read::half_way and Together::of, of every two consonants beside a vowel, the first a plosive or a nasal, that different parts of the mouth make, and of every plosive and nasal before a vowel.",
+  "reads": "written by the program itself",
+  "run": [
+   "target/release/vtl-speech coils ../data/Test-Corpora usc-timit write"
+  ]
+ },
+ "throat": {
+  "about": "How wide the throat over the larynx tube stands in each vowel (cm2), its mean over the stretch `from` (shares of the tract's length from the folds), on a tract `tract_cm` long; on another, by the square of its length. Between these vowels it is read on the vowel chart (src/coils.rs `throat`), each weighed by the inverse square of how far it is. One American man, by MRI: nobody else's was to hand; that others' stand so is seen only in that their open vowels' first resonance is not reached with the throat as wide as the German scans have it.",
+  "from": [
+   0.11,
+   0.23
+  ],
+  "languages": {
+   "1995~--2024~_US_general-american": {
+    "e": 0.94,
+    "i": 3.27,
+    "o": 1.11,
+    "u": 2.02,
+    "æ": 0.88,
+    "ɑ": 0.86,
+    "ɔ": 0.71,
+    "ɛ": 0.74,
+    "ɪ": 1.28,
+    "ʊ": 1.02,
+    "ʌ": 1.01
+   }
+  },
+  "source": "B. H. Story 2008, \"Comparison of magnetic resonance imaging-based vocal tract area functions obtained from the same speaker in 1994 and 2002\", JASA 123(1), 327-335, doi:10.1121/1.2805683, Table I",
+  "tract_cm": 17.5
+ }
+}

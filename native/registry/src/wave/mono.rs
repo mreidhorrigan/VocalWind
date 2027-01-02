@@ -4,6 +4,11 @@ use super::{Encoding, Layout, Recording, CANONICAL_BYTES};
 pub const SAMPLE_BYTES: u16 = std::mem::size_of::<f32>() as u16;
 
 pub fn samples(bytes: &[u8]) -> Result<(Vec<f32>, u32), String> {
+    samples_as(bytes)
+}
+
+/** Decode straight into the precision used by the consumer. */
+pub fn samples_as<T: From<f32>>(bytes: &[u8]) -> Result<(Vec<T>, u32), String> {
     let recording = Recording::read(bytes)?;
     let info = recording.info;
     let fmt = info.format;
@@ -18,7 +23,7 @@ pub fn samples(bytes: &[u8]) -> Result<(Vec<f32>, u32), String> {
     if info.truncated || info.length % u64::from(SAMPLE_BYTES) != 0 {
         return Err("incomplete WAVE samples".into());
     }
-    let samples = recording.frames().map(|frame| f32::from_le_bytes(frame.try_into().unwrap())).collect();
+    let samples = recording.frames().map(|frame| T::from(f32::from_le_bytes(frame.try_into().unwrap()))).collect();
     Ok((samples, fmt.rate))
 }
 

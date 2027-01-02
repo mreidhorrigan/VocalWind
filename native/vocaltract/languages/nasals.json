@@ -7,8 +7,8 @@
   "proctor-2013": "M. Proctor, L. Goldstein, A. Lammert, D. Byrd, A. Toutios & S. Narayanan 2013, \"Velic coordination in French nasals: a real-time magnetic resonance imaging study\", Interspeech 2013, 577-581, doi:10.21437/interspeech.2013-159: two speakers of American English begin to lower the soft palate 167 ms before the tongue's tip shuts the mouth inside a phrase and 217 at its end, 75 to 80 ms after the lips were shut for the consonant before the vowel, and have it down as the tongue comes to its vowel, 37 to 61 ms later: about as fast as 2.4's own time constant opens the port."
  },
  "languages": {
-  "en": { "half_s": 0.056, "beginning_half_s": 0.025 },
-  "de": { "half_s": 0.019, "beginning_half_s": 0.012 },
-  "fr": { "half_s": 0.017, "beginning_half_s": 0.012 }
+  "1995~--2024~_US_general-american": { "half_s": 0.056, "beginning_half_s": 0.025 },
+  "2005~--2024~_DE_standard-german": { "half_s": 0.019, "beginning_half_s": 0.012 },
+  "2024~_FR_french": { "half_s": 0.017, "beginning_half_s": 0.012 }
  }
 }

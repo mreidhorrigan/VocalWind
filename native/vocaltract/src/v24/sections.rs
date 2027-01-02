@@ -507,6 +507,7 @@ impl VocalTract {
         let mut upper = [0.0; NUM_PROFILE_SAMPLES];
         let mut lower = [0.0; NUM_PROFILE_SAMPLES];
         let tip_radius = self.anatomy.tongue_tip_radius_cm;
+        let cheek = self.cheek();
         for i in 0..NUM_CENTERLINE_POINTS {
             let (p, n) = (self.center_line[i].point, self.center_line[i].normal);
             let mut tissue = Tissue::default();
@@ -546,6 +547,13 @@ impl VocalTract {
                     cuts.push(CrossSection { read_for, ..cut });
                     lines.push(line);
                 }
+            }
+        }
+        if let Some(cheek) = cheek {
+            for (cut, &(p, v)) in cuts.iter_mut().zip(&lines) {
+                let (air, edge) = self.cheeks_air(&cheek, p, v);
+                let open = if cut.whole > 0.0 { cut.area / cut.whole } else { 0.0 };
+                (cut.area, cut.whole, cut.circ) = (cut.area + open * air, cut.whole + air, cut.circ + open * edge);
             }
         }
         self.nasal_port_area_cm2 = self.param[VO].x;
@@ -589,8 +597,8 @@ impl VocalTract {
             }
         }
         let mut min_area = [0.0; 2];
-        min_area[0] = self.side_channel_cm2(self.param[TS2].x);
-        min_area[1] = self.side_channel_cm2(self.param[TS3].x);
+        min_area[0] = self.sides_channel_cm2(TS2);
+        min_area[1] = self.sides_channel_cm2(TS3);
         let min_circ = [2.0 * (min_area[0] * PI).sqrt(), 2.0 * (min_area[1] * PI).sqrt()];
         let grooved_cm2 = min_area[1] * (1.0 - on_teeth.map_or(0.0, |_| crate::hisses::WITHIN));
         let mut tongue_tip_right_cm = 0.0;
@@ -1058,7 +1066,7 @@ impl VocalTract {
         and fill the thinned air themselves, and none would be drawn in to be heard. */
     fn drawn_out(&self) -> Range<usize> {
         let some = &self.tube_section;
-        let (mouth, sides) = (NUM_PHARYNX_SECTIONS..NUM_TUBE_SECTIONS, self.side_channel_cm2(self.param[TS3].x));
+        let (mouth, sides) = (NUM_PHARYNX_SECTIONS..NUM_TUBE_SECTIONS, self.sides_channel_cm2(TS3));
         let tongue = |i: &usize| some[*i].articulator == Articulator::Tongue;
         let Some(tip) = mouth.clone().rev().find(tongue) else { return 0..0 };
         let tip_cm = some[tip].pos + some[tip].length - rules24().closing.tongue_tip_region_cm;

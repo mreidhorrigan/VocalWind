@@ -7,32 +7,66 @@
     A reader's phones and a corpus's labels are two transcriptions of one sentence, by a dictionary's rules and by a
     recognizer's, and differ -- a tap for a [t], a reduced vowel for a full one, a sound left out. `beside` lays one beside
     the other by the least that has to be changed (languages/corpora.json `beside`: what each change costs). */
-use crate::inventory::{language_file, phone};
+use crate::ahead::Ahead;
+use crate::fitting::read_wav;
+use crate::inventory::{language_file, phone, Kind};
+use crate::measures::{decibels, power};
+use crate::varieties;
 use crate::segments::is_nucleus;
+use musebots_registry::arithmetic::{HALF, PAIR};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-/// A recorded speaker, as the corpus describes them.
+/** A recorded speaker, as the corpus describes them; or, where `of` names several of its own, those of one sex measured
+together, whose habits go and what they share is left. `coils_ahead_s`: how far an articulograph's record of them runs ahead of their sound (ahead.rs). */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Speaker {
     pub sex: String,
+    #[serde(default)]
+    pub of: Vec<String>,
+    #[serde(default)]
+    coils_ahead_s: Option<f64>,
+}
+
+/// How a corpus's files are laid out in its folder: `arctic` and `aligned` read them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Files {
+    Arctic,
+    Aligned,
 }
 
 /**
-    A corpus: `language` the reader's tag its sentences are read in; `source` its citation and `terms` what may be done
-    with it; `speakers` its speakers by its own names; `labels` each of its labels as the reader's phones, a pause as "". */
+    A corpus: `folder` where it is among the corpora, and `files` how it is laid out; `language` the reader's tag its
+    sentences are read in, and `measures` the variety its speakers are measured as (languages/varieties.json); `source` its citation and `terms` what
+    may be done with it; `speakers` its speakers by its own names; `labels` the table its labels are read by. */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Corpus {
+    pub folder: String,
+    pub files: Files,
     pub language: String,
+    pub measures: String,
     pub source: String,
     pub terms: String,
     pub speakers: BTreeMap<String, Speaker>,
-    pub labels: BTreeMap<String, String>,
+    pub labels: String,
+}
+
+impl Corpus {
+    /// The reader's phone each of its labels is, a pause as "".
+    fn read(&self, label: &str) -> Option<&'static String> {
+        file().labels.get(&self.labels)?.get(label)
+    }
+
+    /// How far a speaker's coils run ahead of the sound recorded with them (s): refused where nobody has looked (`vtl-speech ahead`).
+    pub fn coils_ahead_s(&self, speaker: &str) -> Result<f64, String> {
+        self.speakers.get(speaker).and_then(|s| s.coils_ahead_s).ok_or_else(|| format!("{speaker}: how far their coils run ahead of their sound is not said (languages/corpora.json `coils_ahead_s`; vtl-speech ahead)"))
+    }
 }
 
 /**
@@ -50,18 +84,36 @@ pub struct Costs {
     pub pause_left_out: f64,
 }
 
+/** How a speaker's labels are known to lie on their sound: in how many of their sentences, evenly among all, the middles of the
+vowels and of the voiceless consonants are read, over what time (s), and by how much (dB) the vowels' median level is to be over the consonants'. */
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Heard {
+    sentences: usize,
+    window_s: f64,
+    louder_db: f64,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File {
     #[allow(dead_code)]
     about: String,
     beside: Costs,
+    heard: Heard,
+    ahead: Ahead,
+    labels: BTreeMap<String, BTreeMap<String, String>>,
     corpora: BTreeMap<String, Corpus>,
 }
 
 fn file() -> &'static File {
     static FILE: OnceLock<File> = OnceLock::new();
     FILE.get_or_init(|| serde_json::from_str(&language_file("corpora.json", include_str!("../languages/corpora.json"))).unwrap_or_else(|e| panic!("languages/corpora.json: {e}")))
+}
+
+/// How a record's lead over its sound is looked for.
+pub fn ahead() -> &'static Ahead {
+    &file().ahead
 }
 
 /// A corpus by its name; the names there are where there is none of it.
@@ -90,12 +142,6 @@ struct MeasuredFile<S> {
 pub fn measured<S: DeserializeOwned>(text: &str, file: &str) -> BTreeMap<String, Measured<S>> {
     let read: MeasuredFile<S> = serde_json::from_str(text).unwrap_or_else(|e| panic!("languages/{file}: {e}"));
     read.languages
-}
-
-/// A language's entry among `languages` by its tag, then by its primary subtag ("en-us", then "en").
-pub fn of_tag<'a, T>(languages: &'a BTreeMap<String, T>, tag: &str) -> Option<&'a T> {
-    let tag = tag.to_lowercase().replace('_', "-");
-    languages.get(&tag).or_else(|| languages.get(tag.split('-').next().unwrap_or("")))
 }
 
 /**
@@ -135,6 +181,14 @@ impl Performer {
         Performer(measured.speakers.keys().map(|name| (name.clone(), 1.0)).collect())
     }
 
+    /// As asked; where nobody is, whoever the character a language's tag names is (varieties.rs `speakers`).
+    pub fn or_character(&self, tag: &str) -> Performer {
+        match varieties::speakers(tag).filter(|_| self.0.is_empty()) {
+            Some(speakers) => Performer(speakers.iter().map(|(name, share)| (name.clone(), *share)).collect()),
+            None => self.clone(),
+        }
+    }
+
     /// Those of them who speak a language, by name; `else_by` where none does.
     pub fn of<S>(&self, measured: &Measured<S>, else_by: Performer) -> Performer {
         let here: Vec<(String, f64)> = self.0.iter().filter(|(name, _)| measured.speakers.contains_key(name)).cloned().collect();
@@ -160,8 +214,8 @@ pub type Made<S> = Mutex<BTreeMap<String, &'static S>>;
 
 /// The speaker of the language `tag` as `performer` has it, made of those measured by `between` where it has not been.
 pub fn performed<S, M>(all: &'static BTreeMap<String, Measured<S>>, made: &'static Made<M>, tag: &str, performer: &Performer, between: impl FnOnce(&[(f64, &S)]) -> M) -> Option<&'static M> {
-    let measured = of_tag(all, tag)?;
-    let speakers = performer.of(measured, Performer::all(measured)).among(measured);
+    let measured = varieties::found(all, tag)?;
+    let speakers = performer.or_character(tag).of(measured, Performer::all(measured)).among(measured);
     let mut made = made.lock().unwrap_or_else(|e| e.into_inner());
     (!speakers.is_empty()).then(|| *made.entry(format!("{tag} {performer:?}")).or_insert_with(|| Box::leak(Box::new(between(&speakers)))))
 }
@@ -187,14 +241,88 @@ fn text_of(path: &Path) -> Result<String, String> {
     std::fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Read one speaker's sentences for the speech and tuning tools, reporting skipped files.
+/** Read one speaker's sentences for the speech and tuning tools, reporting skipped files; an error where their labels do not lie on
+their sound (`louder_db`), of which nothing can be measured. */
 pub fn recorded(folder: &Path, name: &str, corpus: &Corpus, speaker: &str) -> Result<Vec<Recorded>, String> {
-    let (said, left) = match name {
-        "cmu-arctic" => arctic(&folder.join(name), corpus, speaker)?,
-        _ => return Err(format!("{name}: no reader of its files")),
+    let one = corpus.speakers.get(speaker).ok_or_else(|| format!("{name}: no speaker {speaker}"))?;
+    let own = [speaker.to_string()];
+    let (read, folder) = (match corpus.files { Files::Arctic => arctic, Files::Aligned => aligned }, folder.join(&corpus.folder));
+    let mut said = Vec::new();
+    for of in if one.of.is_empty() { &own[..] } else { &one.of } {
+        let (these, left) = read(&folder, corpus, of)?;
+        left.iter().for_each(|why| eprintln!("left out: {why}"));
+        said.extend(these);
+    }
+    let asked = file().heard.louder_db;
+    match louder_db(&said)? {
+        Some(db) if db < asked => Err(format!("{name} {speaker}: its labels do not lie on its sound: the vowels they mark are {db:.1} dB over the voiceless consonants, where {asked} are asked for")),
+        _ => Ok(said),
+    }
+}
+
+/// How far (dB) some sentences' vowels are over their voiceless consonants; none without both.
+fn louder_db(said: &[Recorded]) -> Result<Option<f64>, String> {
+    let (mut vowels, mut voiceless) = (Vec::new(), Vec::new());
+    for sentence in said.iter().step_by(said.len().div_ceil(file().heard.sentences).max(1)) {
+        let (sound, rate) = read_wav(&sentence.sound.to_string_lossy())?;
+        sentence.levels(&sound, rate, &mut vowels, &mut voiceless);
+    }
+    Ok(median(vowels).zip(median(voiceless)).map(|(vowel, consonant)| vowel - consonant))
+}
+
+fn median(mut levels: Vec<f64>) -> Option<f64> {
+    levels.sort_by(f64::total_cmp);
+    levels.get(levels.len() / PAIR).copied()
+}
+
+impl Recorded {
+    /// The levels (dB) of its vowels and of its voiceless consonants in its sound, each at the middle its label gives it.
+    fn levels(&self, sound: &[f64], rate: f64, vowels: &mut Vec<f64>, voiceless: &mut Vec<f64>) {
+        let at = |s: f64| ((s * rate).max(0.0) as usize).min(sound.len());
+        let half_s = file().heard.window_s * HALF;
+        for label in &self.labels {
+            let consonant = phone(&label.phone).is_some_and(|p| p.kind == Kind::Consonant && p.voiced == Some(false));
+            let into = if is_nucleus(&label.phone) { &mut *vowels } else if consonant { &mut *voiceless } else { continue };
+            let middle_s = (label.begin_s + label.end_s) * HALF;
+            into.push(decibels(power(&sound[at(middle_s - half_s)..at(middle_s + half_s)])));
+        }
+    }
+}
+
+/**
+    A speaker's sentences as the Montreal Forced Aligner wrote when each sound was said (`folder` the corpus's: its
+    PROVENANCE.md): `aligned/SPEAKER/ID.csv`, a header, then a line for each word and each sound (its beginning and end in
+    s, its label, `words` or `phones`), beside `sixteen-khz/SPEAKER/ID.wav` and its words in `ID.lab`. A sentence with a
+    word the aligner did not know, or a label the table has not, is left out and said. */
+pub fn aligned(folder: &Path, corpus: &Corpus, speaker: &str) -> Result<(Vec<Recorded>, Vec<String>), String> {
+    let (sounds, times) = (folder.join("sixteen-khz").join(speaker), folder.join("aligned").join(speaker));
+    let listed = std::fs::read_dir(&sounds).map_err(|e| format!("{}: {e}", sounds.display()))?;
+    let mut ids: Vec<String> = listed.filter_map(|at| Some(at.ok()?.file_name().to_str()?.strip_suffix(".wav")?.to_string())).collect();
+    ids.sort();
+    let (mut out, mut left) = (Vec::new(), Vec::new());
+    for id in ids {
+        let Ok(said) = text_of(&times.join(format!("{id}.csv"))) else {
+            left.push(format!("{speaker} {id}: not aligned"));
+            continue;
+        };
+        match timed(&said, corpus) {
+            Ok(labels) => out.push(Recorded { text: text_of(&sounds.join(format!("{id}.lab")))?.trim().to_string(), sound: sounds.join(format!("{id}.wav")), id, labels }),
+            Err(why) => left.push(format!("{speaker} {id}: {why}")),
+        }
+    }
+    Ok((out, left))
+}
+
+/// The sounds of what the aligner wrote of a sentence.
+fn timed(said: &str, corpus: &Corpus) -> Result<Vec<Label>, String> {
+    let sound = |line: &str| -> Option<Result<Label, String>> {
+        let fields: Vec<&str> = line.split(',').collect();
+        let [begin, end, label, "phones", ..] = fields[..] else { return None };
+        let at = |s: &str| s.parse::<f64>().map_err(|e| format!("{s}: {e}"));
+        let read = || Ok(Label { phone: corpus.read(label).ok_or_else(|| format!("no phone for its label {label}"))?.clone(), begin_s: at(begin)?, end_s: at(end)? });
+        Some(read())
     };
-    left.iter().for_each(|why| eprintln!("left out: {why}"));
-    Ok(said)
+    said.lines().filter_map(sound).collect()
 }
 
 /**
@@ -221,7 +349,7 @@ pub fn arctic(folder: &Path, corpus: &Corpus, speaker: &str) -> Result<(Vec<Reco
                 Some((fields.next()?.parse::<f64>().ok()?, fields.nth(1)?))
             })
             .map(|(end_s, label)| {
-                let phone = corpus.labels.get(label).ok_or_else(|| format!("{speaker} {id}: no phone for its label {label}"))?.clone();
+                let phone = corpus.read(label).ok_or_else(|| format!("{speaker} {id}: no phone for its label {label}"))?.clone();
                 let at = Label { phone, begin_s, end_s };
                 begin_s = end_s;
                 Ok(at)
@@ -294,11 +422,39 @@ mod tests {
     /** Every label of every corpus is a phone the reader has, or a pause. */
     #[test]
     fn every_label_is_the_reader_s() {
-        for (name, corpus) in &file().corpora {
-            for (label, to) in &corpus.labels {
+        for (name, labels) in &file().labels {
+            for (label, to) in labels {
                 assert!(to.is_empty() || phone(to).is_some(), "{name}: {label} as /{to}/");
             }
         }
+        for (name, corpus) in &file().corpora {
+            assert!(file().labels.contains_key(&corpus.labels), "{name}");
+        }
+    }
+
+    /// Labels that lie on a sound have its vowels over its voiceless consonants by what is asked for, and the same a sound late have not.
+    #[test]
+    fn labels_off_their_sound_are_told() {
+        const RATE: usize = 16000;
+        let sound: Vec<f64> = (0..RATE).map(|n| (n as f64 * 0.1).sin() * if (n * 10 / RATE).is_multiple_of(2) { 0.5 } else { 0.005 }).collect();
+        let over = |off_s: f64| {
+            let label = |k: usize| Label { phone: if k.is_multiple_of(2) { "A" } else { "s" }.into(), begin_s: k as f64 * 0.1 + off_s, end_s: k as f64 * 0.1 + 0.1 + off_s };
+            let said = Recorded { id: String::new(), text: String::new(), sound: PathBuf::new(), labels: (0..8).map(label).collect() };
+            let (mut vowels, mut voiceless) = (Vec::new(), Vec::new());
+            said.levels(&sound, RATE as f64, &mut vowels, &mut voiceless);
+            median(vowels).unwrap() - median(voiceless).unwrap()
+        };
+        assert!(over(0.0) > file().heard.louder_db && over(0.1) < file().heard.louder_db);
+    }
+
+    /// What an aligner wrote of a sentence is read, its words passed; a word it did not know leaves the sentence out.
+    #[test]
+    fn an_aligned_sentence_is_read() {
+        let corpus = file().corpora.values().find(|c| c.files == Files::Aligned).unwrap();
+        let written = "Begin,End,Label,Type,Speaker\n0.5,0.9,car,words,a\n0.5,0.6,kʰ,phones,a\n0.6,0.8,ɑ,phones,a\n0.8,0.9,ɹ,phones,a\n";
+        let read = timed(written, corpus).unwrap();
+        assert_eq!(read.iter().map(|l| (l.phone.as_str(), l.begin_s, l.end_s)).collect::<Vec<_>>(), [("k", 0.5, 0.6), ("A", 0.6, 0.8), ("r\\", 0.8, 0.9)]);
+        assert!(timed(&format!("{written}0.9,1.4,spn,phones,a\n"), corpus).is_err());
     }
 
     /** "in the button": a flapped [t] is the [t] said, a vowel left out is none, a pause the reader has not is passed. */
@@ -319,5 +475,8 @@ mod tests {
         assert_eq!(as_said(Performer::default()), vec![(1.0, 1), (1.0, 2)]);
         assert_eq!(as_said(Performer::one("rms")), vec![(1.0, 1), (1.0, 2)]);
         assert_eq!(as_said(Performer::read("slt:3,rms").unwrap()), vec![(3.0, 2)]);
+        assert_eq!(as_said(Performer::default().or_character("en-us-x-slt")), vec![(1.0, 2)]);
+        assert_eq!(as_said(Performer::one("bdl").or_character("en-us-x-slt")), vec![(1.0, 1)]);
+        assert_eq!(as_said(Performer::default().or_character("en-us")), vec![(1.0, 1), (1.0, 2)]);
     }
 }

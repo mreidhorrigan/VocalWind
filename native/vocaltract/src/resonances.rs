@@ -8,14 +8,15 @@
     1977, "Normalization of vowels by vocal-tract length and its application to vowel identification", IEEE Transactions
     on Acoustics, Speech, and Signal Processing 25(2), 183-192, doi:10.1109/TASSP.1977.1162929), and which the third
     resonance gives, the least moved by what is said: a tract's `scale` is its third resonance's mean over the vowels the
-    language and the body both have, but the r-coloured, whose third is the sound itself. Not by a language's [i u a] taken
-    for the body's own: American [u] stands an octave forward of German's.
+    language and the body both have, but the r-coloured, whose third is the sound itself, and the schwa, which goes with its
+    neighbours. Not by a language's [i u a] taken for the body's own: American [u] stands an octave forward of German's.
 
     A body says them as one person does, whoever performs, else the one nearest its size: speakers differ by more than
     their sizes -- a woman's open vowels are opener than a man's by more than hers, and of the four Americans measured the
     women's [u:] stands 7 semitones over the men's, their [w] 6 -- so that between them lie sounds none of them makes. */
-use crate::corpora::{measured, of_tag, performed, Made, Measured, Performer};
+use crate::corpora::{measured, performed, Made, Measured, Performer};
 use crate::inventory::language_file;
+use crate::varieties::found;
 use crate::v24::segments::Goes;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -102,9 +103,14 @@ fn all() -> &'static BTreeMap<String, Language> {
     ALL.get_or_init(|| measured(&language_file("resonances.json", include_str!("../languages/resonances.json")), "resonances.json"))
 }
 
-/// A language's measured sounds: its full tag's, else its primary language's ("en-us", "en").
+/// A variety's measured sounds, or its nearest relative's.
 pub fn language(tag: &str) -> Option<&'static Language> {
-    of_tag(all(), tag)
+    found(all(), tag)
+}
+
+/// The variety whose measured sounds `language` gives for a tag.
+pub fn variety(tag: &str) -> Option<&'static str> {
+    crate::varieties::whose(all(), tag)
 }
 
 /// How the reader goes from sound to sound in a language, as `performer` does.

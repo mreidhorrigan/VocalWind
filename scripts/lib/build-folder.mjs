@@ -1,11 +1,11 @@
 /* Each checkout has its own target directories. Launchers supply PROGRAMS
    after compiling once, so no later step can silently use a different build.
    Remap paths in binaries so local usernames stay out of packages. */
-import {execFile,execFileSync,spawnSync} from 'node:child_process';
+import {execFile,spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync,lstatSync,readFileSync} from 'node:fs';
 import {homedir,platform} from 'node:os';
-import {dirname,join,resolve,sep} from 'node:path';
+import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {settingsIn} from '../../registry/area.js';
 import CLI_SETTINGS from '../../registry/method/command-line.json' with {type:'json'};
@@ -56,15 +56,4 @@ export function ruleTexts(){
   const folder=join(CHECKOUT,'web-musebots','wasm','musical-core');
   const {sources}=JSON.parse(readFileSync(join(folder,'BUILT.json'),'utf8'));
   return Object.keys(sources).filter(file=>file.endsWith('.pl')&&!file.includes('/governing/')).map(file=>join(folder,file));
-}
-
-/* Read the actual local inputs from Cargo, including registry files read at build time. */
-export function staticLibrary(crate,artifact,nice){
-  const target=join(CARGO_CACHE,checkoutFolder(artifact)),base=join(target,'release','lib'+artifact);
-  execFileSync('nice',['-n',String(nice),'cargo','build','--locked','--release','-q','--lib','--manifest-path',join(crate,'Cargo.toml'),'--target-dir',target],
-    {stdio:'inherit',env:{...process.env,CARGO_ENCODED_RUSTFLAGS:remappedPaths().join('\x1f')}});
-  const paths=readFileSync(base+'.d','utf8').split('\n')[0].split(': ')[1].split(/(?<!\\) /).map(s=>resolve(s.replaceAll('\\ ',' ')));
-  const local=paths.filter(p=>p.startsWith(CHECKOUT+sep)),inputs=new Set([join(crate,'Cargo.lock'),...local]);
-  for(const file of local)if(file.endsWith(sep+'src'+sep+'lib.rs'))inputs.add(resolve(dirname(file),'../Cargo.toml'));
-  return {path:base+'.a',inputs:[...inputs]};
 }

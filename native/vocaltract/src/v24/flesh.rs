@@ -28,7 +28,14 @@
     Walls that have met hold on to each other: wet flesh drawn apart stays shut until its walls would stand a millimetre from
     each other, and parts over the next (`Section::clings_cm2`, which the geometry tells of every posture: sections.rs). So a
     passage shuts as slowly as its walls come together, and opens at once, as a voice's do; which of the two it is doing is
-    remembered here, a section at a time (`Flesh::met`). */
+    remembered here, a section at a time (`Flesh::met`).
+
+    And a tongue is muscle, which keeps its size: what it gives up in one place it takes in another, and the air it moves is no more
+    than what the walls about it make room for. A tongue drawn by its settings keeps no such account -- its body raised by 2 mm
+    alone took 2 to 4 cm3 of a mouth's 40 to 70, and from one vowel to the next, each scanned on its own, it swelled by as much as 18 --,
+    and behind shut lips that was a [b]'s pressure at 14,000 dPa over lungs at 9,500, an ejective with no voice in it. So of
+    what the passages change by, what the walls made no room for is the tongue's drawing and no wall's motion, as its planes' own is
+    (`Section::anew_cm2`), every passage's share of it by how much air it holds (`Flesh::swollen`). */
 use musebots_registry::arithmetic::{PAIR, SIX, THREE};
 use super::glottis::NUM_CONTROL_PARAMS;
 use super::tract::SETTLES;
@@ -56,9 +63,14 @@ const THERE: f64 = 1e-12;
 /// Twice: a critically damped body's loss over its mass is twice its rate, and it follows a steady motion two of its times behind.
 const TWICE: f64 = 2.0;
 
+/// The pharynx's and the mouth's sections.
+fn mouth() -> std::ops::Range<usize> {
+    FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS
+}
+
 /// Moving walls of the voice including the velic port, nasal valve and nares.
 fn moving() -> impl Iterator<Item = usize> {
-    (FIRST_PHARYNX_SECTION..FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS)
+    mouth()
         .chain(FIRST_NOSE_SECTION..FIRST_NOSE_SECTION + VELIC_PORT_SECTIONS)
         .chain(NASAL_APERTURES)
 }
@@ -136,7 +148,12 @@ impl Flesh {
         let counted = crate::tally::Bracket::at(0);
         let mut next = tube.clone();
         for i in moving() {
-            next.section[i].anew_cm2 = self.asked.section[i].anew_cm2 + planes_part(&self.asked.section[i], &tube.section[i]);
+            next.section[i].anew_cm2 = planes_part(&self.asked.section[i], &tube.section[i]);
+        }
+        let swollen = tube.room_cm3.map_or(0.0, |room_cm3| self.swollen(&next, room_cm3));
+        for i in moving() {
+            let s = &mut next.section[i];
+            s.anew_cm2 += self.asked.section[i].anew_cm2 + if mouth().contains(&i) { swollen * s.area_cm2 } else { 0.0 };
         }
         self.asked = next.clone();
         let mut controls = *glottis;
@@ -148,6 +165,19 @@ impl Flesh {
         self.lay(&stood, &mut next, &mut controls);
         counted.end(crate::tally::Piece::Flesh, 0);
         (next, controls)
+    }
+
+    /**
+        How much the air behind the teeth has grown in a frame (`next`, its planes' own motion of this frame alone on its sections)
+        beyond what the walls made room for, `room_cm3`, as a share of what its passages hold: what a tongue that keeps its size did not do. */
+    fn swollen(&self, next: &Tube, room_cm3: f64) -> f64 {
+        let behind = |tube: &Tube, of: &dyn Fn(&Section) -> f64| -> f64 {
+            let mut from = 0.0;
+            tube.section[mouth()].iter().map(|s| { from += s.length_cm; (tube.incisor_pos_cm - (from - s.length_cm)).clamp(0.0, s.length_cm) * of(s) }).sum()
+        };
+        let whole = |s: &Section| s.area_cm2 + s.cut_off_cm2;
+        let grown = behind(next, &|s| whole(s) - s.anew_cm2) - behind(&self.asked, &whole);
+        (grown - room_cm3) / behind(next, &|s| s.area_cm2)
     }
 
     /**
@@ -235,6 +265,36 @@ mod tests {
     const ROUNDING: f64 = 1e-12;
     const AT_REST: [f64; NUM_CONTROL_PARAMS] = [0.0; NUM_CONTROL_PARAMS];
     const SECTION: usize = FIRST_PHARYNX_SECTION + NUM_PHARYNX_MOUTH_SECTIONS - 1;
+
+    /** A tongue raised from one shape to another moves no more air than its walls make room for, however much smaller or larger it is drawn there, and
+    the passages are as they were drawn. */
+    #[test]
+    fn a_tongue_keeps_its_size() {
+        const FRAMES: usize = 30;
+        let voices = crate::blend::Voices::read(&crate::blend::voices_file()).unwrap();
+        let mut tract = crate::v24::speaker::Speaker::read(&voices.file(&crate::blend::synthesis_home(), "JD2").unwrap()).unwrap().tract;
+        let [low, high] = ["a", "I"].map(|name| tract.shape(name).unwrap());
+        tract.calculate(&low);
+        let mut tube = Tube::new();
+        tube.set_from_tract(&tract.tube());
+        let mut flesh = Flesh::at(&tube, &AT_REST);
+        let (mut drawn, mut moved, mut room, mut was, mut before) = (0.0, 0.0, 0.0, tube.clone(), low);
+        let air = |tube: &Tube| -> f64 { tube.section[mouth()].iter().map(|s| (s.area_cm2 + s.cut_off_cm2) * s.length_cm).sum() };
+        for frame in 1..=FRAMES {
+            let share = frame as f64 / FRAMES as f64;
+            let shape = std::array::from_fn(|k| low[k] + share * (high[k] - low[k]));
+            tract.calculate_after(&before, &shape);
+            tube.set_from_tract(&tract.tube());
+            let now = flesh.on(&tube, &AT_REST, FRAME_S, 0.0).0;
+            let grown = air(&now) - air(&was);
+            let planes: f64 = mouth().map(|i| (now.section[i].anew_cm2 - was.section[i].anew_cm2) * now.section[i].length_cm).sum();
+            (drawn, moved, room) = (drawn + grown, moved + grown - planes, room + tube.room_cm3.unwrap());
+            assert!(mouth().all(|i| now.section[i].area_cm2 == tube.section[i].area_cm2.max(MIN_AREA_CM2)), "frame {frame}");
+            (was, before) = (now, shape);
+        }
+        assert!((drawn - room).abs() > 5.0, "drawn {drawn:.2} cm3 larger where its walls made room for {room:.2}: no test");
+        assert!((moved - room).abs() < 0.1 * (drawn - room).abs(), "{moved:.2} cm3 of air moved where there was room for {room:.2}, {drawn:.2} drawn");
+    }
 
     /// What is asked and held is stood at, to the bit; what is asked at once is come to and never passed, by the same way whether a frame is gone in one step or in many.
     #[test]

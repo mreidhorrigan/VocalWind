@@ -9,7 +9,7 @@
 use super::sections::cross_section_of;
 use super::synth_frequency::format_g;
 use super::tract::{
-    VocalTract, EPIGLOTTIS, INVALID_PROFILE_SAMPLE, LEFT_COVER, LOWER_COVER, LOWER_LIP, LOWER_TEETH,
+    CenterLinePoint, VocalTract, EPIGLOTTIS, INVALID_PROFILE_SAMPLE, LEFT_COVER, LOWER_COVER, LOWER_LIP, LOWER_TEETH,
     NUM_CENTERLINE_POINTS, NUM_LARYNX_RIBS, NUM_PHARYNX_RIBS, NUM_PROFILE_SAMPLES, NUM_THROAT_RIBS, NUM_VELUM_RIBS,
     PROFILE_LENGTH, PROFILE_SAMPLE_LENGTH, TONGUE, UPPER_COVER, UPPER_LIP, UPPER_TEETH, UVULA,
 };
@@ -199,6 +199,34 @@ pub fn signed_area(polygon: &[P2]) -> f64 {
         .sum::<f64>()
 }
 
+/** One of exportCrossSections' cutting planes in the tract's coordinates.
+The two heights are distances in cm along the plane's normal. Keep
+contacts and invalid samples distinct, even at a closed mouth. */
+pub struct TractProfile {
+    pub plane: CenterLinePoint,
+    upper: [f64; NUM_PROFILE_SAMPLES],
+    lower: [f64; NUM_PROFILE_SAMPLES],
+}
+
+fn across(i: usize) -> f64 {
+    i as f64 * PROFILE_SAMPLE_LENGTH - PROFILE_LENGTH * musebots_registry::arithmetic::HALF
+}
+
+impl TractProfile {
+    /** Opposing wall samples in cm, from left to right. Only pairs that
+    exist in the original section belong to the measured aperture. */
+    pub fn walls(&self) -> impl Iterator<Item = (P3, P3)> + '_ {
+        let plane = self.plane;
+        self.upper.iter().zip(&self.lower).enumerate().filter_map(move |(i, (&u, &l))| {
+            let at = |height| {
+                let p = plane.point + plane.normal * height;
+                P3 { x: p.x, y: p.y, z: across(i) }
+            };
+            (u != INVALID_PROFILE_SAMPLE && l != INVALID_PROFILE_SAMPLE).then(|| (at(u), at(l)))
+        })
+    }
+}
+
 /**
     createUniqueContour (VocalTractLab3D 1.0.2, Acoustic3dSimulation.cpp), its surfaces' indexes left out (the
     solver's file has none): one polygon from a section's upper and lower profiles, clockwise, as the C++ makes it.
@@ -213,7 +241,6 @@ fn unique_contour(up: &mut [f64; NUM_PROFILE_SAMPLES], lo: &mut [f64; NUM_PROFIL
     const N: usize = NUM_PROFILE_SAMPLES;
     const INVALID: f64 = INVALID_PROFILE_SAMPLE;
     let d = PROFILE_SAMPLE_LENGTH;
-    let across = |i: usize| i as f64 * d - PROFILE_LENGTH / 2.0;
     let (mut start, mut stop) = (None, None);
     for i in 1..N - 1 {
         let (closed_before, closed) = (up[i - 1] == lo[i - 1], up[i] == lo[i]);
@@ -304,18 +331,9 @@ impl VocalTract {
         self.surface[k].normals(crease)
     }
 
-    /**
-        VocalTract.cpp's saveAsObjFile, one-sided: the tract's surfaces as one Wavefront .obj naming its material file
-        (`material`, as mesh_material_names gives it) -- each surface's normals calculated, those where the upper and lower
-        covers meet made one, and the left cover's edge given the covers' -- its vertices, their normals and, surface by
-        surface, its group, its material and its triangles, numbered through the whole; and an empty line. */
-    /*
-        (The surfaces the mesh has, in its order: the right cover, none, has no vertices to number.)
-
-        The normals where the upper and lower covers meet, made one.
-
-        The left cover's edge: the upper cover's normal along the velum, and the lower cover's at the throat's end. */
-    pub fn tract_mesh(&self, material: &str) -> String {
+    /** The one-sided tract surfaces with the joined normals used in the
+    physical export. Other views take their geometry here too. */
+    pub fn visible_surfaces(&self) -> Vec<(&Surface, Normals, &'static str, &'static str)> {
         let present: Vec<(usize, &str, &str)> = MESH_SURFACES.iter().filter_map(|&(k, group, material)| k.map(|k| (k, group, material))).collect();
         let mut normals: Vec<Normals> = present.iter().map(|&(k, _, _)| self.surface_normals(k)).collect();
         let place = |k: usize| present.iter().position(|&(s, _, _)| s == k).expect("a surface of the mesh");
@@ -338,21 +356,48 @@ impl VocalTract {
         for (rib, point) in FILL_EDGE_LOWER {
             normals[left].set(rib, point, p);
         }
+        present.into_iter().zip(normals).map(|((k, group, material), n)| (&self.surface[k], n, group, material)).collect()
+    }
+
+    /**
+        VocalTract.cpp's saveAsObjFile, one-sided: the tract's surfaces as one Wavefront .obj naming its material file
+        (`material`, as mesh_material_names gives it) -- each surface's normals calculated, those where the upper and lower
+        covers meet made one, and the left cover's edge given the covers' -- its vertices, their normals and, surface by
+        surface, its group, its material and its triangles, numbered through the whole; and an empty line. */
+    /*
+        (The surfaces the mesh has, in its order: the right cover, none, has no vertices to number.)
+
+        The normals where the upper and lower covers meet, made one.
+
+        The left cover's edge: the upper cover's normal along the velum, and the lower cover's at the throat's end. */
+    pub fn tract_mesh(&self, material: &str) -> String {
+        let surfaces = self.visible_surfaces();
         let mut out = format!("mtllib {material}\n");
-        for &(k, _, _) in &present {
-            mesh_vertices(&mut out, &self.surface[k]);
+        for (surface, _, _, _) in &surfaces {
+            mesh_vertices(&mut out, surface);
         }
-        for (&(k, _, _), n) in present.iter().zip(&normals) {
-            mesh_normals(&mut out, &self.surface[k], n);
+        for (surface, n, _, _) in &surfaces {
+            mesh_normals(&mut out, surface, n);
         }
         let mut first = 1;
-        for &(k, group, material) in &present {
+        for (surface, _, group, material) in surfaces {
             writeln!(out, "g {group}\nusemtl {material}").expect("a string takes it");
-            mesh_faces(&mut out, &self.surface[k], first);
-            first += self.surface[k].coord.len();
+            mesh_faces(&mut out, surface, first);
+            first += surface.coord.len();
         }
         out.push('\n');
         out
+    }
+
+    /** The same tongue-aware profiles used for the text export, without
+    rounding positions or inventing a gap at a constriction. */
+    pub fn export_profiles(&mut self) -> impl ExactSizeIterator<Item = TractProfile> + '_ {
+        (0..NUM_CENTERLINE_POINTS).map(move |i| {
+            let plane = self.center_line[i];
+            let (mut upper, mut lower) = ([0.0; NUM_PROFILE_SAMPLES], [0.0; NUM_PROFILE_SAMPLES]);
+            self.cross_profiles(plane.point, plane.normal, &mut upper, &mut lower, true);
+            TractProfile { plane, upper, lower }
+        })
     }
 
     /**
@@ -365,10 +410,8 @@ impl VocalTract {
         out.push_str("# u0, 01, ..., u95 (samples of the upper profile in cm; 1000000 means 'invalid')\n");
         out.push_str("# l0, l1, ..., l95 (samples of the lower profile in cm; 1000000 means 'invalid')\n");
         out.push_str("# There are 129 slices.\n");
-        let (mut upper, mut lower) = ([0.0; NUM_PROFILE_SAMPLES], [0.0; NUM_PROFILE_SAMPLES]);
-        for i in 0..NUM_CENTERLINE_POINTS {
-            let (point, normal) = (self.center_line[i].point, self.center_line[i].normal);
-            self.cross_profiles(point, normal, &mut upper, &mut lower, true);
+        for TractProfile { plane, upper, lower } in self.export_profiles() {
+            let (point, normal) = (plane.point, plane.normal);
             writeln!(out, "{} {}", g(point.x), g(point.y)).expect("a string takes it");
             writeln!(out, "{} {}", g(normal.x), g(normal.y)).expect("a string takes it");
             for profile in [&upper, &lower] {

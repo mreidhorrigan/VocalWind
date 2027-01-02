@@ -19,13 +19,16 @@
     intonation is added that the document does not ask for. <prosody range> and <prosody duration> are not read (each
     said where met). */
 use crate::accents;
+use crate::coils::{self, Together};
 use crate::corpora::Performer;
 use crate::environment;
 use crate::espeak::{self, Event};
 use crate::gestural::{f0_hz, f0_st, Gesture, CURVE_SAMPLING_RATE, F0};
 use crate::laws::median;
 use crate::leans::{self, Leans, Lever};
+use crate::crossings;
 use crate::nasals;
+use crate::postures::{self, Posture};
 use crate::parting::Returns;
 use crate::phones::said_between;
 use crate::resonances::{self, Moves};
@@ -33,6 +36,7 @@ use crate::segments::{self, Segment};
 use crate::timing::{self, End, Sound};
 use crate::v24::segments::{Breaks, Laying};
 use crate::v24::voice;
+use crate::varieties;
 use crate::yin::Yin;
 use musebots_registry::arithmetic::PAIR;
 use musebots_registry::pitch::semitone_ratio;
@@ -41,6 +45,7 @@ use musebots_registry::units::MS_PER_SECOND;
 pub use crate::phones::{phones_begun, phones_in, RULES_REACH_24_S};
 
 mod mandarin;
+mod phrases;
 
 /// The punctuation that ends a sentence, that asks, and that ends a phrase within one, in the scripts eSpeak NG reads; and a hyphen between spaces, which is a dash.
 const OVER: [char; 6] = ['.', '!', '…', '。', '！', '।'];
@@ -54,8 +59,6 @@ pub(crate) const LEAST_PAUSE_S: f64 = 0.02;
     The pause that parts two phrases (s): shorter ones are a phrase's own -- the brief pauses, under 200 ms, of E.
     Campione & J. Véronis 2002, "A large-scale multilingual study of silent pause duration", Speech Prosody, 199-202. */
 const PHRASE_PAUSE_S: f64 = 0.2;
-/// The share of a language's recorded speakers' chances to pause from which the reader pauses there too: most of them.
-const MOSTLY: f64 = 0.5;
 /// The part of a sound in which it is as loud, and its folds as far apart, as it leans to (shares of its length); a line leads from one sound's to the next's.
 const LEANT_WITHIN: [f64; 2] = [0.25, 0.75];
 /// The most of the phone before it a plosive takes for the time it lacks: a share.
@@ -277,7 +280,13 @@ impl Span {
 
     `moved_by`: How its language's speakers go from sound to sound (resonances.rs), alike.
 
+    `crosses_by`: And from a vowel to it across consonants (crossings.rs).
+
     `nose_by`: When its language's speakers open the nose for it, a nasal (nasals.rs).
+
+    `joined_by`: How its language's speakers join two consonants in a row (joined.rs).
+
+    `pauses_by`: How its language's speakers hold their mouths between phrases (postures.rs).
 
     `accented_by`: The speaker who gives its vowel its pitch (accents.rs), alike.
 
@@ -303,7 +312,10 @@ pub struct Phone {
     pub mandarin_timing: bool,
     pub closed_share: Option<f64>,
     pub moved_by: Option<&'static Moves>,
+    pub crosses_by: Option<&'static crossings::Measured>,
     pub nose_by: Option<&'static nasals::Opens>,
+    pub joined_by: Option<&'static Together>,
+    pub pauses_by: Option<&'static Posture>,
     pub accented_by: Option<&'static accents::Speaker>,
     pub closes: Option<End>,
     pub natural_s: Option<f64>,
@@ -571,15 +583,8 @@ impl Reading {
         noted(&self.notes, ms, &|n, ms| Reading::along(&n.breathy, ms)).clamp(0.0, 1.0)
     }
 
-    /**
-        The F0 (semitones re 1 Hz) at `ms` on eSpeak's time line as it is spoken: the base, then each enclosing <prosody>'s
-        pitch or contour from the outermost in. */
-    /*
-        (A manner's pitch: the intonation's departures by its span, then its level, its tilt over the utterance and
-        its end's move over the last nucleus -- crate::manner.)
-
-        (In a fry the pitch is the fry's own.) */
-    fn spoken_pitch_at(&self, ms: f64, s: &Settings) -> Result<f64, String> {
+    /// The pitch a voice speaks about at `ms`, no intonation in it (semitones re 1 Hz): its own, as its markup moves it.
+    fn middle_at(&self, ms: f64, s: &Settings) -> Result<f64, String> {
         let mut p = f0_st(s.base_hz);
         for span in self.spans.iter().filter(|x| x.kind == "prosody" && x.contains(ms)) {
             if let Some(c) = span.attr("contour") {
@@ -603,6 +608,26 @@ impl Reading {
                 p = pitch_value(v, p, s)?;
             }
         }
+        Ok(p)
+    }
+
+    /** What a laugh stands on at `ms` (semitones re 1 Hz): the voice's own speaking pitch, of which the recorded ones were read, since a
+    laugh's melody takes the place of the words' and their manner's; and as far as its notes are pitched, theirs. */
+    pub(crate) fn level_at(&self, ms: f64, s: &Settings) -> Result<f64, String> {
+        let spoken = self.middle_at(ms, s)?;
+        Ok(self.held_at(ms).map_or(spoken, |(st, share)| spoken + share * (st - spoken)))
+    }
+
+    /**
+        The F0 (semitones re 1 Hz) at `ms` on eSpeak's time line as it is spoken: the base, then each enclosing <prosody>'s
+        pitch or contour from the outermost in. */
+    /*
+        (A manner's pitch: the intonation's departures by its span, then its level, its tilt over the utterance and
+        its end's move over the last nucleus -- crate::manner.)
+
+        (In a fry the pitch is the fry's own.) */
+    fn spoken_pitch_at(&self, ms: f64, s: &Settings) -> Result<f64, String> {
+        let p = self.middle_at(ms, s)?;
         match &s.manner {
             None => Ok(p + Reading::along(&self.intonation, ms)),
             Some(manner) => {
@@ -903,25 +928,21 @@ impl Reading {
 
     /**
         Its phones' lengths as the speakers who time them make them, in the place of eSpeak NG's: each by its stress and its
-        place; at a phrase's end inside a sentence the speakers' pause, where they mostly make one; and no other pause but
-        the `kept` ones, which are eSpeak's. The reading is then one utterance, its pauses its own. A sound of no kind the
+        place; and no pause but the `kept` ones, which are its phrases' (phrases.rs) or eSpeak's. The reading is then one utterance, its pauses its own. A sound of no kind the
         speakers were heard to make, and one that no speaker times, keep eSpeak's lengths. */
     pub(crate) fn lay_lengths(&mut self, kept: &[bool]) {
         if self.phones.iter().all(|p| p.timed_by.is_none() && !p.mandarin_timing) {
             return;
         }
+        said_together(&mut self.phones, |p, k| p.ipa.is_empty() && !kept[k]);
         let all = self.sounds();
         let spoken: Vec<usize> = (0..self.phones.len()).filter(|&k| !self.phones[k].ipa.is_empty()).collect();
         let sounds: Vec<Sound> = spoken.iter().map(|&k| all[k].clone()).collect();
-        let pause = |k: usize| {
-            let before = k.checked_sub(1).map(|b| &self.phones[b]).filter(|b| b.closes.is_some());
-            before.and_then(|b| b.timed_by).filter(|s| s.pause_share >= MOSTLY).map_or(0.0, |s| s.pause_s)
-        };
         let mut lengths: Vec<f64> = (0..self.phones.len())
             .map(|k| match spoken.binary_search(&k) {
                 Ok(at) => self.phones[k].timed_by.and_then(|s| s.lasts_s(&sounds, at, &self.phones[k].sampa)).unwrap_or(self.phones[k].duration_s),
                 _ if kept[k] => self.phones[k].duration_s,
-                _ => pause(k),
+                _ => 0.0,
             })
             .collect();
         for k in 1..self.phones.len() {
@@ -943,7 +964,7 @@ impl Reading {
         that notes' times rounded leave, ends its breath; and each sound said as it is between those it then stands between. */
     pub(crate) fn through(&mut self) {
         self.phones.retain(|p| !p.ipa.is_empty() || p.duration_s >= crate::gestural::MIN_GESTURE_DURATION_S);
-        said_together(&mut self.phones);
+        said_together(&mut self.phones, none_passed);
     }
 
     /**
@@ -1264,7 +1285,7 @@ pub(crate) fn spoken(doc: &str, s: &Settings, wholly_sung: bool) -> Result<Spoke
         let voice = matches!(local.as_str(), "p" | "s" | "lang") && attrs.iter().any(|(k, _)| k == "xml:lang");
         if voice {
             let l = attrs.iter().find(|(k, _)| k == "xml:lang").map(|(_, v)| v.clone()).unwrap_or_default();
-            emit(&mut out, &mut count, &format!("<voice xml:lang=\"{}\">", escape(mandarin::voice(&l)).replace('"', "&quot;")));
+            emit(&mut out, &mut count, &format!("<voice xml:lang=\"{}\">", escape(mandarin::voice(varieties::words(&l))).replace('"', "&quot;")));
         }
         if local == "phoneme" {
             spans.push(Span { kind: "phoneme", attrs, chars: (count + 1, i32::MAX), begin_ms: None, end_ms: None });
@@ -1280,7 +1301,7 @@ pub(crate) fn spoken(doc: &str, s: &Settings, wholly_sung: bool) -> Result<Spoke
     let lower = lang.to_lowercase();
     let primary = lower.split(['-', '_']).next().unwrap_or("").to_string();
     let language_at = |pos: i32| spans.iter().rev().find(|x| x.kind == "lang" && x.holds(pos)).and_then(|x| x.attr("xml:lang")).map(str::to_lowercase).unwrap_or_else(|| lower.clone());
-    let speak = |x: &str| espeak::spoken(x, mandarin::voice(&lower), s.intonation != Intonation::None)
+    let speak = |x: &str| espeak::spoken(x, mandarin::voice(varieties::words(&lower)), s.intonation != Intonation::None)
         .or_else(|_| espeak::spoken(x, &primary, s.intonation != Intonation::None));
     let first = speak(&out)?;
     let suffixes = mandarin::suffixes(&out, &first.0, &language_at);
@@ -1390,7 +1411,7 @@ pub(crate) fn spoken(doc: &str, s: &Settings, wholly_sung: bool) -> Result<Spoke
     }
     mandarin::colour(&mut phones, &suffixes)?;
     phones.iter_mut().for_each(|p| p.written = p.text.map(|at| (p.sampa.clone(), language_at(at))));
-    said_together(&mut phones);
+    said_together(&mut phones, none_passed);
     for span in spans.iter().filter(|x| x.kind == "phoneme") {
         let ph = span.attr("ph").ok_or("<phoneme> without ph")?;
         let alphabet = span.attr("alphabet").unwrap_or("ipa");
@@ -1416,6 +1437,9 @@ pub(crate) fn spoken(doc: &str, s: &Settings, wholly_sung: bool) -> Result<Spoke
         p.timed_by = p.text.and_then(|at| timing::speaker(&language_at(at), &s.performer));
         p.moved_by = p.text.and_then(|at| resonances::moves(&language_at(at), &s.performer));
         p.nose_by = p.text.and_then(|at| nasals::opens(&language_at(at)));
+        p.joined_by = p.text.and_then(|at| coils::of(&language_at(at))).and_then(|of| of.together.as_ref());
+        p.crosses_by = p.text.and_then(|at| crossings::of(&language_at(at)));
+        p.pauses_by = p.text.map(|at| postures::pauses(&language_at(at)));
     }
     for p in phones.iter_mut().filter(|_| s.intonation == Intonation::Speakers) {
         p.accented_by = p.text.and_then(|at| accents::speaker(&language_at(at), &s.performer));
@@ -1449,20 +1473,40 @@ pub(crate) fn spoken(doc: &str, s: &Settings, wholly_sung: bool) -> Result<Spoke
     Ok(Spoken { reading, marked: user_marks })
 }
 
-/// Each sound a text has said as its language says it between those beside it (phones.rs `said_between`): the last as it is said, the next as it is written.
-pub(crate) fn said_together(phones: &mut [Phone]) {
-    for k in 0..phones.len() {
+/// Each sound a text has said as its language says it between those beside it (phones.rs `said_between`), the pauses `passed` over no pauses: the last as it is said, the next as it is written, in its word or beginning another of its phrase, which nothing parts from it, a pause passed over neither.
+pub(crate) fn said_together(phones: &mut [Phone], passed: impl Fn(&Phone, usize) -> bool) {
+    let heard: Vec<usize> = (0..phones.len()).filter(|&k| !passed(&phones[k], k)).collect();
+    for (at, &k) in heard.iter().enumerate() {
         let Some((name, language)) = &phones[k].written else { continue };
-        let last = k.checked_sub(1).map_or("", |k| &phones[k].sampa);
-        let next = phones.get(k + 1).map_or("", |p| p.written.as_ref().map_or(&p.sampa, |(name, _)| name));
-        phones[k].sampa = said_between(last, name, next, language).to_string();
+        let last = at.checked_sub(1).map_or("", |at| &phones[heard[at]].sampa);
+        let next = heard.get(at + 1).map(|&k| &phones[k]);
+        let written = next.map_or("", |p| p.written.as_ref().map_or(&p.sampa, |(name, _)| name));
+        let across = phones[k].closes.is_none() && heard.get(at + 1) == Some(&(k + 1)) && next.is_some_and(|p| p.text != phones[k].text);
+        phones[k].sampa = said_between(last, name, (written, across), language).to_string();
     }
 }
 
-/// Reads an SSML document as it is said by itself: its phones as eSpeak NG has them, in the lengths, the pitch and the loudness of its language's speakers where they are measured.
+/// None of a reading's pauses passed over.
+pub(crate) fn none_passed(_: &Phone, _: usize) -> bool {
+    false
+}
+
+/// Reads an SSML document as it is said by itself: its phones as eSpeak NG has them, in the phrases of its language's readers, and the lengths, the pitch and the loudness of its speakers, where they are measured.
 pub fn read(doc: &str, s: &Settings) -> Result<Reading, String> {
+    read_by(doc, s, true)
+}
+
+/// The same with a phrase ended at each of its marks and nowhere else: what a recording, which has pauses of its own, is laid beside (recorded.rs).
+pub(crate) fn read_as_marked(doc: &str, s: &Settings) -> Result<Reading, String> {
+    read_by(doc, s, false)
+}
+
+fn read_by(doc: &str, s: &Settings, parted: bool) -> Result<Reading, String> {
     let mut reading = spoken(doc, s, false)?.reading;
-    let kept = reading.close_phrases();
+    let mut kept = reading.close_phrases();
+    if parted {
+        reading.part_sentences(&mut kept);
+    }
     reading.lay_lengths(&kept);
     reading.lay_accents();
     reading.lay_loudness();
@@ -1510,10 +1554,12 @@ impl Reading {
                 let timed = p.timed_by.and_then(|s| s.breaks(&sounds, k, &p.sampa, p.duration_s)).map(|b| p.leans.timed(b.stretched(times)).voiced_for(voicing, p.duration_s, gone_s));
                 let breaks = timed.or_else(|| mandarin::breaks(p)).or(arrives_s.map(|_| Breaks::default())).map(|b| Breaks { arrives_s, waits_cm, ..b }.labels()).unwrap_or_default();
                 let goes = p.moved_by.map(|m| m.goes(&p.sampa, p.duration_s, p.first_s).labels()).unwrap_or_default();
+                let crosses = p.crosses_by.map(|by| by.to(&p.sampa).label()).into_iter().collect();
                 let placed = environment::placed(&sounds, k).filter(|name| vt.shape(&segments::said_shape(name, 1)).is_some());
                 let name = placed.unwrap_or_else(|| p.on(|x| vt.shape(x).is_some()));
                 let nose = crate::v24::segments::nose_labels(p.nose_by.and_then(|n| n.before(&sounds, k)).map(|half_s| half_s + p.leans.by(Lever::NoseSooner)));
-                segs.push(Segment { name, duration_s: p.duration_s, labels: [vec![("stress".into(), p.stress.to_string())], breaks, goes, nose, p.leans.labels()].concat() });
+                let joined = p.joined_by.map(|by| by.joins(&sounds, k, k.checked_sub(1).map_or(0.0, |k| self.phones[k].duration_s)).labels()).unwrap_or_default();
+                segs.push(Segment { name, duration_s: p.duration_s, labels: [vec![("stress".into(), p.stress.to_string())], breaks, goes, crosses, nose, joined, p.leans.labels()].concat() });
             }
             let mut score = crate::v24::gestural::GesturalScore::new();
             let mut vowels_laid = |score: &mut crate::v24::gestural::GesturalScore, vt: &mut crate::v24::tract::VocalTract, spoken: &[crate::manner::Spoken]| {

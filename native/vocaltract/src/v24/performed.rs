@@ -10,9 +10,10 @@ use super::swings::{self, Swung};
 use super::tract::VocalTract;
 use super::voice::{self, Voice};
 use crate::blend::{self, Voices};
-use crate::gestural::{F0, LUNG_PRESSURE};
+use crate::gestural::{f0_hz, F0, LUNG_PRESSURE, MIN_GESTURE_DURATION_S};
 use crate::measures::Segment;
 use crate::parting::{self, Returns};
+use crate::postures::Unspoken;
 use crate::ssml::{Reading, Settings};
 use crate::{airstreams, f0_targets, fold_law, made, muscles};
 use musebots_registry::arithmetic::ZERO;
@@ -26,6 +27,25 @@ pub struct Performed {
     pub score: GesturalScore,
     pub laid: Laid,
     pub curves: Curves,
+}
+
+/** The actual score, curves and tract behind a recording. Keep these when
+another medium needs the performance on the same clock. */
+pub struct Saying {
+    pub audio: Vec<f64>,
+    pub report: String,
+    pub tract: VocalTract,
+    pub phrases: Vec<Performed>,
+}
+
+/** The measured speaker and the stream's pitch response. With an external
+contour, the SSML level names are neutral and add no second contour. */
+pub fn contour_options(mut settings: Vec<String>, speaking: &serde_json::Value, singing: &serde_json::Value, body: &str) -> Result<Vec<String>, String> {
+    let flat = ["0"; crate::ssml::LEVELS].join(",");
+    let base = speaking["baseHz"][body].as_f64().ok_or_else(|| format!("no speaking pitch for {body}"))?;
+    let tau = singing["stream"]["f0TauS"].as_f64().ok_or("no stream pitch response")?;
+    settings.extend([format!("base_hz={base}"), format!("f0_tau={tau}"), format!("pitch_levels={flat}"), format!("volume_levels={flat}"), "intonation=none".into()]);
+    Ok(settings)
 }
 
 impl Performed {
@@ -103,12 +123,16 @@ impl Voice {
         let unmade = made::lay_for(tract, reading.phones.iter().map(|p| p.gesture()));
         reading.warnings.extend(unmade);
         let scores = reading.scores_v24(settings, tract, pitches)?;
+        let unspoken = Unspoken::of(tract, reading.phones.iter().find_map(|p| p.pauses_by));
         let performed = |(origin_s, mut score, mut laid): (f64, GesturalScore, Laid)| -> Result<Performed, String> {
             let fries = settings.manner.as_ref().map(|manner| reading.fries(origin_s, manner)).unwrap_or_default();
             laid.creaky.extend(&fries);
             score.seq[LUNG_PRESSURE].let_go(tail_s);
             let (until, values) = (score.duration_s(), f0_targets::range(&score.seq[F0], pitches)?);
             f0_targets::run_on(&mut score.seq[F0].gestures, until, values);
+            if let Some((start_s, _)) = self.technique.laughing().then(|| self.technique.laugh.interval(&reading.sounds_from(origin_s))).flatten() {
+                laid.shut.retain(|s| (s.back_s - start_s).abs() > MIN_GESTURE_DURATION_S);
+            }
             let mut curves = self.curves(tract, &score);
             lay_register(reading, origin_s, &mut curves);
             if let Some(returns) = &settings.returns {
@@ -126,7 +150,7 @@ impl Voice {
                     });
                 }
                 let manner = settings.manner.as_ref();
-                parting::lay_folds(&laid, returns, &pressure, &mut curves, glottis, manner.map_or(1., |m| m.voiced_gap), |curves| {
+                parting::lay_folds(&laid, returns, &pressure, &mut curves, (glottis, unspoken.as_ref()), manner.map_or(1., |m| m.voiced_gap), |curves| {
                     if let Some((pose, share)) = manner.and_then(|m| m.whisper_pose.map(|pose| (pose, m.whisper))) {
                         pose.lay(curves, &score.glottal_shape_weight("modal"), glottis, share);
                     }
@@ -147,7 +171,10 @@ impl Voice {
                 crate::technique::Motion::clear_lips(&mut curves, tract, &sounds, m)?;
             }
             if !self.technique.techniques.is_empty() {
-                let warnings = self.technique.lay(&mut curves, &score.glottal_shape_weight("modal"), glottis, tract, &sounds, self.focus_switches.as_deref())?;
+                let level_hz = |i: usize| reading.level_at(MS_PER_S * (origin_s + i as f64 / CURVE_SAMPLING_RATE as f64), settings).map(f0_hz);
+                let frames = if self.technique.laughing() { curves.glottis[FREQUENCY].len() } else { 0 };
+                let level_hz = (0..frames).map(level_hz).collect::<Result<Vec<f64>, _>>()?;
+                let warnings = self.technique.lay(&mut curves, &level_hz, &score.glottal_shape_weight("modal"), glottis, tract, &sounds, self.focus_switches.as_deref())?;
                 reading.warnings.extend(warnings);
             }
             let start = origin_s + reading.reach_s;
@@ -194,6 +221,12 @@ impl Voice {
 
     /// A reading performed and sounded, `tail_s` of ringing down after it: its sound, and its report by `version`.
     pub fn say(&self, reading: &mut Reading, settings: &Settings, tail_s: f64, version: &str) -> Result<(Vec<f64>, String), String> {
+        let Saying { audio, report, .. } = self.saying(reading, settings, tail_s, version)?;
+        Ok((audio, report))
+    }
+
+    /// Sound this reading once and retain the physical performance that produced the samples.
+    pub fn saying(&self, reading: &mut Reading, settings: &Settings, tail_s: f64, version: &str) -> Result<Saying, String> {
         let began = std::time::Instant::now();
         let mut tract = self.speaker.tract.clone();
         let performed = self.perform(reading, settings, &mut tract, tail_s)?;
@@ -203,7 +236,11 @@ impl Voice {
         let (rate, lead_s) = (f64::from(AUDIO_SAMPLING_RATE_HZ), reading.reach_s);
         let sound = reading.mixed(&sounded, rate, lead_s)?;
         let report = reading.report(version, rate, lead_s, &sounded, sound.len(), (read_s, began.elapsed().as_secs_f64()));
-        Ok((sound, report))
+        let tract = match self.technique.motion.sounding(&tract) {
+            std::borrow::Cow::Owned(resolved) => resolved,
+            std::borrow::Cow::Borrowed(_) => tract,
+        };
+        Ok(Saying { audio: sound, report, tract, phrases: performed })
     }
 }
 

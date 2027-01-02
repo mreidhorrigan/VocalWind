@@ -64,6 +64,13 @@ impl Thorax {
         self.effort = [rib, abdomen, -diaphragm].map(|p| if p.is_finite() { p.clamp(-limit, limit) } else { 0. });
     }
 
+    /** A further outward-driving pressure of the ribs and the abdomen alike (dPa), which moves no volume from one to the
+    other: their moments along SHIFT cancel, and COMMON takes the whole of it. */
+    pub fn make_up(&mut self, dpa: f64) {
+        self.effort[0] += dpa;
+        self.effort[1] += dpa;
+    }
+
     fn pressure(&self, lever: [f64; TRIPLE]) -> f64 {
         self.effort.iter().zip(lever).map(|(p, a)| p * a).sum()
     }

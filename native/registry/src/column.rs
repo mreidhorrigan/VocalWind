@@ -4,12 +4,13 @@
     its air -- warmed by the player's breath, falling linearly from its bore's entry to its bell, and saturated with
     water (registry `bore-warming`, `bore-humidity`: Noreland 2013), its carbon dioxide its breath's (`bore-carbon`:
     Boutin, Smith & Wolfe 2020; Fuks 1997) -- and its bends' inertance, lowered where its tube
-    curves (Félix, Dalmont & Nederveen 2012, eq. 12, in the long-wavelength limit). A column not warmed is its room's
-    air throughout, as every body was before. */
+    curves (Félix, Dalmont & Nederveen 2012, eq. 12, in the long-wavelength limit). An explicit uniform gas replaces the air law in the bore and at its ports. The default remains room air. */
+pub mod profile;
+
 use crate::air::{air, Air};
 use crate::own::{BORE_CARBON, BORE_HUMIDITY, BORE_WARMING};
 
-/// A bend of its bore: from and to (m along its bore), the radius of its axis's curve (m).
+/// A planar bend in arclength coordinates (m). A negative radius reverses the turn for outside radiation.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bend {
     pub from: f64,
@@ -27,19 +28,20 @@ pub struct Column {
     pub humidity: f64,
     pub carbon: f64,
     pub warmed: Option<(f64, f64)>,
+    pub gas: Option<Air>,
     pub bends: Vec<Bend>,
 }
 
 impl Column {
     /// Its room's air throughout, no bend: every body as it was before.
     pub fn uniform(temperature: f64, humidity: f64, carbon: f64) -> Column {
-        Column { temperature, humidity, carbon, warmed: None, bends: vec![] }
+        Column { temperature, humidity, carbon, warmed: None, gas: None, bends: vec![] }
     }
 
     /// Where warmed, its temperature at its entry (C) and its fall from there to its bell (K): linear in between.
     pub fn rise(&self) -> Option<(f64, f64)> {
         let [first, last] = BORE_WARMING;
-        self.warmed.map(|_| (self.temperature + first, last - first))
+        self.warmed.filter(|_| self.gas.is_none()).map(|_| (self.temperature + first, last - first))
     }
 
     /// Its share of the way from its entry to its bell at `x` (m), 0 to 1; 0 where not warmed.
@@ -65,10 +67,17 @@ impl Column {
         }
     }
 
-    /// Its air at `x`, by the house air law.
+    /// Outside the ports. A uniform filling has the same gas on both sides.
+    pub fn room(&self) -> Air {
+        self.gas.unwrap_or_else(|| air(self.temperature, self.humidity, self.carbon))
+    }
+
+    /// The fluid state at a point along the bore.
     pub fn air(&self, x: f64) -> Air {
-        let (t, h, c) = self.at(x);
-        air(t, h, c)
+        self.gas.unwrap_or_else(|| {
+            let (t, h, c) = self.at(x);
+            air(t, h, c)
+        })
     }
 
     /// Its fastest sound (m/s): at its warmed ends, the faster; else its room's.
@@ -81,7 +90,7 @@ impl Column {
 
     /// The radius of its axis's curve at `x` (m): a bend's there, else none.
     pub fn bent(&self, x: f64) -> Option<f64> {
-        self.bends.iter().find(|b| b.from <= x && x <= b.to).map(|b| b.radius)
+        self.bends.iter().find(|b| b.from <= x && x <= b.to).map(|b| b.radius.abs())
     }
 
     /// The factor on its inertance at `x` where its tube's radius is `radius`: a bend's there, else none.

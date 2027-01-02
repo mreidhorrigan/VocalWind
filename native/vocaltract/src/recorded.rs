@@ -57,7 +57,23 @@ const SAID_LEAST_S: f64 = 0.02;
 
 /// The reader's document of a sentence in a language.
 pub fn document(text: &str, language: &str) -> String {
-    format!("<speak xml:lang=\"{language}\">{}</speak>", text.replace('&', "&amp;").replace('<', "&lt;"))
+    script([text], language)
+}
+
+/** A caption has its own time span. A zero-length break makes eSpeak begin a new word
+even when it would pronounce successive cues as one phrase with one text position.
+Only the editor's intervals can add silence. Escape the words before joining them. */
+pub fn script<'a>(chunks: impl IntoIterator<Item = &'a str>, language: &str) -> String {
+    let language = ssml::escape(language).replace('"', "&quot;");
+    let mut doc = format!("<speak xml:lang=\"{language}\">");
+    for (i, text) in chunks.into_iter().enumerate() {
+        if i != 0 {
+            doc.push_str(&format!(" <break time=\"0ms\"/><mark name=\"{i}\"/>"));
+        }
+        doc.push_str(&ssml::escape(text));
+    }
+    doc.push_str("</speak>");
+    doc
 }
 
 /// The reader asked for its phones alone: nothing here is sounded, so its pitch and its levels are none's.
@@ -76,7 +92,7 @@ impl Sentence {
         rate: some of a corpus's labels mark no pause and give it to the sound beside it, others mark one at every comma, and
         a sentence's first may begin long before anything is heard; and each sound giving way to the next where it is heard to. */
     pub fn of(recorded: &Recorded, language: &str) -> Result<(Vec<f64>, f64, Sentence), String> {
-        Sentence::laid(recorded, ssml::read(&document(&recorded.text, language), &phones_alone())?.sounds())
+        Sentence::laid(recorded, ssml::read_as_marked(&document(&recorded.text, language), &phones_alone())?.sounds())
     }
 
     /// The same of `read`, its reader's own sounds.
@@ -84,10 +100,16 @@ impl Sentence {
         let named = |e: String| format!("{}: {e}", recorded.sound.display());
         let (sound, rate) = read_wav(&recorded.sound.to_string_lossy())?;
         let laid = Sentence::labelled(recorded, read);
-        let silences = measures::silences(&sound, rate, &laid.segments()).map_err(named)?;
-        let laid = laid.paused(&silences).begun(&silences);
-        let crossings = measures::crossings(&sound, rate, &laid.segments()).map_err(named)?;
-        Ok((sound, rate, laid.crossed(&crossings)))
+        let placed = laid.at_silences(&sound, rate).map_err(named)?;
+        let crossings = measures::crossings(&sound, rate, &placed.segments()).map_err(named)?;
+        Ok((sound, rate, placed.crossed(&crossings)))
+    }
+
+    /** The same measurements for corpus labels and times interpolated
+    from a listener's centres. A slow sound need not contain a pause. */
+    fn at_silences(self, sound: &[f64], rate: f64) -> Result<Self, String> {
+        let silences = measures::silences(sound, rate, &self.segments())?;
+        Ok(self.paused(&silences).begun(&silences))
     }
 
     /// The sounds `read` of `recorded` laid beside its labels, a pause of theirs in the time neither sound beside it has.
@@ -209,9 +231,68 @@ impl Sentence {
     law of the one who accents it (accents.rs). What is then unlike them is no matter of rhythm nor of melody. Its `zero_s`
     is where the recording begins on its line. */
 pub fn as_said(recorded: &Recorded, language: &str, s: &Settings) -> Result<Reading, String> {
-    let mut out = ssml::read(&document(&recorded.text, language), s)?;
-    out.run_on();
+    let out = for_recording(&document(&recorded.text, language), s)?;
     let (sound, rate, sentence) = Sentence::laid(recorded, out.sounds())?;
+    timed_reading(&recorded.id, out, Some((&sound,rate)), sentence)
+}
+
+/** Read the marked text once. Pauses on this clock belong to the
+recording or its cues. */
+fn for_recording(doc: &str, s: &Settings) -> Result<Reading, String> {
+    let mut out = ssml::read_as_marked(doc, s)?;
+    out.run_on();
+    Ok(out)
+}
+
+/** A listener supplying intervals can give explicit pauses. With centres alone
+measure the pauses and leave the interpolated joins for independent assessment. */
+#[derive(Clone, Copy)]
+pub enum Landmarks<'a> {
+    Intervals(&'a [f64], f64),
+    Centres(&'a [f64], f64),
+    Script(f64),
+}
+
+/** A recording with a time span in seconds for each spoken phone.
+Respect any explicit intervals and apply the same contours as as_said. */
+pub fn as_timed(
+    doc: &str,
+    s: &Settings,
+    marks: Landmarks<'_>,
+    times: impl FnOnce(&Reading) -> Result<Vec<(f64, f64)>, String>,
+) -> Result<Reading, String> {
+    let (seconds, recording) = match marks {
+        Landmarks::Intervals(sound, rate) | Landmarks::Centres(sound, rate) => (sound.len() as f64 / rate, Some((sound, rate))),
+        Landmarks::Script(seconds) => (seconds, None),
+    };
+    let out = for_recording(doc, s)?;
+    if out.phones.is_empty() || !seconds.is_finite() || seconds <= 0.0 {
+        return Err("a timed reading needs speech and a positive duration".into());
+    }
+    let spans = times(&out)?;
+    if spans.len() != out.phones.len() || spans.is_empty() {
+        return Err(format!("{} spoken phones, {} times", out.phones.len(), spans.len()));
+    }
+    let mut sentence = Sentence::default();
+    let mut previous = None;
+    for (sound_at, (from, until)) in out.sounds().into_iter().zip(spans) {
+        if !(from >= previous.unwrap_or(0.0) && until > from && until <= seconds) {
+            return Err(format!("invalid interval {from}..{until} for /{}/", sound_at.phone));
+        }
+        if let Some(end) = previous.filter(|end| from > *end) {
+            sentence.sounds.push(Placed { sound: Sound { phone: String::new(), stress: 0, word: None, closes: None }, said: Some((end, from)) });
+        }
+        sentence.sounds.push(Placed { sound: sound_at, said: Some((from, until)) });
+        previous = Some(until);
+    }
+    let sentence = match marks {
+        Landmarks::Centres(sound, rate) => sentence.at_silences(sound, rate)?,
+        _ => sentence,
+    };
+    timed_reading("timed speech", out, recording, sentence)
+}
+
+fn timed_reading(id: &str, mut out: Reading, recording: Option<(&[f64], f64)>, sentence: Sentence) -> Result<Reading, String> {
     for (k, _) in sentence.sounds.iter().enumerate().filter(|(_, p)| p.sound.phone.is_empty()) {
         let start_s = out.phones.get(k).map_or(0.0, |next| next.start_s);
         out.phones.insert(k, Phone { start_s, ..Phone::default() });
@@ -221,11 +302,12 @@ pub fn as_said(recorded: &Recorded, language: &str, s: &Settings) -> Result<Read
     }
     out.relay(&sentence.sounds.iter().map(|p| p.said.map_or(0.0, |(begin, end)| end - begin)).collect::<Vec<f64>>());
     out.phones.retain(|p| p.duration_s > 0.0);
-    ssml::said_together(&mut out.phones);
+    ssml::said_together(&mut out.phones, ssml::none_passed);
     out.utterances = vec![(0, out.phones.len())];
-    let begun = sentence.sounds.iter().find_map(|p| p.said).ok_or_else(|| format!("{}: nothing said", recorded.id))?.0;
+    let begun = sentence.sounds.iter().find_map(|p| p.said).ok_or_else(|| format!("{id}: nothing said"))?.0;
     out.zero_s = out.phones[0].start_s - begun;
-    let heard = measures::accents(&sound, rate, &sentence.segments())?;
+    let Some((sound, rate)) = recording else { return Ok(out) };
+    let heard = measures::accents(sound, rate, &sentence.segments())?;
     let each = |of: &dyn Fn(&Phone, &Accented, usize) -> Option<f64>| -> Vec<(f64, f64)> {
         let thirds = out.phones.iter().zip(&heard).flat_map(|(p, heard)| (0..heard.st.len()).map(move |third| (p, heard, third)));
         thirds.filter_map(|(p, heard, third)| Some((MS_PER_SECOND * (p.start_s + middle(third) * p.duration_s), of(p, heard, third)?))).collect()
@@ -250,7 +332,7 @@ mod tests {
     #[test]
     fn a_sentence_is_laid_on_its_recording() {
         let text = "The sea, my friend, ran.";
-        let read: Vec<Sound> = ssml::read(&document(text, "en-us"), &phones_alone()).unwrap().sounds().into_iter().filter(|s| !s.phone.is_empty()).collect();
+        let read: Vec<Sound> = ssml::read_as_marked(&document(text, "en-us"), &phones_alone()).unwrap().sounds().into_iter().filter(|s| !s.phone.is_empty()).collect();
         assert_eq!(read.iter().filter_map(|s| s.closes).collect::<Vec<_>>(), [End::GoesOn, End::GoesOn, End::Over]);
         let labels: Vec<Label> = read.iter().enumerate().map(|(k, s)| Label { phone: s.phone.clone(), begin_s: 0.1 * k as f64, end_s: 0.1 * (k + 1) as f64 }).collect();
         let commas: Vec<f64> = read.iter().zip(&labels).filter(|(s, _)| s.closes == Some(End::GoesOn)).map(|(_, l)| l.end_s).collect();

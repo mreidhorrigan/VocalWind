@@ -2,8 +2,10 @@
 For speech, language= selects the reading. phones=1 shows each event,
 raw=1 keeps the original float samples. Only fully sung notes outside
 laughter use pitch correction by default. bout=1 leaves it off for
-the entire performance unless pitchhold=1 is requested. With ID:own,
-prepared=FILE uses that person's vtl-blend chart and hiss settings. A context
+the entire performance unless pitchhold=1 is requested. ID:own says a
+line with that person's mouth shapes for its language (blend::speaking);
+prepared=FILE uses that person's vtl-blend chart and hiss settings. ID:mixed
+says it with any body vtl-blend weighed, at the speakers' pitches weighed, base_hz= where another is asked. A context
 comparison puts complete performances at one common gain. A one-phrase
 recording starts on its own score clock and includes the full decay
 used by vtl-say. Only that reader adds the document's starting offset. */
@@ -219,6 +221,9 @@ fn bands(samples: &[f64], rate: f64, note: f64, measured: Option<f64>, harmonic:
     Ok(())
 }
 
+/// How a body of several speakers is named after the one whose walls it has.
+const MIXED: &str = "mixed";
+
 /** One reference subject or a singer drawn on that subject. Keep the measured walls,
 airways and pockets together. Draw the tract and fold dimensions independently. */
 fn subject(spec: &str, options: &mut Vec<String>) -> Result<(String, String), String> {
@@ -232,8 +237,8 @@ fn subject(spec: &str, options: &mut Vec<String>) -> Result<(String, String), St
     if let Some([a, b]) = entry.fossae {
         options.push(format!("fossa={},{},{},{}", a.length_cm, a.volume_cm3, b.length_cm, b.volume_cm3));
     }
-    if draw != "own" {
-        let (name, quantiles) = draw.split_once(':').ok_or("BODY is ID, ID:own or ID:TYPE:TRACT,FOLDS")?;
+    if !matches!(draw, "own" | MIXED) {
+        let (name, quantiles) = draw.split_once(':').ok_or("BODY is ID, ID:own, ID:mixed or ID:TYPE:TRACT,FOLDS")?;
         let (a, b) = quantiles.split_once(',').ok_or("two quantiles")?;
         let q = |s: &str| s.parse::<f64>().ok().filter(|x| (0.0..=1.0).contains(x)).ok_or("expected a quantile");
         let model = Speaker::read(&file)?;
@@ -314,17 +319,21 @@ fn main() -> Result<(), String> {
     let (id, original) = subject(body, &mut options)?;
     let prepared = musebots_vocaltract::v24::voice::asked(extra, "prepared");
     let file = prepared.unwrap_or(&original);
+    let mut base_hz = speaking["baseHz"][&id].as_f64().ok_or_else(|| format!("{id}: no speaking pitch"))?;
     if prepared.is_some() {
         let voices = blend::Voices::read(&blend::voices_file())?;
         let weights = voices.body(file, &Speaker::read(file)?.root)?;
-        if !body.ends_with(":own") || !matches!(&weights[..], [(one, w)] if one == &id && *w > 0.) {
-            return Err("prepared= needs ID:own with that same single speaker from vtl-blend".into())
+        if body.ends_with(MIXED) {
+            base_hz = blend::speaking_hz(&weights)?;
+            options.extend(voices.beside(&weights)?);
+        } else if !body.ends_with(":own") || !matches!(&weights[..], [(one, w)] if one == &id && *w > 0.) {
+            return Err("prepared= needs ID:mixed, or ID:own with that same single speaker from vtl-blend".into())
         }
-    }
+    } else if body.ends_with(MIXED) { return Err("ID:mixed needs prepared=".into()) }
     let levels = ["0"; ssml::LEVELS].join(",");
     options.extend([
         format!("technique={technique}"),
-        format!("base_hz={}", speaking["baseHz"][&id]),
+        format!("base_hz={base_hz}"),
         if line { format!("f0_tau={}", singing["stream"]["f0TauS"]) } else { "f0_tau=0".into() },
         format!("pitch_levels={levels}"),
         format!("volume_levels={levels}"),
@@ -356,7 +365,8 @@ fn main() -> Result<(), String> {
     let lips = extra.iter().any(|s| s == "lips=1");
     let shapes = extra.iter().any(|s| s == "shapes=1");
     options.extend(extra.iter().filter(|s| !s.starts_with("before=") && !s.starts_with("profile_s=") && !s.starts_with("interval_s=") && !s.starts_with("language=") && !s.starts_with("prepared=") && !matches!(s.as_str(), "sources=1" | "lips=1" | "bands=1" | "shapes=1" | "edges=1" | "raw=1" | "phones=1" | "bout=1")).cloned());
-    let (voice, settings) = Voice::reader(file, &options)?;
+    let said = Some(language).filter(|_| prepared.is_none() && line && body.ends_with(":own"));
+    let (voice, settings) = Voice::reader_with(file, &options, |file| blend::speaking(file, said))?;
     let mut reading = match pitch {
         "say" => ssml::read(&musebots_vocaltract::recorded::document(ipa, language), &settings)?,
         "part" => part.ok_or("missing part")?.perform(Some(language), &settings)?,
@@ -471,7 +481,7 @@ fn main() -> Result<(), String> {
     if phone_bands { line::bands(said, &audio, rate)?; }
     if let Some(period) = period {
         let moving_inlet = (said.curves.tract.len() > ADITUS).then(|| voice.technique.motion.sounding(&tract).into_owned());
-        line::profile(said, &audio, rate, &breath, voice.steps(), period, core, moving_inlet)?;
+        line::profile(said, &audio, rate, &breath, voice.steps(), period, core, moving_inlet, Some(voice.technique.motion.sounding(&tract).into_owned()))?;
     }
     if let Some(drives) = core.trace.take_sources() {
         line::sources(said, &audio, rate, &breath, &drives, voice.steps())?;

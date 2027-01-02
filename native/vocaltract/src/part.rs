@@ -47,7 +47,8 @@ pub type Line = Vec<(f64, f64)>;
     One note, in MIDI 2.0's core's own form: where it begins and ends (s; without an end it lasts to the next one's
     beginning), its pitch (note numbers, any part of one), its velocity, its lyric and that lyric's language; its bend
     (semitones), and how far it is `pitched`; and how much louder than its speaker's own it is said (dB), as the host hears
-    its velocity; and its closure, from its body's own, 0, to breathy, 1, and its register, from chest, 0, to falsetto and head voice, 1. */
+    its velocity; its closure, from its body's own, 0, to breathy, 1, and its register, from chest, 0, to falsetto and head voice, 1;
+    and whether a phrase ends with it, where its lyric's marks and its rest do not say so: readers run on through a comma, and part a phrase where none is written. */
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Note {
@@ -70,6 +71,8 @@ pub struct Note {
     pub register: Line,
     #[serde(default, skip_serializing_if = "none")]
     pub level: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phrase: Option<bool>,
 }
 
 fn none(x: &f64) -> bool {
@@ -278,6 +281,12 @@ impl Part {
             if self.notes[pair[1].notes.0].at - self.end(pair[0].notes.1) >= LEAST_REST_S {
                 reading.phones[pair[1].opens - 1].closes.get_or_insert(End::GoesOn);
             }
+            let last = &mut reading.phones[pair[1].opens - 1].closes;
+            match (self.notes[pair[0].notes.1].phrase, *last) {
+                (Some(true), None) => *last = Some(End::GoesOn),
+                (Some(false), Some(End::GoesOn)) => *last = None,
+                _ => {}
+            }
         }
         reading.lay_lengths(&vec![false; reading.phones.len()]);
         reading.run_on();
@@ -370,7 +379,11 @@ impl Part {
             let (place, count) = (nuclei[..j].iter().rev().take_while(of_word).count(), nuclei.iter().filter(of_word).count());
             let lyric = |at: i32| lyrics(&reading.written_at(at, phones.iter().filter_map(|p| p.text).filter(|next| *next > at).min()), count).into_iter().nth(place);
             let text = phones[k].text.and_then(lyric).unwrap_or_default();
-            notes.push(Note { at: phones[k].start_s, end: Some(end), pitch, text, language: Some(language.to_string()).filter(|_| j == 0), pitched: vec![(0.0, 0.0)], ..Note::default() });
+            let ends = phones[k..next].iter().any(|p| p.closes.is_some());
+            let rests = pause.is_some_and(|i| phones[i].duration_s >= LEAST_REST_S);
+            let marked = text.trim_end().ends_with(|c: char| !c.is_alphanumeric());
+            let phrase = Some(ends).filter(|_| next < phones.len() && (ends != rests || marked && !ends));
+            notes.push(Note { at: phones[k].start_s, end: Some(end), pitch, text, phrase, language: Some(language.to_string()).filter(|_| j == 0), pitched: vec![(0.0, 0.0)], ..Note::default() });
         }
         Part { notes, ..Part::default() }
     }

@@ -1,8 +1,9 @@
 //! Opt-in experiments for VocalWind's offline reader. See research/VOICE_TECHNIQUES_HANDOFF.md.
+#[cfg_attr(not(feature = "espeak"), allow(dead_code))]
 mod laughter;
 mod motion;
 pub use motion::Motion;
-pub use laughter::{Laugh, LaughCall};
+pub use laughter::{runs as laugh_runs, Laugh, LaughCall, RecordedCall, RecordedLaugh};
 use crate::v24::{
     gestural::CURVE_SAMPLING_RATE,
     tract::{VocalTract, NUM_PARAMS, VO, VS},
@@ -405,11 +406,11 @@ impl Gestures {
     }
 
     #[cfg(feature = "espeak")]
-    pub(crate) fn lay(&self, curves: &mut Curves, modal: &[f64], glottis: &Glottis2025, tract: &mut VocalTract, sounds: &[Segment], switches: Option<&[String]>) -> Result<Vec<String>, String> {
+    pub(crate) fn lay(&self, curves: &mut Curves, level_hz: &[f64], modal: &[f64], glottis: &Glottis2025, tract: &mut VocalTract, sounds: &[Segment], switches: Option<&[String]>) -> Result<Vec<String>, String> {
         let mut warnings = Vec::new();
         for &t in &self.techniques {
             match t {
-                Technique::Laugh { hz, depth } if depth > 0. => self.laugh.lay(curves, modal, glottis, tract, sounds, hz, depth)?,
+                Technique::Laugh { hz, depth } if depth > 0. => self.laugh.lay(curves, level_hz, modal, glottis, tract, sounds, hz, depth)?,
                 Technique::Inhale => {
                     for p in &mut curves.glottis[crate::v24::glottis::PRESSURE] {
                         *p = -p.abs();
@@ -451,7 +452,7 @@ impl Technique {
         Ok(match value.split(':').collect::<Vec<_>>().as_slice() {
             ["ordinary"] => Self::Ordinary,
             ["inhale"] => Self::Inhale,
-            ["laugh"] => Self::Laugh { hz: crate::v24::constants::LAUGH_EFFORT_HZ, depth: 1.0 },
+            ["laugh"] => Self::Laugh { hz: laughter::recorded_hz(), depth: 1.0 },
             ["laugh", hz, depth] => {
                 let hz = positive(hz)?;
                 if hz >= HALF * CURVE_SAMPLING_RATE as f64 {
@@ -695,7 +696,7 @@ pub fn focus(tract: &mut VocalTract, still: &mut crate::still::Still, start: &[f
         return Err(format!("choose an overtone above F1 and below the measured band edge, got {hz} Hz"));
     }
     let tuning = carry::Tuning { formants: TRIPLE, ..config.tune.clone() };
-    carry::tune_read(tract, start, start, &[f[0], hz, hz], floors, &tuning, &mut |t| still.resonances(t, TRIPLE), &[VS, VO], None, &bounds)
+    carry::tune_read(tract, start, start, &Default::default(), &[f[0], hz, hz], floors, &tuning, &mut |t| still.resonances(t, TRIPLE), &[VS, VO], None, &bounds)
 }
 
 #[cfg(test)]

@@ -107,7 +107,9 @@ extern "C" fn collect(wav: *mut i16, n: c_int, mut e: *mut RawEvent) -> c_int {
 
 static ENGINE: Mutex<Option<String>> = Mutex::new(None);
 
-/// The events of an SSML document spoken by the eSpeak voice `voice` ("de", "en-us", ...).
+/**
+    The events of an SSML document spoken by the eSpeak voice `voice` ("de", "en-us", ...). One text read twice is timed alike to a
+    millisecond a sound, no nearer: its voice's pitch wobbles on from text to text, and a voiced sound of its ends on a whole period. */
 pub fn events(ssml: &str, voice: &str) -> Result<Vec<Event>, String> {
     spoken(ssml, voice, false).map(|(e, _, _)| e)
 }

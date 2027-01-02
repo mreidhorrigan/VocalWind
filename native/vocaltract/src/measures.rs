@@ -26,6 +26,7 @@
 use crate::fitting::fft;
 use crate::heading::{is_read, Heard};
 use crate::inventory::{phone, Manner};
+use crate::environment::unstressed;
 use crate::segments::is_nucleus;
 use crate::yin::{Yin, TIME_STEP_S as F0_STEP_S};
 use serde::Serialize;
@@ -169,7 +170,7 @@ const QUIET_LEAST_S: f64 = 0.05;
 const CROSS_BANDS: usize = 21;
 const CROSS_HZ: (f64, f64) = (80.0, 7800.0);
 const CROSS_WINDOW_S: f64 = 0.012;
-const CROSS_HOP_S: f64 = 0.002;
+pub const CROSS_HOP_S: f64 = 0.002;
 const CROSS_SPECTRUM: usize = 512;
 const CROSS_FLOOR_DB: f64 = 60.0;
 const CROSS_MIDDLE_S: f64 = 0.004;
@@ -373,7 +374,7 @@ fn semitones(hz: f64) -> f64 {
     SEMITONES_PER_OCTAVE * hz.log2()
 }
 
-fn decibels(power: f64) -> f64 {
+pub(crate) fn decibels(power: f64) -> f64 {
     DB_PER_BEL * power.max(LEAST_POWER).log10()
 }
 
@@ -718,7 +719,8 @@ pub fn resonating(sound: &[f64], rate: f64, segments: &[Segment]) -> Result<Hear
         if at_s.is_some_and(|at| s.begin_s > at) {
             heard.sounds.push((at_s.unwrap_or_default(), String::new()));
         }
-        heard.sounds.push((s.begin_s, s.phone.clone()));
+        let soft = s.stress == 0 && matches!(s.part, Part::Nucleus);
+        heard.sounds.push((s.begin_s, if soft { unstressed(&s.phone) } else { s.phone.clone() }));
         at_s = Some(s.end_s);
         let reads = if is_read(&s.phone) { ((s.end_s - s.begin_s) / HEADING_READ_S).ceil() as usize } else { 0 };
         for t in (1..reads).map(|k| s.begin_s + k as f64 * HEADING_READ_S) {
@@ -772,7 +774,8 @@ fn fricative(signal: &[f64], s: &Segment) -> Option<Fricative> {
     (total > 0.0).then(|| Fricative { phone: s.phone.clone(), seconds: d, balance_hz: weighed / total, level_db: decibels(total * TWO / (count as f64 * size as f64 * n as f64 * HANN_POWER)) })
 }
 
-fn power(signal: &[f64]) -> f64 {
+/// A signal's mean square.
+pub(crate) fn power(signal: &[f64]) -> f64 {
     signal.iter().map(|x| x * x).sum::<f64>() / signal.len().max(1) as f64
 }
 
@@ -1110,11 +1113,8 @@ pub fn courses(sound: &[f64], rate: f64, segments: &[Segment]) -> Result<Vec<Opt
     Ok(segments.iter().zip(read.chunks_exact(TRIPLE)).map(course).collect())
 }
 
-/**
-    When each of `segments` gives way to the next (s): where the spectrum, on its way from the one's own to the other's,
-    is as far from the first as from the second, the instant nearest their boundary; none for the last, and where the two
-    are too alike to say. A label's boundary is where a listener or an aligner put it, and lies before it (recorded.rs). */
-pub fn crossings(sound: &[f64], rate: f64, segments: &[Segment]) -> Result<Vec<Option<f64>>, String> {
+/// A sound's levels in so many bands evenly apart in mel (dB), `CROSS_HOP_S` after `CROSS_HOP_S` from its beginning.
+pub fn band_levels(sound: &[f64], rate: f64) -> Result<Vec<Vec<f64>>, String> {
     let signal = thinned(sound, rate)?;
     let n = (CROSS_WINDOW_S * READ_RATE) as usize;
     let edges: Vec<f64> = (0..CROSS_BANDS + PAIR).map(|k| mel_hz(mel(CROSS_HZ.0) + (mel(CROSS_HZ.1) - mel(CROSS_HZ.0)) * k as f64 / (CROSS_BANDS + 1) as f64)).collect();
@@ -1130,6 +1130,15 @@ pub fn crossings(sound: &[f64], rate: f64, segments: &[Segment]) -> Result<Vec<O
         .collect();
     let floor = frames.iter().flatten().copied().fold(f64::NEG_INFINITY, f64::max) - CROSS_FLOOR_DB;
     frames.iter_mut().flatten().for_each(|db| *db = db.max(floor));
+    Ok(frames)
+}
+
+/**
+    When each of `segments` gives way to the next (s): where the spectrum, on its way from the one's own to the other's,
+    is as far from the first as from the second, the instant nearest their boundary; none for the last, and where the two
+    are too alike to say. A label's boundary is where a listener or an aligner put it, and lies before it (recorded.rs). */
+pub fn crossings(sound: &[f64], rate: f64, segments: &[Segment]) -> Result<Vec<Option<f64>>, String> {
+    let frames = band_levels(sound, rate)?;
     let far = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum::<f64>() / CROSS_BANDS as f64;
     let middle = |s: &Segment| ((HALF * (s.begin_s + s.end_s) / CROSS_HOP_S).round() as usize).min(frames.len().saturating_sub(1));
     let own = |s: &Segment| -> Vec<f64> {

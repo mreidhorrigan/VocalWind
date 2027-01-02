@@ -448,10 +448,21 @@ impl PassiveModel {
         against its walls' friction, and what its jets lose for good past each widening and into the open air. */
     pub fn steady_flow(&mut self, k: &TubeCoefficients, pressure_dpa: f64) -> f64 {
         self.network(k);
-        let mouth = tube::FIRST_PHARYNX_SECTION..=tube::LAST_MOUTH_SECTION;
-        let friction: f64 = self.elements.iter().enumerate().filter(|(_, el)| mouth.contains(&el.section)).map(|(e, _)| self.r[FLOWS * e] + self.r[FLOWS * e + 1]).sum();
-        let lost = self.end_c[0] + self.widenings().map(|n| (1.0 - self.join_back[n]) * self.join_c[n]).sum::<f64>();
+        let [friction, widened] = self.spent(tube::FIRST_PHARYNX_SECTION..tube::LAST_MOUTH_SECTION + 1);
+        let lost = self.end_c[0] + widened;
         TWO * pressure_dpa / (friction + (friction * friction + FOUR * lost * pressure_dpa).sqrt())
+    }
+
+    /// What is left of that pressure (dPa) as its steady flow comes to one of the tube's sections.
+    pub fn left_at(&self, section: usize, pressure_dpa: f64, flow: f64) -> f64 {
+        let [friction, widened] = self.spent(tube::FIRST_PHARYNX_SECTION..section);
+        pressure_dpa - flow * (friction + flow * widened)
+    }
+
+    /// What a steady flow through these sections of the tube last laid loses for good: to their walls' friction, by the flow, and past each widening, by its square.
+    fn spent(&self, way: std::ops::Range<usize>) -> [f64; PAIR] {
+        let friction = self.elements.iter().enumerate().filter(|(_, el)| way.contains(&el.section)).map(|(e, _)| self.r[FLOWS * e] + self.r[FLOWS * e + 1]).sum();
+        [friction, self.widenings().filter(|&n| way.contains(&self.joins[n].up.section)).map(|n| (1.0 - self.join_back[n]) * self.join_c[n]).sum()]
     }
 }
 

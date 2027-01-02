@@ -24,6 +24,8 @@ pub const NUM_EPIGLOTTIS_POINTS: usize = 5;
 pub const NUM_UVULA_RIBS: usize = 4;
 pub const NUM_UVULA_POINTS: usize = 5;
 pub const NUM_LARYNX_RIBS: usize = 5;
+/// The larynx's rib at its tube's exit (init_larynx: its outlines' points 2 and 5).
+pub const LARYNX_EXIT_RIB: usize = 1;
 pub const NUM_PHARYNX_RIBS: usize = 3;
 pub const NUM_VELUM_RIBS: usize = 6;
 pub const NUM_PALATE_RIBS: usize = 9;
@@ -128,7 +130,11 @@ pub const NASAL_AREAS: usize = LIP_SHIFT + QUADRUPLE;
 pub const ADITUS: usize = NASAL_AREAS + PAIR;
 /// Individual pressure departures from the throat, two margins per slit.
 pub const INLET_LOADS: usize = ADITUS + PAIR;
-pub const FRAME_PARAMS: usize = INLET_LOADS + QUADRUPLE;
+/** A tongue that is not the same on its two sides: how far its tip stands to its right (cm), and how far its left side's setting stands over its
+middle and its right's under it, at its back, its middle and its front (TS1 to TS3). */
+pub const TONGUE_ONE_SIDED: usize = INLET_LOADS + QUADRUPLE;
+/// Everything a frame may ask of a tract.
+pub const FRAME_PARAMS: usize = TONGUE_ONE_SIDED + QUADRUPLE;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Param {
@@ -407,13 +413,15 @@ pub struct TractTube {
     research/VOCALWIND_DEEPER_MODELS.md, 7, *The planes move and the tissue stands*): each section's length, its
     passage and the air beside it, as the frame's own sections give them on its own planes; and whether that laying
     found its incisors along those planes (as `TractTube::incisor_found`: where not, it was shaped by the position
-    its tract held). */
+    its tract held); and how much room the walls about the tongue -- the mouth's floor and roof, the velum, the throat's front and
+    back -- have made between them since (`VocalTract::room_since`), more than which no tongue leaves (v24::flesh). */
 #[derive(Clone, Debug, PartialEq)]
 pub struct HeldSections {
     pub length_cm: [f64; NUM_TUBE_SECTIONS],
     pub area_cm2: [f64; NUM_TUBE_SECTIONS],
     pub cut_off_cm2: [f64; NUM_TUBE_SECTIONS],
     pub incisor_found: bool,
+    pub room_cm3: f64,
 }
 
 impl TractTube {
@@ -455,6 +463,7 @@ impl TractTube {
             own(&mut held.length_cm, &tube.length_cm, &self.length_cm, &last.length_cm);
             own(&mut held.area_cm2, &tube.area_cm2, &self.area_cm2, &last.area_cm2);
             own(&mut held.cut_off_cm2, &tube.cut_off_cm2, &self.cut_off_cm2, &last.cut_off_cm2);
+            held.room_cm3 = part * last.room_cm3;
         }
         tube
     }
@@ -515,6 +524,7 @@ pub struct VocalTract {
     pub(crate) corner_cm: [f64; PAIR],
     pub(crate) lip_cm: [f64; QUADRUPLE],
     pub(crate) aditus: [f64; PAIR],
+    pub(crate) one_sided: [f64; QUADRUPLE],
     pub(crate) upper_gums_inner_edge: [P3; NUM_JAW_RIBS],
     pub(crate) upper_gums_outer_edge: [P3; NUM_JAW_RIBS],
     pub(crate) lower_gums_inner_edge: [P3; NUM_JAW_RIBS],
@@ -603,6 +613,7 @@ impl VocalTract {
             corner_cm: [0.; PAIR],
             lip_cm: [0.; QUADRUPLE],
             aditus: [0.; PAIR],
+            one_sided: [0.; QUADRUPLE],
             upper_gums_inner_edge: [P3::default(); NUM_JAW_RIBS],
             upper_gums_outer_edge: [P3::default(); NUM_JAW_RIBS],
             lower_gums_inner_edge: [P3::default(); NUM_JAW_RIBS],
@@ -1251,6 +1262,10 @@ impl VocalTract {
         std::array::from_fn(|i| params.get(LIP_SHIFT + i).copied().unwrap_or(0.))
     }
 
+    fn one_sided(params: &[f64]) -> [f64; QUADRUPLE] {
+        std::array::from_fn(|i| params.get(TONGUE_ONE_SIDED + i).copied().unwrap_or(0.))
+    }
+
     fn inlet_offsets(params: &[f64]) -> [f64; PAIR] {
         std::array::from_fn(|i| params.get(ADITUS + i).copied().unwrap_or(0.))
     }
@@ -1270,6 +1285,24 @@ impl VocalTract {
         let angle = a.epiglottis_angle_deg;
         let [narrow, wide] = available;
         [(right - angle, DEGREES_PER_TURN * HALF - right - angle), (-narrow.0.min(wide.0), narrow.1.min(wide.1))]
+    }
+
+    /** Let the throat (HX) be drawn in further than its scans had it: 2.4's own runs from their narrowest (0) to their widest (1), and what
+    is under 0 is how much of its narrowest depth is gone, front to back, until its walls meet (-1). */
+    pub(crate) fn open_throat(&mut self) {
+        self.param[HX].min = -self.param[HX].max;
+    }
+
+    /** A point of the larynx and the throat between their narrow and their wide outline; under 0 their narrow one, all over the larynx tube's
+    exit drawn in to the rear wall, the tube itself as it was. */
+    fn larynx_point(&self, [narrow, wide]: [usize; PAIR], rib: usize, k: usize) -> P3 {
+        let t = self.param[HX].limited_x;
+        let p = self.surface[narrow].get(rib, k);
+        if t >= 0.0 {
+            return p * (1.0 - t) + self.surface[wide].get(rib, k) * t;
+        }
+        let rear = self.surface[NARROW_LARYNX_BACK].get(rib, NUM_UPPER_COVER_POINTS - 1).x;
+        if rib <= LARYNX_EXIT_RIB { p } else { p3(rear + (p.x - rear) * (1.0 + t), p.y, p.z) }
     }
 
     fn lip_protrusion(&self) -> f64 {
@@ -1296,10 +1329,15 @@ impl VocalTract {
             p.resize(LIP_SHIFT, 0.);
             p.extend(self.lip_cm);
         }
-        if self.aditus != [0.; PAIR] {
+        let one_sided = self.one_sided != [0.; QUADRUPLE];
+        if self.aditus != [0.; PAIR] || one_sided {
             p.resize(NASAL_AREAS, 0.);
             p.extend(self.nasal_areas_cm2);
             p.extend(self.aditus);
+        }
+        if one_sided {
+            p.resize(TONGUE_ONE_SIDED, 0.);
+            p.extend(self.one_sided);
         }
         p
     }
@@ -1309,6 +1347,7 @@ impl VocalTract {
         self.corner_cm = Self::corners(params);
         self.lip_cm = Self::lip_offsets(params);
         self.aditus = Self::inlet_offsets(params);
+        self.one_sided = Self::one_sided(params);
         self.nasal_areas_cm2 = std::array::from_fn(|j| params.get(NASAL_AREAS + j).copied().unwrap_or(RESTING_NOSE_CM2[j]));
         self.tense = params.get(NUM_PARAMS).copied().filter(|&x| params.len() <= CORNER_OUT || x >= 0.);
         self.cheek_tension = params.get(CHEEK_TENSION).copied().filter(|&x| x >= 0.);
@@ -1365,11 +1404,13 @@ impl VocalTract {
         let corners = Self::corners(before);
         let lips = Self::lip_offsets(before);
         let aditus = Self::inlet_offsets(before);
+        let one_sided = Self::one_sided(before);
         let before = &before[..NUM_PARAMS];
-        if self.corner_cm != corners || self.lip_cm != lips || self.aditus != aditus || self.laid_for.len() != before.len() || self.laid_for.iter().zip(before).any(|(&bits, x)| bits != x.to_bits()) {
+        if self.corner_cm != corners || self.lip_cm != lips || self.aditus != aditus || self.one_sided != one_sided || self.laid_for.len() != before.len() || self.laid_for.iter().zip(before).any(|(&bits, x)| bits != x.to_bits()) {
             self.corner_cm = corners;
             self.lip_cm = lips;
             self.aditus = aditus;
+            self.one_sided = one_sided;
             for (p, &x) in self.param.iter_mut().zip(before) {
                 p.x = x;
                 p.limited_x = x;
@@ -1379,6 +1420,7 @@ impl VocalTract {
             self.nasal_port_pos_cm = self.port_pos_cm();
         }
         let port = self.nasal_port_pos_cm;
+        let stood = self.about_the_tongue();
         self.muscled(params);
         for (p, &x) in self.param.iter_mut().zip(params) {
             p.x = x;
@@ -1390,7 +1432,7 @@ impl VocalTract {
         crate::tally::whole(crate::tally::Piece::Profiles, || self.calc_cross_sections(false));
         self.nasal_port_pos_cm = port;
         crate::tally::whole(crate::tally::Piece::Sections, || self.cross_sections_to_tube_sections());
-        let mut held = HeldSections { length_cm: [0.0; NUM_TUBE_SECTIONS], area_cm2: [0.0; NUM_TUBE_SECTIONS], cut_off_cm2: [0.0; NUM_TUBE_SECTIONS], incisor_found: self.incisor_found };
+        let mut held = HeldSections { length_cm: [0.0; NUM_TUBE_SECTIONS], area_cm2: [0.0; NUM_TUBE_SECTIONS], cut_off_cm2: [0.0; NUM_TUBE_SECTIONS], incisor_found: self.incisor_found, room_cm3: self.room_since(&stood) };
         for (i, ts) in self.tube_section.iter().enumerate() {
             held.length_cm[i] = ts.length;
             held.area_cm2[i] = ts.area;
@@ -1401,6 +1443,16 @@ impl VocalTract {
         crate::tally::whole(crate::tally::Piece::Profiles, || self.calc_cross_sections(self.tense.is_some()));
         crate::tally::whole(crate::tally::Piece::Sections, || self.cross_sections_to_tube_sections());
         self.held = Some(held);
+    }
+
+    /// The walls the tongue lies between, as they stand: the mouth's floor and the throat's front, and the mouth's roof and the throat's back.
+    pub fn about_the_tongue(&self) -> [Vec<P3>; PAIR] {
+        [LOWER_COVER, UPPER_COVER].map(|cover| self.surface[cover].coord.clone())
+    }
+
+    /// How much room they have made between them since they stood so (cm3): what the lower have sunk or gone forward, and the upper risen or gone back.
+    pub fn room_since(&self, [lower, upper]: &[Vec<P3>; PAIR]) -> f64 {
+        self.surface[LOWER_COVER].swept_cm3(lower) - self.surface[UPPER_COVER].swept_cm3(upper)
     }
 
     /*
@@ -1458,13 +1510,10 @@ impl VocalTract {
         }
         let hy = self.param[HY].limited_x;
         let mut rib = 0;
-        let t = self.param[HX].limited_x;
         let x = self.pharynx_back_x(hy);
         for i in 0..NUM_LARYNX_RIBS {
             for k in 0..NUM_UPPER_COVER_POINTS {
-                let p = self.surface[NARROW_LARYNX_BACK].get(i, k);
-                let q = self.surface[WIDE_LARYNX_BACK].get(i, k);
-                let mut p = p * (1.0 - t) + q * t;
+                let mut p = self.larynx_point([NARROW_LARYNX_BACK, WIDE_LARYNX_BACK], i, k);
                 let shear_x = p.y * shear_coeff;
                 p.x += x + shear_x;
                 p.y += hy;
@@ -1515,13 +1564,10 @@ impl VocalTract {
             rib += 1;
         }
         rib = 0;
-        let t = self.param[HX].limited_x;
         let x = self.pharynx_back_x(hy);
         for i in 0..NUM_LARYNX_RIBS {
             for k in 0..NUM_LOWER_COVER_POINTS {
-                let p = self.surface[NARROW_LARYNX_FRONT].get(i, k);
-                let q = self.surface[WIDE_LARYNX_FRONT].get(i, k);
-                let mut p = p * (1.0 - t) + q * t;
+                let mut p = self.larynx_point([NARROW_LARYNX_FRONT, WIDE_LARYNX_FRONT], i, k);
                 let shear_x = p.y * shear_coeff;
                 p.x += x + shear_x;
                 p.y += hy;

@@ -43,14 +43,20 @@ fn tree(mut hash: u64, folder: &Path) -> io::Result<u64> {
     Ok(hash)
 }
 
+/** The folders a body is prepared from: the engine's own, and the
+languages read in place of those built in, where some are given. */
+fn folders(home: &Path, languages: Option<PathBuf>) -> Vec<PathBuf> {
+    ["voices", "languages", "acoustics"].iter().map(|folder| home.join(folder)).chain(languages).collect()
+}
+
 /** A language may consult speakers other than the ones mixed. Include
 the full inventory, learned extensions and any missing optional files. */
 fn inputs(voices: &Voices, synthesis: &str, asked: &str, sung: &Sung, streaming: bool) -> io::Result<u64> {
     let mut key = add(FNV_START, &fs::read(std::env::current_exe()?)?);
     key = add(add(key, asked.as_bytes()), format!("{sung:?}{streaming}").as_bytes());
     let home = Path::new(crate::home());
-    for folder in ["voices", "languages", "acoustics"] {
-        key = tree(key, &home.join(folder))?;
+    for folder in folders(home, crate::inventory::languages_instead()) {
+        key = tree(key, &folder)?;
     }
     let speakers = Path::new(synthesis).join(&voices.folder);
     for speaker in voices.speakers.values() {
@@ -152,6 +158,15 @@ mod tests {
             empty.missing(&[vec![55, 10, 55], vec![], vec![10, 80]]),
             [(0, 0), (0, 1), (2, 1)]
         );
+    }
+
+    /// Languages given in place of those built in are among what a body is told apart by.
+    #[test]
+    fn languages_given_instead_are_told_apart() {
+        let home = Path::new(crate::home());
+        let given = PathBuf::from("instead");
+        let of = |languages| folders(home, languages);
+        assert!(of(Some(given.clone())).contains(&given) && of(Some(given)).starts_with(&of(None)));
     }
 
     #[test]

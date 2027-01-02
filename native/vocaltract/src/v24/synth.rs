@@ -22,6 +22,7 @@ use super::tds::{Radiation, TdsModel, TubeCoefficients};
 use super::tract::{TractTube, VocalTract};
 use super::tube::{Tube, FIRST_PHARYNX_SECTION, FIRST_TRACHEA_SECTION, LAST_TRACHEA_SECTION, LOWER_GLOTTIS_SECTION, MIN_AREA_CM2, NUM_PHARYNX_MOUTH_SECTIONS, UPPER_GLOTTIS_SECTION};
 use crate::iir::IirFilter;
+use crate::parting::breathing;
 use crate::tally::{self, Bracket, Piece};
 
 pub use super::gestural::NUM_CHUNK_SAMPLES;
@@ -441,7 +442,11 @@ impl Synthesizer {
         switches the model took: reset gives the model's noise the synthesizer's options, and until 16 November 2026
         undid every noise=0 asked of vtl-sing, vtl-say and vtl-stream, their noise on whatever was asked.)
 
-        (its frames joined smoothly: the air a wall displaces goes as the wall's speed -- Stepper::smooth) */
+        (its frames joined smoothly: the air a wall displaces goes as the wall's speed -- Stepper::smooth)
+
+        (its folds free to open as far as people's do to breathe, where 2.4's controls stop at three fifths of it: run into
+        that stop, or let go from it, they changed speed threefold in a step, and the air over them was struck: a tick at the
+        end of every phrase and the beginning of the next) */
     pub fn use_vocalfork(&mut self, model: PassiveModel) {
         self.tds.options = model.noise.options;
         self.passive = Some(Box::new(model));
@@ -449,6 +454,10 @@ impl Synthesizer {
         self.glottis.jitter_band_limited = true;
         self.glottis.control[PRESSURE].max = f64::INFINITY;
         self.glottis.control[FREQUENCY].max = pitches(&self.glottis, true).1;
+        for (c, wide) in breathing(&self.glottis).into_iter().flatten() {
+            let control = &mut self.glottis.control[c];
+            control.max = control.max.max(wide);
+        }
         self.reset();
     }
 
@@ -471,6 +480,9 @@ impl Synthesizer {
         (self.stepper.most, self.stepper.shapes_every) = if sampled { (LAID_MOST, SHAPES_EVERY as u64) } else { (1, 1) };
         if let Some(every) = self.tds.options.shapes_every {
             self.stepper.shapes_every = every;
+        }
+        if let Some(most) = self.tds.options.laid_most.filter(|_| sampled) {
+            self.stepper.most = most;
         }
         self.lowpass = n == 1 && !sampled;
         self.reset();
@@ -738,7 +750,7 @@ impl Synthesizer {
             }
             passive.set_pressure_source(glottis.control[PRESSURE].x, FIRST_TRACHEA_SECTION as i32);
             let effort = &record.efforts;
-            glottis.control[PRESSURE].x += passive.chest_effort(std::array::from_fn(|k| effort[k]));
+            glottis.control[PRESSURE].x += passive.chest_effort(glottis.control[PRESSURE].x, std::array::from_fn(|k| effort[k]));
             let muscles = glottis.masses.as_mut().unwrap();
             muscles.edge = [effort[EDGE], effort[EDGE + 1]];
             muscles.activation = effort[TRIPLE..EDGE].iter().any(|&x| x != 0.).then(|| {

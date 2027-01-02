@@ -15,19 +15,25 @@
     looked for in the mouth, behind the tongue's tip, by the other in the throat; and a sound made in the mouth by the
     tongue's body leaves both the throat and the tip open. A click's front closure is made with its back one there: a tip
     that shuts under a low tongue may not under a raised one; and that back one is pressed no less than holds the breath. */
-use crate::corpora::of_tag;
+use crate::coils;
+use crate::gestural::consonant_in_context;
+use crate::varieties::found;
+use crate::hisses;
 use crate::inventory::{self, inventory, language_file, phone, Along, Degree, Landmark, MadePlace, Spot};
+use crate::leans::upright;
 use crate::marks::{self, Moves};
 use crate::pieces::{several, shared};
 use crate::rules::rules24;
-use crate::segments::vowel_shape_on;
-use crate::v24::gestural::of_the_body;
-use crate::v24::tract::{TractTube, VocalTract, LD, NUM_PARAMS, TRX, TS2, TS3, TTY};
+use crate::segments::{is_lateral, said_of, said_shape, vowel_shape_on};
+use crate::still::Still;
+use crate::v24::gestural::{held_beside, of_the_body, TONGUE};
+use crate::v24::tract::{TractTube, VocalTract, LD, NUM_PARAMS, TBY, TCY, TRX, TS2, TS3, TTY};
 use crate::v24::tube::{Articulator, NUM_PHARYNX_SECTIONS};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 use musebots_registry::arithmetic::TWO;
+use musebots_registry::units::DB_AMPLITUDE;
 
 /// The contexts a speaker's consonants have their shapes in, each a vowel's.
 pub const CONTEXTS: [&str; 3] = ["a", "i", "u"];
@@ -42,15 +48,18 @@ const ROOT_BY: &str = "TCX";
 const CLOSURE: &str = "closure";
 /// What the name of a place ends with where the tongue's back is shut behind it.
 const CLICKED: &str = "-click";
-/// The parameter the tongue's tip goes along the palate by.
+/// The parameter the tongue's tip goes along the palate by; and the one the lips go forward by.
 const TIP_ALONG: &str = "TTX";
+const LIPS_ALONG: &str = "LP";
+/// What the name of a place says of the teeth: the tongue's tip, or the lower lip, on them.
+const ON_TEETH: &str = "dental";
 /// The tongue's sides that a constriction leans on, the tip's by itself, the body's with the blade's before it.
 const TIP_SIDES: &[usize] = &[TS3];
 const BODY_SIDES: &[usize] = &[TS2, TS3];
 /// The step a parameter is moved by until its articulator touches, or lets go, of its range; the coarser one along the tract; and how often either is then halved.
 const SOUGHT_BY: f64 = 0.02;
 const ALONG_BY: f64 = 0.04;
-const HALVINGS: usize = 10;
+pub(crate) const HALVINGS: usize = 10;
 /// An area no wider than this is a closure (cm2).
 const TOUCHED_CM2: f64 = 1e-3;
 /// The vowel whose context another gives way toward where an articulator cannot come to its place in that one, and the steps it does so by.
@@ -69,11 +78,12 @@ pub(crate) const LOWERED: f64 = -1.0;
 pub type Shape = [f64; NUM_PARAMS];
 
 /// How near a shape's articulator comes, as its name ends.
-const DEGREES: [(&str, Degree); 8] = [
+const DEGREES: [(&str, Degree); 9] = [
     ("lateral-fricative", Degree::LateralHiss),
     (CLOSURE, Degree::Closure),
     ("strike", Degree::Struck),
     ("fricative", Degree::Hiss),
+    ("glide", Degree::Glide),
     ("approximant", Degree::Open),
     ("apart", Degree::Apart),
     ("lateral", Degree::Lateral),
@@ -332,8 +342,8 @@ pub(crate) fn lips_let_off(on: &mut VocalTract, shape: Shape, cm2: f64, met: boo
     Closing { by: LD, way: -1., part: Part::Lip, met }.opened(on, shape, cm2)
 }
 
-/// The shapes a language's speakers were measured holding, by name; none for a language nobody was.
-pub fn held(language: &str) -> Option<&'static BTreeMap<String, Held>> {
+/// Every variety's shapes measured held (languages/consonant-places.json), by name.
+fn places() -> &'static BTreeMap<String, BTreeMap<String, Held>> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct File {
@@ -342,12 +352,21 @@ pub fn held(language: &str) -> Option<&'static BTreeMap<String, Held>> {
         languages: BTreeMap<String, BTreeMap<String, Held>>,
     }
     static ALL: OnceLock<BTreeMap<String, BTreeMap<String, Held>>> = OnceLock::new();
-    let read = || {
+    ALL.get_or_init(|| {
         let text = language_file("consonant-places.json", include_str!("../languages/consonant-places.json"));
         let file: File = serde_json::from_str(&text).unwrap_or_else(|e| panic!("languages/consonant-places.json: {e}"));
         file.languages
-    };
-    of_tag(ALL.get_or_init(read), language)
+    })
+}
+
+/// The shapes a language's speakers were measured holding, by name; none for a language nobody was.
+pub fn held(language: &str) -> Option<&'static BTreeMap<String, Held>> {
+    found(places(), language)
+}
+
+/// The variety whose speakers `held` gives for a tag.
+pub fn variety(tag: &str) -> Option<&'static str> {
+    crate::varieties::whose(places(), tag)
 }
 
 /// The parameter `by` moved `way` from where it stands until `there` holds, or no longer does where it did: the last place on the far side; none where its range ends first.
@@ -427,9 +446,28 @@ pub fn cleared(on: &mut VocalTract, shape: Shape) -> Shape {
     Part::Throat.opened(on, shape, TRX, 1.0, inventory().made.open_cm2)
 }
 
-/// The least of what a shape's articulator bounds of a tube (cm2), by the shape's name, where that is the tongue's body in the mouth; none for another's.
-pub fn mouth_least(name: &str, tube: &TractTube) -> Option<f64> {
-    (closes_by(name)? == BODY_BY).then(|| Part::Mouth.least(tube))
+/// The least of what a shape's own articulator bounds of a tube (cm2), by the shape's name, wherever else the tube is narrower: its lower lip's, its tongue's tip's, or its tongue's body's in the mouth; none for another's.
+pub fn own_least(name: &str, tube: &TractTube) -> Option<f64> {
+    own_part(name).map(|part| part.least(tube))
+}
+
+/// Whether a shape's own articulator, by its name, bounds a tube so far from the glottis (cm): in the throat, where it is the tongue's root.
+pub fn at_its_own(name: &str, tube: &TractTube, at_cm: f64) -> bool {
+    own_part(name).unwrap_or(Part::Throat).bounded(tube).iter().any(|(from, to, _)| (*from..=*to).contains(&at_cm))
+}
+
+/// The part of the tract a shape's own articulator closes, by its name: its lower lip's, its tongue's tip's, or its tongue's body's in the mouth; none for another's.
+fn own_part(name: &str) -> Option<Part> {
+    Some(match closes_by(name)? {
+        LIPS_BY => Part::Lip,
+        TIP_BY => Part::Tip,
+        _ => Part::Mouth,
+    })
+}
+
+/// Whether a shape, by its name, is made by the tongue's body in the mouth.
+pub fn by_the_body(name: &str) -> bool {
+    closes_by(name) == Some(BODY_BY)
 }
 
 /// One shape made in one context from the speaker's own `shape`; or one it has, its other parts moved, closed as `how` has it again.
@@ -450,6 +488,7 @@ pub fn made(on: &mut VocalTract, how: &MadeShape, mut shape: Shape) -> Result<Sh
     let mut to = |closing: Closing, cm2: f64| narrowed(on, &shape, closing, cm2).ok_or(format!("its articulator does not come to {cm2} cm2"));
     let (at, side) = match how.degree {
         Degree::Open => (to(closing, settings.open_cm2)?, SEALED),
+        Degree::Glide => (to(closing, settings.glide_cm2)?, SEALED),
         Degree::Apart => (to(met, settings.open_cm2)?, SEALED),
         Degree::Hiss if closing.sides().is_empty() => (to(closing, settings.open_cm2)?, SEALED),
         Degree::Hiss => (to(closing, TOUCHED_CM2)?, BRACED),
@@ -484,10 +523,19 @@ fn closes_by(shape: &str) -> Option<&'static str> {
     }
 }
 
-/// The parts of the mouth a consonant's shape keeps where they are as it leans: what closes it, laid anew for the others; and where along the palate its tongue's tip is, which is its language's (`held`).
+/// Whether a shape, by its name, is made on the upper teeth.
+pub fn on_teeth(name: &str) -> bool {
+    name.split('-').nth(1) == Some(ON_TEETH)
+}
+
+/// The parts of the mouth a consonant's shape keeps where they are as it leans: what closes it, laid anew for the others; where along the palate its tongue's tip is, which is its language's (`held`); and how far forward the lips are of a lip's on the teeth, which sent on with a rounded vowel meets the other lip instead.
 pub fn keeps(tract: &VocalTract, shape: &str) -> Vec<usize> {
     let by = closes_by(shape);
-    let along = by.filter(|by| *by == TIP_BY).map(|_| TIP_ALONG);
+    let along = by.and_then(|by| match by {
+        TIP_BY => Some(TIP_ALONG),
+        LIPS_BY if on_teeth(shape) => Some(LIPS_ALONG),
+        _ => None,
+    });
     by.into_iter().chain(along).filter_map(|name| parameter(tract, name).ok()).collect()
 }
 
@@ -526,7 +574,7 @@ pub fn leaning(on: &mut VocalTract, name: &str, shape: Shape, by: impl Iterator<
         let mut touches = |shape: &Shape| narrowed(on, shape, closing, TOUCHED_CM2).ok_or_else(|| format!("{name}: its articulator does not close"));
         leant[closing.by] = shape[closing.by] + touches(&leant)? - touches(&shape)?;
     }
-    crate::hisses::lay_passage(on, name, &mut leant)?;
+    hisses::lay_passage(on, name, &mut leant)?;
     Ok(leant)
 }
 
@@ -567,18 +615,175 @@ pub fn held_in(on: &mut VocalTract, language: &str, name: &str, shape: Shape) ->
     held(language).and_then(|by_name| by_name.get(name)).map_or(Ok(shape), |held| held_there(on, held, shape))
 }
 
-/// A tract's own shapes, in every context, held where a language's speakers were measured holding them (`held`): those it could not, and why, left the speaker's.
+/// Where a language's speakers have the rest of the mouth in its consonants (`coils.rs`), as a body can: how they have it beside any sound, the body's own middle place, and the room its vowels leave.
+struct Rest {
+    measured: &'static coils::Measured,
+    middle: coils::Held,
+    room: coils::Room,
+}
+
+impl Rest {
+    /// A tract's, by its own shapes as they are; none for a language whose speakers were not tracked.
+    fn of(tract: &mut VocalTract, language: &str) -> Option<Rest> {
+        let measured = coils::of(language)?;
+        let own = tract.shapes.clone();
+        let named: Vec<(&str, Shape)> = own.iter().map(|(name, shape)| (name.as_str(), *shape)).collect();
+        let spoken: Vec<Shape> = named.iter().filter(|(name, _)| crate::blend::vowel_place(name).is_some()).map(|(_, shape)| *shape).collect();
+        Some(Rest { measured, middle: measured.middle(tract, &named)?, room: coils::Room::among(tract, &spoken) })
+    }
+}
+
+/**
+    A consonant's own `shape` beside a context's vowel with the rest of the mouth where a language's speakers have it there (coils.rs `beside`), what makes it made again; a hiss's tongue as far down from
+    there, or from where it is where nobody was tracked, as leaves its own noise the one heard (`hisses::alone`), and the root of one its body makes as far forward, off the throat's wall. */
+fn settled(on: &mut VocalTract, still: &mut Still, rest: Option<&Rest>, (name, context): (&str, &str), shape: Shape) -> Result<Shape, String> {
+    let (kept, vowel) = (keeps(on, name), on.shape(context));
+    let there = rest.zip(vowel).and_then(|(rest, vowel)| rest.measured.beside(on, &rest.middle, (name, &kept), &vowel, &shape, &rest.room)).unwrap_or(shape);
+    let put = |on: &mut VocalTract, down_cm: f64| {
+        let by = |m: usize| match m {
+            TTY | TBY | TCY => -down_cm,
+            TRX if by_the_body(name) => down_cm,
+            _ => 0.0,
+        };
+        leaning(on, name, shape, (0..NUM_PARAMS).map(|m| (m, there[m] - shape[m] + by(m))))
+    };
+    hisses::alone(on, still, name, put)
+}
+
+/// A tract's own shapes of consonants, in every context, held where a language's speakers were measured holding them: what makes each (`held`), then the rest of the mouth (`settled`); those it could not, and why, left the speaker's. Held on the tract's own anatomy (`hisses::own_anatomy`).
 pub fn hold(tract: &mut VocalTract, language: &str) -> Vec<String> {
-    let shapes: Vec<(usize, &Held)> = held(language).into_iter().flatten().flat_map(|(name, held)| CONTEXTS.map(|c| (format!("{name}({c})"), held))).filter_map(|(name, held)| Some((tract.shapes.iter().position(|(n, _)| *n == name)?, held))).collect();
-    let each = shared(several(shapes.len()), &shapes, || (), |_, &(at, held)| held_there(&mut tract.clone(), held, tract.shapes[at].1));
-    let mut not_held = Vec::new();
-    for ((at, _), stands) in shapes.into_iter().zip(each) {
-        match stands {
-            Ok(shape) => tract.shapes[at].1 = shape,
-            Err(why) => not_held.push(format!("{}: {why}", tract.shapes[at].0)),
+    hisses::own_anatomy(tract);
+    let (contacts, rest) = (held(language), Rest::of(tract, language));
+    let own = tract.shapes.clone();
+    let shapes: Vec<(usize, &str, &str)> = own.iter().enumerate().filter_map(|(at, (name, _))| Some((at, name.strip_suffix(')')?.split_once('(')?))).map(|(at, (name, context))| (at, name, context))
+        .filter(|(_, name, context)| CONTEXTS.contains(context) && (contacts.is_some_and(|all| all.contains_key(*name)) || rest.as_ref().is_some_and(|rest| rest.measured.goes.contains_key(*name)))).collect();
+    let each = shared(several(shapes.len()), &shapes, || (tract.clone(), Still::new(tract, &[])), |(on, still), &(at, name, context)| {
+        let shape = contacts.and_then(|all| all.get(name)).map_or(Ok(own[at].1), |held| held_there(on, held, own[at].1));
+        let shape = match shape {
+            Ok(shape) => shape,
+            Err(why) => return (own[at].1, Some(why)),
+        };
+        match rest.as_ref().map_or(Ok(shape), |rest| settled(on, still, Some(rest), (name, context), shape)) {
+            Ok(settled) => (settled, None),
+            Err(why) => (shape, Some(why)),
         }
+    });
+    let mut not_held = Vec::new();
+    for ((at, name, context), (shape, why)) in shapes.iter().zip(each) {
+        tract.shapes[*at].1 = shape;
+        not_held.extend(why.map(|why| format!("{name}({context}): {why}")));
     }
     not_held
+}
+
+/// The name of a consonant's shape made beside one of its language's own vowels (`segments::said_shape`), its context that vowel and which of its ends, whether or not the vowel leans; none beside another shape.
+pub fn beside_name(consonant: &str, vowel: &str) -> Option<String> {
+    let (sound, which) = said_of(upright(vowel))?;
+    Some(format!("{consonant}({sound}/{which})"))
+}
+
+/// The narrowest passage any hiss of the mouth's was measured to be made in (cm2): what is no wider elsewhere in the mouth hisses there, or shuts it.
+fn least_passage() -> f64 {
+    inventory().phones.values().filter_map(|p| hisses::passage(p.oral.as_deref()?)).map(|(area, _)| area).fold(f64::INFINITY, f64::min)
+}
+
+/**
+    By how much more than is asked a consonant of the mouth's laid in this shape is made at its own place and nowhere else, less than nothing where it is not: a hiss heard over all else its breath does
+    (`hisses::spared_db`); any other with the mouth and the throat elsewhere wider than the narrowest passage a hiss is made in (as its jet's force would go, dB). None of one that is shut in two places. */
+fn spared_db(on: &mut VocalTract, still: &mut Still, name: &str, shape: &Shape) -> Option<f64> {
+    if let Some(hiss) = hisses::spared_db(on, still, name, shape) {
+        return Some(hiss);
+    }
+    let elsewhere: &[Part] = match closes_by(name).filter(|_| !clicked(name))? {
+        LIPS_BY => &[Part::Mouth, Part::Throat],
+        TIP_BY => &[Part::Lip, Part::Body, Part::Throat],
+        _ => &[Part::Lip, Part::Throat],
+    };
+    let tube = tube(on, shape);
+    let least = elsewhere.iter().map(|part| part.least(&tube)).fold(f64::INFINITY, f64::min);
+    Some(DB_AMPLITUDE * (least / least_passage()).log10())
+}
+
+/**
+    Every consonant a tract has shapes of, made for each of its language's own vowels beside which it would not be made at its own place alone (`spared_db`), as it is for [a], [i] and [u] (`settled`); and those
+    for which it cannot be; but for one that is not so where it was made, a [q] whose closure goes on into the throat, and a lateral drawn as vowels are. A score lays a consonant beside any other vowel between those three,
+    its tongue going with what of the vowel is none of them, and leaves a lips' consonant's tongue to the vowel (v24/gestural.rs); and a tongue bunched for an [r] or high for an [i], or a throat narrow for an "ar",
+    may so be left where the breath is stopped or spent before it comes there. One made so (`made_beside`) is laid as it is, its tongue with it (`beside_name`). */
+pub fn beside_every_vowel(tract: &mut VocalTract, language: &str) -> Vec<String> {
+    hisses::own_anatomy(tract);
+    let rest = Rest::of(tract, language);
+    let vowels: Vec<String> = tract.shapes.iter().map(|(name, _)| name.clone()).filter(|name| said_of(name).is_some()).collect();
+    let judged = judged(tract);
+    let mut not_kept = Vec::new();
+    for (beside, scanned) in [(CONTEXTS.map(str::to_string).to_vec(), true), (vowels, false)] {
+        let pairs: Vec<(&str, &str)> = judged.iter().filter(|name| !scanned || closes_by(name) != Some(LIPS_BY)).flat_map(|name| beside.iter().map(move |vowel| (*name, vowel.as_str()))).collect();
+        let made = shared(several(pairs.len()), &pairs, || (tract.clone(), Still::new(tract, &[])), |(on, still), &pair| made_beside(on, still, rest.as_ref(), pair));
+        for (shape, lost) in made.into_iter().flatten() {
+            shape.map(|(named, shape)| laid_as(tract, &named, Some(shape)));
+            not_kept.extend(lost);
+        }
+        hisses::own_anatomy(tract);
+    }
+    not_kept
+}
+
+/**
+    A consonant made for one vowel, where as a score lays it beside that vowel it is not made at its own place alone (`spared_db`): with its name, where it is then made the better; and, where it is still lost, what of it. It begins as
+    it is laid, its larynx and its lips the vowel's; and where its tongue let down from there does not make it -- a throat narrow for an "ar" is not opened so --, with its tongue as its own shapes have it between [a], [i] and [u]. */
+fn made_beside(on: &mut VocalTract, still: &mut Still, rest: Option<&Rest>, (name, vowel): (&str, &str)) -> Option<(Option<(String, Shape)>, Option<String>)> {
+    let spared = |on: &mut VocalTract, still: &mut Still| {
+        let laid = held_beside(on, name, vowel)?;
+        spared_db(on, still, name, &laid).map(|spared_db| (laid, spared_db))
+    };
+    let (laid, before) = spared(on, still).filter(|(_, spared_db)| *spared_db < 0.0)?;
+    let (mut own, mut between) = (laid, laid);
+    consonant_in_context(on, name, vowel, &mut between);
+    TONGUE.iter().for_each(|&m| own[m] = between[m]);
+    let named = beside_name(name, vowel).unwrap_or_else(|| format!("{name}({vowel})"));
+    let (mut best, mut heard, mut why) = (None, before, None);
+    for begun in [laid, own] {
+        let shape = match settled(on, still, rest, (name, vowel), begun) {
+            Ok(shape) => shape,
+            Err(not_made) => {
+                why = Some(not_made);
+                continue;
+            }
+        };
+        let was = laid_as(on, &named, Some(shape));
+        let after = spared(on, still).map_or(f64::NEG_INFINITY, |(_, spared_db)| spared_db);
+        laid_as(on, &named, was);
+        if after > heard {
+            (best, heard) = (Some(shape), after);
+        }
+        if heard >= 0.0 {
+            break;
+        }
+    }
+    let lost = heard < -inventory().hisses.alone.over_others_db;
+    Some((best.map(|shape| (named, shape)), lost.then(|| format!("{name} beside {vowel}: {}", why.as_deref().unwrap_or("its breath is stopped or spent elsewhere")))))
+}
+
+/// A shape of this name laid on a tract, or taken from it where it is none; and what it was there.
+fn laid_as(tract: &mut VocalTract, name: &str, shape: Option<Shape>) -> Option<Shape> {
+    let at = tract.shapes.iter().position(|(own, _)| own == name);
+    match (at, shape) {
+        (Some(at), Some(shape)) => Some(std::mem::replace(&mut tract.shapes[at].1, shape)),
+        (Some(at), None) => Some(tract.shapes.remove(at).1),
+        (None, Some(shape)) => {
+            tract.shapes.push((name.to_string(), shape));
+            None
+        }
+        (None, None) => None,
+    }
+}
+
+/// The shapes of a tract's that some phone asks for, and that `beside_every_vowel` tells whether they are made at their own place alone: every hiss's, and of the others' those that are so beside [a], [i] and [u].
+fn judged(tract: &VocalTract) -> Vec<&'static str> {
+    let drawn_as_a_vowel = |phone: &str| is_lateral(phone) && tract.shape(&said_shape(phone, 1)).is_some();
+    let asked: BTreeSet<&str> = inventory().phones.iter().filter(|(phone, _)| !drawn_as_a_vowel(phone)).flat_map(|(_, p)| p.mouth_shapes().into_iter().chain(p.drawn.values().map(String::as_str))).collect();
+    let (mut on, mut still) = (tract.clone(), Still::new(tract, &[]));
+    let mut alone = |name: &str| CONTEXTS.iter().all(|context| tract.shape(&format!("{name}({context})")).and_then(|shape| spared_db(&mut on, &mut still, name, &shape)).is_some_and(|spared_db| spared_db >= 0.0));
+    asked.into_iter().filter(|name| tract.shape(&format!("{name}(a)")).is_some() && (hisses::passage(name).is_some() || alone(name))).collect()
 }
 
 /// Whether a tract has a consonant's shape by this name, in any vowel's context.
@@ -662,7 +867,7 @@ fn contexts(tract: &VocalTract, name: &str, how: &MadeShape) -> Result<(Vec<(Str
         laid.push((format!("{name}({context})"), made_giving_way(&mut on, how, at).map_err(|e| format!("{name}({context}): {e}"))?));
     }
     for (name, shape) in &mut laid {
-        crate::hisses::lay_passage(&mut on, name, shape)?;
+        hisses::lay_passage(&mut on, name, shape)?;
     }
     Ok((laid, on.param[TS2].min))
 }
@@ -684,7 +889,6 @@ mod tests {
             return;
         }
         let mut tract = VocalTract { mended: true, ..Speaker::read(&file).unwrap().tract };
-        crate::hisses::own_anatomy(&mut tract);
         let own = tract.clone();
         assert!(hold(&mut tract, "en-us").is_empty());
         let mut on = tract.clone();
@@ -704,6 +908,40 @@ mod tests {
         assert!(hold(&mut tract, "la").is_empty() && held("la").is_none());
     }
 
+    /** The rest of the mouth put where a language's speakers have it shuts the tract nowhere but where the consonant does, and leaves the air
+        behind it no narrower a way than the consonant's own shape and its vowel's have. */
+    #[test]
+    fn a_consonants_tongue_shuts_nowhere_else() {
+        const SHUT_CM2: f64 = 1e-3;
+        for id in ["JD2", "M01", "W02"] {
+            let file = crate::blend::Voices::read(&crate::blend::voices_file()).unwrap().file(&crate::blend::synthesis_home(), id).unwrap();
+            if !std::path::Path::new(&file).exists() {
+                eprintln!("skipped: {id}'s file is not on this machine");
+                continue;
+            }
+            let mut tract = VocalTract { mended: true, ..Speaker::read(&file).unwrap().tract };
+            tract.open_throat();
+            let (own, mut on) = (tract.clone(), tract.clone());
+            hold(&mut tract, "en-us");
+            let mut shut = |shape: &Shape| {
+                let laid = tube(&mut on, shape);
+                let closed: Vec<bool> = laid.area_cm2.iter().map(|area| *area < SHUT_CM2).collect();
+                (closed.iter().enumerate().filter(|(i, is)| **is && !(*i > 0 && closed[i - 1])).count(), crate::carry::least_closable_areas(&laid))
+            };
+            for name in coils::of("en-us").unwrap().goes.keys() {
+                for context in CONTEXTS {
+                    let named = format!("{name}({context})");
+                    let ((places, behind), (was, open), (_, beside)) = (shut(&tract.shape(&named).unwrap()), shut(&own.shape(&named).unwrap()), shut(&own.shape(context).unwrap()));
+                    assert!(places <= was.max(1), "{id} {named}: shut in {places} places");
+                    for (at, place) in [(1, "behind its tip"), (3, "below its tongue")] {
+                        let floor = crate::carry::settings().said.least_area_share * open[at].min(beside[at]);
+                        assert!(behind[at] >= floor - SHUT_CM2, "{id} {named}: {:.3} cm2 {place}, for {floor:.3}", behind[at]);
+                    }
+                }
+            }
+        }
+    }
+
     /** Every closure of a speaker's and of a child's is shut once its shapes are laid, the lips of the man whose file leaves
         them open beside an [u] too; one that is shut in the file is as it was. */
     #[test]
@@ -717,13 +955,13 @@ mod tests {
             }
             let own = VocalTract { mended: true, ..Speaker::read(&file).unwrap().tract };
             let mut on = own.clone();
-            crate::hisses::lay_passages(&mut on).unwrap();
-            let laid: Vec<(String, Shape)> = on.shapes.iter().filter(|(name, _)| crate::hisses::asked_for(name) && shuts_by(name).is_some()).cloned().collect();
+            hisses::lay_passages(&mut on).unwrap();
+            let laid: Vec<(String, Shape)> = on.shapes.iter().filter(|(name, _)| hisses::asked_for(name) && shuts_by(name).is_some()).cloned().collect();
             assert!(!laid.is_empty(), "{speaker}");
             for (name, shape) in &laid {
                 let closing = Closing::of(&on, shuts_by(name).unwrap()).unwrap();
                 let was = own.shape(name).unwrap();
-                let [least, before] = [*shape, was].map(|shape| tube(&mut on, &shape)).map(|laid| mouth_least(name, &laid).unwrap_or_else(|| closing.least(&laid)));
+                let [least, before] = [*shape, was].map(|shape| tube(&mut on, &shape)).map(|laid| own_least(name, &laid).unwrap_or_else(|| closing.least(&laid)));
                 assert!(least <= TOUCHED_CM2 && (before > TOUCHED_CM2 || was == *shape), "{speaker}'s {name}: {before} cm2, laid {least}");
             }
         }
@@ -744,7 +982,7 @@ mod tests {
                 continue;
             }
             let mut tract = VocalTract { mended: true, ..Speaker::read(&file).unwrap().tract };
-            crate::hisses::own_anatomy(&mut tract);
+            hisses::own_anatomy(&mut tract);
             assert_eq!(lay_for(&mut tract, clicks.iter().map(|(name, _)| name.as_str())), Vec::<String>::new());
             let mut on = tract.clone();
             let mut drawn = |name: &str, context: &str| -> Option<(usize, usize)> {
@@ -777,7 +1015,7 @@ mod tests {
             return;
         }
         let mut tract = VocalTract { mended: true, ..Speaker::read(&file).unwrap().tract };
-        crate::hisses::lay_passages(&mut tract).unwrap();
+        hisses::lay_passages(&mut tract).unwrap();
         let mut on = tract.clone();
         let by = BY.map(|(name, by)| (parameter(&tract, name).unwrap(), by));
         for name in ["tb-velar-closure", "tt-alveolar-closure", "ll-labial-closure", "tt-alveolar-fricative"] {

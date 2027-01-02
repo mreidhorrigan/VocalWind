@@ -60,21 +60,22 @@ use crate::hisses;
 use crate::measures::{self, Segment as Heard};
 use crate::muscles;
 use crate::pieces::Work;
+use crate::postures::Unspoken;
 use crate::rules::rules24;
 use crate::segments::Segment;
-use crate::v24::constants::{AUDIO_SAMPLING_RATE_HZ, BREATH_OPENS_TIMES};
+use crate::v24::constants::{AUDIO_SAMPLING_RATE_HZ, BREATH_OPENS_TIMES, GLOTTIS_BREATHING};
 use crate::v24::gestural::{Curves, GesturalScore, APPROACH_ORDER, CURVE_SAMPLING_RATE, DEFAULT_TIME_CONSTANT_S as TAU_S, FIRST_SHAPE_PARAM};
 use crate::v24::glottis::{Glottis2025, CHINK_AREA, FREQUENCY, LOWER_END_X, NUM_CONTROL_PARAMS, PRESSURE, REGISTER, REST_F0, REST_LENGTH, UPPER_END_X};
 use crate::v24::masses::PitchMap;
 use crate::v24::passive::Trace;
-use crate::v24::segments::{Breaks, Breathy, Laid, Laying, Run, Shut, Stretch};
+use crate::v24::segments::{UNHURRIED_S, Breaks, Breathy, Laid, Laying, Run, Shut, Stretch};
 use crate::v24::tissue::tensions;
-use crate::v24::tract::VocalTract;
+use crate::v24::tract::{VocalTract, NUM_PARAMS};
 use crate::v24::voice::{self, Voice};
 use crate::v24::setup;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use musebots_registry::arithmetic::{HALF, QUARTER, TRIPLE, TWO};
+use musebots_registry::arithmetic::{HALF, PAIR, QUARTER, TRIPLE, TWO};
 
 /// How many of the tiers' time constants after it begins to close a parting is laid for: by then all but a part in two thousand is back.
 const CLOSED_TAUS: f64 = 16.0;
@@ -775,6 +776,59 @@ fn breathes_cm(glottis: &Glottis2025) -> Result<f64, String> {
     Ok(BREATH_OPENS_TIMES * (modal_cm(glottis)? + chink_cm) - chink_cm)
 }
 
+/** The body as it stands when nothing is said: from when a run's voice or its last breath is gone until the next one's
+breath begins, and before the first. The folds part as far at the vocal processes as was measured of people breathing, and
+the rest of the measured area lies behind them. The mouth goes to its `unspoken` postures, at rest before the first run and
+after the last and to its language's between two, and is back where the rules have it as the breath to speak begins; in a
+silence too short to go there and back unhurried it goes as far as it can. The soft palate comes down with it: between
+phrases people breathe in through nose and mouth together (R. A. Lester & J. D. Hoit 2014, J. Speech Lang. Hear. Res. 57(3),
+734-742, doi:10.1044/1092-4388(2013/13-0096)). */
+fn breathe(laid: &Laid, curves: &mut Curves, glottis: &Glottis2025, unspoken: Option<&Unspoken>) -> Result<(), String> {
+    let mut free_s = None;
+    let ends = laid.runs.iter().map(|run| (Some(run.breath_s), run.fades_s)).chain([(None, f64::INFINITY)]);
+    for (until_s, next_s) in ends {
+        let from_s = std::mem::replace(&mut free_s, Some(next_s));
+        let posture = unspoken.map(|u| if from_s.is_some() && until_s.is_some() { &u.pause } else { &u.rest });
+        aired(curves, glottis, posture, (from_s, until_s))?;
+    }
+    Ok(())
+}
+
+/// How far the folds stand apart to breathe, as was measured of people (GLOTTIS_BREATHING): each of their controls that opens them, and what it is then, both margins (cm) and the area behind the vocal processes (cm2).
+pub(crate) fn breathing(glottis: &Glottis2025) -> Result<[(usize, f64); TRIPLE], String> {
+    let [between_cm, whole_cm2] = GLOTTIS_BREATHING;
+    let apart_cm = HALF * between_cm;
+    let behind_cm2 = whole_cm2 - apart_cm * glottis.statics[REST_LENGTH].x;
+    let upper = glottis.shape("modal").ok_or("a glottis with no modal shape")?[UPPER_END_X] - modal_cm(glottis)?;
+    Ok([(LOWER_END_X, apart_cm), (UPPER_END_X, apart_cm + upper), (CHINK_AREA, behind_cm2)])
+}
+
+/// The folds and the mouth opened to breathe between two times (s; none, before the curves' beginning or past their end), the mouth to `posture`.
+pub(crate) fn aired(curves: &mut Curves, glottis: &Glottis2025, posture: Option<&[f64; NUM_PARAMS]>, (from_s, until_s): (Option<f64>, Option<f64>)) -> Result<(), String> {
+    for (c, wide) in breathing(glottis)? {
+        toward(&mut curves.glottis[c], |x| wide.max(x), (from_s, until_s), (TAU_S, 1.0));
+    }
+    let share = from_s.zip(until_s).map_or(1.0, |(from, until)| ((until - from) / (PAIR as f64 * UNHURRIED_S)).clamp(0.0, 1.0));
+    let there_s = share * UNHURRIED_S;
+    for (curve, &goal) in curves.tract.iter_mut().zip(posture.into_iter().flatten()).filter(|_| share > 0.0) {
+        toward(curve, |_| goal, (from_s, until_s.map(|s| s - there_s)), (there_s / CLOSED_TAUS, share));
+    }
+    Ok(())
+}
+
+/// A curve drawn a share of the way to `goal` and back between two times (s; none, before its beginning or past its end), at `tau_s` either way.
+fn toward(curve: &mut [f64], goal: impl Fn(f64) -> f64, (from_s, until_s): (Option<f64>, Option<f64>), (tau_s, most): (f64, f64)) {
+    let rate = CURVE_SAMPLING_RATE as f64;
+    let from_s = from_s.unwrap_or(-CLOSED_TAUS * tau_s);
+    let back_s = until_s.map(|s| s.max(from_s));
+    let last = back_s.map_or(f64::INFINITY, |s| (s + CLOSED_TAUS * tau_s) * rate) as usize;
+    for (i, x) in curve.iter_mut().enumerate().take(last).skip((from_s * rate).max(0.0) as usize) {
+        let t = i as f64 / rate;
+        let share = approached((t - from_s) / tau_s) - back_s.map_or(0.0, |s| approached((t - s) / tau_s));
+        *x += most * share.max(0.0) * (goal(*x) - *x);
+    }
+}
+
 /// The folds as a score's runs begin: apart as they are to breathe in until the first's breath begins, and coming together from then on; and each run's wait for its voice from its breath's beginning (`Run::waits`).
 fn begun_by(laid: &Laid, glottis: &Glottis2025) -> Result<Vec<Parting>, String> {
     let (modal, breathes) = (modal_cm(glottis)?, breathes_cm(glottis)?);
@@ -877,8 +931,8 @@ pub fn shuttings(laid: &Laid, returns: &dyn Fn(f64) -> AtPressure) -> Vec<Shutti
     parted for what has no voice and for the breath, and shut where the rules shut them, as its `table` of returns says under
     the breath's `pressure` at each time and at the pitch there; and its walls tensed for what shuts or narrows the mouth
     without voice (v24::tissue), a row after the tract's own. `voiced_gap` is the share kept of a voiced fricative's parting.
-    `posture` is laid once the folds are parted, before they are shut. */
-pub(crate) fn lay_folds(laid: &Laid, table: &Returns, pressure: &dyn Fn(f64) -> f64, curves: &mut Curves, glottis: &Glottis2025, voiced_gap: f64, posture: impl FnOnce(&mut Curves)) -> Result<(), String> {
+    `unspoken` is how its mouth stands when nothing is said. `posture` is laid once the folds are parted, before they are shut. */
+pub(crate) fn lay_folds(laid: &Laid, table: &Returns, pressure: &dyn Fn(f64) -> f64, curves: &mut Curves, (glottis, unspoken): (&Glottis2025, Option<&Unspoken>), voiced_gap: f64, posture: impl FnOnce(&mut Curves)) -> Result<(), String> {
     let hz = &curves.glottis[FREQUENCY];
     let returns = |s: f64| table.at(pressure(s));
     let fricative = |s: f64| {
@@ -887,6 +941,7 @@ pub(crate) fn lay_folds(laid: &Laid, table: &Returns, pressure: &dyn Fn(f64) -> 
     };
     let partings = planned(laid, &returns, &fricative, glottis, voiced_gap)?;
     lay(&partings, curves, glottis)?;
+    breathe(laid, curves, glottis, unspoken)?;
     posture(curves);
     shut(&shuttings(laid, &returns), curves, glottis)?;
     curves.tract.push(tensions(laid, curves));
@@ -960,8 +1015,11 @@ pub fn lay(partings: &[Parting], curves: &mut Curves, glottis: &Glottis2025) -> 
 pub(crate) mod tests {
     use super::*;
     use crate::v24::segments::Stretch;
+    use crate::v24::setup;
     use crate::v24::speaker::Speaker;
-    use crate::v24::tract::TCX;
+    use crate::v24::synth::Synthesizer;
+    use crate::v24::tds::TdsModel;
+    use crate::v24::tract::{TCX, VO};
 
     #[test]
     fn both_margins_take_the_same_note_opening_with_the_pressure_untouched() {
@@ -1317,6 +1375,28 @@ pub(crate) mod tests {
         Before a run the folds stand apart to breathe, to several times their modal area, and come together as its breath
         begins; after the last they stay apart: so far as the breath is let go, and as wide as they go where it is let go only
         after the voice. */
+    /** What a breath asks of the folds is what the engine's do, all the way there and back: none of their controls stops short of how far people's stand apart, which one that did would change speed at in a step, and tick. */
+    #[test]
+    fn the_engines_folds_go_all_the_way_to_breathe() {
+        const SPEAKS_S: f64 = 0.2;
+        const BREATHES_S: f64 = 0.5;
+        let Some(Speaker { tract, glottis, .. }) = jd2() else { return };
+        let (model, _) = setup::vocalwind(&tract, &glottis, TdsModel::new().options, &["step=sample".to_string()]);
+        let mut synth = Synthesizer::new(glottis.clone(), TdsModel::new());
+        synth.use_vocalfork(model);
+        let samples = ((SPEAKS_S + BREATHES_S + SPEAKS_S) * CURVE_SAMPLING_RATE as f64) as usize;
+        let mut curves = Curves { tract: Vec::new(), glottis: glottis.shape("modal").unwrap().iter().map(|&x| vec![x; samples]).collect() };
+        aired(&mut curves, &glottis, None, (Some(SPEAKS_S), Some(SPEAKS_S + BREATHES_S))).unwrap();
+        for (c, wide) in breathing(&glottis).unwrap() {
+            assert!(curves.glottis[c].iter().any(|x| (x / wide - 1.0).abs() < 0.01), "control {c} is never asked for {wide}");
+            for &asked in &curves.glottis[c] {
+                synth.glottis.control[c].x = asked;
+                synth.glottis.calc_geometry();
+                assert_eq!(synth.glottis.control[c].x, asked, "control {c} stops short");
+            }
+        }
+    }
+
     #[test]
     fn the_folds_part_to_breathe_before_and_between_two_runs() {
         let Some(speaker) = jd2() else { return };
@@ -1337,5 +1417,16 @@ pub(crate) mod tests {
             assert!(gap(apart_s) > 0.99 * breathed && gap(begins_s) > 0.99 * breathed && (gap(half_s) / gap(begins_s) - 0.5).abs() < a_step && gap(begins_s + 0.2) == 0.0, "{} {} {}", gap(apart_s), gap(half_s), gap(begins_s + 0.2));
         }
         assert!(gap(2.9) > 0.2, "{}", gap(2.9));
+        curves.tract = vec![vec![1.0; curves.glottis[0].len()]; NUM_PARAMS];
+        breathe(&laid, &mut curves, glottis, Some(&Unspoken { rest: [0.0; NUM_PARAMS], pause: [0.5; NUM_PARAMS] })).unwrap();
+        let mouth = |t: f64| curves.tract[VO][(t * CURVE_SAMPLING_RATE as f64) as usize];
+        assert!(mouth(0.0) < 0.5 && mouth(2.9) < 0.5 && mouth(1.3) < 0.9 && mouth(1.3) > 0.5, "{} {} {}", mouth(0.0), mouth(1.3), mouth(2.9));
+        assert!([0.41, 0.8, 1.61, 1.9].into_iter().all(|t| (mouth(t) - 1.0).abs() < 0.01), "{} {}", mouth(0.41), mouth(1.61));
+        let read = |c: usize, t: f64| curves.glottis[c][(t * CURVE_SAMPLING_RATE as f64) as usize];
+        let whole = |t: f64| read(CHINK_AREA, t) + glottis.statics[REST_LENGTH].x * read(LOWER_END_X, t);
+        for breathes_s in [0.2, 1.5, 2.9] {
+            assert!((whole(breathes_s) / GLOTTIS_BREATHING[1] - 1.0).abs() < 0.01 && (2.0 * read(LOWER_END_X, breathes_s) / GLOTTIS_BREATHING[0] - 1.0).abs() < 0.01, "{}", whole(breathes_s));
+        }
+        assert!((whole(0.8) - area(modal)).abs() < 1e-9 && (whole(1.9) - area(modal)).abs() < 1e-3, "{} {}", whole(0.8), whole(1.9));
     }
 }

@@ -1,7 +1,7 @@
 /*! A blind pass through the saved notes at one level. Read unscaled
 engine samples for both listening and measurement. Keep the recognizer's
 input and each guess separate from the listening folder. */
-use super::{corpora, data, fs, heard, is_nucleus, measures, options, parting, report, ssml, transcribe, Value, AUDIO_SAMPLING_RATE_HZ, PAIR};
+use super::{corpora, data, fs, heard, is_nucleus, measures, parting, performed, report, ssml, transcribe, Value, AUDIO_SAMPLING_RATE_HZ, PAIR};
 use musebots_registry::wave::mono;
 use std::{
     collections::BTreeSet,
@@ -100,7 +100,7 @@ impl Take {
     }
 
     fn recognize(&self, dir: &Path, threads: &str, gain: f64) -> Result<(), String> {
-        let opts = options(parting::File::open()?.settings, &data("speaking")?, &data("singing")?, &self.body);
+        let opts = performed::contour_options(parting::File::open()?.settings, &data("speaking")?, &data("singing")?, &self.body)?;
         let settings = ssml::Settings::asked(&opts)?;
         let words = transcribe(&dir.join(&self.id), threads, self.signal.iter().map(|s| (s * gain) as f32))?;
         let recognized = heard(&words, &settings)?;

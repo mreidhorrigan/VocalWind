@@ -87,9 +87,8 @@ impl Written {
     }
 }
 
-/// The fields of a phone that name the shapes its mouth is brought to; and those that name another beside a postalveolar, which a sound put elsewhere by a mark has not.
+/// The fields of a phone that name the shapes its mouth is brought to.
 const SHAPES: [&str; 3] = ["closure", "oral", "strike"];
-const BESIDE_POSTALVEOLARS: [&str; 2] = ["closure_postalveolar", "oral_postalveolar"];
 
 /// A name that ends in a mark's: what the mark is written on, and the mark, by its name and as it is; the longest where one's name ends another's.
 fn off<'a>(marks: &'a BTreeMap<String, Mark>, name: &'a str) -> Option<(&'a str, &'a str, &'a Mark)> {
@@ -133,7 +132,6 @@ impl Inventory {
         }
         if how.placed || how.degree.is_some() {
             made["alveolar"] = false.into();
-            BESIDE_POSTALVEOLARS.iter().for_each(|field| made[*field] = Value::Null);
         }
         for field in SHAPES.iter().filter(|_| how.placed) {
             if let Some(moved) = made[*field].as_str().and_then(made::parted).map(|(place, degree)| format!("{place}{suffix}-{degree}")) {

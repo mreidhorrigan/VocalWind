@@ -532,7 +532,14 @@
   "1": "http://qudt.org/vocab/unit/UNITLESS",
   "m/s": "http://qudt.org/vocab/unit/M-PER-SEC",
   "m^3/s": "http://qudt.org/vocab/unit/M3-PER-SEC",
-  "Pa s/m^3": "http://qudt.org/vocab/unit/PA-SEC-PER-M3"
+  "Pa s/m^3": "http://qudt.org/vocab/unit/PA-SEC-PER-M3",
+  "Pa s/m": "http://qudt.org/vocab/unit/PA-SEC-PER-M",
+  "Pa s": "http://qudt.org/vocab/unit/PA-SEC",
+  "m^2/s": "http://qudt.org/vocab/unit/M2-PER-SEC",
+  "kg/m^3": "http://qudt.org/vocab/unit/KiloGM-PER-M3",
+  "kg/mol": "http://qudt.org/vocab/unit/KiloGM-PER-MOL",
+  "W/(m K)": "http://qudt.org/vocab/unit/W-PER-M-K",
+  "J/(kg K)": "http://qudt.org/vocab/unit/J-PER-KiloGM-K"
  },
  "counts": {
   "about": "Counted things, each written by the noun it counts and saying what one of it is (the owner, 6 December 2026: a unit says what is counted; research/RESEARCH_BACKLOG.md R16): a count is of dimension one, its unit the number one, and is never multiplied into another unit. registry/dimensions.mjs reads each noun as a symbol, and its one (the word after its article) where a unit is said \"a\" one of it (\"onsets a second a part\").",

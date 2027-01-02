@@ -307,11 +307,15 @@ pub struct Section {
     pub pressed_in_dpa: f64,
 }
 
+/**
+    `room_cm3`: How much room the walls about the tongue have made between them since the frame before it (v24::tract::HeldSections), where it was
+    laid after one. Not 2.4's. */
 #[derive(Clone, Debug)]
 pub struct Tube {
     pub section: [Section; NUM_SECTIONS],
     pub incisor_pos_cm: f64,
     pub tongue_tip_side_elevation: f64,
+    pub room_cm3: Option<f64>,
     trachea_length_cm: f64,
     nose_length_cm: f64,
     fossae: Fossae,
@@ -340,7 +344,7 @@ impl Tube {
     }
 
     pub fn new() -> Tube {
-        let mut t = Tube { section: [Section::default(); NUM_SECTIONS], incisor_pos_cm: 0.0, tongue_tip_side_elevation: 0.0, trachea_length_cm: 0.0, nose_length_cm: 0.0, fossae: Fossae::default() };
+        let mut t = Tube { section: [Section::default(); NUM_SECTIONS], incisor_pos_cm: 0.0, tongue_tip_side_elevation: 0.0, room_cm3: None, trachea_length_cm: 0.0, nose_length_cm: 0.0, fossae: Fossae::default() };
         t.section.iter_mut().for_each(|s| s.shape = 1.0);
         t.init_static_sections(Airways::Duct, DEFAULT_SUBGLOTTAL_CAVITY_LENGTH_CM, DEFAULT_NASAL_CAVITY_LENGTH_CM, Fossae::default());
         t.reset_pharynx_mouth_sections();
@@ -442,6 +446,7 @@ impl Tube {
                 self.section[i].anew_cm2 = (now.area_cm2 + now.cut_off_cm2) - (was.area_cm2 + was.cut_off_cm2);
             }
         }
+        self.room_cm3 = t.held.as_ref().map(|held| held.room_cm3);
         self.set_aux_params(t.velum_opening_cm2, t.incisor_pos_cm, t.tongue_tip_side_elevation);
         for (i, area) in NASAL_APERTURES.into_iter().zip(t.nasal_areas_cm2) {
             let s = &mut self.section[i];

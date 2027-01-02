@@ -3,6 +3,7 @@ use super::*;
 use super::{frequency::Complex, sampled::Reading};
 mod thorax;
 use thorax::Thorax;
+use crate::fold_law;
 use serde::Deserialize;
 use musebots_registry::units::DPA_PER_KPA;
 
@@ -66,12 +67,16 @@ impl Body {
 
 /** Pressure acts on the flow at the bottom of the trachea, including
 the inertia of the column. A loss or storage change here is separate
-from the work delivered to the airway. */
+from the work delivered to the airway.
+
+`voiced_from_dpa`: the least lung pressure that sounds the folds at their voice's own speaking pitch (the phonation threshold). */
 #[derive(Clone, Debug)]
 pub struct Respiration {
     body: Body,
     recoil: Recoil,
     thorax: Option<Thorax>,
+    voiced_from_dpa: f64,
+    begun: bool,
     pub above_rest_cm3: f64,
     pub expired_cm3: f64,
     pub inspired_cm3: f64,
@@ -100,7 +105,8 @@ impl Respiration {
             return Err("respiration starts beyond the pressure or storage range".into())
         }
         let thorax = body.thorax.then(|| Thorax::at(x, body.shift));
-        Ok(Self { body, recoil, thorax, above_rest_cm3: x, expired_cm3: 0., inspired_cm3: 0.,
+        let voiced_from_dpa = fold_law::threshold_kpa()?.iter().sum::<f64>() * DPA_PER_KPA;
+        Ok(Self { body, recoil, thorax, voiced_from_dpa, begun: false, above_rest_cm3: x, expired_cm3: 0., inspired_cm3: 0.,
             initial_erg: recoil.erg + thorax.map_or(0., |c| c.energy()), muscle_erg: 0., tracheal_erg: 0., resistance_erg: 0.,
             integration_loss_erg: 0., peak_error_erg: 0., low_cm3: x, high_cm3: x, pressure_dpa: 0., reversals: 0 })
     }
@@ -228,7 +234,8 @@ impl PassiveModel {
     pub(crate) fn respiratory_system(&mut self, text: &str) -> Result<(), String> {
         if !self.is_sampled() { return Err("respiration requires the sampled VocalWind solver".into()) }
         let body = if text == "reference" { Body::default() } else if text == "thorax" {
-            Body { thorax: true, ..Body::default() }
+            let body = Body::default();
+            Body { thorax: true, above_rest_cm3: SPEECH_BEGUN_ABOVE_REST * (body.total_cm3 - body.residual_cm3), ..body }
         } else {
             serde_json::from_str(text).map_err(|e| format!("respiration: {e}"))?
         };
@@ -244,21 +251,27 @@ impl PassiveModel {
         }
     }
 
-    /** Use the commanded component of pressure for the folds'
-    pitch map. Only the coupled respiratory port drives the airway. */
-    pub(crate) fn chest_effort(&mut self, pressures: [f64; TRIPLE]) -> f64 {
-        if let Some(chest) = self.respiration.as_mut().and_then(|r| r.thorax.as_mut()) {
-            chest.ask(pressures);
-            chest.command()
-        } else {
-            0.
-        }
+    /** The chest's muscles asked for `pressures` beside a net `effort`: what they are asked in all, the pressure the folds'
+    pitch map is read at. Only the coupled respiratory port drives the airway. The pressure asked is what the lungs are to
+    have: a speaker's muscles make up for the recoil, checking it over the resting volume and pressing against it under,
+    so that the pressure stands as the lungs empty (Draper, Ladefoged & Whitteridge 1959), and in a laugh is kept far
+    under the resting volume (Filippelli et al. 2001, doi:10.1152/jappl.2001.90.4.1441). They let go of it with the voice, under the
+    least pressure that sounds the folds, and the chest springs back by itself. Until the voice first sounds they hold the breath it was begun on. */
+    pub(crate) fn chest_effort(&mut self, effort: f64, pressures: [f64; TRIPLE]) -> f64 {
+        let Some(lung) = self.respiration.as_mut() else { return 0. };
+        let Some(chest) = lung.thorax.as_mut() else { return 0. };
+        chest.ask(pressures);
+        let asked = chest.command();
+        let voiced = ((effort + asked) / lung.voiced_from_dpa).clamp(0., 1.);
+        lung.begun |= voiced == 1.;
+        chest.make_up(-if lung.begun { voiced } else { 1. } * lung.recoil.dpa);
+        asked
     }
 
     pub(crate) fn continue_breath(&mut self, (above_rest_cm3, shift): (f64, f64)) {
         if let Some(lung) = &mut self.respiration {
             let body = Body { above_rest_cm3, shift, ..lung.body };
-            **lung = Respiration::new(body).expect("continuation of a valid breath");
+            **lung = Respiration { begun: true, ..Respiration::new(body).expect("continuation of a valid breath") };
         }
     }
 }

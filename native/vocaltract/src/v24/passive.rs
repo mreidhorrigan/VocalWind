@@ -589,12 +589,15 @@ mod openings;
 
 /** A tongue passage that can direct a jet at an obstacle. The distance
 to the incisors is positive behind them, measured from the middle of the
-section. The two areas are the passage and the mean at the sites struck,
-in cm². The law of the hiss gives the fraction of the jet force power
-reaching the teeth and the relative width when it reaches them. */
+section; `apart_cm` from the passage's own end or beginning, whichever is
+the nearer, and nothing where it reaches them. The two areas are the
+passage and the mean at the sites struck, in cm². The law of the hiss
+gives the fraction of the jet force power reaching the teeth and the
+relative width when it reaches them. */
 #[derive(Clone, Copy)]
 pub struct TongueJet {
     pub behind_incisors_cm: f64,
+    pub apart_cm: f64,
     pub to_lips_cm: f64,
     pub area_cm2: f64,
     pub struck_cm2: f64,
@@ -603,7 +606,8 @@ pub struct TongueJet {
 }
 
 impl TongueJet {
-    fn at(k: &TubeCoefficients, kind: usize) -> Option<Self> {
+    /// One of a tube's jets, by its kind; none where it has none that strikes.
+    pub(crate) fn at(k: &TubeCoefficients, kind: usize) -> Option<Self> {
         let g = k.constriction[..k.num_constrictions].iter()
             .find(|g| g.kind == kind && g.diameter > 0. && g.strike_count > 0)?;
         let at = g.narrowest;
@@ -611,6 +615,7 @@ impl TongueJet {
         let here = k.length[tube::FIRST_PHARYNX_SECTION..at].iter().sum::<f64>() + middle;
         Some(Self {
             behind_incisors_cm: k.incisor_pos_cm - here,
+            apart_cm: g.apart_cm,
             to_lips_cm: k.length[at..=tube::LAST_MOUTH_SECTION].iter().sum::<f64>() - middle,
             area_cm2: k.area[at],
             struck_cm2: g.struck,
@@ -649,6 +654,31 @@ pub struct JetSources {
 }
 
 impl JetSources {
+    /// The root of the mean square of one of the pressures over `samples` (dPa).
+    pub fn rms(samples: &[JetSources], get: fn(&JetSources) -> f64) -> f64 {
+        (samples.iter().map(|j| get(j).powi(2)).sum::<f64>() / samples.len() as f64).sqrt()
+    }
+
+    /** Where the outward tongue jet `k` struck over `samples`, each step
+    weighted by its squared driving pressure, and the share of that whose
+    passage is known. None where it drove nothing. */
+    pub fn aimed(samples: &[JetSources], k: usize) -> Option<(TongueJet, f64)> {
+        let known = |j: &JetSources| j.passages[k].map(|g| (g, j.outward[k].powi(2)));
+        let weight = samples.iter().filter_map(known).map(|(_, w)| w).sum::<f64>();
+        if weight <= 0. { return None }
+        let mean = |value: fn(TongueJet) -> f64| samples.iter().filter_map(known).map(|(g, w)| w * value(g)).sum::<f64>() / weight;
+        let jet = TongueJet {
+            behind_incisors_cm: mean(|v| v.behind_incisors_cm),
+            apart_cm: mean(|v| v.apart_cm),
+            to_lips_cm: mean(|v| v.to_lips_cm),
+            area_cm2: mean(|v| v.area_cm2),
+            struck_cm2: mean(|v| v.struck_cm2),
+            on_teeth: mean(|v| v.on_teeth),
+            grown: mean(|v| v.grown),
+        };
+        Some((jet, weight / samples.iter().map(|j| j.outward[k].powi(2)).sum::<f64>()))
+    }
+
     fn tongue_jets(&mut self, k: &TubeCoefficients) {
         self.passages = super::tds::TONGUE_JETS.map(|kind| TongueJet::at(k, kind));
         let area = |g: Option<TongueJet>| g.map_or(f64::INFINITY, |v| v.area_cm2);
@@ -1631,6 +1661,13 @@ fn duct_of(i: usize) -> Option<(usize, usize, bool)> {
     .find(|&(first, last, _)| (first..=last).contains(&i))
 }
 
+/**
+    The passages the glottis and the open air face (cm^2): the trachea's last and the pharynx's first, and the mouth's last
+    and the nose's. A jet's loss into each, or out of it, is its step's own (`lay_glottis`, `lay_end`). */
+pub(super) fn facing(k: &TubeCoefficients) -> [[f64; PAIR]; PAIR] {
+    [[tube::LAST_TRACHEA_SECTION, tube::FIRST_PHARYNX_SECTION], [tube::LAST_MOUTH_SECTION, tube::LAST_NOSE_SECTION]].map(|faces| faces.map(|s| k.area[s].max(MIN_AREA_CM2)))
+}
+
 impl PassiveModel {
     /**
         The network for a tube laid out as `template` (its static sections' lengths: the trachea's, the nose's, the
@@ -2127,6 +2164,7 @@ impl PassiveModel {
         still=0|1 (a section's measures equal in two frames taken as they are between them, else 2.4's weighing, the
         default: tds::Options::still_sections), flesh=measured|laid|HZ (how its walls come to what is asked of them: tds::Options::
         flesh_per_s), shapes=N (one of its frames in so many has its shape laid: tds::Options::shapes_every),
+        laid=N (the most samples a tube stands for where a step is one: tds::Options::laid_most),
         chance=N (whose noise its jets draw: tds::Options::noise_seed), cores=N (its
         step over so many cores, `cores`), help=1|eager|0|N (when the main thread steps a late part itself, `help`),
         step=sample|leapfrog (its network stepped once a sample, solved for that step -- the reduction, sampled.rs --, or
@@ -2176,6 +2214,7 @@ impl PassiveModel {
                 "still" => self.noise.options.still_sections = on,
                 "flesh" => self.noise.options.flesh_per_s = if v == "laid" { 0.0 } else if v == "measured" { super::tissue::muscled_per_s() } else { std::f64::consts::TAU * v.parse::<f64>().unwrap_or_else(|_| panic!("flesh={v}: measured, laid or the pitch its walls ring at, Hz")) },
                 "shapes" => self.noise.options.shapes_every = Some(v.parse().ok().filter(|n| *n > 0).unwrap_or_else(|| panic!("shapes={v}: a whole number, one frame in so many"))),
+                "laid" => self.noise.options.laid_most = Some(v.parse().ok().filter(|n| *n > 0).unwrap_or_else(|| panic!("laid={v}: a whole number, the most samples a tube stands for"))),
                 "chance" => self.noise.options.noise_seed = v.parse().unwrap_or_else(|_| panic!("chance={v}: a whole number, whose noise it is")),
                 "aspiration" => {
                     let x: Vec<f64> = v.split(':').map(|x| x.parse().unwrap_or_else(|_| panic!("aspiration={v}: GAIN:CUTOFF_HZ[:RISE_MS]"))).collect();
@@ -3247,9 +3286,10 @@ impl PassiveModel {
         what they say they displaced over the step, from the node each part of it is taken from) */
     fn lay_rest(&mut self, k: &TubeCoefficients, noise: Option<&TubeCoefficients>) {
         let dt = self.time_step;
-        self.lay_glottis(k);
+        let [beside, ends] = facing(k);
+        self.lay_glottis(beside);
         self.lay_widenings(k);
-        self.lay_joins(k);
+        self.lay_joins(k, ends);
         let (l1, l2, a1, a2) = (self.glottis.0[0], self.glottis.0[1], self.glottis.1[0], self.glottis.1[1]);
         self.f.iter_mut().for_each(|x| *x = 0.0);
         if let Some(n) = noise {
@@ -3312,7 +3352,7 @@ impl PassiveModel {
         (where its jet is stirred, what it loses there, for its turbulence: `stores`)
 
         (on an element's mean flow, the whole loss; on a neck, its own flow) */
-    fn lay_joins(&mut self, k: &TubeCoefficients) {
+    fn lay_joins(&mut self, k: &TubeCoefficients, ends: [f64; PAIR]) {
         if !self.slits.is_empty() { self.slit_flow(k); }
         self.neck.iter().for_each(|&e| (self.cpos[e], self.cneg[e]) = (0.0, 0.0));
         self.jpos.iter_mut().chain(&mut self.jneg).for_each(|x| *x = 0.0);
@@ -3340,7 +3380,7 @@ impl PassiveModel {
             }
         }
         for w in 0..2 {
-            self.lay_end(k, w);
+            self.lay_end(ends[w], w);
         }
     }
 
@@ -3348,10 +3388,9 @@ impl PassiveModel {
         A jet into the open air recovers nothing (`lay`'s, on one core and on several): the flow out of the lips
         (`w` 0) or the nostrils (1) loses its dynamic pressure whole, on its last element's own flow; the flow in,
         drawn from still air, none. (2.4's network, its pressures static, has the same of the flow out: its last
-        section's dynamic pressure is taken from its pressure and never given back.) */
+        section's dynamic pressure is taken from its pressure and never given back.) `area`: as wide as it opens (`facing`). */
     // (and kept, for its turbulence: `stores`)
-    fn lay_end(&mut self, k: &TubeCoefficients, w: usize) {
-        let area = k.area[[tube::LAST_MOUTH_SECTION, tube::LAST_NOSE_SECTION][w]].max(MIN_AREA_CM2);
+    fn lay_end(&mut self, area: f64, w: usize) {
         self.end_c[w] = 0.5 * AMBIENT_DENSITY_CGS / (area * area);
         self.jpos[self.radiating[w].0] += self.end_c[w];
     }
@@ -3671,15 +3710,13 @@ impl PassiveModel {
         for the flow up and for the flow down, by which the pressure there is under the node's below: up, the
         losses passed coming up and the section's own dynamic pressure; down, the pressure the flow has yet to
         lose going down, given back, and its own dynamic pressure taken as before) */
-    fn lay_glottis(&mut self, k: &TubeCoefficients) {
+    fn lay_glottis(&mut self, [below, above]: [f64; PAIR]) {
         let rho = AMBIENT_DENSITY_CGS;
         let ((l1, l2), (a1, a2)) = ((self.glottis.0[0], self.glottis.0[1]), (self.glottis.1[0], self.glottis.1[1]));
         let g = self.glottis_edge;
         self.mu[g] = rho * (l1 / a1 + l2 / a2);
         self.shared = if self.implicit_glottis { SHARED_COMPLIANCE * self.time_step * self.time_step / self.mu[g] } else { 0.0 };
         self.r[g] = l1 * viscous_per_length(a1) + l2 * viscous_per_length(a2);
-        let below = k.area[tube::LAST_TRACHEA_SECTION].max(MIN_AREA_CM2);
-        let above = k.area[tube::FIRST_PHARYNX_SECTION].max(MIN_AREA_CM2);
         self.cpos[g] = 0.5 * rho * (lost_term(below, a1, TRACT_RECOVERY_COEFF) + lost_term(a1, a2, GLOTTIS_RECOVERY_COEFF) + lost_term(a2, above, GLOTTIS_RECOVERY_COEFF));
         self.cneg[g] = 0.5 * rho * (lost_term(above, a2, GLOTTIS_RECOVERY_COEFF) + lost_term(a2, a1, GLOTTIS_RECOVERY_COEFF) + lost_term(a1, below, TRACT_RECOVERY_COEFF));
         let (up_into_lower, down_from_lower) = (lost_term(below, a1, TRACT_RECOVERY_COEFF), lost_term(a1, below, TRACT_RECOVERY_COEFF));
@@ -4115,7 +4152,7 @@ impl PassiveModel {
             share: if self.implicit_glottis { SHARED_COMPLIANCE } else { 0.0 },
             laid: w,
             moved: self.shared_moved,
-            beside: [k.area[tube::LAST_TRACHEA_SECTION].max(MIN_AREA_CM2), k.area[tube::FIRST_PHARYNX_SECTION].max(MIN_AREA_CM2)],
+            beside: facing(k)[0],
             recovered: [TRACT_RECOVERY_COEFF, GLOTTIS_RECOVERY_COEFF],
             thermal: if thermal { [self.node_y[a], self.node_y[b]] } else { [0.0; 2] },
             taken: if thermal { self.glottis_taken } else { [0.0; 2] },

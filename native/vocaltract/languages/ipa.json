@@ -46,7 +46,7 @@
     },
     "en-gb-scotland": {
       "about": "Scottish English in eSpeak NG writes a long open vowel with an ASCII colon, gives vowel plus r as one event in nurse, bird and sure, and can give the palatal release of a vowel as its own event.",
-      "own": {"a:": "a:", "ʌɹ": "V r\\", "əɹ": "@ r\\", "ʉɹ": "} r\\", "ʉː": "}", "ʲ": "i_^"}
+      "own": {"a:": "a:", "ʌɹ": "V r\\", "əɹ": "@ r\\", "ʉɹ": "} r\\", "ʲ": "i_^"}
     },
     "de": {
       "about": "German (eSpeak NG's de): it writes its long /a:/ as [ɑ ɑː], a final -er as [ɜ] and /r/ as a tap [ɾ]; elsewhere a tap is a short /d/ and [ɑ] the nearest /a/.",
@@ -55,9 +55,9 @@
       }
     },
     "en": {
-      "about": "English (eSpeak NG's en-us and en), on a body made to say it (src/blend.rs: its vowels where American speakers put them, languages/vowel-places.json). Its long [ɑː ɔː ɜː] the body's own /A O 3`/, a vowel's length being its speakers' (languages/lengths.json) and no phone's; [j], [ɹ], the tap [ɾ] and the diphthongs every language's (languages/phones.json); an r-coloured vowel two phones, the vowel and [ɹ]. On a body with no shape of [ɝ ɑ æ ʌ], their nearest. `after`: its [uː] begins far forward right after a consonant of the tongue's tip and [j] and goes back through its length: in the recordings of four Americans its second resonance falls there from 2,000 Hz to 1,250 (bdl), 1,750 to 1,340, 2,220 to 1,580 and 2,310 to 1,780, where after a lip's consonant or [w] it begins at 1,000, 1,200, 1,490 and 1,740; the two are two sounds to all that is measured of them.",
+      "about": "English (eSpeak NG's en-us and en), on a body made to say it (src/blend.rs: its vowels where American speakers put them, languages/vowel-places.json). The English UK MFA dictionary gives [ʉː] in blue and soon, as does eSpeak NG for the long central vowel in Scottish English. Both use the registered [ʉ] with its duration given separately. Its long [ɑː ɔː ɜː] the body's own /A O 3`/, a vowel's length being its speakers' (languages/lengths.json) and no phone's; [j], [ɹ], the tap [ɾ] and the diphthongs every language's (languages/phones.json); an r-coloured vowel two phones, the vowel and [ɹ]. On a body with no shape of [ɝ ɑ æ ʌ], their nearest. `after`: its [uː] begins far forward right after a consonant of the tongue's tip and [j] and goes back through its length: in the recordings of four Americans its second resonance falls there from 2,000 Hz to 1,250 (bdl), 1,750 to 1,340, 2,220 to 1,580 and 2,310 to 1,780, where after a lip's consonant or [w] it begins at 1,000, 1,200, 1,490 and 1,740; the two are two sounds to all that is measured of them.",
       "own": {
-        "əl": "@ l", "iə": "i @", "aɪə": "aI @", "ɑː": "A", "ɔː": "O", "ɜː": "3`", "ɑːɹ": "A r\\", "ɔːɹ": "O r\\", "oːɹ": "o r\\",
+        "əl": "@ l", "iə": "i @", "aɪə": "aI @", "ʉː": "}", "ɑː": "A", "ɔː": "O", "ɜː": "3`", "ɑːɹ": "A r\\", "ɔːɹ": "O r\\", "oːɹ": "o r\\",
         "ɛɹ": "E r\\", "ʊɹ": "U r\\", "ɪɹ": "I r\\", "aɪɚ": "aI 3`"
       },
       "nearest": {
@@ -68,6 +68,12 @@
           {"these": ["t", "d", "4", "n", "s", "z", "S", "Z", "tS", "dZ", "T", "D"], "said": "}u"},
           {"these": ["i_^"], "before": ["t", "d", "4", "n", "s", "z", "S", "Z", "tS", "dZ", "T", "D"], "said": "}u"}
         ]
+      }
+    },
+    "en-us": {
+      "about": "American English beside the rest: a [t] between a vowel, or one coloured as [ɹ] is, and the vowel that begins the next word is a tap (\"right around\"), as it is inside a word, where eSpeak NG has it: of four recorded readers three go on voicing through 68 to 84 in a hundred of them, the fourth through 28, as through 31 inside a word; not where a break, even one nobody pauses at, parts the two (\"light | and\": at most 3 of 15) (`vtl-speech taps`; research/VOICE_RUNNING_SPEECH.md, \"Tapped\").",
+      "after": {
+        "t": [{"these": ["nucleus", "rhotic"], "before": ["nucleus"], "across": true, "said": "4"}]
       }
     },
     "pt": {

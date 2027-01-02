@@ -367,6 +367,7 @@ impl PassiveModel {
         if k.stands > 0 {
             step.tree.lay(self);
             step.led.lay(self, &mut step.tree, k.stands, &mut step.moved);
+            step.led.face(facing(k), self.started);
         }
         child.end(Piece::Coefficients, 0);
         let child = Bracket::begin();
@@ -385,7 +386,8 @@ impl PassiveModel {
         self.noise.step_noise(k);
         counted.end(Piece::Noise, 0);
         let counted = Bracket::begin();
-        self.lay_joins(k);
+        let [beside, ends] = step.led.facing();
+        self.lay_joins(k, ends);
         counted.end(Piece::LayRest, 0);
         let counted = Bracket::begin();
         step.decayed = spent + self.lay_jets(k);
@@ -398,7 +400,7 @@ impl PassiveModel {
             nodes: Some(nodes),
             momentum: self.pi[g],
             laid: 1.0 / self.mu[g],
-            beside: [k.area[tube::LAST_TRACHEA_SECTION].max(MIN_AREA_CM2), k.area[tube::FIRST_PHARYNX_SECTION].max(MIN_AREA_CM2)],
+            beside,
             recovered: [TRACT_RECOVERY_COEFF, GLOTTIS_RECOVERY_COEFF],
             struck: on_an_edge(self.glottis_strike, step.h),
             ..GlottisAir::default()
@@ -422,7 +424,7 @@ impl PassiveModel {
         let counted = Bracket::begin();
         let (h, monitor, g) = (step.h, self.account.is_some(), self.glottis_edge);
         let nodes = [self.trachea_top, self.pharynx_bottom];
-        self.lay_glottis(k);
+        self.lay_glottis(step.led.facing()[0]);
         let stored = if monitor { self.stores_now(&mut step.tree) } else { 0.0 };
         let volume = self.glottis.0[0] * self.glottis.1[0] + self.glottis.0[1] * self.glottis.1[1];
         let displaced = if self.started && self.folds_displace { HALF * (volume - self.glottis_volume) } else { 0.0 };
@@ -583,11 +585,11 @@ mod tests {
     #[test]
     fn opposed_chest_efforts_conserve_work_and_carry_posture() {
         let (mut air, k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
-        air.respiratory_system("thorax").unwrap();
+        air.respiratory_system(r#"{"thorax":true}"#).unwrap();
         air.account = Some(Box::default());
         air.set_pressure_source(0., tube::FIRST_TRACHEA_SECTION as i32);
         for (n, drives) in [[0.; TRIPLE], [2000., 6000., 4000.], [0., 0., 5000.], [0.; TRIPLE]].into_iter().enumerate() {
-            air.chest_effort(drives);
+            air.chest_effort(0., drives);
             for _ in 0..512 { air.proceed_time_step_with(&k); }
             let r = air.respiration().unwrap();
             let a = air.account.as_deref().unwrap();
@@ -618,6 +620,51 @@ mod tests {
         assert_eq!(next.posture(), posture);
         assert!((next.initial_erg - stored).abs() < 1e-7);
         assert_eq!(next.muscle_erg + next.resistance_erg, 0.);
+    }
+
+    /** A voice's lungs have the pressure it asks however empty they are. The breath it begins on is held until it sounds, and once it
+    has sounded and asks nothing they fill again by their own recoil; all of it paid for by its muscles. */
+    #[test]
+    fn a_voices_pressure_stands_as_its_lungs_empty() {
+        const ASKED_DPA: f64 = 8000.;
+        const STEPS: usize = 512;
+        let (body, k, _) = sampled("fitted", OPEN_GLOTTIS_CM2, 1);
+        let run = |above: f64, asked: f64| {
+            let mut air = body.clone();
+            air.account = Some(Box::default());
+            air.respiratory_system(&format!(r#"{{"thorax":true,"above_rest_cm3":{above}}}"#)).unwrap();
+            air.set_pressure_source(0., tube::FIRST_TRACHEA_SECTION as i32);
+            for _ in 0..STEPS {
+                assert_eq!(air.chest_effort(0., [asked, asked, 0.]), asked);
+                air.proceed_time_step_with(&k);
+            }
+            let r = air.respiration().unwrap().clone();
+            assert!(r.residual().abs() < 1e-8 * r.initial_erg.max(r.muscle_erg.abs()).max(1.));
+            r
+        };
+        let full = run(0., ASKED_DPA).expired_cm3;
+        for above in [900., -1000.] {
+            let held = run(above, ASKED_DPA);
+            assert!((held.expired_cm3 / full - 1.).abs() < 0.02, "{} cm3 for {full} at {above}", held.expired_cm3);
+            assert!((held.muscle_erg > run(0., ASKED_DPA).muscle_erg) == (above < 0.));
+        }
+        let quiet = |air: &mut PassiveModel| {
+            for _ in 0..STEPS {
+                air.chest_effort(0., [0.; TRIPLE]);
+                air.proceed_time_step_with(&k);
+            }
+            air.respiration().unwrap().clone()
+        };
+        let mut air = body.clone();
+        air.respiratory_system("thorax").unwrap();
+        air.set_pressure_source(0., tube::FIRST_TRACHEA_SECTION as i32);
+        let full = air.respiration().unwrap().above_rest_cm3;
+        let held = quiet(&mut air);
+        assert!(full > 0. && (held.above_rest_cm3 - full).abs() < 1e-3 * full, "{full} cm3, then {}", held.above_rest_cm3);
+        air.continue_breath((-1000., 0.));
+        let let_go = quiet(&mut air);
+        assert_eq!(let_go.muscle_erg, 0.);
+        assert!(let_go.inspired_cm3 > 0. && let_go.above_rest_cm3 > -1000., "in {} out {} cm3", let_go.inspired_cm3, let_go.expired_cm3);
     }
 
     /** An unbalanced fold step must survive in the total. In a

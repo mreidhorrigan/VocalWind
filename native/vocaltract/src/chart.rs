@@ -9,19 +9,26 @@
     port open or not; whether the voice was heard; what the mouth's air was driven by, as an ejective's is by a rising larynx
     and a click's by the tongue; and what a listener takes it for, which another program says of the sounds kept here. What a
     letter asks of each is in the chart's `manners`, by what the manner's name means, and holds nothing of how a voice is made. */
-use crate::inventory::language_file;
+use crate::hisses;
+use crate::inventory::{inventory, language_file, phone};
 use crate::laws::median;
+use crate::made;
 use crate::manner::Manner;
-use crate::measures::{self, Course, Segment};
+use crate::marks::is_mark;
+use crate::measures::{self, Break, Course, Part, Resonances, Segment};
 use crate::phones::phones_in;
 use crate::pieces::Work;
-use crate::ssml::{self, Settings};
+use crate::rules::rules24;
+use crate::segments::{self, said_of};
+use crate::ssml::{self, Reading, Settings};
+use crate::still::{Noise, Still};
 use crate::v24::constants::{AMBIENT_DENSITY_CGS, AUDIO_SAMPLING_RATE_HZ};
-use crate::v24::gestural::{CURVE_SAMPLING_RATE, NUM_CHUNK_SAMPLES};
+use crate::v24::gestural::{held_beside, CURVE_SAMPLING_RATE, NUM_CHUNK_SAMPLES};
 use crate::v24::glottis::FREQUENCY;
-use crate::v24::passive::{Breath, Trace};
+use crate::v24::passive::{Breath, JetSources, Trace};
 use crate::v24::performed::Performed;
-use crate::v24::swings;
+use crate::v24::swings::{self, Swung};
+use crate::v24::tds::LIPS_JET;
 use crate::v24::tract::VocalTract;
 use crate::v24::tube::MIN_AREA_CM2;
 use crate::v24::voice::Voice;
@@ -87,7 +94,8 @@ struct Frames {
 
 /**
     What a manner's name asks of the mouth: how many times its passage is shut, at least and, where that is asked, at most;
-    whether the nose's port is open; and what its air is driven by where that is not the lungs alone. */
+    whether the nose's port is open; what its air is driven by where that is not the lungs alone; and whether it `hisses`, which its
+    place says how (`Hissing`). */
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Asks {
@@ -95,6 +103,44 @@ pub struct Asks {
     pub nose: bool,
     #[serde(default)]
     pub air: Option<Air>,
+    #[serde(default)]
+    pub hisses: Option<Along>,
+}
+
+/// Which way the tongue leaves the air of a hiss.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Along {
+    Middle,
+    Sides,
+}
+
+/// Which of the breath's passages a noise is made in.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Passage {
+    Folds,
+    Tongue,
+    Lips,
+}
+
+/// What a hiss has of the upper teeth: its passage ends at their edge, and the air is forced through between it and them (`At`); or its jet leaves a passage behind them, crosses the gap and strikes them (`Struck`).
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Teeth {
+    At,
+    Struck,
+}
+
+/**
+    How a consonant's hiss is made by its place, whoever says it and in whatever accent: by which passage, and what it has of the
+    teeth, where that is known. An accent, a voice or a neighbour may move the mouth, never this. */
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Hissing {
+    pub by: Passage,
+    #[serde(default)]
+    pub teeth: Option<Teeth>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
@@ -117,6 +163,9 @@ pub struct Chart {
     heights: Vec<String>,
     backnesses: Vec<String>,
     manners: BTreeMap<String, Asks>,
+    hisses: BTreeMap<String, Hissing>,
+    at_teeth_cm: f64,
+    opens_over_s: f64,
     told: map::Told,
     pub letters: Vec<Letter>,
     pub marks: Vec<Mark>,
@@ -176,6 +225,125 @@ impl Chart {
     pub fn asks(&self, letter: &Letter) -> Option<&Asks> {
         self.manners.get(letter.manner.as_deref()?)
     }
+
+    /**
+        How a consonant's sound is made, in words, by what its manner and its place ask: the register of each letter's mechanism, which no
+        accent changes. None of a vowel. */
+    pub fn mechanism(&self, letter: &Letter) -> Option<String> {
+        let (asks, place) = (self.asks(letter)?, letter.place.as_deref()?);
+        let shut = match asks.shuts {
+            (0, _) => "narrowed and never shut",
+            (1, _) => "shut once",
+            _ => "beaten shut again and again by the breath",
+        };
+        let air = asks.air.map(|air| match air {
+            Air::Out => "its air pressed out by the closed folds rising",
+            Air::In => "its air thinned by the folds sinking",
+            Air::Pocket => "a pocket of air between two closures thinned by the tongue",
+        });
+        let nose = asks.nose.then_some("the breath let out through the nose");
+        let hiss = self.hissing(letter).map(|how| match (how.by, how.teeth, asks.hisses) {
+            (Passage::Folds, _, _) => "noise made by the breath between the open folds",
+            (_, _, Some(Along::Sides)) => "noise made by the air forced past the tongue's sides",
+            (Passage::Tongue, Some(Teeth::At), _) => "noise made by the air forced between the tongue's tip and the upper teeth",
+            (Passage::Tongue, Some(Teeth::Struck), _) => "noise made by a jet from behind the teeth striking them",
+            (Passage::Lips, Some(Teeth::At), _) => "noise made by the air forced between the lower lip and the upper teeth",
+            (Passage::Lips, _, _) => "noise made by the air forced between the lips",
+            (Passage::Tongue, None, _) => "noise made by the air forced through between the tongue and what it is raised to",
+        });
+        let voice = if letter.voiced == Some(true) { "the folds swinging" } else { "the folds still" };
+        Some([Some(format!("{place}, {shut}")), nose.map(Into::into), air.map(Into::into), hiss.map(Into::into), Some(voice.into())].into_iter().flatten().collect::<Vec<String>>().join("; "))
+    }
+
+    /// The letter of the chart a phone is, or is a marked one of; none of a vowel, a pause or a phone that is no letter's.
+    pub fn letter_of(&self, name: &str) -> Option<&Letter> {
+        let ipa = &phone(name)?.ipa;
+        let plain = |ipa: &str| ipa.chars().filter(|c| !is_mark(*c)).collect::<String>();
+        let is = |as_written: &dyn Fn(&str) -> String| self.letters.iter().find(|l| l.class == Class::Consonant && ipa.iter().any(|own| as_written(own) == l.ipa));
+        is(&str::to_string).or_else(|| is(&plain))
+    }
+
+    /// How a letter's hiss is made; none of one that has none, or whose place is two at once and says of neither which it is.
+    pub fn hissing(&self, letter: &Letter) -> Option<Hissing> {
+        let along = self.asks(letter)?.hisses?;
+        let hissing = self.hisses.get(letter.place.as_deref()?).copied()?;
+        Some(Hissing { teeth: hissing.teeth.filter(|_| along == Along::Middle), ..hissing })
+    }
+}
+
+/**
+    Where a sound's noise was made, by the engine's own jets: the passage whose drove the air the most, or, held still, whose is heard
+    the most; how strongly it drove it, and how strongly the next of them did, the tongue's other passage too (the root of the mean square, dPa); and for the tongue's,
+    what share of its force reached the teeth (0 to 1) and how far behind their edge its passage ended (cm; nothing where it reached
+    them, less than nothing where it began in front of them). */
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Hissed {
+    pub by: Passage,
+    pub dpa: f64,
+    pub next_dpa: f64,
+    pub on_teeth: f64,
+    pub behind_teeth_cm: Option<f64>,
+}
+
+impl Hissed {
+    /// By the jets over some of its steps; none where there are none.
+    fn over(jets: &[JetSources]) -> Option<Hissed> {
+        if jets.is_empty() {
+            return None;
+        }
+        let mut each = [(Passage::Folds, JetSources::rms(jets, |j| j.exit + j.wall)), (Passage::Tongue, JetSources::rms(jets, |j| j.tongue)), (Passage::Lips, JetSources::rms(jets, |j| j.lips))];
+        each.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let outward = [JetSources::rms(jets, |j| j.outward[0]), JetSources::rms(jets, |j| j.outward[1])];
+        let stronger = usize::from(outward[1] >= outward[0]);
+        let by_tongue = each[0].0 == Passage::Tongue;
+        let aimed = JetSources::aimed(jets, stronger).map(|(jet, _)| jet).filter(|_| by_tongue);
+        let its_other = if by_tongue { outward[1 - stronger] } else { 0.0 };
+        Some(Hissed { by: each[0].0, dpa: each[0].1, next_dpa: each[1].1.max(its_other), on_teeth: aimed.map_or(0.0, |jet| jet.on_teeth), behind_teeth_cm: aimed.map(|jet| jet.apart_cm) })
+    }
+
+    /// Where and how a mouth held so makes its noise, by each of its jets as it is heard, the loudest first (`Still::noises`); none where nothing in it is narrow enough to. How strongly is of a natural-log band under each noise's corner.
+    fn held(each: &[Noise]) -> Option<Hissed> {
+        let Noise { kind, dpa, stands, .. } = *each.first()?;
+        let by = if kind == LIPS_JET { Passage::Lips } else { Passage::Tongue };
+        let on_teeth = stands.filter(|_| by == Passage::Tongue).map_or(0.0, |jet| jet.on_teeth);
+        Some(Hissed { by, dpa, next_dpa: each.get(1).map_or(0.0, |next| next.dpa), on_teeth, behind_teeth_cm: stands.map(|jet| jet.apart_cm) })
+    }
+}
+
+/// One of a voice's own shapes of a hiss, held, the lungs' whole breath over its folds: the letter it is of (the voiceless of two that share it), what makes its noise, how much louder that is heard than any other the same breath makes in the mouth (dB), what share of the breath's pressure is left for it (0 to 1), and whether it is made with that and as its place makes it (`Hissing`).
+#[derive(Clone, Debug)]
+pub struct Held {
+    pub shape: String,
+    pub letter: &'static str,
+    pub hiss: Option<Hissed>,
+    pub over_others_db: f64,
+    pub left: f64,
+    pub its_own: bool,
+}
+
+/**
+    Every hiss of the chart's that a voice has a shape of, held still and blown, in each context it was made for and beside each vowel its language's body says, as a score holds it there
+    (`held_beside`): whether each keeps its own way of making its noise, whatever speaker, accent or fit the voice was made of. */
+pub fn hisses_held(tract: &VocalTract) -> Vec<Held> {
+    let (mut still, mut on) = (Still::new(tract, &[]), tract.clone());
+    let hissing: Vec<(&str, &Letter)> = inventory().phones.iter().filter_map(|(name, p)| Some((p.oral.as_deref()?, chart().letter_of(name)?))).filter(|(_, letter)| chart().hissing(letter).is_some()).collect();
+    let letters: BTreeMap<&str, &Letter> = [true, false].into_iter().flat_map(|voiced| hissing.iter().copied().filter(move |(_, letter)| (letter.voiced == Some(true)) == voiced)).collect();
+    let said: Vec<&str> = tract.shapes.iter().map(|(name, _)| name.as_str()).filter(|name| said_of(name).is_some()).collect();
+    let mut all = Vec::new();
+    for (oral, letter) in letters {
+        let made = made::CONTEXTS.iter().map(|context| format!("{oral}({context})")).filter_map(|shape| Some((tract.shape(&shape)?, shape)));
+        let beside = said.iter().filter_map(|vowel| Some((held_beside(tract, oral, vowel)?, format!("{oral} beside {vowel}"))));
+        for (stands, shape) in made.chain(beside) {
+            on.calculate(&stands);
+            let noises = still.noises(&on.tube(), rules24().lungs.pressure_dpa);
+            let hiss = Hissed::held(&noises);
+            let left = noises.first().map_or(0.0, |own| own.left);
+            let its_own = left >= hisses::left_at_least() && chart().hissing(letter).is_some_and(|asked| hiss.is_some_and(|did| map::hissed(&asked, chart().at_teeth_cm, &did)));
+            let over_others_db = noises.get(1).map_or(f64::INFINITY, |next| noises[0].heard_db - next.heard_db);
+            all.push(Held { shape, letter: &letter.ipa, hiss, over_others_db, left, its_own });
+        }
+    }
+    all
 }
 
 /**
@@ -185,8 +353,8 @@ impl Chart {
 
     `narrowed`: Where the mouth was narrowed for it, none of a sound with nothing beside it.
 
-    `shut_s`: How long the passage was shut each time (s), from the middle of the sound before to the middle of the one after,
-    and `cycle_s` how long a cycle of the voice is there: what is shut for less than half of one, the voice's own swing shuts
+    `shut_s`: How long the passage was shut each time (s), from the middle of a vowel before it to the middle of one after it,
+    beside anything else from edge to edge of its own; and `cycle_s` how long a cycle of the voice is there: what is shut for less than half of one, the voice's own swing shuts
     and opens in walls that all but touch, and nobody closed it.
 
     `port_cm2`: How wide the nose's port stood about its middle, and `folds_cm2` how far apart the folds; `folds_shut_s`, how
@@ -205,6 +373,13 @@ impl Chart {
     `levels_db`: How loud it is in each of `measures::BANDS_HZ` over each third, against the vowels beside it.
 
     `release_s`: When a closure is heard let go, from its beginning; none where no burst is heard.
+
+    `hiss`: Where its noise was made: a hiss's about its middle, whatever shuts as it ends; another's, where it is shut, from when it is let go until it ends.
+
+    `parts_cm2`: How wide the passage came to stand, where it was narrowest, between this sound's middle and the next one's, where that is a consonant too, or where that one,
+    shut, is let go before: two that are made in one movement never part wider than the more open of them, and a vowel is heard between two that do.
+
+    `opens_cm2_s`: How fast its longest closure opens, where the passage is narrowest, over the first `opens_over_s`.
 
     `resonances_hz`: Its first three resonances about its middle, as heard. */
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -225,7 +400,28 @@ pub struct Did {
     pub stands_s: f64,
     pub levels_db: Option<Course>,
     pub release_s: Option<f64>,
+    #[serde(default)]
+    pub hiss: Option<Hissed>,
+    #[serde(default)]
+    pub parts_cm2: Option<f64>,
+    #[serde(default)]
+    pub opens_cm2_s: Option<f64>,
     pub resonances_hz: Option<[f64; TRIPLE]>,
+}
+
+/// What is heard of a whole sound, read once for all of its `sounds`.
+struct Heard {
+    resonances: Vec<Resonances>,
+    voicing: Vec<[f64; TRIPLE]>,
+    courses: Vec<Option<Course>>,
+    breaks: Vec<Option<Break>>,
+}
+
+impl Heard {
+    fn of(sound: &[f64], sounds: &[Segment]) -> Result<Heard, String> {
+        let hz = f64::from(AUDIO_SAMPLING_RATE_HZ);
+        Ok(Heard { resonances: measures::formants(sound, hz, sounds)?, voicing: measures::voicing(sound, hz, sounds)?, courses: measures::courses(sound, hz, sounds)?, breaks: measures::breaks(sound, hz, sounds)? })
+    }
 }
 
 /**
@@ -289,23 +485,32 @@ fn spells(shut: impl Iterator<Item = bool>) -> Vec<Range<usize>> {
 }
 
 impl Did {
-    /// What was done over the sound `k` of `sounds`, on their own time, by the record of the breath, `rate` of it a second, by the sound itself, at the engine's rate, and by its folds' swings beside what was laid for them.
-    fn over(sounds: &[Segment], k: usize, (breath, rate): (&[Breath], f64), sound: &[f64], folds: (f64, f64), narrowed: Option<Narrowed>, hz: f64) -> Result<Did, String> {
+    /// What was done over the sound `k` of `sounds`, on their own time, by the record of the breath and its jets, `rate` of it a second, by what is heard of the whole sound, and by its folds' swings beside what was laid for them.
+    fn over(sounds: &[Segment], k: usize, (breath, jets, rate): (&[Breath], &[JetSources], f64), heard: &Heard, folds: (f64, f64), narrowed: Option<Narrowed>, hz: f64) -> Did {
         let middle = |s: &Segment| HALF * (s.begin_s + s.end_s);
         let at = |s: f64| ((s * rate).max(0.0) as usize).min(breath.len());
         let own = &sounds[k];
         let quarter = QUARTER * (own.end_s - own.begin_s);
-        let about = &breath[at(own.begin_s + quarter)..at(own.end_s - quarter)];
-        let wide = &breath[at(k.checked_sub(1).map_or(own.begin_s, |j| middle(&sounds[j])))..at(sounds.get(k + 1).map_or(own.end_s, middle))];
+        let inside = at(own.begin_s + quarter)..at(own.end_s - quarter);
+        let about = &breath[inside.clone()];
+        let beside = |j: Option<usize>, edge: f64| j.and_then(|j| sounds.get(j)).filter(|s| s.part == Part::Nucleus).map_or(edge, middle);
+        let wide = &breath[at(beside(k.checked_sub(1), own.begin_s))..at(beside(Some(k + 1), own.end_s))];
+        let whole = at(own.begin_s)..at(own.end_s);
+        let let_go = breath[whole.clone()].iter().rposition(|b| b.least <= MIN_AREA_CM2).filter(|_| !segments::is_fricative(&own.phone)).map(|last| whole.start + last + 1);
         let shut = spells(wide.iter().map(|b| b.least <= MIN_AREA_CM2));
-        let held = shut.iter().max_by_key(|run| run.len()).map_or(about, |run| &wide[run.start + run.len() / PAIR..run.end]);
+        let longest = shut.iter().max_by_key(|run| run.len());
+        let held = longest.map_or(about, |run| &wide[run.start + run.len() / PAIR..run.end]);
+        let over_s = chart().opens_over_s;
         let of = |of: fn(&Breath) -> f64| median(about.iter().map(of).collect());
         let mean = |of: fn(&Breath) -> f64| held.iter().map(of).sum::<f64>() / held.len().max(1) as f64 / DPA_PER_CM_H2O;
-        let read_hz = f64::from(AUDIO_SAMPLING_RATE_HZ);
-        let resonances = measures::formants(sound, read_hz, sounds)?[k][1];
         let through_shut = |b: &Breath| MIN_AREA_CM2 * (PAIR as f64 * (b.under - b.over).abs() / AMBIENT_DENSITY_CGS).sqrt();
         let folds_shut = spells(wide.iter().map(|b| b.flow <= through_shut(b)));
-        Ok(Did {
+        let next = sounds.get(k + 1).filter(|s| s.part == Part::Consonant).map(|next| {
+            let stands = at(next.begin_s)..at(middle(next));
+            let last_shut = breath[stands.clone()].iter().rposition(|b| b.least <= MIN_AREA_CM2).map(|last| stands.start + last);
+            at(middle(own))..last_shut.unwrap_or(stands.end)
+        });
+        Did {
             middle_cm2: of(|b| b.least),
             narrowed,
             shut_s: shut.iter().map(|run| run.len() as f64 / rate).collect(),
@@ -317,13 +522,16 @@ impl Did {
             under_cm_h2o: mean(|b| b.under),
             thinnest_cm_h2o: mean(|b| b.thinnest),
             swing: swings::in_thirds(&swings::swings(breath, rate, |_| hz), sounds, k),
-            voiced: measures::voicing(sound, read_hz, sounds)?[k],
+            voiced: heard.voicing[k],
             swings_s: folds.0,
             stands_s: folds.1,
-            levels_db: measures::courses(sound, read_hz, sounds)?[k],
-            release_s: measures::breaks(sound, read_hz, sounds)?[k].and_then(|b| b.release_s),
-            resonances_hz: resonances.map(|peaks| peaks.map(|p| p.hz)),
-        })
+            levels_db: heard.courses[k],
+            release_s: heard.breaks[k].as_ref().and_then(|b| b.release_s),
+            hiss: Hissed::over(jets.get(let_go.map_or(inside, |from| from..whole.end)).unwrap_or_default()),
+            parts_cm2: next.and_then(|until| breath.get(until)).map(|between| between.iter().map(|b| b.least).fold(0.0, f64::max)),
+            opens_cm2_s: longest.and_then(|run| wide.get(run.end + (over_s * rate) as usize)).map(|then| then.least / over_s),
+            resonances_hz: heard.resonances[k][1].map(|peaks| peaks.map(|p| p.hz)),
+        }
     }
 }
 
@@ -336,6 +544,79 @@ fn asked_among(sounds: &[Segment], framed: bool) -> Option<Range<usize>> {
         (false, [only]) => Some(*only..only + 1),
         _ => None,
     }
+}
+
+/// A performed utterance as it sounded: its mouth's frames, and the engine's own record of its breath and its jets, `rate` of it a second, and of its folds' swings.
+struct Sounded<'a> {
+    one: &'a Performed,
+    frames: Vec<(Vec<f64>, Vec<f64>)>,
+    sound: Vec<f64>,
+    breath: Vec<Breath>,
+    jets: Vec<JetSources>,
+    rate: f64,
+    swung: Vec<Swung>,
+}
+
+impl<'a> Sounded<'a> {
+    fn of(voice: &Voice, reading: &Reading, one: &'a Performed, tract: &VocalTract) -> Result<Sounded<'a>, String> {
+        let (sound, mut synth) = voice.sound_performed(tract, reading, one, Trace::breath().with_sources(), None);
+        let (breath, jets) = synth.passive.as_mut().map(|passive| (passive.trace.take_breath(), passive.trace.take_sources().unwrap_or_default())).unwrap_or_default();
+        if breath.is_empty() {
+            return Err("the chart is read off the passive core's record of the breath: acoustics=vocalwind is asked for".into());
+        }
+        let rate = f64::from(AUDIO_SAMPLING_RATE_HZ) * voice.steps() as f64;
+        let swung = one.swung(&breath, rate)?;
+        Ok(Sounded { one, frames: one.score.frames_of(&one.curves), sound, breath, jets, rate, swung })
+    }
+
+    /// What the mouth and its air did over each of `runs` of its sounds, in their order, each run taken for one sound.
+    fn did(&self, tract: &mut VocalTract, runs: &[Range<usize>]) -> Result<Vec<(Segment, Did)>, String> {
+        let (all, mut sounds, mut at, mut from) = (&self.one.sounds, Vec::new(), Vec::new(), 0);
+        for run in runs {
+            sounds.extend_from_slice(&all[from..run.start]);
+            at.push(sounds.len());
+            sounds.push(Segment { end_s: all[run.end - 1].end_s, ..all[run.start].clone() });
+            from = run.end;
+        }
+        sounds.extend_from_slice(&all[from..]);
+        let heard = Heard::of(&self.sound, &sounds)?;
+        let pitch = &self.one.curves.glottis[FREQUENCY];
+        let mut one = |run: &Range<usize>, k: usize| {
+            let own = sounds[k].clone();
+            let folds = self.swung[run.clone()].iter().fold((0.0, 0.0), |(swings, stands), x| (swings + x.swings_s, stands + x.stands_s));
+            let hz = pitch[((HALF * (own.begin_s + own.end_s) * CURVE_SAMPLING_RATE as f64) as usize).min(pitch.len() - 1)];
+            let narrowed = Narrowed::over(tract, &self.frames, &sounds, k);
+            let did = Did::over(&sounds, k, (&self.breath, &self.jets, self.rate), &heard, folds, narrowed, hz);
+            (own, did)
+        };
+        Ok(runs.iter().zip(at).map(|(run, k)| one(run, k)).collect())
+    }
+}
+
+/// A consonant of something said: when, what the mouth did over it, and what of that is not as its letter asks.
+pub struct Told {
+    pub sound: Segment,
+    pub did: Did,
+    pub astray: Vec<map::Astray>,
+}
+
+/**
+    Every consonant of a document as `voice` says it, each judged by what its letter asks, as the chart's sayings are (`map::astray`): in running
+    speech a sound may be shortened, drawn to its neighbour's place or never let go, and is still made as its kind is made. */
+pub fn consonants(voice: &Voice, settings: &Settings, tail_s: f64, document: &str) -> Result<Vec<Told>, String> {
+    let mut reading = ssml::read(document, settings)?;
+    if let Some(manner) = &settings.manner {
+        reading.retime(manner);
+    }
+    let mut tract = voice.speaker.tract.clone();
+    let mut told = Vec::new();
+    for one in voice.perform(&mut reading, settings, &mut tract, tail_s)? {
+        let letters: Vec<Option<&Letter>> = one.sounds.iter().map(|s| chart().letter_of(&s.phone)).collect();
+        let runs: Vec<Range<usize>> = letters.iter().enumerate().filter(|(_, letter)| letter.is_some()).map(|(k, _)| k..k + 1).collect();
+        let did = Sounded::of(voice, &reading, &one, &tract)?.did(&mut tract, &runs)?;
+        told.extend(letters.iter().flatten().zip(did).map(|(letter, (sound, did))| Told { astray: map::astray_from(letter, &did), sound, did }));
+    }
+    Ok(told)
 }
 
 /// A saying asked of `voice` in a language, sounded, and written to `file` (32-bit floats from its score's start): what it came to.
@@ -357,23 +638,10 @@ fn say(voice: &Voice, settings: &Settings, tail_s: f64, language: &str, asked: &
     let Some(range) = asked_among(&one.sounds, asked.framed()) else {
         return Ok(refused(format!("read together with what is beside it: {}", one.sounds.iter().map(|s| s.phone.as_str()).collect::<Vec<_>>().join(" "))));
     };
-    let (sound, mut synth) = voice.sound_performed(&tract, &reading, &one, Trace::breath(), None);
-    let breath = synth.passive.as_mut().map(|passive| passive.trace.take_breath()).unwrap_or_default();
-    if breath.is_empty() {
-        return Err("the chart is read off the passive core's record of the breath: acoustics=vocalwind is asked for".into());
-    }
-    let rate = f64::from(AUDIO_SAMPLING_RATE_HZ) * voice.steps() as f64;
-    let swung = &one.swung(&breath, rate)?[range.clone()];
-    let folds = swung.iter().fold((0.0, 0.0), |(swings, stands), x| (swings + x.swings_s, stands + x.stands_s));
-    let own = Segment { end_s: one.sounds[range.end - 1].end_s, ..one.sounds[range.start].clone() };
-    let span_s = [own.begin_s, own.end_s];
-    let sounds: Vec<Segment> = one.sounds[..range.start].iter().cloned().chain([own]).chain(one.sounds[range.end..].iter().cloned()).collect();
-    let narrowed = Narrowed::over(&mut tract, &one.score.frames_of(&one.curves), &sounds, range.start);
-    let hz = &one.curves.glottis[FREQUENCY];
-    let hz = hz[((HALF * (span_s[0] + span_s[1]) * CURVE_SAMPLING_RATE as f64) as usize).min(hz.len() - 1)];
-    let did = Did::over(&sounds, range.start, (&breath, rate), &sound, folds, narrowed, hz)?;
-    std::fs::write(file, sound.iter().flat_map(|x| (*x as f32).to_le_bytes()).collect::<Vec<u8>>()).map_err(|e| format!("{}: {e}", file.display()))?;
-    Ok(Said { ipa: asked.ipa.clone(), written, phones, nearest, span_s, warnings: reading.warnings.clone(), refused: None, did: Some(did) })
+    let sounded = Sounded::of(voice, &reading, &one, &tract)?;
+    let Some((own, did)) = sounded.did(&mut tract, &[range])?.pop() else { return Ok(refused("nothing was said".into())) };
+    std::fs::write(file, sounded.sound.iter().flat_map(|x| (*x as f32).to_le_bytes()).collect::<Vec<u8>>()).map_err(|e| format!("{}: {e}", file.display()))?;
+    Ok(Said { ipa: asked.ipa.clone(), written, phones, nearest, span_s: [own.begin_s, own.end_s], warnings: reading.warnings.clone(), refused: None, did: Some(did) })
 }
 
 /// The sound kept of the chart's saying `at` in `folder`.
@@ -406,6 +674,33 @@ mod tests {
         assert_eq!(letters.len(), chart.letters.len(), "a letter twice");
         assert!(chart.asked().iter().all(|a| a.written().contains(&a.ipa) && !a.written().contains(HERE)));
         assert!(chart.asked().iter().filter(|a| a.means.is_some()).all(Asked::framed));
+    }
+
+    /** Each hiss a voice has a shape of is made where and how its own place makes it, beside every vowel, in every voice as the maker leaves
+        it for American English (blend.rs): "th" forced through between the tongue and the teeth, "s" thrown at them from behind, "f" let
+        through between the lip and them. */
+    #[test]
+    fn every_hiss_keeps_its_own_way_of_making_its_noise() {
+        const ENGLISH: [&str; 4] = ["f", "θ", "s", "ʃ"];
+        let (voices, home) = (crate::blend::Voices::read(&crate::blend::voices_file()).unwrap(), crate::blend::synthesis_home());
+        for id in ["JD2", "M01", "W02"] {
+            if !Path::new(&voices.file(&home, id).unwrap()).exists() {
+                eprintln!("skipped: {id}'s file is not on this machine");
+                continue;
+            }
+            let found = voices.blend_text(&home, &format!("{id}=1")).unwrap();
+            let mut tract = VocalTract { mended: true, ..crate::v24::speaker::Speaker::parse(&found).unwrap().tract };
+            tract.open_throat();
+            made::hold(&mut tract, "en-us");
+            made::beside_every_vowel(&mut tract, "en-us");
+            hisses::lay_passages(&mut tract).unwrap();
+            let held = hisses_held(&tract);
+            assert!(held.iter().any(|h| h.letter == "θ") && held.iter().any(|h| h.letter == "s"));
+            let lost: Vec<&Held> = held.iter().filter(|h| !h.its_own).collect();
+            assert!(lost.is_empty(), "{id}: {lost:#?}");
+            let hardly: Vec<&Held> = held.iter().filter(|h| ENGLISH.contains(&h.letter) && h.over_others_db < inventory().hisses.alone.over_others_db).collect();
+            assert!(hardly.is_empty(), "{id}, hardly heard over the rest of its breath: {hardly:#?}");
+        }
     }
 
     #[test]

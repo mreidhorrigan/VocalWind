@@ -1,0 +1,19 @@
+{
+ "about": "The varieties of the languages the voices speak, and what each takes from which (src/varieties.rs; research/VOICE_ACCENTS_AND_LAUGH_PLAN.md, \"Accents by place and time\"). Each is named as the composer's styles are (registry/method/counterpoint.json): the years (ISO 8601-2, ~ about, .. still) those measured of it spoke in, the place (ISO 3166, or a UN M49 number for a wider one) and what it is called. `tags`: the language tags a text or a part asks for it by (BCP 47, as eSpeak NG names its voices); a tag of none of them is looked up a subtag shorter at a time (RFC 4647's lookup). `from`: the varieties it takes what is not measured of it from, each with its weight, the heaviest first and theirs after. `stands_in`: whose measures are taken for a variety's where nobody of it nor of what it comes from was measured: a stand-in, not a parent. The narrowest is a character: one person's way of speaking, or some persons' between them (`speakers`, by their names in corpora.json, each with its share). It takes from the variety its speakers were recorded in, whose measures of them it is said by, and says here or in the other files only what is its own. The other files here hold what was measured of each, under its name, and only what is a variety's: how its speakers use a mouth, never whose mouth, nor how a voice of ours makes it.",
+ "varieties": {
+  "1700~--.._001_english": {"tags": ["en"], "stands_in": "1995~--2024~_US_general-american"},
+  "1995~--2024~_US_general-american": {"tags": ["en-us"], "from": {"1700~--.._001_english": 1}},
+  "2003_US_bdl": {"tags": ["en-us-x-bdl"], "from": {"1995~--2024~_US_general-american": 1}, "speakers": {"bdl": 1}},
+  "2003_US_clb": {"tags": ["en-us-x-clb"], "from": {"1995~--2024~_US_general-american": 1}, "speakers": {"clb": 1}},
+  "2003_US_rms": {"tags": ["en-us-x-rms"], "from": {"1995~--2024~_US_general-american": 1}, "speakers": {"rms": 1}},
+  "2003_US_slt": {"tags": ["en-us-x-slt"], "from": {"1995~--2024~_US_general-american": 1}, "speakers": {"slt": 1}},
+  "1900~--.._GB_british": {"from": {"1700~--.._001_english": 1}, "stands_in": "2019~_GB-ENG_southern"},
+  "2019~_GB-ENG_southern": {"tags": ["en-gb"], "from": {"1900~--.._GB_british": 1}},
+  "2019~_GB-ENG_midlands": {"tags": ["en-gb-x-gbcwmd"], "from": {"1900~--.._GB_british": 1}},
+  "2019~_GB-ENG_northern": {"tags": ["en-gb-x-gbclan"], "from": {"1900~--.._GB_british": 1}},
+  "2019~_GB-SCT_scottish": {"tags": ["en-gb-scotland"], "from": {"1900~--.._GB_british": 1}},
+  "2005~--2024~_DE_standard-german": {"tags": ["de"]},
+  "2024~_FR_french": {"tags": ["fr"]},
+  "1978~_IT_church-latin": {"tags": ["la"]}
+ }
+}

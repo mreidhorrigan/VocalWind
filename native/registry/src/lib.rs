@@ -11,6 +11,8 @@
 // default feature `files` (Cargo.toml); they take the registry's own constants (`own`, written at this crate's build
 // from registry/physics/constants.json by build.rs).
 pub mod air;
+#[cfg(feature = "anatomy")]
+pub mod anatomy;
 pub mod arithmetic;
 pub mod complex;
 /** Integer display precisions and process conventions from computing.json. */
@@ -25,6 +27,7 @@ pub mod real;
 pub mod tonehole;
 pub mod embouchure;
 pub mod junction;
+pub mod batches;
 pub mod transducer;
 pub mod fourier;
 pub mod window;
@@ -83,7 +86,7 @@ pub mod twice;
 pub mod zotero;
 #[cfg(feature = "catalog")]
 pub mod figure;
-#[cfg(feature = "catalog")]
+#[cfg(feature = "files")]
 pub mod format;
 #[cfg(feature = "catalog")]
 pub mod view;

@@ -1,0 +1,11 @@
+{
+ "about": "How a mouth stands when nothing is said (src/postures.rs), each part as a share of its own way: `lips` from together (0) to the farthest apart this body's sounds hold them; `jaw` from the highest its sounds hold it to the lowest; `tongue` from its place for [n] beside [i], tip and body at the roof of the mouth, to its place for [a]; `port` the soft palate, from up to as low as it comes. `rest` is before and after all speech and does not depend on the language. `pauses`, between phrases, is a language's: speakers of English and of French hold their mouths differently there (B. Gick, I. Wilson, K. Koch & C. Cook 2004, Phonetica 61(4), 220-233, doi:10.1159/000084159), and those native in two languages hold a posture for each (I. Wilson & B. Gick 2014, J. Speech Lang. Hear. Res. 57(2), 361-373, doi:10.1044/2013_JSLHR-S-12-0345). A language with none measured takes English's. A character's own posture is to be laid over its language's.",
+ "sources": {
+  "ramanarayanan-2013": "V. Ramanarayanan, L. Goldstein, D. Byrd & S. Narayanan 2013, 'An investigation of articulatory setting using real-time magnetic resonance imaging', J. Acoust. Soc. Am. 134(1), 510-519, doi:10.1121/1.4807639, Table V: five speakers of American English, each distance a share of its range over the speaker's speech. Between phrases, read and spontaneous: the lips .42 and .47, the jaw .48 and .50, the tongue's tip .29 and .34 and its body .34 and .36, the soft palate .22 and .20. At rest: the jaw .33, the lips .23, the tongue's tip .24 and its body .21, the soft palate .23, each spread more widely (.18 to .25) than in a pause",
+  "rest": "The jaw as measured (ramanarayanan-2013). The lips together and the tongue on the roof of the mouth as advised at rest, breathing through the nose, the soft palate then as low as it comes: the owner's, 30 December 2026. The mean of five speakers lying in a scanner was a fifth of the way from there"
+ },
+ "rest": {"lips": 0, "jaw": 0.33, "tongue": 0, "port": 1},
+ "pauses": {
+  "1995~--2024~_US_general-american": {"lips": 0.445, "jaw": 0.49, "tongue": 0.33, "port": 0.21}
+ }
+}

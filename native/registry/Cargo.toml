@@ -24,8 +24,13 @@ required-features = ["files"]
 # dependency: an engine's (`default-features = false`), so that taking them adds nothing to its build, not even
 # serde_json's float_roundtrip, which would change how the engine reads its numbers.
 default = ["files"]
+# The display takes the shared transform alone. Bowed instruments also
+# need the lag estimators when they use the dependency-free library.
+periods = ["serde?/derive"]
 number-text = ["dep:ryu-js"]
-files = ["number-text", "dep:serde", "dep:serde_json", "dep:musebots_wind_types"]
+# The anatomical parts that sound in an animal or a player, by name (registry/anatomy.tsv): an engine's that names them.
+anatomy = []
+files = ["anatomy", "number-text", "dep:serde", "dep:serde_json", "dep:musebots_wind_types"]
 # The typed layer (research/CODEBASE_RULES_PLAN.md, T2): quantities by dimension, the constants typed, the typed reader.
 typed = ["dep:typenum"]
 # The index and staleness by value (research/REGISTRY_PLAN.md, "The registry's structure", 3b and 4): SQLite, bundled.

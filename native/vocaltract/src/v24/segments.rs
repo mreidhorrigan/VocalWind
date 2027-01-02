@@ -18,14 +18,17 @@ use super::flesh::{follows_s, stands_by};
 use super::tissue::muscled_per_s;
 use super::tract::{VocalTract, NUM_PARAMS, SETTLES, VO};
 use super::tube::{self, Articulator, Tube};
+use crate::crossings::{Crossing, CROSSES};
 use crate::environment;
 use crate::gestural::{f0_hz, f0_st, Gesture};
+use crate::hisses;
 use crate::inventory::{inventory, manner, phone, Airstream, Breath, Kind, Manner, Movement, Phonation, Phone, Second};
+use crate::joined::Joined;
 use crate::leans::{upright, Leans, Lever};
 use crate::made;
 use crate::parting::{BREATH, HALF_WAY_TAUS};
 use crate::rules::rules24;
-use crate::segments::{atof, is_alveolar, is_diphthong, is_fricative, is_lateral, is_nucleus, is_plosive, is_voiced, is_voiceless_oral_plosive, is_vowel, makes_postalveolar, tier_of, diphthong_shapes_on, said_shape, vowel_shape_on, Segment};
+use crate::segments::{atof, is_alveolar, is_diphthong, is_fricative, is_lateral, is_nucleus, is_plosive, is_voiced, is_voiceless_oral_plosive, is_vowel, tier_of, diphthong_shapes_on, said_shape, vowel_shape_on, Segment};
 use musebots_registry::arithmetic::{HALF, PAIR, TWO};
 
 fn gesture(duration_s: f64, d_val: f64, s_val: &str, tau_s: f64, neutral: bool) -> Gesture {
@@ -40,8 +43,10 @@ struct Plain {
     breaks: Vec<Breaks>,
     goes: Vec<Option<Goes>>,
     nose_s: Vec<Option<f64>>,
+    joined: Vec<Joined>,
     leans: Vec<Leans>,
     stress: Vec<u8>,
+    crosses: Vec<Option<Crossing>>,
 }
 
 /// The shape a language's body has of its own for a lateral as the vowels beside it have theirs, where it has one.
@@ -64,10 +69,11 @@ fn lean(sq: &Plain, vt: &mut VocalTract) {
             vt.shapes.push((own, stands));
         }
         let consonant = phone(name).filter(|p| matches!(p.manner, Some(Manner::Plosive | Manner::Nasal | Manner::Fricative)));
-        for shape in consonant.iter().flat_map(|p| [&p.closure, &p.closure_postalveolar, &p.oral]).flatten() {
-            for context in made::CONTEXTS {
-                let own = format!("{}({context})", leans.named(shape));
-                let Some(stands) = vt.shape(&format!("{shape}({context})")).filter(|_| vt.shape(&own).is_none()) else { continue };
+        for shape in consonant.iter().flat_map(|p| p.closure.iter().chain(&p.oral).chain(p.drawn.values())) {
+            let beside: Vec<(String, _)> = vt.shapes.iter().filter_map(|(name, stands)| Some((name.strip_prefix(shape.as_str()).filter(|rest| rest.starts_with('(') && hisses::asked_for(rest))?.to_string(), *stands))).collect();
+            for (beside, stands) in beside {
+                let own = leans.named(shape) + &beside;
+                if vt.shape(&own).is_some() { continue }
                 if let Ok(leant) = made::leaning(on.get_or_insert_with(|| vt.clone()), shape, stands, leans.mouth()) {
                     vt.shapes.push((own, leant));
                 }
@@ -80,6 +86,30 @@ fn lean(sq: &Plain, vt: &mut VocalTract) {
 fn leant(sq: &Plain, vt: &VocalTract, i: usize, shape: &str) -> String {
     let own = sq.leans[i].named(shape);
     if made::CONTEXTS.iter().all(|context| vt.shape(&format!("{own}({context})")).is_some()) { own } else { shape.to_string() }
+}
+
+/**
+    Where each segment is drawn to by another of its articulator's in its cluster, as far as three phones off with nothing but phones
+    of the ridge between; by the later of two. The tip cannot be in two places at once, and goes where the next sound needs it: in
+    three Americans, a [t], [d] or [n] stands as far forward before a [θ] or [ð] as that does, and before an [ʃ] or an [ɹ] as
+    far back as the speaker's own [ʃ] (the articulograph of USC-TIMIT; research/VOICE_RUNNING_SPEECH.md, "Places"). */
+fn drawn(sq: &Plain) -> Vec<Option<&'static str>> {
+    let mut drawn = vec![None; sq.len()];
+    for (i, name) in sq.name.iter().enumerate() {
+        let Some(draws) = phone(name).map(|p| &p.draws) else { continue };
+        let to = [(&draws.before, (0..i).rev().collect::<Vec<usize>>()), (&draws.after, (i + 1..sq.len()).collect())];
+        for (place, beside) in to {
+            let Some(place) = place else { continue };
+            beside.into_iter().take(3).take_while(|&k| is_alveolar(&sq.name[k])).for_each(|k| drawn[k] = Some(place.as_str()));
+        }
+    }
+    drawn
+}
+
+/// A phone's shape where it stands: at the place it is drawn to, where it is drawn so and the tract has it there; else its own.
+fn placed<'a>(vt: &VocalTract, ph: &'a Phone, own: &'a Option<String>, drawn: Option<&str>) -> &'a str {
+    let there = drawn.and_then(|place| ph.drawn.get(place)).filter(|shape| made::CONTEXTS.iter().all(|context| vt.shape(&format!("{shape}({context})")).is_some()));
+    there.or(own.as_ref()).map_or("", String::as_str)
 }
 
 /// The label of how long before a nasal the nose is half open for it (nasals.rs; s).
@@ -191,8 +221,10 @@ impl Plain {
         self.breaks.insert(i, of.map(Breaks::of).unwrap_or_default());
         self.goes.insert(i, of.and_then(Goes::of));
         self.nose_s.insert(i, of.and_then(|s| s.label(NOSE)).and_then(|x| x.parse().ok()));
+        self.joined.insert(i, of.map(Joined::of).unwrap_or_default());
         self.leans.insert(i, of.map(Leans::of).unwrap_or_default());
         self.stress.insert(i, of.and_then(|s| s.label("stress")).and_then(|x| x.parse().ok()).unwrap_or_default());
+        self.crosses.insert(i, of.and_then(|s| s.label(CROSSES)).and_then(Crossing::of));
     }
     fn remove(&mut self, i: usize) {
         self.name.remove(i);
@@ -200,8 +232,10 @@ impl Plain {
         self.breaks.remove(i);
         self.goes.remove(i);
         self.nose_s.remove(i);
+        self.joined.remove(i);
         self.leans.remove(i);
         self.stress.remove(i);
+        self.crosses.remove(i);
     }
     fn len(&self) -> usize {
         self.name.len()
@@ -342,6 +376,7 @@ impl Plain {
     way, and the sound is a vowel's with its breath let through. And each constriction let go as its articulator is measured
     to go (languages/phones.json `releases`): from where it was stopped, not from what its muscles aim it at beyond that, and
     in its own time, in the place of the rules' time constants, which open a [b] or [g] between open vowels several times as fast.
+    And the nose as open from a nasal into an [h], which needs it shut no more than a vowel does, where the rules shut it as for a hiss of the mouth's.
 
     `parted`: The folds left modal through every plosive and hiss, for whoever lays their partings on the curves
     (crate::parting), in the place of the rules' gestures, made for a glottis that swings by formula. */
@@ -448,7 +483,7 @@ struct Rest {
 }
 
 /// The longest one movement of the mouth takes where nothing hurries it (s).
-const UNHURRIED_S: f64 = 0.5;
+pub(crate) const UNHURRIED_S: f64 = 0.5;
 
 /// How near the slowest pace that is in time a movement in a silence is taken at (s).
 const UNHURRIED_WITHIN_S: f64 = 0.001;
@@ -621,6 +656,11 @@ fn closed() -> Narrow {
     Narrow { cm2: rules24().closing.closed_area_factor * tube::MIN_AREA_CM2, at: Look::default(), shuts: true }
 }
 
+/// Whether a sound needs no shut nose: a vowel, a glide, an [l], and an [h] or a glottal stop, which the folds make whatever stands open above them.
+fn leaves_the_nose(name: &str) -> bool {
+    is_nucleus(name) || is_lateral(name) || matches!(manner(name), Some(Manner::GlottalFricative | Manner::GlottalStop)) || phone(name).is_some_and(|p| p.kind == Kind::Glide)
+}
+
 /**
     When the nose begins to open for the nasal at `i`, and how wide it stands (cm^2) until the mouth shuts: half open
     `half_s` before it, going there in the port's own time, but no sooner than the last sound before it that needs the nose
@@ -634,9 +674,8 @@ fn nose_opens(sq: &Plain, vt: &VocalTract, i: usize, half_s: f64, whole: f64) ->
     let (mut from, mut widest) = (None, whole);
     for k in (1..i).rev() {
         let name = sq.name[k].as_str();
-        let passes = is_nucleus(name) || is_lateral(name) || matches!(manner(name), Some(Manner::GlottalFricative | Manner::GlottalStop)) || phone(name).is_some_and(|p| p.kind == Kind::Glide);
         let shapes = diphthong_shapes_on(name, has).map(Vec::from).or_else(|| vowel_shape_on(name, has).map(|shape| vec![shape])).unwrap_or_default();
-        let Some(beside) = Some(widest).filter(|_| passes).and_then(|w| crate::nasals::beside(vt, &shapes, w)) else { break };
+        let Some(beside) = Some(widest).filter(|_| leaves_the_nose(name)).and_then(|w| crate::nasals::beside(vt, &shapes, w)) else { break };
         (from, widest) = (Some(sq.begin(k as i64).max(asked)), beside);
         if sq.begin(k as i64) <= asked {
             break;
@@ -663,7 +702,7 @@ impl GesturalScore {
 
         Pauses in a row made one; 100 ms of pause at least at the start, and exactly at the end.
 
-        /d t n l/ next to /S Z/ in a cluster (three phones either way) are made postalveolar.
+        /d t n l/ next to /S Z/ in a cluster (three phones either way) are made postalveolar (`drawn`).
 
         Lung pressure: none throughout, then 800 Pa over each run of phones between pauses.
 
@@ -697,6 +736,7 @@ impl GesturalScore {
                 let closed = closed_s.map_or(ratio * d, |s| s.min(d));
                 sq.insert(at, a, closed, Some(seg));
                 sq.insert(at + 1, b, closed_s.map_or((1.0 - ratio) * d, |_| d - closed), Some(seg));
+                sq.joined[at + 1].sooner_s = 0.0;
             } else {
                 sq.insert(at, n, d, Some(seg));
             }
@@ -723,26 +763,7 @@ impl GesturalScore {
             sq.duration[last] = pause;
         }
         let n = sq.len();
-        let mut post = vec![false; n];
-        for i in 0..n {
-            if makes_postalveolar(&sq.name[i]) {
-                post[i] = true;
-                for k in 1..=3 {
-                    if i >= k && is_alveolar(&sq.name[i - k]) {
-                        post[i - k] = true;
-                    } else {
-                        break;
-                    }
-                }
-                for k in 1..=3 {
-                    if i + k < n && is_alveolar(&sq.name[i + k]) {
-                        post[i + k] = true;
-                    } else {
-                        break;
-                    }
-                }
-            }
-        }
+        let drawn = drawn(&sq);
         let l = &r.lungs;
         self.seq[LUNG_PRESSURE].gestures.push(gesture(sq.total(), 0.0, "", l.offset_tau_s, false));
         let mut breath_free = 0.0;
@@ -827,8 +848,8 @@ impl GesturalScore {
         let spoken = self.vowels(&sq, vt, &poses, &rests, asked.standing);
         vowels_laid(self, vt, &spoken);
         let mut laid = Laid { shut: held, ..Laid::default() };
-        self.fricatives_and_laterals(&sq, (&post, &rests), vt, asked, &mut laid);
-        let onsets = self.plosives_and_nasals(&sq, (&post, &rests), vt, asked, &mut laid);
+        self.fricatives_and_laterals(&sq, (&drawn, &rests), vt, asked, &mut laid);
+        let onsets = self.plosives_and_nasals(&sq, (&drawn, &rests), vt, asked, &mut laid);
         laid.shut.sort_by(|a, b| a.stops_s.total_cmp(&b.stops_s));
         laid.shut.dedup_by(|next, before| {
             let one = next.stops_s <= before.back_s;
@@ -904,7 +925,8 @@ impl GesturalScore {
     /**
         A vowel's movement: when it begins, when it is there, and its time constant. From the vowel before and what lies
         between by the rules, no sooner than the last movement is there; right after another, where its speakers' own way
-        to it is known (`Goes`), in that, once the last has begun (`last`: when it began, and when it was there). A run's first
+        to it is known (`Goes`), in that, once the last has begun (`last`: when it began, and when it was there); and so across
+        consonants, where they were seen to go (`Crossing`). A run's first
         that would move before anything of the run is heard is there as its breath begins (`posed`). */
     fn into_vowel(sq: &Plain, i: usize, prev_vowel: i64, last: (f64, f64), posed: &[Posed]) -> (f64, f64, f64) {
         let v = &rules24().vowels;
@@ -925,6 +947,11 @@ impl GesturalScore {
             let pe = sq.end(prev_vowel);
             let pd = pe - pb;
             let cd = begin - pe;
+            if let Some(by) = &sq.crosses[i] {
+                let tau = by.tau_s.at(pd, cd);
+                let begins = (pe + by.half_s.at(pd, cd) - HALF_WAY_TAUS * tau).max(last.0 + MIN_GESTURE_DURATION_S);
+                return (begins, begins, tau);
+            }
             t1 = pe - v.onset_a_s + v.onset_b * cd - v.onset_c * pd;
             let mut x2 = begin + v.target_d_s - v.target_e * cd;
             if t1 < pe - v.onset_earliest_before_previous_end_s {
@@ -1050,7 +1077,7 @@ impl GesturalScore {
         end; `asked.parted`: a hiss's folds left modal, and where they are shut, for a glottal stop or a breath the
         larynx's own, that said (`laid`). */
     // (/j/'s glottis modal.)
-    fn fricatives_and_laterals(&mut self, sq: &Plain, (post, rests): (&[bool], &[Option<Rest>]), vt: &mut VocalTract, asked: &Laying, laid: &mut Laid) {
+    fn fricatives_and_laterals(&mut self, sq: &Plain, (drawn, rests): (&[Option<&str>], &[Option<Rest>]), vt: &mut VocalTract, asked: &Laying, laid: &mut Laid) {
         let (r, standing) = (rules24(), asked.standing);
         let n = sq.len();
         let mut before = String::new();
@@ -1091,7 +1118,7 @@ impl GesturalScore {
                     oral_end += f.oral_held_before_plosive_elsewhere_s;
                 }
                 if standing {
-                    self.add_standing_gesture(vt, tier, &own, (begin, end), tau, (from, sq.release(i, tau).into_rest(into)), (stood == oral, false));
+                    self.add_standing_gesture(vt, tier, &own, (begin - sq.joined[i].sooner_s, end), tau, (from, sq.release(i, tau).into_rest(into)), (stood == oral, false));
                     before = oral.to_string();
                 } else {
                     put(&mut self.seq[tier], gesture(oral_end - oral_begin, 0.0, &own, tau, false), oral_begin);
@@ -1115,6 +1142,12 @@ impl GesturalScore {
                 laid.moved.extend(ph.and_then(|p| Some(p.airstream?.behind(p.articulator))).map(|by| Moved { by, begin_s: begin, until_s: end, lets_go_s: end }));
             }
             let Some(ph) = ph else { continue };
+            if let (Kind::Glide, Some(oral), true) = (ph.kind, &ph.oral, standing) {
+                let middle = HALF * (sq.begin(i as i64) + sq.end(i as i64));
+                let release = sq.release(i, DEFAULT_TIME_CONSTANT_S).into_rest(into);
+                self.add_standing_gesture(vt, tier_of(ph.articulator), &leant(sq, vt, i, oral), (middle, middle), DEFAULT_TIME_CONSTANT_S, (from, release), (false, false));
+                continue;
+            }
             if ph.manner == Some(Manner::GlottalStop) && asked.parted {
                 laid.shut.push(Shut { stops_s: begin, back_s: end });
             } else if matches!(ph.manner, Some(Manner::GlottalStop | Manner::GlottalFricative)) && !asked.parted {
@@ -1127,16 +1160,12 @@ impl GesturalScore {
                 let t1 = (begin - 0.5 * transition).max(0.0);
                 let t2 = (end - 0.5 * transition).max(0.0);
                 let t3 = (end + 0.5 * transition).max(0.0);
-                let oral = match (&ph.oral_postalveolar, &ph.oral) {
-                    (Some(o), _) if post[i] => o.as_str(),
-                    (_, Some(o)) => o.as_str(),
-                    _ => "",
-                };
+                let oral = placed(vt, ph, &ph.oral, drawn[i]);
                 let placed = Some(environment::beside(name, oral)).filter(|own| vt.shape(&format!("{own}(a)")).is_some());
                 let oral = placed.as_deref().unwrap_or(oral);
                 let tau = r.lateral.tau_fraction_of_transition * transition;
                 if standing {
-                    self.add_standing_gesture(vt, tier, oral, (begin, end), tau, (from, sq.release(i, tau).into_rest(into)), (stood == oral, ph.manner == Some(Manner::Trill)));
+                    self.add_standing_gesture(vt, tier, oral, (begin - sq.joined[i].sooner_s, end), tau, (from, sq.release(i, tau).into_rest(into)), (stood == oral, ph.manner == Some(Manner::Trill)));
                     before = oral.to_string();
                 } else {
                     put(&mut self.seq[tier], gesture(t2 - t1, 0.0, oral, tau, false), t1);
@@ -1235,7 +1264,7 @@ impl GesturalScore {
         (Released into a fricative made at the same place: a short release.)
 
         (Released into a homorganic nasal or lateral.) */
-    fn plosives_and_nasals(&mut self, sq: &Plain, (post, rests): (&[bool], &[Option<Rest>]), vt: &mut VocalTract, asked: &Laying, laid: &mut Laid) -> Vec<Option<f64>> {
+    fn plosives_and_nasals(&mut self, sq: &Plain, (drawn, rests): (&[Option<&str>], &[Option<Rest>]), vt: &mut VocalTract, asked: &Laying, laid: &mut Laid) -> Vec<Option<f64>> {
         let mut onsets = vec![None; sq.len()];
         let r = rules24();
         let (pl, na) = (&r.plosives, &r.nasals);
@@ -1272,24 +1301,21 @@ impl GesturalScore {
             let mut tier = LIP;
             let (mut onset_tau, mut offset_tau) = (DEFAULT_TIME_CONSTANT_S, DEFAULT_TIME_CONSTANT_S);
             let (mut velic_target, mut velic_extension) = (0.0, 0.0);
-            let (mut short_release, mut said) = (false, None);
+            let (mut short_release, mut said, mut held) = (false, None, false);
             let ph = phone(name);
             let release = |tau: f64| if asked.standing { sq.release(i, tau) } else { Release::Within(tau) };
             if let Some(ph) = ph.filter(|p| matches!(p.manner, Some(Manner::Plosive | Manner::Nasal))) {
                 let v = ph.rules.v24.as_ref().expect("a plosive's or nasal's 2.4 numbers");
                 tier = tier_of(ph.articulator);
-                oral = match (&ph.closure_postalveolar, &ph.closure) {
-                    (Some(c), _) if post[i] => c.clone(),
-                    (_, Some(c)) => c.clone(),
-                    _ => String::new(),
-                };
+                oral = placed(vt, ph, &ph.closure, drawn[i]).to_string();
                 onset_tau = v.onset_tau_s.unwrap_or(DEFAULT_TIME_CONSTANT_S);
                 offset_tau = v.offset_tau_s.unwrap_or(DEFAULT_TIME_CONSTANT_S);
                 if ph.manner == Some(Manner::Plosive) {
                     plosive = true;
                     glottal = v.glottal.as_deref().or(ph.glottal.as_deref()).unwrap_or("");
                     vot = sq.onset_s(i, ph, asked.onset);
-                    onsets[i] = Some(vot).filter(|_| !ph.unreleased);
+                    held = ph.unreleased || sq.joined[i].held;
+                    onsets[i] = Some(vot).filter(|_| !held);
                     said = sq.lets_go_s(i, vot);
                     short_release = v.short_release_before.iter().any(|x| *x == environment::sound(&next));
                 } else {
@@ -1308,8 +1334,8 @@ impl GesturalScore {
                     offset_tau = pl.short_release_offset_tau_s;
                 }
                 let ph = ph.expect("a plosive's phone");
-                let closure_begin = mod_begin.max(0.0);
-                let mut closure_end = if ph.unreleased { mod_end } else { said.map_or(end - vot, |s| s.min(end)) };
+                let closure_begin = (mod_begin - sq.joined[i].sooner_s).max(0.0);
+                let mut closure_end = if held { mod_end } else { said.map_or(end - vot, |s| s.min(end)) };
                 if closure_end - closure_begin < pl.min_closure_s {
                     closure_end = closure_begin + pl.min_closure_s;
                 }
@@ -1353,7 +1379,7 @@ impl GesturalScore {
                 let lets_go = |by: &Airstream| if by.shut { glottal_end } else { at(until(by)) + hisses_s(by) };
                 laid.moved.extend(ph.airstream.map(|by| Moved { by: by.behind(ph.articulator), begin_s: at(from(&by)), until_s: at(until(&by)), lets_go_s: lets_go(&by) }));
             } else if nasal {
-                let closure_begin = mod_begin.max(0.0);
+                let closure_begin = (mod_begin - sq.joined[i].sooner_s).max(0.0);
                 let closure_end = mod_end;
                 let mut velic_begin = mod_begin - velic_extension;
                 let mut velic_end = mod_end + velic_extension;
@@ -1363,10 +1389,11 @@ impl GesturalScore {
                 if is_plosive(&next_audible) {
                     velic_end = mod_end;
                 }
-                if is_fricative(&prev_audible) {
+                let shuts_the_nose = |name: &str| is_fricative(name) && !(asked.standing && leaves_the_nose(name));
+                if shuts_the_nose(&prev_audible) {
                     velic_begin = mod_begin - na.velic_beside_fricative_s;
                 }
-                if is_fricative(&next_audible) {
+                if shuts_the_nose(&next_audible) {
                     velic_end = mod_end + na.velic_beside_fricative_s;
                 }
                 if is_lateral(&prev_audible) {
@@ -1987,9 +2014,26 @@ mod tests {
     }
 
     /**
+        The nose stands open as the tongue lets an [n] go into an [h], which needs it shut no more than a vowel does, and no
+        less than into a vowel; into an [s] it is nearer shut by then. Shut before an [h], it held the breath behind the tongue, and that went as a [d]. */
+    #[test]
+    fn a_nasal_leaves_the_nose_open_into_an_aitch() {
+        const BEGINS_S: f64 = 0.6;
+        const LONG_S: f64 = 0.07;
+        let Some(speaker) = crate::parting::tests::jd2() else { return };
+        let [vowel, aitch, hiss] = ["I", "h", "s"].map(|after| {
+            let segments: Vec<Segment> = [("", 0.4), ("a", BEGINS_S - 0.4), ("n", LONG_S), (after, LONG_S), ("a", 0.25), ("", 0.4)].map(|(name, duration_s)| Segment { name: name.into(), duration_s, labels: Vec::new() }).into();
+            let (mut score, mut tract) = (GesturalScore::new(), speaker.tract.clone());
+            score.from_segments_with(&segments, &mut tract, &mut |_, _| {}, &Laying { standing: true, parted: true, ..Laying::default() });
+            score.curves(&tract, &speaker.glottis).tract[VO][((BEGINS_S + LONG_S) * CURVE_SAMPLING_RATE as f64) as usize]
+        });
+        assert!(aitch >= vowel && vowel > rules24().velic.open_cm2 && hiss < vowel, "the nose into an [h] {aitch:.3} cm2, a vowel {vowel:.3}, an [s] {hiss:.3}");
+    }
+
+    /**
         A closure of a twentieth of a second shuts as its sound begins and is let go from rest, its articulator stopped by what
-        it met: the body of JD2's tongue leaves [k] for [a] as fast as three men's leave theirs in "kot", "skot" and "got", and
-        is fastest as long after it opens, between frames as a parabola through three has it. An [n] and an [m] are heard to end once theirs has gone some of its way, and so are
+        it met: the body of JD2's tongue goes down from [k] to [a] as fast as three men's in "kot", "skot" and "got", and
+        is fastest as long after it opens, between frames as a parabola through three has it: what was measured of them is how fast a coil went down, whatever it went back. An [n] and an [m] are heard to end once theirs has gone some of its way, and so are
         the tongue's tip and the lips fastest as soon after that as those men's in "not", "snot", "mot" and "smot"
         (languages/phones.json poort-1995, its Tables 3.1 to 3.3), and sooner than after [t] and [p]. */
     #[test]
@@ -2005,7 +2049,7 @@ mod tests {
         tract.mended = true;
         crate::hisses::own_anatomy(&mut tract);
         let rate = CURVE_SAMPLING_RATE as f64;
-        let mut leaves = |name: &str, tier: usize, parts: [usize; 2]| {
+        let mut leaves = |name: &str, tier: usize, down: usize| {
             let labels = [vec![("stress".to_string(), "1".to_string())], Breaks { closed_s: Some(SHUT_S), ..Breaks::default() }.labels()].concat();
             let segments: Vec<Segment> = [("", 0.4), ("e", BEFORE_S - 0.4), (name, SHUT_S), ("a", 0.25), ("", 0.4)].map(|(name, duration_s)| Segment { name: name.into(), duration_s, labels: labels.clone() }).into();
             let mut score = GesturalScore::new();
@@ -2016,7 +2060,7 @@ mod tests {
             let mut shut = |met: bool| -> Vec<usize> { ((0.4 * rate) as usize..(0.7 * rate) as usize).filter(|&k| score.bounded(&mut tract, tier, k as f64 / rate, Look { met, walls: !met, ..Look::default() }).0 < closed).collect() };
             let [Some(shuts), Some(last)] = [shut(false).first().copied(), shut(true).last().copied()] else { panic!("[{name}] does not shut") };
             let [shuts_s, opens_s] = [shuts, last + 1].map(|k| k as f64 / rate - BEFORE_S);
-            let speed = |k: usize| parts.map(|m| shape(k + 1)[m] - shape(k - 1)[m]).into_iter().fold(0.0, f64::hypot) * rate / 2.0;
+            let speed = |k: usize| (shape(k + 1)[down] - shape(k - 1)[down]).abs() * rate / 2.0;
             let fastest = (last + 1..last + 1 + (0.1 * rate) as usize).max_by(|&a, &b| speed(a).total_cmp(&speed(b))).unwrap();
             let [before, at, after] = [fastest - 1, fastest, fastest + 1].map(speed);
             let after_s = (fastest as f64 + (before - after) / (2.0 * (before - 2.0 * at + after))) / rate - BEFORE_S - SHUT_S;
@@ -2025,10 +2069,10 @@ mod tests {
             assert!(shuts_s.abs() < 1.01 * OFF_S && (nasal || opens_s > SHUT_S - 1.01 * OFF_S) && opens_s < SHUT_S + 1.01 * OFF_S, "[{name}]: shut from {shuts_s:.4} s to {opens_s:.4}");
             (speed(fastest), after_s)
         };
-        let (speed, after_s) = leaves("k", TONGUE_BODY, [TCX, TCY]);
+        let (speed, after_s) = leaves("k", TONGUE_BODY, TCY);
         assert!(LEAVES_CM_S.contains(&speed) && FASTEST_S.contains(&after_s), "{speed:.1} cm/s, {after_s:.4} s after it opens");
-        for (nasal, stop, tier, parts) in [("n", "t", TONGUE_TIP, [TTX, TTY]), ("m", "p", LIP, [LP, LD])] {
-            let [nasal_s, stop_s] = [nasal, stop].map(|name| leaves(name, tier, parts).1);
+        for (nasal, stop, tier, down) in [("n", "t", TONGUE_TIP, TTY), ("m", "p", LIP, LD)] {
+            let [nasal_s, stop_s] = [nasal, stop].map(|name| leaves(name, tier, down).1);
             assert!(nasal_s < stop_s && NASALS_FASTEST_S.contains(&nasal_s), "[{nasal}] beside [{stop}]: {nasal_s:.4} s after its end, {stop_s:.4}");
         }
     }

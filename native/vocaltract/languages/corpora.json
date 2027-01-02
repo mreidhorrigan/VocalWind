@@ -1,19 +1,100 @@
 {
- "about": "The recorded corpora a reader's voice is measured against (src/corpora.rs): each one's language as eSpeak NG's voices are named, its citation, what may be done with it, its speakers, and its labels as the reader's phones (languages/phones.json), a pause as none. The recordings stay where they were fetched (data/Test-Corpora/<name>, each with its PROVENANCE.md). `beside`: what each difference between two transcriptions of a sentence costs as one is laid beside the other -- a change within a sound's kind the least, a vowel for a consonant more than leaving both out; ours, and only their order matters: they are read for which label a phone is, never for a number.",
+ "about": "The recorded corpora a reader's voice is measured against (src/corpora.rs): each one's language as eSpeak NG's voices are named, its citation, what may be done with it, its speakers, and its labels as the reader's phones (languages/phones.json), a pause as none. The recordings stay where they were fetched (data/Test-Corpora/<name>, each with its PROVENANCE.md). `beside`: what each difference between two transcriptions of a sentence costs as one is laid beside the other -- a change within a sound's kind the least, a vowel for a consonant more than leaving both out; ours, and only their order matters: they are read for which label a phone is, never for a number. `heard`: how a speaker's labels are known to lie on their sound: in so many of their sentences the vowels' middles, over so long (s), are at the median so much louder (dB) than the voiceless consonants'; ours, between the 18 dB of labels that do and the 1.5 of one speaker's that did not (usc-timit M3). `ahead`: how it is found how far a speaker's coils run ahead of the sound recorded with them (`coils_ahead_s`, s; src/ahead.rs), which every reading of when a mouth moves allows for.",
  "beside": {"like": 0.2, "near": 0.5, "far": 1, "crossed": 3, "left_out": 0.7, "pause_left_out": 0.3},
+ "heard": {"sentences": 20, "window_s": 0.02, "louder_db": 6},
+ "ahead": {
+  "about": "Where the coils stand tells the spectrum of a vowel, a glide or a liquid best at the instant it was made, since a sound follows the shape of its mouth at once: the shift at which they tell it best is how far their record runs ahead of its sound. `shifts_s`: the first and last looked at (s), the best of them, a step of the record apart, found between its neighbours by the parabola through the three; `inside_s`: how far from either end of a sound it is read, since vowels are heard until they shut and hardly as they open, and a spectrum gives way late in a shutting: three voices of our own, whose shape and sound are made together, read as 6 to 9 ms ahead where they are read to 10 ms from the ends, as 2 to 4 from 30, and within 3 of none from 40, where little movement is left to tell it by; people's lead is the same at each, within 2 ms in two of them and 5 in the third; `judged`: each how many sentences is judged on and not learned from; `ridge`: what is added to each place's sum of squares, a share of the instants' number (cm2), so that coils that go together are told apart no further than they are. Ours, all four.",
+  "replicate": {
+   "data": [
+    "usc-timit (corpora below): coils/, sixteen-khz/ and aligned/ of M1, F1 and F5"
+   ],
+   "kept": "here, each speaker's `coils_ahead_s`, by hand",
+   "procedure": "src/ahead.rs: of every sentence of a speaker whose coils were all read, at each step of their record in a vowel, a glide or a liquid, `inside_s` from its ends, the sound's levels in 21 bands even in mel (12 ms about the instant), less their mean, told from the coils' twelve places by a line each. Checked by the same of our own voices saying the same sentences in M1's times (the second command).",
+   "run": [
+    "target/release/vtl-speech ahead ../data/Test-Corpora usc-timit",
+    "target/release/vtl-speech ahead ../data/Test-Corpora usc-timit M1 JD2.speaker 12 version=2.4 tail=0.3 mended=1 step=sample oversampling=1 workers=1 cores=1 acoustics=vocalwind intonation=speakers base_hz=110 pitch_levels=-6,-3,0,3,6 volume_levels=-12,-6,0,6,12 f0_tau=0.03"
+   ]
+  },
+  "shifts_s": [
+   -0.03,
+   0.06
+  ],
+  "inside_s": 0.03,
+  "judged": 5,
+  "ridge": 0.001
+ },
+ "labels": {
+  "cmu": {
+   "aa": "A", "ae": "{", "ah": "V", "ao": "O", "aw": "aU", "ax": "@", "ay": "aI", "eh": "E", "er": "3`", "ey": "eI", "ih": "I", "iy": "i:",
+   "ow": "oU", "oy": "OI", "uh": "U", "uw": "u:",
+   "b": "b", "ch": "tS", "d": "d", "dh": "D", "f": "f", "g": "g", "hh": "h", "jh": "dZ", "k": "k", "l": "l", "m": "m", "n": "n", "ng": "N",
+   "p": "p", "r": "r\\", "s": "s", "sh": "S", "t": "t", "th": "T", "v": "v", "w": "w", "y": "i_^", "z": "z", "zh": "Z",
+   "pau": "", "ssil": ""
+  },
+  "mfa-english": {
+   "p": "p", "pʰ": "p", "pʲ": "p", "pʷ": "p", "b": "b", "bʲ": "b", "t": "t", "tʰ": "t", "tʲ": "t", "tʷ": "t", "t̪": "t", "d": "d", "dʲ": "d", "d̪": "d",
+   "k": "k", "kʰ": "k", "kʷ": "k", "c": "k", "cʰ": "k", "cʷ": "k", "ɡ": "g", "ɡʷ": "g", "ɟ": "g", "ɟʷ": "g", "ʔ": "?", "ɾ": "4", "ɾʲ": "4", "ɾ̃": "4",
+   "m": "m", "mʲ": "m", "m̩": "m", "ɱ": "m", "n": "n", "n̩": "n", "ɲ": "n", "ŋ": "N", "f": "f", "fʲ": "f", "v": "v", "vʲ": "v", "vʷ": "v", "θ": "T",
+   "ð": "D", "s": "s", "z": "z", "ʃ": "S", "ʒ": "Z", "h": "h", "ç": "h", "tʃ": "tS", "dʒ": "dZ", "l": "l", "ɫ": "l", "ʎ": "l", "ɫ̩": "l", "ɹ": "r\\",
+   "w": "w", "j": "i_^", "iː": "i:", "i": "i:", "ɪ": "I", "e": "e", "ɛ": "E", "ɛː": "E:", "æ": "{", "a": "a", "ɐ": "V", "ɑ": "A", "ɑː": "A", "ɒ": "Q",
+   "ɒː": "O", "ʊ": "U", "ʉ": "}", "ʉː": "}", "ə": "@", "ɜ": "3", "ɜː": "3", "ɝ": "3`", "ɚ": "3`", "ej": "eI", "aj": "aI", "ɔj": "OI", "aw": "aU",
+   "əw": "@U", "ow": "oU"
+  }
+ },
  "corpora": {
   "cmu-arctic": {
-   "language": "en-us",
+   "folder": "cmu-arctic", "files": "arctic", "language": "en-us", "measures": "1995~--2024~_US_general-american",
    "source": "J. Kominek & A. W. Black 2003, \"CMU ARCTIC databases for speech synthesis\", Carnegie Mellon University, technical report CMU-LTI-03-177 (http://www.festvox.org/cmu_arctic/): its four speakers of US English, each reading 1,132 phonetically balanced sentences; its 0.95 release's labels",
    "terms": "free for any purpose, its copyright notice (Carnegie Mellon University, 2003) and its authors' names kept",
    "speakers": {"bdl": {"sex": "male"}, "rms": {"sex": "male"}, "slt": {"sex": "female"}, "clb": {"sex": "female"}},
-   "labels": {
-    "aa": "A", "ae": "{", "ah": "V", "ao": "O", "aw": "aU", "ax": "@", "ay": "aI", "eh": "E", "er": "3`", "ey": "eI", "ih": "I", "iy": "i:",
-    "ow": "oU", "oy": "OI", "uh": "U", "uw": "u:",
-    "b": "b", "ch": "tS", "d": "d", "dh": "D", "f": "f", "g": "g", "hh": "h", "jh": "dZ", "k": "k", "l": "l", "m": "m", "n": "n", "ng": "N",
-    "p": "p", "r": "r\\", "s": "s", "sh": "S", "t": "t", "th": "T", "v": "v", "w": "w", "y": "i_^", "z": "z", "zh": "Z",
-    "pau": "", "ssil": ""
-   }
+   "labels": "cmu"
+  },
+  "usc-timit": {
+   "folder": "usc-timit", "files": "aligned", "language": "en-us", "measures": "1995~--2024~_US_general-american",
+   "source": "S. Narayanan, A. Toutios, V. Ramanarayanan, A. Lammert, J. Kim, S. Lee et al. 2014, \"Real-time magnetic resonance imaging and electromagnetic articulography database for speech production research (TC)\", JASA 136(3), 1307-1311, doi:10.1121/1.4890284 (https://zenodo.org/records/19422914): four speakers of American English saying TIMIT's sentences with an articulograph's coils on the tongue's tip, middle and back, the lips and the jaw; their sounds' times the corpus's own, each sentence by itself as its PROVENANCE.md says; its coils in `coils/SPEAKER/ID.tsv` (s; cm, to the front and up)",
+   "terms": "CC BY 4.0; of its four speakers M3 is left out: the articulograph's folder has the times of his other recording, in the scanner, so his labels lie nowhere on his sound",
+   "speakers": {"M1": {"sex": "male", "coils_ahead_s": 0.034}, "F1": {"sex": "female", "coils_ahead_s": 0.03}, "F5": {"sex": "female", "coils_ahead_s": 0.029}},
+   "labels": "cmu"
+  },
+  "british-isles-scotland": {
+   "folder": "openslr-83-british-isles", "files": "aligned", "language": "en-gb-scotland", "measures": "2019~_GB-SCT_scottish",
+   "source": "I. Demirsahin, O. Kjartansson, A. Gutkin & C. Rivera 2020, \"Open-source multi-speaker corpora of the English accents in the British Isles\", LREC 2020, 6532-6541 (https://www.openslr.org/83/): volunteers of each region, by their own account of their accent, each reading some 200 sentences; when each sound was said by the Montreal Forced Aligner 3.4.5 (M. McAuliffe et al. 2017, doi:10.21437/Interspeech.2017-1386) on its British and American dictionaries together, so that an r after a vowel is there where it is heard",
+   "terms": "CC BY-SA 4.0",
+   "speakers": {
+    "scottish-women": {"sex": "female", "of": ["scottish_english_female/scf_02484", "scottish_english_female/scf_03397", "scottish_english_female/scf_04310", "scottish_english_female/scf_05223", "scottish_english_female/scf_06136", "scottish_english_female/scf_07049"]},
+    "scottish-men": {"sex": "male", "of": ["scottish_english_male/scm_02484", "scottish_english_male/scm_03397", "scottish_english_male/scm_04310", "scottish_english_male/scm_05223", "scottish_english_male/scm_06136", "scottish_english_male/scm_07049", "scottish_english_male/scm_07508", "scottish_english_male/scm_08421", "scottish_english_male/scm_08784", "scottish_english_male/scm_09334", "scottish_english_male/scm_09697"]}
+   },
+   "labels": "mfa-english"
+  },
+  "british-isles-midlands": {
+   "folder": "openslr-83-british-isles", "files": "aligned", "language": "en-gb-x-gbcwmd", "measures": "2019~_GB-ENG_midlands",
+   "source": "I. Demirsahin, O. Kjartansson, A. Gutkin & C. Rivera 2020, \"Open-source multi-speaker corpora of the English accents in the British Isles\", LREC 2020, 6532-6541 (https://www.openslr.org/83/): volunteers of each region, by their own account of their accent, each reading some 200 sentences; when each sound was said by the Montreal Forced Aligner 3.4.5 (M. McAuliffe et al. 2017, doi:10.21437/Interspeech.2017-1386) on its British and American dictionaries together, so that an r after a vowel is there where it is heard",
+   "terms": "CC BY-SA 4.0",
+   "speakers": {
+    "midlands-women": {"sex": "female", "of": ["midlands_english_female/mif_02484", "midlands_english_female/mif_03397"]},
+    "midlands-men": {"sex": "male", "of": ["midlands_english_male/mim_02484", "midlands_english_male/mim_03397", "midlands_english_male/mim_04310"]}
+   },
+   "labels": "mfa-english"
+  },
+  "british-isles-north": {
+   "folder": "openslr-83-british-isles", "files": "aligned", "language": "en-gb-x-gbclan", "measures": "2019~_GB-ENG_northern",
+   "source": "I. Demirsahin, O. Kjartansson, A. Gutkin & C. Rivera 2020, \"Open-source multi-speaker corpora of the English accents in the British Isles\", LREC 2020, 6532-6541 (https://www.openslr.org/83/): volunteers of each region, by their own account of their accent, each reading some 200 sentences; when each sound was said by the Montreal Forced Aligner 3.4.5 (M. McAuliffe et al. 2017, doi:10.21437/Interspeech.2017-1386) on its British and American dictionaries together, so that an r after a vowel is there where it is heard",
+   "terms": "CC BY-SA 4.0",
+   "speakers": {
+    "northern-women": {"sex": "female", "of": ["northern_english_female/nof_02484", "northern_english_female/nof_03397", "northern_english_female/nof_04310", "northern_english_female/nof_05223", "northern_english_female/nof_06136"]},
+    "northern-men": {"sex": "male", "of": ["northern_english_male/nom_00610", "northern_english_male/nom_01523", "northern_english_male/nom_02436", "northern_english_male/nom_02484", "northern_english_male/nom_03397", "northern_english_male/nom_04310", "northern_english_male/nom_05223", "northern_english_male/nom_06136", "northern_english_male/nom_07049", "northern_english_male/nom_07508", "northern_english_male/nom_08421", "northern_english_male/nom_08784", "northern_english_male/nom_09334", "northern_english_male/nom_09697"]}
+   },
+   "labels": "mfa-english"
+  },
+  "british-isles-south": {
+   "folder": "openslr-83-british-isles", "files": "aligned", "language": "en-gb", "measures": "2019~_GB-ENG_southern",
+   "source": "I. Demirsahin, O. Kjartansson, A. Gutkin & C. Rivera 2020, \"Open-source multi-speaker corpora of the English accents in the British Isles\", LREC 2020, 6532-6541 (https://www.openslr.org/83/): volunteers of each region, by their own account of their accent, each reading some 200 sentences; when each sound was said by the Montreal Forced Aligner 3.4.5 (M. McAuliffe et al. 2017, doi:10.21437/Interspeech.2017-1386) on its British and American dictionaries together, so that an r after a vowel is there where it is heard; fourteen of its 28 women and of its 29 men, as many as the North's men",
+   "terms": "CC BY-SA 4.0",
+   "speakers": {
+    "southern-women": {"sex": "female", "of": ["southern_english_female/sof_04415", "southern_english_female/sof_04766", "southern_english_female/sof_05679", "southern_english_female/sof_06136", "southern_english_female/sof_06592", "southern_english_female/sof_07049", "southern_english_female/sof_07505", "southern_english_female/sof_07508", "southern_english_female/sof_07973", "southern_english_female/sof_08421", "southern_english_female/sof_08784", "southern_english_female/sof_08886", "southern_english_female/sof_09334", "southern_english_female/sof_09697"]},
+    "southern-men": {"sex": "male", "of": ["southern_english_male/som_04310", "southern_english_male/som_05223", "southern_english_male/som_05679", "southern_english_male/som_06136", "southern_english_male/som_06592", "southern_english_male/som_07049", "southern_english_male/som_07060", "southern_english_male/som_07505", "southern_english_male/som_07508", "southern_english_male/som_08421", "southern_english_male/som_08784", "southern_english_male/som_08886", "southern_english_male/som_09697", "southern_english_male/som_09799"]}
+   },
+   "labels": "mfa-english"
   }
  }
 }

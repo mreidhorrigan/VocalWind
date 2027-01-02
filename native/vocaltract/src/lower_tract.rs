@@ -16,12 +16,10 @@ use crate::blend::{is_vowel_shape, vowel_rounding};
 use crate::carry::{reasonable_bounds, resonances_fine};
 use crate::geometry::{p2, P2};
 use crate::cholesky::cholesky_solve;
-use crate::v24::tract::{VocalTract, HY, LOWER_COVER, NUM_LOWER_COVER_POINTS, NUM_PARAMS, NUM_UPPER_COVER_POINTS, TCX, TCY, TRX, TRY, UPPER_COVER};
+use crate::v24::tract::{VocalTract, HY, LARYNX_EXIT_RIB, LOWER_COVER, NUM_LOWER_COVER_POINTS, NUM_PARAMS, NUM_UPPER_COVER_POINTS, TCX, TCY, TRX, TRY, UPPER_COVER};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-/// The larynx's rib at its exit, the epilarynx's top: its outlines' points 2 (front) and 5 (back) (tract.rs init_larynx).
-const EXIT_RIB: usize = 1;
 /// What a sung vowel's lower tract is moved by: the larynx's height, the tongue root's place and the tongue body's.
 pub const MOVED: [usize; 5] = [HY, TRX, TRY, TCX, TCY];
 /// What another shape's is moved by: its lower tract's alone, its tongue body being its place's.
@@ -91,8 +89,8 @@ fn area_at(t: &VocalTract, pos: f64) -> f64 {
     The lower tract's measures as the geometry stands (after `calculate`): the exit the midpoint of its rib's front and
     back walls in the midsagittal plane, the areas `below_cm` under it and `above_cm` over it along the centre line. */
 pub fn measures(t: &VocalTract, below_cm: f64, above_cm: f64) -> Measures {
-    let front = t.surface[LOWER_COVER].get(EXIT_RIB, NUM_LOWER_COVER_POINTS - 1);
-    let back = t.surface[UPPER_COVER].get(EXIT_RIB, NUM_UPPER_COVER_POINTS - 1);
+    let front = t.surface[LOWER_COVER].get(LARYNX_EXIT_RIB, NUM_LOWER_COVER_POINTS - 1);
+    let back = t.surface[UPPER_COVER].get(LARYNX_EXIT_RIB, NUM_UPPER_COVER_POINTS - 1);
     let exit_cm = along(t, p2(0.5 * (front.x + back.x), 0.5 * (front.y + back.y)));
     Measures { exit_cm, ela_cm2: area_at(t, exit_cm - below_cm), hpa_cm2: area_at(t, exit_cm + above_cm) }
 }

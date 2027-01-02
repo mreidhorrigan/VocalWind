@@ -2,7 +2,7 @@
 use super::{measures, parting, yin, HALF, OCTAVE_CENTS};
 use musebots_registry::{units::MS_PER_SECOND, wave::Recording};
 use musebots_vocaltract::ssml::Held;
-use musebots_vocaltract::v24::{gestural::CURVE_SAMPLING_RATE, glottis::{FLUTTER, FREQUENCY, PRESSURE}, passive::{Breath, JetSources, TongueJet}, performed::Performed};
+use musebots_vocaltract::v24::{gestural::CURVE_SAMPLING_RATE, glottis::{FLUTTER, FREQUENCY, PRESSURE}, passive::{Breath, JetSources}, performed::Performed};
 use std::fs;
 
 /** Report the audible burst, the return of periodic voice and each
@@ -134,18 +134,14 @@ there are two. Keep both indices free to change sides between
 steps. The last two pressures report each contribution and the
 residual including the inward jets. */
 fn aim(label: &str, phone: &str, at: f64, samples: &[JetSources]) {
-    let n = samples.len() as f64;
     let residual = samples.iter().map(|j| (j.tongue - j.outward.iter().sum::<f64>()).powi(2)).sum::<f64>();
     for k in 0..musebots_registry::arithmetic::PAIR {
-        let known = |j: &JetSources| j.passages[k].map(|g| (g, j.outward[k].powi(2)));
-        let weight = samples.iter().filter_map(known).map(|(_, w)| w).sum::<f64>();
-        if weight <= 0. { continue }
-        let total = samples.iter().map(|j| j.outward[k].powi(2)).sum::<f64>();
-        let mean = |value: fn(TongueJet) -> f64| samples.iter().filter_map(known).map(|(g, w)| w * value(g)).sum::<f64>() / weight;
-        print!("{label}\t{phone}\t{at:.5}\t{:.5}\t{:.5}", mean(|v| v.behind_incisors_cm), mean(|v| v.to_lips_cm));
-        print!("\t{:.5}\t{:.5}", mean(|v| v.area_cm2), mean(|v| v.struck_cm2));
-        print!("\t{:.5}\t{:.5}\t{:.5}", mean(|v| v.on_teeth), mean(|v| v.grown), weight / total);
-        println!("\t{}\t{:.4}\t{:.4}", k + 1, (total / n).sqrt(), (residual / n).sqrt());
+        let Some((jet, known)) = JetSources::aimed(samples, k) else { continue };
+        let outward = samples.iter().map(|j| j.outward[k].powi(2)).sum::<f64>();
+        print!("{label}\t{phone}\t{at:.5}\t{:.5}\t{:.5}", jet.behind_incisors_cm, jet.to_lips_cm);
+        print!("\t{:.5}\t{:.5}", jet.area_cm2, jet.struck_cm2);
+        print!("\t{:.5}\t{:.5}\t{known:.5}", jet.on_teeth, jet.grown);
+        println!("\t{}\t{:.4}\t{:.4}", k + 1, (outward / samples.len() as f64).sqrt(), (residual / samples.len() as f64).sqrt());
     }
 }
 
@@ -194,7 +190,7 @@ fn stop(said: &Performed, s: &measures::Segment, end: f64, high: &[f64], breath:
         let d = drives.get(span).ok_or("missing drives at a stop")?;
         let mean = |get: fn(&Breath) -> f64| b.iter().map(get).sum::<f64>() / b.len() as f64;
         let flow = d.iter().map(|v| v.mouth).sum::<f64>() / d.len() as f64;
-        let rms = |get: fn(&JetSources) -> f64| (d.iter().map(|v| get(v).powi(2)).sum::<f64>() / d.len() as f64).sqrt();
+        let rms = |get| JetSources::rms(d, get);
         aim("course", &s.phone, t, d);
         let shut = b.iter().filter(|v| v.least <= musebots_vocaltract::v24::tube::MIN_AREA_CM2).count();
         print!("stop\t{}\t{t:.4}\t{hiss:.2}\t{shut}\t{:.6}\t{:.2}", s.phone, mean(|v| v.least), mean(|v| v.from_lips_cm));
@@ -249,7 +245,7 @@ pub fn sources(said: &Performed, audio: &[f64], rate: f64, breath: &[Breath], dr
         }
         let n = b.len() as f64;
         let mean = |get: fn(&Breath) -> f64| b.iter().map(get).sum::<f64>() / n;
-        let rms = |get: fn(&JetSources) -> f64| (d.iter().map(|v| get(v).powi(2)).sum::<f64>() / n).sqrt();
+        let rms = |get| JetSources::rms(d, get);
         let power = |get: fn(&JetSources) -> f64| d.iter().map(get).sum::<f64>() * hz / n;
         let level = measures::loudness(&signal, measures::READ_RATE, (first, last))?;
         print!("source {} {level:.2} {:.1} {:.1} {:.1} {:.4} {:.4} {:.2} {:.3}", s.phone,
@@ -499,7 +495,7 @@ global constriction. */
 pub fn shapes(said: &Performed, mut tract: musebots_vocaltract::v24::tract::VocalTract, switches: &[String]) {
     use musebots_vocaltract::v24::{
         gestural::{params_at, TONGUE_TIP, TONGUE_BODY, VOWEL, LIP},
-        tube::Articulator, tract::{JA, LD, LP, TTX, TTY, TCX, TCY, TS2, TS3},
+        tube::Articulator, tract::{JA, LD, LP, TTX, TTY, TCX, TCY, TS2, TS3, VO},
     };
     use musebots_registry::arithmetic::{QUARTER, TRIPLE};
     let mut still = super::Still::new(&tract, switches);
@@ -546,6 +542,17 @@ pub fn shapes(said: &Performed, mut tract: musebots_vocaltract::v24::tract::Voca
             } else {
                 println!(" NaN NaN NaN");
             }
+        }
+    }
+    println!("silence at_s tightest cm_above_folds area_cm² nose_cm²");
+    for s in said.sounds.iter().filter(|s| s.phone.is_empty()) {
+        let reads = ((s.end_s - s.begin_s) / yin::TIME_STEP_S).ceil() as usize;
+        for k in 0..reads {
+            let t = s.begin_s + k as f64 * yin::TIME_STEP_S;
+            tract.calculate(&params_at(&said.curves, t).0);
+            let tube = tract.tube();
+            let i = (0..tube.area_cm2.len()).min_by(|&i, &j| tube.area_cm2[i].total_cmp(&tube.area_cm2[j])).unwrap();
+            println!("silence\t{t:.3}\t{:?}\t{:.2}\t{:.4}\t{:.4}", tube.articulator[i], tube.length_cm[..i].iter().sum::<f64>(), tube.area_cm2[i], tract.param[VO].x);
         }
     }
 }
@@ -628,7 +635,7 @@ at the interval centre. The pressure, volume flow, area and contact are
 means over the interval. Each intrinsic pair gives the fraction of the
 calibration replaced, then the contribution added to what remains. */
 pub fn profile(said: &Performed, sound: &[f64], rate: f64, breath: &[Breath], steps: usize, period: f64, core: &musebots_vocaltract::v24::passive::PassiveModel,
-    mut inlet: Option<musebots_vocaltract::v24::tract::VocalTract>) -> Result<(), String> {
+    mut inlet: Option<musebots_vocaltract::v24::tract::VocalTract>, mut cavity: Option<musebots_vocaltract::v24::tract::VocalTract>) -> Result<(), String> {
     use musebots_registry::arithmetic::{PAIR, TRIPLE};
     use musebots_vocaltract::v24::synth::STIFFNESS_AT;
     let trace = &core.trace;
@@ -659,6 +666,7 @@ pub fn profile(said: &Performed, sound: &[f64], rate: f64, breath: &[Breath], st
     let pitches = measures::pitches(sound, rate, &times)?;
     println!("profile midpoint_s Hz command_dPa under_dPa over_dPa cm³/s gap_cm² SD_cm² contact_cm² CT TA LCA PCA edge_fraction");
     println!("tension midpoint_s requested_hz told_hz lung_dPa map_cents correction_cents");
+    println!("cavity midpoint_s air_over_the_folds_cm³");
     println!("posture midpoint_s note_hz register CT TA LCA PCA target_strain reached_strain edge_fraction height_cm correction_cents");
     if let Some(rows) = trace.sources() {
         if rows.len() != breath.len() { return Err("incomplete jet trace for mouth and nose".into()); }
@@ -681,6 +689,11 @@ pub fn profile(said: &Performed, sound: &[f64], rate: f64, breath: &[Breath], st
             for m in muscles.chunks_exact(PAIR) { print!(" {:.4}/{:.4}", m[0][row], m[1][row]); }
         }
         println!();
+        if let Some(tract) = cavity.as_mut() {
+            tract.calculate(&musebots_vocaltract::v24::gestural::params_at(&said.curves, t).0);
+            let tube = tract.tube();
+            println!("cavity {t:.4} {:.4}", tube.area_cm2.iter().zip(&tube.length_cm).map(|(cm2, cm)| cm2 * cm).sum::<f64>());
+        }
         if let Some(tract) = inlet.as_mut() {
             use musebots_vocaltract::v24::{gestural::params_at, tract::ADITUS, tube::FOSSA_COUPLING_SECTION};
             let pose = params_at(&said.curves, t).0;

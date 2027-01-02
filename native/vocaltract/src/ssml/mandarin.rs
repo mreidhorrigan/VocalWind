@@ -384,9 +384,11 @@ mod tests {
         assert!(!inside(&switched, 1));
     }
 
+    /// (Two readings of one text: their times within what a millisecond of eSpeak's own comes to over the note, espeak.rs `events`.)
     #[test]
     fn a_fully_sung_ma_keeps_its_note_through_the_nasal() {
         use crate::part::{Note, Part};
+        const READ_ALIKE_MS: f64 = 6.;
         let s = settings();
         let make = |pitched| {
             let note = Note { pitch: 60., end: Some(0.6), text: "麻".into(), pitched, ..Note::default() };
@@ -397,7 +399,8 @@ mod tests {
         let sung = make(vec![]);
         let marked = make(vec![(0., 1.)]);
         let times = |r: &Reading| r.intonation.iter().map(|p| p.0).collect::<Vec<_>>();
-        assert_eq!(times(&sung), times(&marked));
+        assert_eq!(sung.intonation.len(), marked.intonation.len());
+        assert!(times(&sung).iter().zip(times(&marked)).all(|(a, b)| (a - b).abs() < READ_ALIKE_MS), "{:?} {:?}", times(&sung), times(&marked));
         for r in [&sung, &marked] {
             let start = r.notes[0].begin_ms;
             assert!(start > 0. && !r.intonation.is_empty() && r.intonation.iter().all(|p| p.0 >= start));

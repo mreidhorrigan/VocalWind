@@ -95,9 +95,6 @@ pub fn is_lateral(s: &str) -> bool {
 pub fn is_alveolar(s: &str) -> bool {
     phone(s).is_some_and(|p| p.alveolar)
 }
-pub fn makes_postalveolar(s: &str) -> bool {
-    phone(s).is_some_and(|p| p.makes_postalveolar)
-}
 pub fn is_voiced(s: &str) -> bool {
     phone(s).is_some_and(|p| p.kind != Kind::Consonant || p.voiced == Some(true))
 }

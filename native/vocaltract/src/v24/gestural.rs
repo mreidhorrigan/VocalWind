@@ -6,26 +6,26 @@
     The tract's targets: a consonantal tier's neutral gesture after an active one is a release ("RET"), whose time
     constant takes over; the active consonants' shapes are averaged, then the tongue body's, the tip's and the lips' each
     given what it moves, in that order, its time constant all the tract's; the velic opening's own. A target slower than
-    the one before it is entered with the curve's derivatives scaled down by the ratio of their time constants. The
-    curves are 60 s at most. Synthesized as 2.3's are, read every 120 samples at 48 kHz (Synthesizer::
+    the one before it is entered with the curve's derivatives scaled down by the ratio of their time constants. 2.4 keeps
+    60 s of curves and 1023 targets; a score here is as long as it is. Synthesized as 2.3's are, read every 120 samples at 48 kHz (Synthesizer::
     synthesizeGesturalScore). Scores read from .ges files, the tiers a file leaves out the test score's, as 2.4's API
     reads them. */
 use crate::gestural::{context_dependent_consonant, f0_hz, f0_st, limit_vowel_subspace_coord, map_to_vowel_subspace, parse_tiers, tiers_xml, Gesture, GestureSequence, Target};
 pub use crate::gestural::{F0, GLOTTAL_SHAPE, LIP, LUNG_PRESSURE, NUM_GESTURE_TYPES, TONGUE_BODY, TONGUE_TIP, VELIC, VOWEL};
 use crate::leans::upright;
-use crate::made::{clicked, leaks};
+use crate::made::{beside_name, clicked, leaks};
 use crate::v24::constants::AUDIO_SAMPLING_RATE_HZ;
 use crate::v24::glottis::{Glottis2025, FREQUENCY, PRESSURE};
 use crate::v24::tract::*;
 use crate::v24::weighed;
 use musebots_registry::arithmetic::{PAIR, QUADRUPLE, TRIPLE};
+use std::ops::RangeInclusive;
 
 /*
     (2.4's time constants, its curves' rate and bounds, its synthesizer's chunk, its tiers' ranges and its test score: acoustics/tract.json
     "gesturalCurves" and "gestural".) */
 include!(concat!(env!("OUT_DIR"), "/tract-v24-gestural.rs"));
 pub const MAX_CURVE_SAMPLES: usize = CURVE_SAMPLING_RATE as usize * MAX_CURVE_SECONDS;
-const MAX_SLICES: usize = 1024;
 
 /// The parameter curves at 400 Hz: the tract's 19 and the glottis's (F0 in Hz).
 #[derive(Clone)]
@@ -104,7 +104,7 @@ pub fn limit(seq: &GestureSequence, g: &mut Gesture) {
 const MOVED: [&[usize]; 3] = [&[JX, JA, LP, LD], &[TBX, TBY, TTX, TTY, JX, JA, LP, LD, TS3], &[TCX, TCY, TBX, TBY, TTX, TTY, JX, JA, LP, LD, TS2, TS3]];
 
 /// What of the tract is the tongue.
-const TONGUE: [usize; 11] = [TCX, TCY, TTX, TTY, TBX, TBY, TRX, TRY, TS1, TS2, TS3];
+pub(crate) const TONGUE: [usize; 11] = [TCX, TCY, TTX, TTY, TBX, TBY, TRX, TRY, TS1, TS2, TS3];
 
 /// And what of it stands against what it closes on, and goes no further once it has met it: the lower lip, the tip, the body's top. The jaw, the other lip and the rest of the tongue go on.
 const MEETS: [&[usize]; 3] = [&[LD], &[TTX, TTY], &[TCX, TCY]];
@@ -249,6 +249,18 @@ impl GesturalScore {
         tiers_xml(&self.seq)
     }
 
+    /// The score ended at `t_s`: what each tier would have gone on to is left out.
+    pub fn end_at(&mut self, t_s: f64) {
+        for tier in &mut self.seq {
+            let mut left_s = t_s;
+            tier.gestures.retain_mut(|g| {
+                g.duration_s = g.duration_s.min(left_s);
+                left_s -= g.duration_s;
+                g.duration_s > 0.0
+            });
+        }
+    }
+
     pub fn duration_s(&self) -> f64 {
         let mut d = 0.0;
         for s in &self.seq {
@@ -292,7 +304,7 @@ impl GesturalScore {
 
         A neutral gesture right after an active one: its release.
 
-        (No more than 1023 slices: past them the last is written over, as the C++ does.)
+        (As many slices as the score has: the C++ keeps 1023 and writes what comes after over the last, a mouth that stands still from there.)
 
         The tongue body's consonant, then the tip's, then the lips': each what it moves, and its time constant
         the whole tract's, where it is active or released.
@@ -302,6 +314,9 @@ impl GesturalScore {
         A consonant's gesture with a value stands that share of its way from the vowel to its shape (src/v24/segments.rs `Held`),
         its tongue's sides at the whole of it: a groove half braced is a narrower one, where one half reached is wider.
         Its articulator is at rest where it first stands so: it has met what it closes on (`meets`).
+
+        What a consonant lets go goes at its release's pace to the vowel or glide it is let go into, and from there on at that
+        one's: a [b]'s lips, quick to open, had left the [ɹ] of "bread" for its vowel half way through it, 30 ms before its speakers do.
 
         Each articulator's own speed rising and falling.
 
@@ -369,12 +384,8 @@ impl GesturalScore {
                         g.duration_s = slice_duration;
                         slice[i] = g.clone();
                     }
-                    if slices.len() < MAX_SLICES - 1 {
-                        slices.push(slice);
-                        places.push(index);
-                    } else {
-                        *slices.last_mut().unwrap() = slice;
-                    }
+                    slices.push(slice);
+                    places.push(index);
                 }
                 pos = nearest;
                 gesture_pos[k] = nearest;
@@ -402,13 +413,18 @@ impl GesturalScore {
             let (larynx, lips) = ([value[HX], value[HY]], [value[LP], value[LD]]);
             let mut in_the_mouth = vt.anatomy.own_times;
             let mut exists = [false; 3];
+            let mut made_there = [None; TRIPLE];
             let mut cp = [[0.0; NUM_PARAMS]; 3];
             for k in 0..3 {
                 let c = &sl[LIP + k];
                 if !c.neutral {
-                    exists[k] = context_dependent_consonant(vt, &c.s_val, at, bt, al, bl, &mut cp[k]);
+                    made_there[k] = beside_name(&c.s_val, &sl[VOWEL].s_val).and_then(|name| vt.shape(&name));
+                    exists[k] = made_there[k].is_some() || context_dependent_consonant(vt, &c.s_val, at, bt, al, bl, &mut cp[k]);
+                    if let Some(shape) = made_there[k] {
+                        cp[k] = shape;
+                    }
                     if exists[k] {
-                        if let (Some(share), Some([a, i, u])) = (vt.anatomy.follows.get(upright(&c.s_val)), scanned) {
+                        if let (None, Some(share), Some([a, i, u])) = (made_there[k], vt.anatomy.follows.get(upright(&c.s_val)), scanned) {
                             (0..NUM_PARAMS).filter(|&m| share[m] > 0.0).for_each(|m| cp[k][m] += share[m] * (value[m] - (a[m] + at * (i[m] - a[m]) + bt * (u[m] - a[m]))));
                         }
                         if c.d_val > 0.0 {
@@ -420,7 +436,8 @@ impl GesturalScore {
             }
             for m in 0..NUM_PARAMS {
                 let let_go = |k: usize| of_the_body(m) && !exists[TONGUE_BODY - LIP] && clicked(&sl[LIP + k].s_val);
-                let holds = |k: usize| exists[k] && !(vt.anatomy.own_times && LIP + k == LIP && TONGUE.contains(&m)) && !let_go(k);
+                let the_vowels = |k: usize| vt.anatomy.own_times && LIP + k == LIP && TONGUE.contains(&m) && made_there[k].is_none();
+                let holds = |k: usize| exists[k] && !the_vowels(k) && !let_go(k);
                 let (sum, held_by) = (0..TRIPLE).filter(|&k| holds(k)).fold((0.0, 0.0), |(sum, held_by), k| (sum + cp[k][m], held_by + 1.0));
                 if held_by > 0.0 {
                     value[m] = sum / held_by;
@@ -438,7 +455,8 @@ impl GesturalScore {
                         [value[LP], value[LD]] = [value[LP].max(lips[0]), value[LD].min(lips[1])];
                     }
                 }
-                if exists[kind] || sl[LIP + kind].s_val == "RET" {
+                let begun_with = || places[places.partition_point(|p| p[LIP + kind] < places[at_slice][LIP + kind])][VOWEL];
+                if exists[kind] || sl[LIP + kind].s_val == "RET" && !(vt.anatomy.own_times && begun_with() != places[at_slice][VOWEL]) {
                     let own = sl[LIP + kind].tau_s;
                     if vt.anatomy.own_times {
                         MOVED[kind].iter().for_each(|&m| tau[m] = own);
@@ -489,7 +507,7 @@ impl GesturalScore {
     }
 
     /**
-        The tract's parameters at `pos_s` as calcCurves and getParams give them -- the curves computed only to the two
+        The tract's parameters at `pos_s` as calcCurves and getParams give them -- the curves computed only at the two
         samples about it, the same numbers; past the score's end the neutral values calcCurves leaves there. For the
         rules' searches (src/v24/segments.rs). */
     pub(crate) fn tract_params_at(&self, vt: &VocalTract, pos_s: f64) -> [f64; NUM_PARAMS] {
@@ -510,9 +528,9 @@ impl GesturalScore {
         let (mut targets, weights) = self.tract_targets(vt);
         let mut out = [0.0; NUM_PARAMS];
         for (k, t) in targets.iter_mut().enumerate() {
-            let mut curve = vec![vt.param[k].neutral; i + 2];
-            weighed::curve(t, &weights, &mut curve, final_index.min(i + 1), None);
-            out[k] = s1 * curve[i] + s * curve[i + 1];
+            let mut about = [vt.param[k].neutral; PAIR];
+            weighed::curve(t, &weights, &mut about, i..=final_index.min(i + 1), None);
+            out[k] = s1 * about[0] + s * about[1];
         }
         out
     }
@@ -570,10 +588,10 @@ impl GesturalScore {
         let (mut tt, weights) = self.tract_targets(vt);
         let mut gt = self.glottis_targets(glottis);
         for (k, (t, c)) in tt.iter_mut().zip(tract.iter_mut()).enumerate() {
-            weighed::curve(t, &weights, c, final_index, from.map(|j| j.tract[k]));
+            weighed::curve(t, &weights, c, 0..=final_index, from.map(|j| j.tract[k]));
         }
         for (k, (t, c)) in gt.iter_mut().zip(curves.iter_mut()).enumerate() {
-            param_curve_from(t, c, final_index, from.map(|j| j.glottis[k]));
+            param_curve_from(t, c, 0..=final_index, from.map(|j| j.glottis[k]));
         }
         for x in curves[FREQUENCY].iter_mut() {
             *x = f0_hz(*x);
@@ -760,45 +778,54 @@ impl Approaching {
     derivatives scaled down by the ratio of the time constants where the new target is the slower. (f0_targets fits a
     read contour's targets on it.) */
 pub(crate) fn param_curve(targets: &mut [Target], curve: &mut [f64], final_index: usize) {
-    param_curve_from(targets, curve, final_index, None)
+    param_curve_from(targets, curve, 0..=final_index, None)
 }
 
 /**
-    `param_curve`, the parameter taken up where `from` says in place of VocalTractLab's start, at rest on its first
+    `param_curve` at the score's `samples` alone, the first of them `curve`'s first: each target is entered as the one
+    before it leaves, whatever is read between, so that a sample is the same number read by itself. The parameter taken
+    up where `from` says in place of VocalTractLab's start, at rest on its first
     target: the curve from that moment on, its samples before it the value taken up. A voice already in a posture
     begins a score from that posture, as a body does (src/stream.rs, a phrase's first frame). */
-pub(crate) fn param_curve_from(targets: &mut [Target], curve: &mut [f64], final_index: usize, from: Option<Taken>) {
+pub(crate) fn param_curve_from(targets: &mut [Target], curve: &mut [f64], samples: RangeInclusive<usize>, from: Option<Taken>) {
     if targets.is_empty() {
         return;
     }
-    let first = from.map_or(0, |taken| (taken.at_s * CURVE_SAMPLING_RATE as f64).floor().max(0.0) as usize);
+    let taken_up = from.map_or(0, |taken| (taken.at_s * CURVE_SAMPLING_RATE as f64).floor().max(0.0) as usize);
     let mut now = Approaching::begin(targets, from);
-    for i in first..=final_index {
+    for (i, x) in samples.zip(curve).skip_while(|(i, _)| *i < taken_up) {
         let t_s = i as f64 / CURVE_SAMPLING_RATE as f64;
         if let Some(taken) = from.filter(|taken| t_s < taken.at_s) {
-            curve[i] = taken.state[0];
+            *x = taken.state[0];
             continue;
         }
         now.pass(targets, t_s);
-        curve[i] = now.value(targets[now.ti], t_s - now.target_pos);
+        *x = now.value(targets[now.ti], t_s - now.target_pos);
     }
 }
 
+/// A target's value of 1, as `shares` takes it.
+pub(crate) const VALUE: (f64, f64) = (1.0, 0.0);
+
+/// A target's slope of 1 a second, as `shares` takes it.
+pub(crate) const SLOPE: (f64, f64) = (0.0, 1.0);
+
 /**
-    How much of its target `of` a parameter is on its way through `targets`, the first begun at `from_s` and at rest there:
-    given to `each` by its place among `times_s` (rising), from where that target begins until less than `least` of it is
-    left. `param_curve` is the sum of these, each times its target. */
-pub(crate) fn shares(targets: &[Target], from_s: f64, of: usize, times_s: &[f64], least: f64, each: &mut impl FnMut(usize, f64)) {
+    How much of its target `of` a parameter is on its way through `targets`, the first begun at `from_s` and at rest there, for
+    a `unit` of that target (`VALUE`, `SLOPE`): given to `each` by its place among `times_s` (rising), from where that target begins until less than `least` of it is
+    left. `param_curve` is the sum of these, each times its target's value or slope. */
+pub(crate) fn shares(targets: &[Target], from_s: f64, (of, unit): (usize, (f64, f64)), times_s: &[f64], least: f64, each: &mut impl FnMut(usize, f64)) {
     let mut at_s = from_s + targets[..of].iter().map(|t| t.duration).sum::<f64>();
     let mut time = if of == 0 { 0 } else { times_s.partition_point(|t| *t <= at_s) };
-    let (mut state, mut before) = ([if of == 0 { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0, 0.0], targets[of.saturating_sub(1)].tau_s);
+    let (mut state, mut before) = (if of == 0 { [unit.0, unit.1, 0.0, 0.0, 0.0] } else { [0.0; APPROACH_ORDER] }, targets[of.saturating_sub(1)].tau_s);
     let mut now = Approaching { ti: of, target_pos: at_s, a: 0.0, c: [0.0; APPROACH_ORDER] };
     for (k, target) in targets.iter().enumerate().skip(of) {
-        let mut tg = Target { value: if k == of { 1.0 } else { 0.0 }, slope: 0.0, ..*target };
+        let (value, slope) = if k == of { unit } else { (0.0, 0.0) };
+        let mut tg = Target { value, slope, ..*target };
         now.enter(&mut tg, state, before);
         let last = k + 1 == targets.len();
         while time < times_s.len() && (last || times_s[time] <= at_s + tg.duration) {
-            each(time, if times_s[time] < at_s { 1.0 } else { now.value(tg, times_s[time] - at_s) });
+            each(time, if times_s[time] < at_s { unit.0 } else { now.value(tg, times_s[time] - at_s) });
             time += 1;
         }
         state = now.state(tg, tg.duration);
@@ -885,24 +912,48 @@ pub fn step_response(t_s: f64, tau_s: f64) -> f64 {
 mod tests {
     use super::*;
 
-    /// A score longer than VocalTractLab's minute is as its gestures ask to its end.
+    /// A score longer than VocalTractLab's minute, and of more sounds than the thousand it keeps, is as its gestures ask to its end.
     #[test]
     fn a_score_is_as_long_as_it_is() {
+        const VOWEL_S: f64 = 0.05;
         let Some(speaker) = crate::parting::tests::jd2() else { return };
         let mut score = GesturalScore::new();
-        let long = |dpa: f64| Gesture { duration_s: 40.0, d_val: dpa, slope: 0.0, s_val: String::new(), tau_s: 0.01, neutral: false };
+        let long = |dpa: f64| gesture(40.0, dpa, "", 0.01);
         score.seq[LUNG_PRESSURE].gestures = vec![long(4000.0), long(8000.0)];
+        score.seq[VOWEL].gestures = (0..1600).map(|k| gesture(VOWEL_S, 0.0, ["a", "i"][k % PAIR], 0.004)).collect();
         let curves = score.curves(&speaker.tract, &speaker.glottis);
         assert_eq!([39.0, 60.5, 79.9].map(|s| params_at(&curves, s).1[PRESSURE].round()), [4000.0, 8000.0, 8000.0]);
+        for k in [3usize, 1000, 1300, 1599] {
+            let (is, asked) = (params_at(&curves, (k + 1) as f64 * VOWEL_S - 0.003).0, speaker.tract.shape(["a", "i"][k % PAIR]).unwrap());
+            assert!((is[TCX] - asked[TCX]).abs() < 0.05, "the tongue at {} cm in vowel {k}, asked {}", is[TCX], asked[TCX]);
+        }
     }
 
-    /// A parameter's way through targets of several lengths and paces is each target times its share of it, from the first's beginning to well past the last's.
+    /// The tract at one moment of a score is what its whole curves give there, to the last bit: between sounds that weigh alike and not, and past its end.
+    #[test]
+    fn a_moment_is_read_by_itself() {
+        let Some(mut speaker) = crate::parting::tests::jd2() else { return };
+        speaker.tract.weights.insert("i".into(), 2.5);
+        let mut score = GesturalScore::new();
+        score.seq[VOWEL].gestures = ["a", "i", "u", "i", "@"].iter().zip(1..).map(|(vowel, k)| gesture(0.06 + 0.01 * k as f64, 0.0, vowel, 0.01 + 0.002 * k as f64)).collect();
+        score.seq[TONGUE_TIP].gestures = vec![Gesture { neutral: true, ..gesture(0.1, 0.0, "", 0.012) }, gesture(0.05, 0.0, "tt-alveolar-closure", 0.009), Gesture { neutral: true, ..gesture(0.2, 0.0, "", 0.007) }];
+        let curves = score.curves(&speaker.tract, &speaker.glottis);
+        for s in (0..80).map(|k| 0.0113 * k as f64) {
+            assert_eq!(score.tract_params_at(&speaker.tract, s).to_vec(), params_at(&curves, s).0, "at {s} s");
+        }
+    }
+
+    /// A parameter's way through targets of several lengths, slopes and paces is each target's value and slope times its share of it, from the first's beginning to well past the last's.
     #[test]
     fn a_way_is_its_targets_each_by_its_share() {
-        let targets: Vec<Target> = [(0.09, 2.0, 0.014), (0.03, -1.0, 0.006), (0.001, 9.0, 0.030), (0.12, 0.5, 0.040), (0.2, 3.0, 0.010)].map(|(duration, value, tau_s)| Target { duration, value, tau_s, ..Target::default() }).to_vec();
+        let targets: Vec<Target> = [(0.09, 2.0, 0.014, 5.0), (0.03, -1.0, 0.006, 0.0), (0.001, 9.0, 0.030, -40.0), (0.12, 0.5, 0.040, 12.0), (0.2, 3.0, 0.010, -7.0)].map(|(duration, value, tau_s, slope)| Target { duration, value, tau_s, slope, ..Target::default() }).to_vec();
         let times: Vec<f64> = (-4..200).map(|k| 1.0 + 0.0025 * k as f64).collect();
         let mut made = vec![0.0; times.len()];
-        (0..targets.len()).for_each(|of| shares(&targets, 1.0, of, &times, 1e-9, &mut |k, share| made[k] += share * targets[of].value));
+        for (of, target) in targets.iter().enumerate() {
+            for (unit, by) in [(VALUE, target.value), (SLOPE, target.slope)] {
+                shares(&targets, 1.0, (of, unit), &times, 1e-9, &mut |k, share| made[k] += share * by);
+            }
+        }
         for (t, x) in times.iter().zip(made) {
             let own = param_state(&mut targets.clone(), None, (t - 1.0).max(0.0)).unwrap().state[0];
             assert!((x - own).abs() < 1e-6, "{x} for {own} at {t} s");
@@ -929,6 +980,26 @@ mod tests {
             let t = time_to_step_response_value_s(norm, TAU_S);
             assert!(step_response(t, TAU_S) >= norm && step_response(t - RESPONSE_STEP_TAU * TAU_S, TAU_S) < norm, "{norm}: reached at {t} s and not before");
         }
+    }
+
+    /// Lips a consonant lets go open at its release's pace to the vowel they are let go into, and go on to the next one at that one's.
+    #[test]
+    fn a_release_is_over_where_the_next_vowel_begins() {
+        const RELEASE_TAU_S: f64 = 0.007;
+        const VOWEL_TAU_S: f64 = 0.021;
+        let Some(mut speaker) = crate::parting::tests::jd2() else { return };
+        speaker.tract.anatomy.own_times = true;
+        let mut score = GesturalScore::new();
+        score.seq[VOWEL].gestures = ["a", "i"].map(|vowel| gesture(0.25, 0.0, vowel, VOWEL_TAU_S)).to_vec();
+        let let_go = Gesture { neutral: true, ..gesture(0.375, 0.0, "", RELEASE_TAU_S) };
+        score.seq[LIP].gestures = vec![gesture(0.125, 0.0, "ll-labial-closure", RELEASE_TAU_S), let_go];
+        let (targets, _) = score.tract_targets(&speaker.tract);
+        let paces: Vec<f64> = targets[LD].windows(2).map(|w| {
+            let factors = if w[1].value > w[0].value { &speaker.tract.anatomy.positive_velocity_factor } else { &speaker.tract.anatomy.negative_velocity_factor };
+            w[1].tau_s * factors[LD]
+        }).collect();
+        assert_eq!(paces.len(), 2);
+        assert!((paces[0] - RELEASE_TAU_S).abs() < 1e-12 && (paces[1] - VOWEL_TAU_S).abs() < 1e-12, "{paces:?}");
     }
 
     /**

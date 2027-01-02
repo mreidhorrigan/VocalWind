@@ -35,22 +35,28 @@ pub fn lagrange(at: f64, node: impl Fn(usize) -> f64, out: &mut [f64]) {
 /** Where what `read` gives rises through nought, between a place where it is under it and one where it is not, each with what
     it gives there: by false position, what an end kept twice running gives halved (Illinois's), until the two stand within
     `near` of each other, then where the line between them has it. */
-pub fn crossing(mut ends: [[f64; PAIR]; PAIR], near: f64, read: impl Fn(f64) -> f64) -> f64 {
+pub fn crossing(ends: [[f64; PAIR]; PAIR], near: f64, read: impl Fn(f64) -> f64) -> f64 {
+    let Ok(result) = try_crossing(ends, near, |v| Ok::<_, std::convert::Infallible>(read(v)));
+    result
+}
+
+/** As crossing, for fields that can fail to resolve at an intermediate point. */
+pub fn try_crossing<E>(mut ends: [[f64; PAIR]; PAIR], near: f64, mut read: impl FnMut(f64) -> Result<f64, E>) -> Result<f64, E> {
     let line = |[low, high]: [[f64; PAIR]; PAIR]| low[0] - low[1] * (high[0] - low[0]) / (high[1] - low[1]);
     let mut last = None;
     for _ in 0..f64::MANTISSA_DIGITS {
         let at = line(ends);
         if (ends[1][0] - ends[0][0]).abs() <= near || ends[1][1] == 0.0 {
-            return at;
+            return Ok(at);
         }
-        let given = read(at);
+        let given = read(at)?;
         let side = usize::from(given >= 0.0);
         ends[side] = [at, given];
         if last.replace(side) == Some(side) {
             ends[1 - side][1] *= HALF;
         }
     }
-    line(ends)
+    Ok(line(ends))
 }
 
 /// Median of a nonempty sample. The input is partitioned, never copied or fully sorted.
@@ -92,9 +98,55 @@ pub fn pairwise(values: &[f64], map: impl Fn(f64) -> f64 + Copy) -> f64 {
     chunks.remainder().iter().fold(sum, |acc, &x| acc + map(x))
 }
 
+/** Solve a square nonsingular system by elimination with row
+pivoting. Each member of sides is one entire right hand side in
+row order. The magnitude used to select a pivot is independent
+of any derivatives carried by the scalar. */
+pub fn eliminate<T>(
+    mut a: Vec<Vec<T>>,
+    mut sides: Vec<Vec<T>>,
+    magnitude: impl Fn(T) -> f64,
+    reciprocal: impl Fn(T) -> T,
+) -> Vec<Vec<T>>
+where
+    T: Copy + std::ops::Sub<Output = T> + std::ops::Mul<Output = T> + std::ops::Div<Output = T>,
+{
+    let n = a.len();
+    for k in 0..n {
+        let best = (k..n).max_by(|&i, &j| magnitude(a[i][k]).total_cmp(&magnitude(a[j][k]))).unwrap();
+        a.swap(k, best);
+        sides.iter_mut().for_each(|b| b.swap(k, best));
+        let pivot = reciprocal(a[k][k]);
+        for i in k + 1..n {
+            let scale = a[i][k] * pivot;
+            for j in k + 1..n {
+                a[i][j] = a[i][j] - scale * a[k][j];
+            }
+            sides.iter_mut().for_each(|b| b[i] = b[i] - scale * b[k]);
+        }
+    }
+    for b in &mut sides {
+        for i in (0..n).rev() {
+            for j in i + 1..n {
+                b[i] = b[i] - a[i][j] * b[j];
+            }
+            b[i] = b[i] / a[i][i];
+        }
+    }
+    sides
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pivoting_swaps_every_drive() {
+        let a = vec![vec![0., 2.], vec![4., 1.]];
+        let driven = vec![vec![2., 1.], vec![0., 4.]];
+        let solution = eliminate(a, driven, f64::abs, f64::recip);
+        assert_eq!(solution, [vec![0., 1.], vec![1., 0.]]);
+    }
 
     #[test]
     fn a_cubic_is_read_whole_between_uneven_places_and_on_one_of_them() {

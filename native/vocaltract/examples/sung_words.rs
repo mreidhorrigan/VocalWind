@@ -167,12 +167,6 @@ fn open_vowels(tract: &mut VocalTract, singing: &Value, group: &str) -> Result<(
     Ok(())
 }
 
-fn options(mut settings: Vec<String>, speaking: &Value, singing: &Value, body: &str) -> Vec<String> {
-    let flat = ["0"; ssml::LEVELS].join(",");
-    settings.extend([format!("base_hz={}", speaking["baseHz"][body]), format!("f0_tau={}", singing["stream"]["f0TauS"]), format!("pitch_levels={flat}"), format!("volume_levels={flat}"), "intonation=none".into()]);
-    settings
-}
-
 fn main() -> Result<(), String> {
     let mut args = env::args().skip(1).peekable();
     let (mut posterior, mut compare, mut late, mut spoken, mut note, mut fixed) = (false, false, false, false, false, None);
@@ -214,7 +208,7 @@ fn main() -> Result<(), String> {
             (*db - returns.levels_db[reference], share(gap)?, share(register)?)
         }
     };
-    let options = options(config.settings, &speaking, &singing, body);
+    let options = performed::contour_options(config.settings, &speaking, &singing, body)?;
     let (mut voice, mut settings) = Voice::reader(&file, &options)?;
     let opening = voice.opening_cm(midi_hz(pitch), register);
     println!("opening {body} {pitch} {register} rest {} Hz, extra {opening:?} cm", voice.speaker.glottis.statics[REST_F0].x);

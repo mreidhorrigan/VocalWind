@@ -45,6 +45,17 @@ pub struct Radiation {
 }
 
 impl Radiation {
+    /**
+    Compact source in free space. Pressure in Pa for a volume
+    acceleration in m³/s² evaluated at emission time. */
+    pub fn monopole(density: f64, distance: f64, acceleration: f64) -> Option<f64> {
+        if !positive(density) || !positive(distance) || !acceleration.is_finite() {
+            return None;
+        }
+        let p = density * acceleration / (FOUR * PI * distance);
+        p.is_finite().then_some(p)
+    }
+
     /** Coherent delayed monopoles in free space. Distances in m, density in
     kg/m³ and speed in m/s. Avoid near-field and scattering-dominated sites. */
     pub fn new(rate: f64, density: f64, speed: f64, distances: &[f64]) -> Option<Self> {
@@ -58,7 +69,7 @@ impl Radiation {
             }
             paths.push((
                 Delay::new(rate * r / speed)?,
-                density * rate / (FOUR * PI * r),
+                Self::monopole(density, r, rate)?,
                 0.,
             ));
         }

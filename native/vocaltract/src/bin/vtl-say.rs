@@ -47,6 +47,7 @@
     halfway there at H erg/cm³. contact-dose= sets the starting dose. Each phrase inherits the last one's dose.
     respiration=reference adds lung recoil and lower airway resistance. motion= takes independent timed controls.
     See research/VOCALWIND_TECHNIQUES.md for technique=, respiration= and the material experiment. */
+use musebots_vocaltract::blend::speaking;
 use musebots_vocaltract::counters::Counts;
 use musebots_vocaltract::part::Part;
 use musebots_vocaltract::ssml::{self, Reading, Settings};
@@ -73,6 +74,11 @@ fn fail(e: impl std::fmt::Display) -> ! {
 fn refuse(e: impl std::fmt::Display) -> ! {
     eprintln!("vtl-say: {e}");
     std::process::exit(2)
+}
+
+/// The language a document or a part is in, whose mouth shapes its speaker reads it with (blend::speaking).
+fn language<'a>(document: &'a str, args: &'a [String]) -> Option<&'a str> {
+    asked(args, "language").or_else(|| document.split_once("xml:lang=\"")?.1.split('"').next())
 }
 
 /// The document read: a part of notes performed where it is one, in the language= named where its lyrics name none, else SSML in its manner; and the part it makes written, where part= asks.
@@ -226,7 +232,7 @@ fn main() {
     let (rate, lead_s, reading, (utterances, read_s, _)) = match version {
         "2.4" => {
             Settings::asked(&args).unwrap_or_else(|e| refuse(e));
-            let (voice, settings) = tally::whole(tally::Piece::Speaker, || Voice::reader(&args[0], &args)).unwrap_or_else(|e| fail(e));
+            let (voice, settings) = tally::whole(tally::Piece::Speaker, || Voice::reader_with(&args[0], &args, |file| speaking(file, language(&document, &args)))).unwrap_or_else(|e| fail(e));
             let mut reading = tally::whole(tally::Piece::Reading, || read(&document, &args, &settings)).unwrap_or_else(|e| fail(e));
             let sounded = sounded(&voice, &mut reading, &settings, &args, began).unwrap_or_else(|e| fail(e));
             (f64::from(AUDIO_SAMPLING_RATE_HZ), reading.reach_s, reading, sounded)

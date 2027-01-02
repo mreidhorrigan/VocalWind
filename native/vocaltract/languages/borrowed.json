@@ -1,0 +1,10 @@
+{
+ "about": "What each variety whose own speakers were measured is still said with that is not theirs (src/borrowed.rs): by the part of saying a sound, the sounds. Each is a gap to be closed by a measurement, and is struck off when it is; the test there fails for anything borrowed and not listed, and for anything listed and no longer borrowed.",
+ "varieties": {
+  "1995~--2024~_US_general-american": {
+   "lips": ["4", "D", "N", "S", "T", "Z", "b", "d", "f", "g", "k", "m", "n", "p", "s", "t", "v", "z"],
+   "sides": ["3`", "4", "6", "@", "A", "D", "E", "I", "N", "O", "OI", "S", "T", "U", "V", "Z", "aI", "aU", "b", "d", "eI", "f", "g", "i", "i:", "i_^", "k", "m", "n", "oU", "p", "r\\", "s", "t", "u:", "v", "w", "z", "{", "}u"],
+   "throat": ["4", "D", "N", "S", "T", "Z", "b", "d", "f", "g", "i_^", "k", "l", "m", "n", "p", "r\\", "s", "t", "v", "w", "z"]
+  }
+ }
+}

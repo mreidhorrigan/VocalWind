@@ -1604,7 +1604,7 @@ struct Sectioned {
 }
 
 /**
-    Each note's muscles, found for a body on the engine (native/vocaltract/fold-muscles.mjs, voices/fold-muscles.json):
+    Each note's muscles, found for a body on the engine (crate::muscles, voices/voice-muscles.json):
     at each pitch asked of its rows, at each of the row's registers (0 chest, 1 falsetto and head voice), the
     thyroarytenoid's and the lateral cricoarytenoid's activities. Between two rows joined straight in octaves, and
     between two registers of a row straight in the share; beyond the first and the last, held at them. The

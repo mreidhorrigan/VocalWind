@@ -56,6 +56,19 @@ or that give their contents away; no recording is here:
   whistle, and creaky voice production using optical coherence tomography: A single subject study", JASA Express
   Letters 6(6), 065202, doi:10.1121/10.0044145; CC BY): the folds' thicknesses in
   `native/vocaltract/voices/measured-singing.json`.
+- **VocalSound** (Y. Gong, J. Yu & J. Glass 2022, "VocalSound: a dataset for improving human vocal sounds recognition",
+  ICASSP 2022, 151-155, doi:10.1109/ICASSP43922.2022.9746828; its packaging doi:10.5281/zenodo.14649751; CC BY-SA 4.0):
+  `native/vocaltract/acoustics/laughs.json` holds when each call of 25 of its laughs came, how long its voice lasted, how
+  loud it was and at what pitch (changed: measured, no sound copied).
+- **Recorded speakers of English:** `native/vocaltract/languages/corpora.json` names them and holds what was measured of
+  them (changed: measured, no sound copied). CMU ARCTIC (J. Kominek & A. W. Black 2003, CMU-LTI-03-177; copyright 2003
+  Carnegie Mellon University, free for any purpose with this notice kept); USC-TIMIT (S. Narayanan, A. Toutios,
+  V. Ramanarayanan, A. Lammert, J. Kim, S. Lee et al. 2014, JASA 136(3), 1307-1311, doi:10.1121/1.4890284; CC BY 4.0);
+  the English accents of the British Isles (I. Demirsahin, O. Kjartansson, A. Gutkin & C. Rivera 2020, LREC
+  2020, 6532-6541, https://www.openslr.org/83/; CC BY-SA 4.0).
+- **Where readers part a sentence:** `native/vocaltract/languages/phrasing.json` is fitted on the Helsinki Prosody Corpus
+  (A. Talman et al. 2019, https://github.com/Helsinki-NLP/prosody; CC BY 4.0) and LibriSpeech Alignments (L. Lugosch et
+  al. 2019, doi:10.5281/zenodo.2619474; CC BY 4.0), both of LibriSpeech's readers (changed: fitted, not copied).
 - **The MakeHuman base mesh** (the MakeHuman community; CC0 1.0): `render/print/head-profile.json` is its outline, cut
   by its plane of symmetry.
 

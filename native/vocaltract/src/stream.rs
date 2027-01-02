@@ -875,7 +875,7 @@ impl LiveVoice {
         }
         if let Some(returns) = &scoring.returns {
             let at = |s: f64| pressed(pressure, s - reach) * laid.risen(s);
-            crate::parting::lay_folds(laid, returns, &at, &mut curves, &scoring.glottis, 1., |_| {})?;
+            crate::parting::lay_folds(laid, returns, &at, &mut curves, (&scoring.glottis, crate::postures::Unspoken::of(tract, None).as_ref()), 1., |_| {})?;
         }
         crate::airstreams::lay(&laid.moved, &mut curves, tract);
         Ok(curves)

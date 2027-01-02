@@ -21,6 +21,7 @@ enum Control {
     InletSpring(FoldSite, usize),
     Nose(usize),
     Aditus(usize),
+    OneSided(usize),
     Cheek,
     Tongue,
     Wall(usize),
@@ -68,6 +69,7 @@ impl Control {
             (&["upper_lip_forward_cm", "upper_lip_up_cm", "lower_lip_forward_cm", "lower_lip_up_cm"], Control::Lip),
             (&["nasal_valve_cm2", "nares_cm2"], Control::Nose),
             (&["epiglottis_tilt_deg", "arytenoid_forward_cm"], Control::Aditus),
+            (&["tongue_aside_cm", "back_sides_apart", "middle_sides_apart", "front_sides_apart"], Control::OneSided),
             (&["ventricular_lower_cm", "ventricular_upper_cm", "ventricular_adduction"], |j| Control::Inlet(Ventricular, j)),
             (&["aryepiglottic_lower_cm", "aryepiglottic_upper_cm", "aryepiglottic_adduction"], |j| Control::Inlet(Aryepiglottic, j)),
             (&["ventricular_lower_cm_h2o", "ventricular_upper_cm_h2o"], |j| Control::InletPressure(Ventricular, j)),
@@ -101,7 +103,7 @@ impl Control {
             Self::Larynx(PRESSURE) | Self::Chest(_) | Self::Inspiration => LUNG_PRESSURE,
             Self::Larynx(_) | Self::Intrinsic(_) | Self::Inlet(..) | Self::InletPressure(..) | Self::InletSpring(..) | Self::Aditus(_) => GLOTTAL_SHAPE,
             Self::Tract(LD | LP) | Self::Corner(_) | Self::Lip(_) | Self::Cheek => LIP,
-            Self::Tongue | Self::Wall(_) => TONGUE_BODY,
+            Self::Tongue | Self::Wall(_) | Self::OneSided(_) => TONGUE_BODY,
             Self::Tract(VO | VS) | Self::Nose(_) => VELIC,
             Self::Tract(TTX | TTY | TBX | TBY) => TONGUE_TIP,
             Self::Tract(TCX | TCY | TRX | TRY | TS1 | TS2 | TS3) => TONGUE_BODY,
@@ -428,6 +430,15 @@ impl Motion {
                         _ => unreachable!(),
                     };
                     apply(&mut curves.tract[k], start, lane, low, high, None)?;
+                }
+                Control::OneSided(j) => {
+                    use crate::v24::tract::{FRAME_PARAMS, TONGUE_ONE_SIDED};
+                    Self::extend_surface(curves);
+                    let n = curves.tract[LD].len();
+                    curves.tract.resize_with(FRAME_PARAMS.max(curves.tract.len()), || vec![0.; n]);
+                    let sides = |k: usize| musebots_registry::arithmetic::HALF * (tract.param[k].max - tract.param[k].min);
+                    let limit = if j == 0 { tract.aside_travel_cm() } else { sides(TS1 + j - 1) };
+                    apply(&mut curves.tract[TONGUE_ONE_SIDED + j], start, lane, -limit, limit, None)?;
                 }
                 Control::Corner(j) => {
                     let limit = crate::v24::constants::SMILE_CM[j];
@@ -897,6 +908,60 @@ mod tests {
                 cold.calculate_after(&lateral, &raised);
                 assert!(tract.tube() == cold.tube(), "{body} {vowel} cold geometry");
                 println!("{body} {vowel} lip heights {gap:.4?} cm, max section change outward and up {differences:.5?} cm²");
+            }
+        }
+    }
+
+    /** A tongue is alike on its two sides until it is asked otherwise. With one side let down and the other up, the passage beside it
+    is on the one; the same asked of the other side, or of a tongue bent to the other side, is the same mouth in a mirror, as nearly as
+    the samples across the mouth tell: a wall's sample is read a whole one nearer the middle on
+    the right than on the left, which may take the tongue's edge to the next, so that each of its two edges may be two off. */
+    #[test]
+    fn a_tongue_goes_to_either_side() {
+        use crate::{blend, v24::{speaker::Speaker, tract::{NUM_TONGUE_POINTS, NUM_TONGUE_RIBS, PROFILE_SAMPLE_LENGTH, TONGUE}}};
+        let voices = blend::Voices::read(&blend::voices_file()).unwrap();
+        for body in ["W02", "M01", "JD2"] {
+            let file = voices.file(&blend::synthesis_home(), body).unwrap();
+            if !std::path::Path::new(&file).exists() { continue }
+            let speaker = Speaker::read(&file).unwrap();
+            let mut tract = speaker.tract;
+            for (name, share) in [("a", 0.3), ("tt-alveolar-lateral(a)", 1.0)] {
+                let shape = tract.shape(name).unwrap();
+                tract.calculate(&shape);
+                let (before, reach) = (tract.tube(), tract.aside_travel_cm());
+                assert!(reach > 0., "{body}: no room to a side");
+                let sides = |k: usize| 0.5 * share * (tract.param[k].max - tract.param[k].min);
+                for (control, by) in [("front_sides_apart", sides(TS3)), ("middle_sides_apart", sides(TS2)), ("tongue_aside_cm", 0.6 * reach)] {
+                    let mut timing = Motion::default();
+                    let ask = |from: f64, by: f64| format!(r#"{{"control":"{control}","from_s":{from},"until_s":{},"to":{by}}}"#, from + 0.3);
+                    timing.add(&format!("[{},{}]", ask(0.1, by), ask(0.7, -by))).unwrap();
+                    let mut pose = Curves { tract: shape.map(|x| vec![x; 480]).into(), glottis: Vec::new() };
+                    timing.lay(&mut pose, 0., &tract, &speaker.glottis, [(0., 1.); 2], (None, Default::default())).unwrap();
+                    let [rest, one, other] = [0, 120, 360].map(|i: usize| pose.tract.iter().map(|lane| lane[i]).collect::<Vec<_>>());
+                    tract.calculate(&rest);
+                    assert!(before == tract.tube(), "{body} {name}: unasked, {control} moves it");
+                    let mut cold = tract.clone();
+                    let mut laid = |asked: &[f64]| {
+                        tract.calculate(asked);
+                        let edges = |k: usize| (0..NUM_TONGUE_RIBS).map(|rib| tract.surface[TONGUE].get(rib, k).z).collect::<Vec<_>>();
+                        (tract.tube(), [edges(0), edges(NUM_TONGUE_POINTS - 1)])
+                    };
+                    let ((left, [a, b]), (right, [c, d])) = (laid(&one), laid(&other));
+                    let apart = |x: &[f64], y: &[f64]| x.iter().zip(y).map(|(x, y)| (x - y).abs()).fold(0., f64::max);
+                    let (moved, mirror) = (apart(&left.area_cm2, &before.area_cm2), apart(&left.area_cm2, &right.area_cm2));
+                    let mirrored = |x: &[f64]| x.iter().map(|z| -z).collect::<Vec<_>>();
+                    let edges = apart(&a, &mirrored(&d)).max(apart(&b, &mirrored(&c)));
+                    let two_samples = 2. * PROFILE_SAMPLE_LENGTH;
+                    let off_at_most = 2. * two_samples * before.area_cm2.iter().copied().fold(0., f64::max).sqrt();
+                    let least = |t: &crate::v24::tract::TractTube| t.area_cm2[crate::v24::tract::NUM_PHARYNX_SECTIONS..].iter().copied().fold(f64::MAX, f64::min);
+                    println!("{body} {name} {control} {by:.2}: narrowest {:.3} to {:.3} cm2, areas moved by {moved:.3} cm2, its mirror's off by {mirror:.4} of {off_at_most:.4}, its edges by {edges:.4} cm", least(&before), least(&left));
+                    assert!(left.area_cm2.iter().all(|x| x.is_finite()) && moved > 0., "{body} {name} {control} moves nothing");
+                    assert!(edges <= two_samples && mirror <= off_at_most, "{body} {name} {control}: no mirror");
+                    tract.calculate(&one);
+                    tract.calculate_after(&tract.surface_pose(), &other);
+                    cold.calculate_after(&one, &other);
+                    assert!(tract.tube() == cold.tube(), "{body} {name} {control}: cold geometry");
+                }
             }
         }
     }

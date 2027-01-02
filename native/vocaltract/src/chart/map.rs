@@ -1,7 +1,7 @@
 /*!
     The chart's sayings judged by what their letters ask, and laid out in the chart's own rows and columns, so that where a voice
     is dark is seen at once and why is told by its causes (src/chart.rs; vtl-chart map; research/VOCALWIND_IPA_MAP.md). */
-use super::{chart, Air, Asked, Asks, Class, Did, Letter, Said, PIECE};
+use super::{chart, Air, Asked, Class, Did, Hissed, Hissing, Letter, Passage, Said, Teeth, PIECE};
 use crate::pieces;
 use musebots_registry::arithmetic::{HALF, PAIR, TRIPLE};
 use serde::Deserialize;
@@ -25,12 +25,13 @@ pub enum Astray {
     Mute,
     Voiced,
     Air,
+    Hiss,
 }
 
 impl Astray {
-    const ALL: [Astray; 8] = [Astray::Unread, Astray::Nearest, Astray::Open, Astray::Shut, Astray::Nose, Astray::Mute, Astray::Voiced, Astray::Air];
+    const ALL: [Astray; 9] = [Astray::Unread, Astray::Nearest, Astray::Open, Astray::Shut, Astray::Nose, Astray::Mute, Astray::Voiced, Astray::Air, Astray::Hiss];
 
-    fn told(self) -> &'static str {
+    pub fn told(self) -> &'static str {
         match self {
             Astray::Unread => "not read, or refused",
             Astray::Nearest => "read as the nearest sound the voice has",
@@ -40,6 +41,7 @@ impl Astray {
             Astray::Mute => "no voice where it is voiced",
             Astray::Voiced => "a voice where it is voiceless",
             Astray::Air => "its air not driven as it asks",
+            Astray::Hiss => "its noise not made where and how its place makes it",
         }
     }
 }
@@ -87,8 +89,22 @@ fn voice_in(did: &Did) -> (bool, bool) {
     (through || middle(did.voiced), through && heard)
 }
 
-/// What a saying's mouth and air did that a manner's name does not ask: a closing shorter than half a cycle of the voice being its walls' flutter, and a glottal sound's closings its folds', where they miss a beat.
-fn astray_from(asks: &Asks, letter: &Letter, did: &Did) -> Vec<Astray> {
+/// Whether a noise was made as a place's hiss is: in its passage; and either at the teeth, its passage no further from their edge than `at_teeth_cm`, and most of a tongue's force spent in it, or with most of it striking them. The folds' own is told by how they stand (`Astray::Voiced`): a narrow vowel beside an [h] hisses too, and louder.
+pub(super) fn hissed(asked: &Hissing, at_teeth_cm: f64, did: &Hissed) -> bool {
+    let at_their_edge = did.behind_teeth_cm.map(|cm| cm.abs() <= at_teeth_cm);
+    asked.by == Passage::Folds
+        || did.by == asked.by
+            && match (asked.by, asked.teeth) {
+                (Passage::Tongue, Some(Teeth::At)) => did.on_teeth < HALF && at_their_edge == Some(true),
+                (_, Some(Teeth::At)) => at_their_edge != Some(false),
+                (_, Some(Teeth::Struck)) => did.on_teeth >= HALF,
+                (_, None) => true,
+            }
+}
+
+/// What a saying's mouth and air did that a consonant's letter does not ask: a closing shorter than half a cycle of the voice being its walls' flutter, and a glottal sound's closings its folds', where they miss a beat. Nothing of a letter whose manner asks nothing.
+pub(super) fn astray_from(letter: &Letter, did: &Did) -> Vec<Astray> {
+    let Some(asks) = chart().asks(letter) else { return Vec::new() };
     let glottal = letter.place.as_deref() == Some(GLOTTAL);
     let closings = if glottal { usize::from(did.folds_shut_s > did.cycle_s) } else { did.shut_s.iter().filter(|s| **s > HALF * did.cycle_s).count() };
     let (voiced, heard) = voice_in(did);
@@ -106,6 +122,7 @@ fn astray_from(asks: &Asks, letter: &Letter, did: &Did) -> Vec<Astray> {
         (letter.voiced == Some(true) && !voiced, Astray::Mute),
         (letter.voiced == Some(false) && heard && !stops_the_voice, Astray::Voiced),
         (!driven, Astray::Air),
+        (chart().hissing(letter).is_some_and(|asked| !did.hiss.is_some_and(|did| hissed(&asked, chart().at_teeth_cm, &did))), Astray::Hiss),
     ]
     .into_iter()
     .filter_map(|(is, what)| is.then_some(what))
@@ -116,7 +133,7 @@ fn astray_from(asks: &Asks, letter: &Letter, did: &Did) -> Vec<Astray> {
 pub fn astray(said: &Said, letter: Option<&Letter>) -> Vec<Astray> {
     let Some(did) = &said.did else { return vec![Astray::Unread] };
     let mouth = letter.map_or_else(Vec::new, |l| match chart().asks(l) {
-        Some(asks) => astray_from(asks, l, did),
+        Some(_) => astray_from(l, did),
         None => (!voice_in(did).0).then_some(Astray::Mute).into_iter().collect(),
     });
     said.nearest.then_some(Astray::Nearest).into_iter().chain(mouth).collect()
@@ -230,9 +247,10 @@ pub fn map(voices: &[Charted]) -> String {
 mod tests {
     use super::*;
 
-    /// What a mouth does that does just what a consonant's manner asks.
-    fn as_asked(asks: &Asks, letter: &Letter) -> Did {
-        let glottal = letter.place.as_deref() == Some(GLOTTAL);
+    /// What a mouth does that does just what a consonant's letter asks.
+    fn as_asked(letter: &Letter) -> Did {
+        let (asks, glottal) = (chart().asks(letter).unwrap(), letter.place.as_deref() == Some(GLOTTAL));
+        let made = |hissing: Hissing| Hissed { by: hissing.by, dpa: 20.0, next_dpa: 1.0, on_teeth: if hissing.teeth == Some(Teeth::Struck) { 1.0 } else { 0.0 }, behind_teeth_cm: Some(0.0) };
         Did {
             middle_cm2: 1.0,
             narrowed: None,
@@ -254,26 +272,27 @@ mod tests {
             stands_s: 0.0,
             levels_db: None,
             release_s: None,
+            hiss: chart().hissing(letter).map(made),
+            parts_cm2: None,
+            opens_cm2_s: None,
             resonances_hz: None,
         }
     }
 
-    fn letter(ipa: &str) -> (&'static Letter, &'static Asks) {
-        let letter = chart().letters.iter().find(|l| l.ipa == ipa).unwrap();
-        (letter, chart().asks(letter).unwrap())
+    fn letter(ipa: &str) -> &'static Letter {
+        chart().letters.iter().find(|l| l.ipa == ipa).unwrap()
     }
 
-    /** A mouth that does what a letter's manner asks is not astray, whatever the letter; and one that does otherwise in one thing is told by that thing and nothing else. */
+    /** A mouth that does what a letter asks is not astray, whatever the letter; and one that does otherwise in one thing is told by that thing and nothing else. */
     #[test]
     fn a_letter_goes_astray_by_what_its_mouth_did_otherwise() {
-        for (l, asks) in chart().letters.iter().filter_map(|l| Some((l, chart().asks(l)?))) {
-            assert_eq!(astray_from(asks, l, &as_asked(asks, l)), [], "{}", l.ipa);
+        for l in chart().letters.iter().filter(|l| chart().asks(l).is_some()) {
+            assert_eq!(astray_from(l, &as_asked(l)), [], "{}", l.ipa);
         }
         let told = |ipa: &str, but: &dyn Fn(&mut Did)| {
-            let (l, asks) = letter(ipa);
-            let mut did = as_asked(asks, l);
+            let mut did = as_asked(letter(ipa));
             but(&mut did);
-            astray_from(asks, l, &did)
+            astray_from(letter(ipa), &did)
         };
         assert_eq!(told("n", &|did| did.port_cm2 = 0.0), [Astray::Nose]);
         assert_eq!(told("r", &|did| did.shut_s = vec![0.02]), [Astray::Open]);
@@ -291,13 +310,39 @@ mod tests {
         }
     }
 
+    /** A "th" whose jet crosses a gap to the teeth, or whose passage is far behind them, is none, nor an [s] whose air is forced through between the
+        teeth; a hiss made in another passage than its place's is astray whatever it strikes, and one that blows nowhere. An [h] is not, whose
+        breath may hiss louder in a narrow vowel beside it than in the folds that let it through. */
+    #[test]
+    fn a_hiss_goes_astray_where_it_is_made_as_another_is() {
+        let told = |ipa: &str, but: &dyn Fn(&mut Hissed)| {
+            let mut did = as_asked(letter(ipa));
+            but(did.hiss.as_mut().unwrap());
+            astray_from(letter(ipa), &did)
+        };
+        for th in ["θ", "ð"] {
+            assert_eq!(told(th, &|hiss| hiss.on_teeth = 0.9), [Astray::Hiss], "{th}");
+            assert_eq!(told(th, &|hiss| hiss.behind_teeth_cm = Some(5.0)), [Astray::Hiss], "{th}");
+        }
+        for sibilant in ["s", "z", "ʃ", "ʒ", "tʃ", "dʒ"] {
+            assert_eq!(told(sibilant, &|hiss| hiss.on_teeth = 0.1), [Astray::Hiss], "{sibilant}");
+        }
+        for (ipa, by) in [("f", Passage::Tongue), ("s", Passage::Folds), ("x", Passage::Lips)] {
+            assert_eq!(told(ipa, &|hiss| hiss.by = by), [Astray::Hiss], "{ipa}");
+        }
+        assert_eq!(told("h", &|hiss| hiss.by = Passage::Tongue), []);
+        assert_eq!(told("ɬ", &|hiss| hiss.on_teeth = 0.0), []);
+        let silent = Did { hiss: None, ..as_asked(letter("f")) };
+        assert_eq!(astray_from(letter("f"), &silent), [Astray::Hiss]);
+        assert!(["t", "n", "l", "ɹ", "ɧ"].iter().all(|ipa| chart().hissing(letter(ipa)).is_none()));
+    }
+
     /** A voice's letter is lit where it is said as asked in every frame and heard as itself, dim where it is not in one or where some others stand nearer, dark where it is said so in none or taken for others altogether, and unsaid where nothing was said of it. */
     #[test]
     fn a_letters_light_is_what_it_did_and_what_it_was_heard_as() {
         let asked = chart().asked();
         let said = |a: &Asked| {
-            let (l, asks) = letter(&a.ipa);
-            Said { ipa: a.ipa.clone(), written: a.written(), phones: Vec::new(), nearest: false, span_s: [0.0, 0.1], warnings: Vec::new(), refused: None, did: Some(as_asked(asks, l)) }
+            Said { ipa: a.ipa.clone(), written: a.written(), phones: Vec::new(), nearest: false, span_s: [0.0, 0.1], warnings: Vec::new(), refused: None, did: Some(as_asked(letter(&a.ipa))) }
         };
         let voice = |but: &dyn Fn(usize, &mut Said), heard: &[(usize, usize)]| {
             let each = |(at, a): (usize, &Asked)| (a.ipa == "d").then(|| said(a)).map(|mut s| {
@@ -309,7 +354,7 @@ mod tests {
         };
         let first = sayings("d")[0].0;
         let mute = |s: &mut Said| s.did.as_mut().unwrap().swing = [[0.0; 3]; 2];
-        let light = |v: &Charted, ipa: &str| v.light(&sayings(ipa), Some(letter(ipa).0));
+        let light = |v: &Charted, ipa: &str| v.light(&sayings(ipa), Some(letter(ipa)));
         assert_eq!(light(&voice(&|_, _| {}, &[]), "d"), Light::Lit);
         assert_eq!(light(&voice(&|_, _| {}, &[(first, 1)]), "d"), Light::Lit);
         assert_eq!(light(&voice(&|_, _| {}, &[(first, 5)]), "d"), Light::Dim);

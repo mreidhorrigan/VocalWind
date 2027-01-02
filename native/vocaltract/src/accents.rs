@@ -15,6 +15,7 @@ pub use crate::laws::Thirds;
 use crate::laws::{median, Said, ThirdsLaw};
 use crate::segments::is_nucleus;
 use crate::timing::{phrase, sentence, End, Sound};
+use crate::varieties;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -96,7 +97,12 @@ fn all() -> &'static BTreeMap<String, Measured<Speaker>> {
 
 /// A language's speakers as measured; none where none is.
 pub fn language(tag: &str) -> Option<&'static Measured<Speaker>> {
-    corpora::of_tag(all(), tag)
+    varieties::found(all(), tag)
+}
+
+/// The variety whose speakers `language` gives for a tag.
+pub fn variety(tag: &str) -> Option<&'static str> {
+    varieties::whose(all(), tag)
 }
 
 /// Whose accents the reader gives a language, as lively as they are.

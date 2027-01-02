@@ -31,6 +31,8 @@ use musebots_registry::arithmetic::{PAIR, QUADRUPLE, SIX, TWO};
 
     `drops`: Each join's loss's coefficient and what of it it gives back, before the laying; then what each step adds to them.
 
+    `faces`: The passages the glottis and the open air face (`facing`), as laid, and what each gains a step on the way there.
+
     `mean`, `end`, `more`, `bends`: The air each node's walls displace a step (cm^3; `Sampling::moved`): the last laying's
     mean rate and the rate it ended at, and what the rate gains from a step to the next, and what that gains. */
 #[derive(Clone, Debug, Default)]
@@ -52,6 +54,7 @@ pub(super) struct Led {
     thins: Vec<f64>,
     gives: Vec<f64>,
     drops: [Vec<f64>; PAIR],
+    faces: [[[f64; PAIR]; PAIR]; PAIR],
     mean: Vec<f64>,
     end: Vec<f64>,
     more: Vec<f64>,
@@ -196,6 +199,17 @@ impl Led {
                 *now = stood;
             }
         }
+    }
+
+    /// The passages the glottis and the open air face laid as `laid`, led there from where the last laying left them where that one has `sounded`.
+    pub(super) fn face(&mut self, laid: [[f64; PAIR]; PAIR], sounded: bool) {
+        let share = if sounded { 1.0 / self.steps as f64 } else { 0.0 };
+        self.faces = std::array::from_fn(|i| std::array::from_fn(|j| [laid[i][j], (laid[i][j] - self.faces[i][j][0]) * share]));
+    }
+
+    /// Those passages as wide as they are at this step.
+    pub(super) fn facing(&self) -> [[f64; PAIR]; PAIR] {
+        self.faces.map(|faces| faces.map(|[laid, gains]| laid - self.left as f64 * gains))
     }
 
     /**

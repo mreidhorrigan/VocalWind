@@ -1,5 +1,5 @@
 {
- "about": "The phones VocalWind's segment rules make (src/segments.rs, VocalTractLab 2.3's; src/v24/segments.rs, 2.4's), each defined once: its name in the segment files (VocalTractLab's German SAMPA, X-SAMPA beyond it), the IPA sounds it is (the shared table every language looks a sound up in after its own, languages/ipa.json), its kind, and what the rules make of it -- a vowel's shape, a diphthong's two, a consonant's manner, articulator, voicing, oral and glottal shapes, and where a rule set has its own numbers for it, those under `rules`. A phone refers to the speaker's shapes by name; a phone learned from one language is any language's that has its sound (15 November 2026, share learned sounds between languages wherever the same sound occurs). A speaker with no shape of a phone's sound says it by its language's nearest (languages/ipa.json), or from a shape made for it of its own (`made`). `kind`: vowel, diphthong, glide (an approximant made as a vowel is, a gesture to its own shape: English's [j] /i_^/ to the speaker's [i], its [ɹ] /r\\/ to the shape measured of an American [ɝ]) or consonant. `manner`: plosive, fricative, affricate, nasal, lateral, approximant, tap and trill (`strike`, the shape their articulator is thrown toward from `oral` at each contact), glottal-stop, glottal-fricative. `second`: a constriction made with the first at another place, standing from and until these shares of its time. `airstream`: what moves its air beside the lungs. `marks`: the marks the IPA writes on a letter, by their names in X-SAMPA (src/marks.rs): what each makes of a phone, by the first of `on` that holds for it -- `makes`, fields in the place of the phone's own; `voice`, the phone made as it is but for its voice; `placed`, a shape of its own where the mark puts it, a vowel's by languages/vowel-space.json, a consonant's by `moves`, a share of the way to the place `before` or `behind` it (`made`), the tract's parameters so moved (cm) or another to close by, designed; `degree`, its place narrowed so. `phonation`: how the folds of a sound with a voice are held, breathy or creaky. `unreleased`: a closure kept until the mouth is next moved. `learned_as`: what the corpus a phone's shape was learned from calls it, where that is another sound's name: what speech2vocaltract's Korean writes [ɯ] stands at 485 and 1,115 Hz on JD2, where his space puts an [ɤ] at 467 and 1,159 and people's [ɯ] is at some 300 and 1,100. `articulator`: lips, tongue-tip, tongue-body, glottis (the closing gesture's tier). `alveolar`: made postalveolar in a cluster with a phone that `makes_postalveolar` (its `closure_postalveolar`, `oral_postalveolar`). `released_into`: phones a plosive is released into at its segment's end (homorganic nasals and laterals); `lateral_release`: its glottis's gesture shortened before a lateral. Rule sets' own numbers: 2.3's voice onset times (Klatt 1975) and its lungs' fall before a final plosive; 2.4's onset-time regressions on the segment's length (vot = a x^2 + b x, x the length up to `vot_limit_s`; a tap's none: its closure is the whole of it), its time constants, its nasals' extensions, and their velic targets (cm2), which are not its own (0.3 0.2 0.3) but the openings of the port measured by magnetic resonance in one man holding [m], [n] and [ŋ] (Story, Titze & Hoffman 1996, doi:10.1121/1.415960, Table III; its text has the last two the other way round), and the fricatives a plosive is released into briefly (`short_release_before`).",
+ "about": "The phones VocalWind's segment rules make (src/segments.rs, VocalTractLab 2.3's; src/v24/segments.rs, 2.4's), each defined once: its name in the segment files (VocalTractLab's German SAMPA, X-SAMPA beyond it), the IPA sounds it is (the shared table every language looks a sound up in after its own, languages/ipa.json), its kind, and what the rules make of it -- a vowel's shape, a diphthong's two, a consonant's manner, articulator, voicing, oral and glottal shapes, and where a rule set has its own numbers for it, those under `rules`. A phone refers to the speaker's shapes by name; a phone learned from one language is any language's that has its sound (15 November 2026, share learned sounds between languages wherever the same sound occurs). A speaker with no shape of a phone's sound says it by its language's nearest (languages/ipa.json), or from a shape made for it of its own (`made`). `kind`: vowel, diphthong, glide (an approximant made as a vowel is, a gesture to its own shape: English's [j] /i_^/ to the speaker's [i], its [ɹ] /r\\/ to the shape measured of an American [ɝ]) or consonant. `manner`: plosive, fricative, affricate, nasal, lateral, approximant, tap and trill (`strike`, the shape their articulator is thrown toward from `oral` at each contact), glottal-stop, glottal-fricative. `second`: a constriction made with the first at another place, standing from and until these shares of its time. `airstream`: what moves its air beside the lungs. `marks`: the marks the IPA writes on a letter, by their names in X-SAMPA (src/marks.rs): what each makes of a phone, by the first of `on` that holds for it -- `makes`, fields in the place of the phone's own; `voice`, the phone made as it is but for its voice; `placed`, a shape of its own where the mark puts it, a vowel's by languages/vowel-space.json, a consonant's by `moves`, a share of the way to the place `before` or `behind` it (`made`), the tract's parameters so moved (cm) or another to close by, designed; `degree`, its place narrowed so. `phonation`: how the folds of a sound with a voice are held, breathy or creaky. `unreleased`: a closure kept until the mouth is next moved. `learned_as`: what the corpus a phone's shape was learned from calls it, where that is another sound's name: what speech2vocaltract's Korean writes [ɯ] stands at 485 and 1,115 Hz on JD2, where his space puts an [ɤ] at 467 and 1,159 and people's [ɯ] is at some 300 and 1,100. `articulator`: lips, tongue-tip, tongue-body, glottis (the closing gesture's tier). `alveolar`: made on the ridge, and in a cluster (three phones either way) with a phone that `draws` those `before` it or `after` it to a place, made there, by its shape there (`drawn`): beside [ʃ] and [ʒ] as VocalTractLab has it; to the teeth before [θ] and [ð], and behind the ridge before [ɹ], as three Americans do (research/VOICE_RUNNING_SPEECH.md). `released_into`: phones a plosive is released into at its segment's end (homorganic nasals and laterals); `lateral_release`: its glottis's gesture shortened before a lateral. Rule sets' own numbers: 2.3's voice onset times (Klatt 1975) and its lungs' fall before a final plosive; 2.4's onset-time regressions on the segment's length (vot = a x^2 + b x, x the length up to `vot_limit_s`; a tap's none: its closure is the whole of it), its time constants, its nasals' extensions, and their velic targets (cm2), which are not its own (0.3 0.2 0.3) but the openings of the port measured by magnetic resonance in one man holding [m], [n] and [ŋ] (Story, Titze & Hoffman 1996, doi:10.1121/1.415960, Table III; its text has the last two the other way round), and the fricatives a plosive is released into briefly (`short_release_before`).",
  "sources": {
   "lee-2005": "Wai-Sum Lee (2005), A phonetic study of the er-hua rimes in Beijing Mandarin, section 3.1. https://www.isca-archive.org/interspeech_2005/lee05d_interspeech.pdf",
   "lee-kim-2014": "S.-I. Lee-Kim (2014), Revisiting Mandarin ‘apical vowels’, JIPA 44, 261–282, doi:10.1017/S0025100314000267. A syllabic approximant keeps the anterior constriction of the preceding sibilant. The central vowel supplies a posture for the tongue body.",
@@ -31,15 +31,15 @@
   "vowel-space": "Made on each speaker from its own vowels (src/vowel_space.rs; languages/vowel-space.json): a body made to sing a language that has the sound makes it where the language's measured speakers put it among their own vowels (src/blend.rs; languages/vowel-places.json), and a body some of whose speakers have it makes it for the others where its sound puts it among theirs. A speaker with no shape of it says the sound by its language's nearest (languages/ipa.json)."
  },
  "releases": {
-  "about": "How an articulator goes from a consonant to what comes next, where a reading's constrictions stand (src/v24/segments.rs; research/VOCALWIND_LANGUAGES.md, \"English\"): its greatest speed, `least_cm_s` and `more_per_s` over each centimetre of its way; and `pressed_cm`, how far it is pressed past where its closure parts, which it comes back before that opens, the rest of what its muscles aim past that being stopped by what it closes on. Every tier takes an approach of the fifth order, whose greatest speed is .1954 of its way in a time constant, four of them after it begins: so its time constant is .1954 of its way over that speed, and `pressed_cm` how far it has gone by the opening, heard so long before that speed. A press is a distance and no share of the way: each of three speakers' tongues goes as far before a stressed vowel's [k \u0261] opens (.7, .3 and .7 mm of a way of 8.7) as before an unstressed one's (.8, .2 and .7 of 2.8). Lips: three Americans' \"pot\", the lower lip's 15, 18 and 11 mm at 17.6, 22.6 and 16.5 cm/s, fastest 17, 28 and 18 ms after the opening (poort-1995, section 3.3 and Table 3.1), so 2.7, 1.3 and 1.4 mm pressed. Tongue's body: three speakers' [k \u0261] into [a o], stressed 8.7 mm at 8.58 cm/s, fastest 34, 46 and 34 ms after the opening, and unstressed 2.8 mm at 4.84 cm/s, fastest 5, 19 and 6 ms after it (ostry-1983). Tongue's tip: nobody's distance held beside its speed; it is taken to go as the lips do, one relation of speed to distance having held for lips, tip and body across speakers (Kuehn & Moll 1976, in poort-1995), and to press as the tongue's body does. A nasal is heard to end when its articulator has gone some of its way (`passed`: ours, .18 of it at the lips and .2 at the tip, such that it is fastest as soon after as measured), and is fastest sooner after: the lower lip of the same three men 15.8, 19.4 and 14.9 ms after \"mot\" is heard and 16.5, 18.5 and 8.6 after \"smot\"; the tongue's blade of one of them 15.8 after \"not\" and 12.1 after \"snot\", where his go 34.3 and 32.8 after \"tot\" and \"stot\" and 29.4 after \"dot\" (poort-1995, Tables 3.1 and 3.2); a lateral, which nobody was measured letting go, is taken to go as a nasal of the tongue's tip. What the openings then come to, by area, is measured too, and left to be compared: 35 to 53 cm2/s over the first 10 ms at the lips and 20 to 30 at the tip (poort-1995, Table 4.2).",
+  "about": "How an articulator goes from a consonant to what comes next, where a reading's constrictions stand (src/v24/segments.rs; research/VOCALWIND_LANGUAGES.md, \"English\"): its greatest speed, `least_cm_s` and `more_per_s` over each centimetre of its way, as two women's and a man's go who read aloud with coils on them, every stop, nasal and lateral between two vowels, each one's own line by least squares and the mean of the three (`vtl-speech lets-go ../data/Test-Corpora usc-timit`, 1 January 2027: the lower lip 2.0 to 3.5 cm/s and 12.0 to 14.0 over each centimetre, the tongue's tip 2.1 to 3.3 and 12.4 to 13.9, its back 3.8 to 6.1 and 8.6 to 12.7); and `pressed_cm`, how far it is pressed past where its closure parts, which it comes back before that opens, the rest of what its muscles aim past that being stopped by what it closes on. Every tier takes an approach of the fifth order, whose greatest speed is .1954 of its way in a time constant, four of them after it begins: so its time constant is .1954 of its way over that speed, and `pressed_cm` how far it has gone by the opening, heard so long before that speed. A press is a distance and no share of the way: each of three speakers' tongues goes as far before a stressed vowel's [k \u0261] opens (.7, .3 and .7 mm of a way of 8.7) as before an unstressed one's (.8, .2 and .7 of 2.8). Lips: three Americans' \"pot\", the lower lip's 15, 18 and 11 mm at 17.6, 22.6 and 16.5 cm/s, fastest 17, 28 and 18 ms after the opening (poort-1995, section 3.3 and Table 3.1), so 2.7, 1.3 and 1.4 mm pressed; over as long a way the three read aloud go within a fifth of as fast, and have come back 1.3, 1.0 and 0.8 mm as a [p] or [b] is heard to burst (104, 129 and 143 of them, the medians, by the same program): their mean is laid. Tongue's body: three speakers' [k \u0261] into [a o], stressed 8.7 mm at 8.58 cm/s, fastest 34, 46 and 34 ms after the opening, and unstressed 2.8 mm at 4.84 cm/s, fastest 5, 19 and 6 ms after it (ostry-1983): syllables said over and over, slower by half than the same way is gone in sentences read aloud. Tongue's tip: it is taken to press as its body does. A nasal is heard to end when its articulator has gone some of its way (`passed`: ours, .18 of it at the lips and .2 at the tip, such that it is fastest as soon after as measured), and is fastest sooner after: the lower lip of the same three men 15.8, 19.4 and 14.9 ms after \"mot\" is heard and 16.5, 18.5 and 8.6 after \"smot\"; the tongue's blade of one of them 15.8 after \"not\" and 12.1 after \"snot\", where his go 34.3 and 32.8 after \"tot\" and \"stot\" and 29.4 after \"dot\" (poort-1995, Tables 3.1 and 3.2); a lateral, which nobody was measured letting go, is taken to go as a nasal of the tongue's tip. What the openings then come to, by area, is measured too, and left to be compared: 35 to 53 cm2/s over the first 10 ms at the lips and 20 to 30 at the tip (poort-1995, Table 4.2).",
   "movements": {
-   "lips": {"least_cm_s": 6.6, "more_per_s": 8.39, "pressed_cm": 0.18, "passed": 0.18},
-   "tongue-tip": {"least_cm_s": 6.6, "more_per_s": 8.39, "pressed_cm": 0.055, "passed": 0.2},
-   "tongue-body": {"least_cm_s": 3.07, "more_per_s": 6.34, "pressed_cm": 0.055}
+   "lips": {"least_cm_s": 2.7, "more_per_s": 13.0, "pressed_cm": 0.1, "passed": 0.18},
+   "tongue-tip": {"least_cm_s": 2.7, "more_per_s": 13.0, "pressed_cm": 0.055, "passed": 0.2},
+   "tongue-body": {"least_cm_s": 4.8, "more_per_s": 10.1, "pressed_cm": 0.055}
   }
  },
  "hisses": {
-  "about": "What the breath does in the middle of a hiss: its pressure under the folds, what of that the folds take, and the flow. Four speakers of Belgian French, two women and two men, a needle in the trachea, a tube in the pharynx and a mask at the mouth, five sayings each of [f s \u0283 v z \u0292] between [a]s (signorello-2017, Tables 1, 2, 4 and 5 at the frication's middle, and the flows in its text; its Table 3 prints one speaker's pressure in the mouth for [\u0283] as 6.11 hPa where Tables 1 and 2 leave 9.88). From these a body's passage for each hiss, the flow over Bernoulli's speed at the pressure the folds leave it, the mean of the two sounds made there (src/hisses.rs), and the gap its folds stand at, read on the engine so that they take the share people's do (src/parting.rs; voices/voice-returns.json). `at_folds`: a sound the folds alone make, and the most breath that goes through it, a centimetre of the folds' length (cm3/s): four men's voiced [h]s between [a]s let 231 to 830 cm3/s through, 198 a centimetre at their median, and four women's 124 to 504, 183 (lucero-koenig-2005, Table I, with 1.6 and 1.0 cm of folds); their voiceless ones no more. `like`: a hiss nobody measured so, and the measured one it is taken as: the teeth's as the lips', the tongue body's as the postalveolars'; an [ɦ] as the [h]. `sides_lead`: how many times sooner than its middle the tongue's sides come to a hiss's channel, and later leave it (src/v24/gestural.rs `tract_targets`): tongues are held braced along both sides through nearly all of running English, its laterals and low vowels apart (gick-2017; more than 97% of it, as liu-2023 reports that paper), but how the two are timed about a groove nobody has measured; designed, the least whole number at which no hiss is pinched to under 0.6 of its passage as it comes or goes, between a speaker's own vowels (src/hisses.rs, its tests) and among English's sounds, but for the few milliseconds in which one passes into a lateral, whose sides then go down. `stands_within_cm`: how near where it is narrowest in its middle a hiss's or a lateral's passage is looked for as it is held from its segment's beginning to its end (src/v24/segments.rs `add_standing_gesture`): a sound beside it narrow elsewhere along the same articulator does not stand for it; designed, a little more than the tube's sections there are long.",
+  "about": "What the breath does in the middle of a hiss: its pressure under the folds, what of that the folds take, and the flow. Four speakers of Belgian French, two women and two men, a needle in the trachea, a tube in the pharynx and a mask at the mouth, five sayings each of [f s \u0283 v z \u0292] between [a]s (signorello-2017, Tables 1, 2, 4 and 5 at the frication's middle, and the flows in its text; its Table 3 prints one speaker's pressure in the mouth for [\u0283] as 6.11 hPa where Tables 1 and 2 leave 9.88). From these a body's passage for each hiss, the flow over Bernoulli's speed at the pressure the folds leave it, the mean of the two sounds made there (src/hisses.rs), and the gap its folds stand at, read on the engine so that they take the share people's do (src/parting.rs; voices/voice-returns.json). `at_folds`: a sound the folds alone make, and the most breath that goes through it, a centimetre of the folds' length (cm3/s): four men's voiced [h]s between [a]s let 231 to 830 cm3/s through, 198 a centimetre at their median, and four women's 124 to 504, 183 (lucero-koenig-2005, Table I, with 1.6 and 1.0 cm of folds); their voiceless ones no more. `like`: a hiss nobody measured so, and the measured one it is taken as: the teeth's as the lips', the tongue body's as the postalveolars'; an [ɦ] as the [h]. `sides_lead`: how many times sooner than its middle the tongue's sides come to a hiss's channel, and later leave it (src/v24/gestural.rs `tract_targets`): tongues are held braced along both sides through nearly all of running English, its laterals and low vowels apart (gick-2017; more than 97% of it, as liu-2023 reports that paper), but how the two are timed about a groove nobody has measured; designed, the least whole number at which no hiss is pinched to under 0.6 of its passage as it comes or goes, between a speaker's own vowels (src/hisses.rs, its tests) and among English's sounds, but for the few milliseconds in which one passes into a lateral, whose sides then go down. `stands_within_cm`: how near where it is narrowest in its middle a hiss's or a lateral's passage is looked for as it is held from its segment's beginning to its end (src/v24/segments.rs `add_standing_gesture`): a sound beside it narrow elsewhere along the same articulator does not stand for it; designed, a little more than the tube's sections there are long. `alone`: how a hiss of the mouth's is kept the noise that is heard (src/hisses.rs `alone`), where a tongue raised for the vowel beside it would hiss as well, or shut, or the throat spend its breath before it comes there: as it leaves the mouth, `over_others_db` over any other its breath makes, a quarter of its power, and no more than that softer than with the whole of the breath's pressure at its passage, which is half of it left, designed; the whole tongue let down for it, and its root brought forward for one its body makes, `by_cm` at a time, no further than it takes, and `at_most_cm` from where the language's speakers have it, three times as far as three of them stand from one another in how high they hold its tip, middle and back (coils.json `apart`: .12, .11, .12).",
   "source": "signorello-2017",
   "measured": {
    "f": { "breath_dpa": 8240.0, "across_folds_dpa": 500.0, "flow_cm3_s": 352.0 },
@@ -52,7 +52,8 @@
   "at_folds": { "h": 190.0 },
   "like": {"T": "f", "D": "v", "C": "S", "x": "S", "r": "Z", "R": "Z", "p\\": "f", "B": "v", "s`": "S", "z`": "Z", "s\\": "S", "z\\": "Z", "j\\": "Z", "x_+": "S", "G": "Z", "X\\": "S", "?\\": "Z", "H\\": "S", "<\\": "Z", "K": "S", "K\\": "Z", "x\\": "S", "W": "S", "r\\_r": "Z", "h\\": "h"},
   "sides_lead": 5.0,
-  "stands_within_cm": 0.4
+  "stands_within_cm": 0.4,
+  "alone": {"over_others_db": 6.0, "by_cm": 0.04, "at_most_cm": 0.36}
  },
  "laterals": {
   "about": "What a tongue let down at its sides leaves open beside it (cm2), both sides together (src/v24/tongue.rs `side_channel_cm2`). Four Americans holding [l] and dark [l] in MRI (narayanan-1997, Table I: each side's area at every section across the ridge's contact, 1.2 to 2.1 cm behind the lips): for each speaker and sound the one area a passage as long would have that let the air by as easily, 0.45, 0.43, 0.34 and 0.38 light, 0.38, 0.30 and 0.32 dark (one speaker's dark one unmeasured for the teeth); the mean of the seven. VocalTractLab 2.4's tongue lets 0.20 by at most, which nobody measured.",
@@ -60,8 +61,9 @@
   "beside_cm2": 0.372
  },
  "made": {
-  "about": "The shapes a speaker's file has none of, made from its own (src/made.rs; research/VOCALWIND_LANGUAGES.md, \"The IPA's chart\"). `places`: where consonants are made, each by the first part of its shapes' names, the rest being how near the articulator comes there (`closure`, `strike`, `fricative`, `approximant`, `apart`, `lateral`, `lateral-fricative`): `from`, the speaker's shape it is made from, in each vowel's context, or none where the vowel itself is brought there; `by`, the tract's parameter that closes it, the tongue's body in the mouth by its height and in the throat by how far back it is, and `or` another, where a speaker's does not by that; `along`, for a place none of the speaker's shapes has, the parameter that takes it there and where it is (`at`): a share of the tract's length from the lips' end, as measured, or by the body's own anatomy, at its uvula (the throat's, as low as the tongues of three bodies reach, .66 to .70 of the way: people narrow it lower, just over the folds, by what no part of these tracts moves: R. K. Shosted, B. P. Sutton & A. Benmamoun 2012, \"Using magnetic resonance to image the pharynx during Arabic speech: static and dynamic aspects\", Interspeech 2012, 2182-2185, doi:10.21437/Interspeech.2012-582); `before` and `behind`, the places beside it by the same articulator, which a mark of the IPA's moves it toward (src/marks.rs). `open_cm2`: an approximant's passage, designed: where a voice's mean flow, some 140 cm3/s, stays under a Reynolds number of 1,800 and does not hiss; and the least a throat is left open to by a sound made in the mouth. An `apart` is as open where its walls have met, which hold on to each other until they stand a millimetre apart. `pressed_cm`: how far past touching a closure's parameter goes, as the speaker's own closures' do. `clicked_over`: the closure behind a click's: a place's name ending in `click` is that place's, made with the tongue's back held so.",
+  "about": "The shapes a speaker's file has none of, made from its own (src/made.rs; research/VOCALWIND_LANGUAGES.md, \"The IPA's chart\"). `places`: where consonants are made, each by the first part of its shapes' names, the rest being how near the articulator comes there (`closure`, `strike`, `fricative`, `glide`, `approximant`, `apart`, `lateral`, `lateral-fricative`): `from`, the speaker's shape it is made from, in each vowel's context, or none where the vowel itself is brought there; `by`, the tract's parameter that closes it, the tongue's body in the mouth by its height and in the throat by how far back it is, and `or` another, where a speaker's does not by that; `along`, for a place none of the speaker's shapes has, the parameter that takes it there and where it is (`at`): a share of the tract's length from the lips' end, as measured, or by the body's own anatomy, at its uvula (the throat's, as low as the tongues of three bodies reach, .66 to .70 of the way: people narrow it lower, just over the folds, by what no part of these tracts moves: R. K. Shosted, B. P. Sutton & A. Benmamoun 2012, \"Using magnetic resonance to image the pharynx during Arabic speech: static and dynamic aspects\", Interspeech 2012, 2182-2185, doi:10.21437/Interspeech.2012-582); `before` and `behind`, the places beside it by the same articulator, which a mark of the IPA's moves it toward (src/marks.rs). `open_cm2`: an approximant's passage, designed: where a voice's mean flow, some 140 cm3/s, stays under a Reynolds number of 1,800 and does not hiss; and the least a throat is left open to by a sound made in the mouth. `glide_cm2`: a glide's passage, which it comes to at its middle and leaves again: as wide as the folds of a voice stand on the average (JD2's in this engine .045 to .05 cm2), so that the breath's pressure falls by half at the one and by half at the other. There it is half way, in how much it weakens the voice, from the vowel it leaves to the stop it would become: some 10 dB, where the clearest quarter of three recorded Americans' [w]s between vowels dip by 7 to 10 under 450 Hz. An `apart` is as open where its walls have met, which hold on to each other until they stand a millimetre apart. `pressed_cm`: how far past touching a closure's parameter goes, as the speaker's own closures' do. `clicked_over`: the closure behind a click's: a place's name ending in `click` is that place's, made with the tongue's back held so.",
   "open_cm2": 0.35,
+  "glide_cm2": 0.05,
   "pressed_cm": 0.35,
   "clicked_over": "tb-velar-closure",
   "places": {
@@ -648,7 +650,7 @@
    "voiced": false,
    "alveolar": true,
    "closure": "tt-alveolar-closure",
-   "closure_postalveolar": "tt-postalveolar-closure",
+   "drawn": {"postalveolar": "tt-postalveolar-closure", "dental": "tt-dental-closure"},
    "glottal": "voiceless-plosive",
    "released_into": [
     "n",
@@ -669,6 +671,8 @@
      "onset_tau_s": 0.008,
      "offset_tau_s": 0.014,
      "short_release_before": [
+      "T",
+      "D",
       "s",
       "z",
       "S",
@@ -690,7 +694,7 @@
    "voiced": true,
    "alveolar": true,
    "closure": "tt-alveolar-closure",
-   "closure_postalveolar": "tt-postalveolar-closure",
+   "drawn": {"postalveolar": "tt-postalveolar-closure", "dental": "tt-dental-closure"},
    "glottal": "voiced-plosive",
    "released_into": [
     "n",
@@ -709,6 +713,8 @@
      "onset_tau_s": 0.01,
      "offset_tau_s": 0.006,
      "short_release_before": [
+      "T",
+      "D",
       "s",
       "z",
       "S",
@@ -829,6 +835,7 @@
    "manner": "fricative",
    "articulator": "tongue-tip",
    "voiced": false,
+   "draws": {"before": "dental"},
    "oral": "tt-dental-fricative",
    "glottal": "voiceless-fricative",
    "source": "vocaltractlab-german"
@@ -841,6 +848,7 @@
    "manner": "fricative",
    "articulator": "tongue-tip",
    "voiced": true,
+   "draws": {"before": "dental"},
    "oral": "tt-dental-fricative",
    "glottal": "voiced-fricative",
    "source": "vocaltractlab-german"
@@ -881,7 +889,7 @@
    "voiced": false,
    "oral": "tt-postalveolar-fricative",
    "glottal": "voiceless-fricative",
-   "makes_postalveolar": true,
+   "draws": {"before": "postalveolar", "after": "postalveolar"},
    "source": "vocaltractlab-german"
   },
   "Z": {
@@ -894,7 +902,7 @@
    "voiced": true,
    "oral": "tt-postalveolar-fricative",
    "glottal": "voiced-fricative",
-   "makes_postalveolar": true,
+   "draws": {"before": "postalveolar", "after": "postalveolar"},
    "source": "vocaltractlab-german"
   },
   "C": {
@@ -1053,7 +1061,7 @@
    "voiced": true,
    "alveolar": true,
    "closure": "tt-alveolar-closure",
-   "closure_postalveolar": "tt-postalveolar-closure",
+   "drawn": {"postalveolar": "tt-postalveolar-closure", "dental": "tt-dental-closure"},
    "rules": {
     "2.4": {
      "velic_target": 1.26,
@@ -1093,7 +1101,7 @@
    "voiced": true,
    "alveolar": true,
    "oral": "tt-alveolar-lateral",
-   "oral_postalveolar": "tt-postalveolar-lateral",
+   "drawn": {"postalveolar": "tt-postalveolar-lateral"},
    "source": "vocaltractlab-german"
   },
   "A": {
@@ -1125,7 +1133,9 @@
     "w"
    ],
    "kind": "glide",
+   "articulator": "lips",
    "shape": "w",
+   "oral": "ll-labial-glide",
    "source": "speech2vocaltract"
   },
   "3`": {
@@ -1214,6 +1224,7 @@
     "ɹ"
    ],
    "kind": "glide",
+   "draws": {"before": "postalveolar"},
    "shape": "3`",
    "source": "espy-wilson-2000"
   },
@@ -1227,7 +1238,7 @@
    "voiced": true,
    "alveolar": true,
    "closure": "tt-alveolar-closure",
-   "closure_postalveolar": "tt-postalveolar-closure",
+   "drawn": {"postalveolar": "tt-postalveolar-closure", "dental": "tt-dental-closure"},
    "glottal": "voiced-plosive",
    "rules": {
     "2.3": {
@@ -1253,12 +1264,12 @@
   "Q": {"ipa": ["ɒ"], "kind": "vowel", "shape": "Q", "source": "vowel-space"},
   "M\\": {"ipa": ["ɰ"], "kind": "glide", "shape": "M", "source": "vowel-space"},
   "H": {"ipa": ["ɥ"], "kind": "glide", "shape": "y", "source": "vocaltractlab-german"},
-  "t_d": {"like": "t", "ipa": ["t̪"], "alveolar": false, "closure_postalveolar": null, "closure": "tt-dental-closure", "released_into": ["n_d", "l_d"], "source": "ipa-chart"},
+  "t_d": {"like": "t", "ipa": ["t̪"], "alveolar": false, "closure": "tt-dental-closure", "released_into": ["n_d", "l_d"], "source": "ipa-chart"},
   "p_d": {"like": "p", "ipa": ["p̪"], "closure": "ll-dental-fricative", "released_into": ["F"], "source": "ipa-chart"},
   "b_d": {"like": "b", "ipa": ["b̪"], "closure": "ll-dental-fricative", "released_into": ["F"], "source": "ipa-chart"},
-  "d_d": {"like": "d", "ipa": ["d̪"], "alveolar": false, "closure_postalveolar": null, "closure": "tt-dental-closure", "released_into": ["n_d", "l_d"], "source": "ipa-chart"},
-  "t`": {"like": "t", "ipa": ["ʈ"], "alveolar": false, "closure_postalveolar": null, "closure": "tt-retroflex-closure", "released_into": ["n`", "l`"], "source": "ipa-chart"},
-  "d`": {"like": "d", "ipa": ["ɖ"], "alveolar": false, "closure_postalveolar": null, "closure": "tt-retroflex-closure", "released_into": ["n`", "l`"], "source": "ipa-chart"},
+  "d_d": {"like": "d", "ipa": ["d̪"], "alveolar": false, "closure": "tt-dental-closure", "released_into": ["n_d", "l_d"], "source": "ipa-chart"},
+  "t`": {"like": "t", "ipa": ["ʈ"], "alveolar": false, "closure": "tt-retroflex-closure", "released_into": ["n`", "l`"], "source": "ipa-chart"},
+  "d`": {"like": "d", "ipa": ["ɖ"], "alveolar": false, "closure": "tt-retroflex-closure", "released_into": ["n`", "l`"], "source": "ipa-chart"},
   "c": {"like": "k", "ipa": ["c"], "closure": "tb-palatal-closure", "released_into": ["J"], "source": "ipa-chart"},
   "J\\": {"like": "g", "ipa": ["ɟ"], "closure": "tb-palatal-closure", "released_into": ["J"], "source": "ipa-chart"},
   "q": {"like": "k", "ipa": ["q"], "closure": "tb-uvular-closure", "released_into": ["N\\"], "source": "ipa-chart"},
@@ -1267,8 +1278,8 @@
   "kp": {"like": "k", "ipa": ["k͡p"], "closure": "tb-velar-closure", "released_into": [], "second": {"articulator": "lips", "shape": "ll-labial-closure", "from": 0.1, "until": 1.1}, "source": "ipa-chart"},
   "gb": {"like": "g", "ipa": ["ɡ͡b"], "closure": "tb-velar-closure", "released_into": [], "second": {"articulator": "lips", "shape": "ll-labial-closure", "from": 0.1, "until": 1.1}, "source": "ipa-chart"},
   "F": {"like": "m", "ipa": ["ɱ"], "closure": "ll-dental-fricative", "source": "ipa-chart"},
-  "n_d": {"like": "n", "ipa": ["n̪"], "alveolar": false, "closure_postalveolar": null, "closure": "tt-dental-closure", "source": "ipa-chart"},
-  "n`": {"like": "n", "ipa": ["ɳ"], "alveolar": false, "closure_postalveolar": null, "closure": "tt-prepalatal-closure", "source": "ipa-chart"},
+  "n_d": {"like": "n", "ipa": ["n̪"], "alveolar": false, "closure": "tt-dental-closure", "source": "ipa-chart"},
+  "n`": {"like": "n", "ipa": ["ɳ"], "alveolar": false, "closure": "tt-prepalatal-closure", "source": "ipa-chart"},
   "J": {"like": "N", "ipa": ["ɲ"], "closure": "tb-palatal-closure", "source": "ipa-chart"},
   "N\\": {"like": "N", "ipa": ["ɴ"], "closure": "tb-uvular-closure", "source": "ipa-chart"},
   "Nm": {"like": "N", "ipa": ["ŋ͡m"], "closure": "tb-velar-closure", "second": {"articulator": "lips", "shape": "ll-labial-closure", "from": 0.1, "until": 1.0}, "source": "ipa-chart"},

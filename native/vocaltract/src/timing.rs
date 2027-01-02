@@ -27,6 +27,7 @@ use crate::inventory::{language_file, phone, Kind, Manner};
 use crate::laws::{distances, nearest_sums, Said, Terms, ThirdsLaw, LEAST_SAID, RESTS_TOKENS};
 use crate::segments::{is_nucleus, is_voiced};
 use crate::v24::segments::Breaks;
+use crate::varieties;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -206,6 +207,54 @@ pub fn beside(sounds: &[Sound], k: usize) -> Option<Vec<(Beside, f64)>> {
     Some(each.into_iter().flatten().map(|b| (b, 1.0)).collect())
 }
 
+/// What a closure is let go into: a pause, a vowel, a glide, a lateral, a nasal, a hiss, or another closure.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Next {
+    Pause,
+    Vowel,
+    Glide,
+    Lateral,
+    Nasal,
+    Hiss,
+    Closure,
+}
+
+/// What comes after a closure: what it is, whether the articulator that is shut makes it too (`same`), and whether it is in the next word (`across`).
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Follows {
+    pub next: Next,
+    pub same: bool,
+    pub across: bool,
+}
+
+impl Next {
+    /// What a sound is to the closure before it, by its phone; a pause where it is none.
+    pub fn of(name: &str) -> Next {
+        match phone(name) {
+            None => Next::Pause,
+            Some(_) if is_nucleus(name) => Next::Vowel,
+            Some(p) if p.kind == Kind::Glide => Next::Glide,
+            Some(p) => match p.manner {
+                Some(Manner::Nasal) => Next::Nasal,
+                Some(Manner::Lateral) => Next::Lateral,
+                Some(Manner::Plosive | Manner::Affricate) => Next::Closure,
+                Some(Manner::Fricative | Manner::GlottalFricative) => Next::Hiss,
+                _ => Next::Glide,
+            },
+        }
+    }
+}
+
+/// What the plosive `k` of `sounds` is let go into; none for another sound.
+pub fn follows(sounds: &[Sound], k: usize) -> Option<Follows> {
+    let here = phone(&sounds[k].phone).filter(|p| p.manner == Some(Manner::Plosive))?;
+    let Some((after, p)) = sounds.get(k + 1).and_then(|s| Some((s, phone(&s.phone)?))) else {
+        return Some(Follows { next: Next::Pause, same: false, across: false });
+    };
+    Some(Follows { next: Next::of(&after.phone), same: p.articulator.is_some() && p.articulator == here.articulator, across: after.word != sounds[k].word })
+}
+
 /**
     A speaker's timing: `lengths`, `onsets` and `voiced_onsets` (a voiceless plosive's voice onset time, and a voiced
     one's) and `closures` (how long a plosive's or an affricate's is held) their laws; `voiced` each voiced fricative's law
@@ -217,7 +266,8 @@ pub fn beside(sounds: &[Sound], k: usize) -> Option<Vec<(Beside, f64)>> {
     `h_back_s` the two of an [h]; `fades_s` how long after the end of a phrase's last vowel or sonorant it stops (under 0,
     before it), and `fades_share` the share of that sound it goes through, which one too short for the first keeps; `breath_s` how long after a phrase's last voiceless sound's end the breath behind it has fallen
     by half; and after its last voiced plosive's or hiss's, since four speakers let a last [d] go nearly as loud as a last [t] and
-    hiss a last [z] as loud as a last [s] nearly to its end. */
+    hiss a last [z] as loud as a last [s] nearly to its end. A pause or an [h] that nowhere came in what they read is none of theirs, and is
+    the wider language's speakers' (`filled`). */
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Speaker {
@@ -226,14 +276,18 @@ pub struct Speaker {
     pub voiced_onsets: Law,
     pub closures: Law,
     pub voiced: BTreeMap<String, ThirdsLaw<Beside>>,
-    pub pause_s: f64,
-    pub pause_share: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pause_s: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pause_share: Option<f64>,
     pub stops_s: f64,
     pub last_voiced_s: f64,
     pub back_in_vowel_s: f64,
     pub back_in_consonant_s: f64,
-    pub h_stops_s: f64,
-    pub h_back_s: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub h_stops_s: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub h_back_s: Option<f64>,
     pub fades_s: f64,
     pub fades_share: f64,
     pub breath_s: f64,
@@ -256,12 +310,27 @@ const LEAST_APART: f64 = 0.01;
 /// The languages measured, each with its speakers.
 fn all() -> &'static BTreeMap<String, Measured<Speaker>> {
     static ALL: OnceLock<BTreeMap<String, Measured<Speaker>>> = OnceLock::new();
-    ALL.get_or_init(|| corpora::measured(&language_file("timing.json", include_str!("../languages/timing.json")), "timing.json"))
+    ALL.get_or_init(|| widened(corpora::measured(&language_file("timing.json", include_str!("../languages/timing.json")), "timing.json")))
+}
+
+/// `languages`, what was nowhere heard of a variety's speakers taken from its nearest relative's.
+fn widened(mut languages: BTreeMap<String, Measured<Speaker>>) -> BTreeMap<String, Measured<Speaker>> {
+    let mean = |tag: &str| varieties::wider(&languages, tag).map(|of| Speaker::between(&of.speakers.values().map(|s| (1.0, s)).collect::<Vec<_>>()));
+    let wider: Vec<(String, Speaker)> = languages.keys().filter_map(|tag| Some((tag.clone(), mean(tag)?))).collect();
+    for (tag, wider) in wider {
+        languages.entry(tag).and_modify(|of| of.speakers.values_mut().for_each(|s| s.filled(&wider)));
+    }
+    languages
 }
 
 /// A language's speakers as measured; none where none is.
 pub fn language(tag: &str) -> Option<&'static Measured<Speaker>> {
-    corpora::of_tag(all(), tag)
+    varieties::found(all(), tag)
+}
+
+/// The variety whose speakers `language` gives for a tag.
+pub fn variety(tag: &str) -> Option<&'static str> {
+    varieties::whose(all(), tag)
 }
 
 /// Whose time the reader says a language in.
@@ -482,24 +551,36 @@ impl Speaker {
         let law = |of: fn(&Speaker) -> &Law| Law::between(&speakers.iter().map(|(w, s)| (*w, of(s))).collect::<Vec<_>>());
         let total: f64 = speakers.iter().map(|(w, _)| w).sum();
         let plain = |of: fn(&Speaker) -> f64| speakers.iter().map(|(w, s)| w * of(s)).sum::<f64>() / total;
+        let heard = |of: fn(&Speaker) -> Option<f64>| {
+            let theirs: Vec<(f64, f64)> = speakers.iter().filter_map(|(w, s)| Some((*w, of(s)?))).collect();
+            (!theirs.is_empty()).then(|| theirs.iter().map(|(w, x)| w * x).sum::<f64>() / theirs.iter().map(|(w, _)| w).sum::<f64>())
+        };
         Speaker {
             lengths: law(|s| &s.lengths),
             onsets: law(|s| &s.onsets),
             voiced_onsets: law(|s| &s.voiced_onsets),
             closures: law(|s| &s.closures),
             voiced: speakers.iter().flat_map(|(_, s)| s.voiced.keys()).map(|name| (name.clone(), ThirdsLaw::between(&speakers.iter().filter_map(|(w, s)| Some((*w, s.voiced.get(name)?))).collect::<Vec<_>>()))).collect(),
-            pause_s: plain(|s| s.pause_s),
-            pause_share: plain(|s| s.pause_share),
+            pause_s: heard(|s| s.pause_s),
+            pause_share: heard(|s| s.pause_share),
             stops_s: plain(|s| s.stops_s),
             last_voiced_s: plain(|s| s.last_voiced_s),
             back_in_vowel_s: plain(|s| s.back_in_vowel_s),
             back_in_consonant_s: plain(|s| s.back_in_consonant_s),
-            h_stops_s: plain(|s| s.h_stops_s),
-            h_back_s: plain(|s| s.h_back_s),
+            h_stops_s: heard(|s| s.h_stops_s),
+            h_back_s: heard(|s| s.h_back_s),
             fades_s: plain(|s| s.fades_s),
             fades_share: plain(|s| s.fades_share),
             breath_s: plain(|s| s.breath_s),
         }
+    }
+
+    /// What was nowhere heard of this speaker, as those of the wider language have it.
+    fn filled(&mut self, wider: &Speaker) {
+        self.pause_s = self.pause_s.or(wider.pause_s);
+        self.pause_share = self.pause_share.or(wider.pause_share);
+        self.h_stops_s = self.h_stops_s.or(wider.h_stops_s);
+        self.h_back_s = self.h_back_s.or(wider.h_back_s);
     }
 
     /// How long after a sound that broke the voice has ended it is back in the one `after` it (s).
@@ -559,8 +640,8 @@ impl Speaker {
         let breath_s = last.then_some(self.breath_s);
         let voice_before = k > 0 && is_voiced(&sounds[k - 1].phone);
         if p.manner == Some(Manner::GlottalFricative) && (is_voiced(said) || !voice_before) {
-            let own = if is_voiced(said) { Breaks { voiced: Some((self.h_stops_s / lasts_s).min(1.0)), ..Breaks::default() } } else { Breaks { stops_s: self.stops_s, ..Breaks::default() } };
-            return Some(Breaks { back_s: self.h_back_s, ..own });
+            let own = if is_voiced(said) { Breaks { voiced: Some((self.h_stops_s.unwrap_or_default() / lasts_s).min(1.0)), ..Breaks::default() } } else { Breaks { stops_s: self.stops_s, ..Breaks::default() } };
+            return Some(Breaks { back_s: self.h_back_s.unwrap_or_default(), ..own });
         }
         if let Some(beside) = beside(sounds, k) {
             let begins = beside.iter().any(|(b, _)| *b == Beside::PauseBefore);
@@ -594,6 +675,20 @@ mod tests {
     fn said(text: &[(&str, u8, i32)]) -> Vec<Sound> {
         let closes = |k: usize| text.get(k + 1).filter(|next| next.0.is_empty()).map(|_| End::GoesOn);
         text.iter().enumerate().map(|(k, (p, stress, word))| Sound { phone: p.to_string(), stress: *stress, word: (!p.is_empty()).then_some(*word), closes: closes(k) }).collect()
+    }
+
+    /** Readings without a comma and a variety that drops its [h] say nothing of a pause or an [h]: the wider language's are taken, and what was heard stays. */
+    #[test]
+    fn what_a_variety_never_said_is_the_wider_languages() {
+        let speaker = |stops_s: f64, heard: Option<f64>| Speaker { stops_s, pause_s: heard, pause_share: heard, h_stops_s: heard, h_back_s: heard, ..Speaker::default() };
+        let of = |speakers: Vec<Speaker>| Measured { corpus: String::new(), speakers: speakers.into_iter().enumerate().map(|(k, s)| (k.to_string(), s)).collect() };
+        let read = widened(BTreeMap::from([("en".into(), of(vec![speaker(0.01, Some(0.2)), speaker(0.03, Some(0.4))])), ("en-gb-x-a".into(), of(vec![speaker(0.05, None)])), ("en-gb-x-b".into(), of(vec![speaker(0.05, Some(0.1))]))]));
+        let first = |tag: &str| read[tag].speakers["0"].clone();
+        for (tag, theirs) in [("en-gb-x-a", 0.3), ("en-gb-x-b", 0.1)] {
+            let s = first(tag);
+            assert_eq!(s.stops_s, 0.05);
+            assert!([s.pause_s, s.pause_share, s.h_stops_s, s.h_back_s].iter().all(|x| x.is_some_and(|x| (x - theirs).abs() < 1e-12)), "{tag}: {s:?}");
+        }
     }
 
     /** A click is as much longer than the plosive its speaker's timing takes it for as its closure is, and let go as long after it; a glottal stop before a vowel has its own time, and before an [n] theirs. */
@@ -663,7 +758,7 @@ mod tests {
         let barred = &[("a", 1, 1), ("d", 0, 1), ("", 0, 0)];
         assert_eq!((fades(barred, 0.1), fades(barred, 0.015)), (Some((None, Some(0.02 - 0.1))), Some((None, Some(0.0)))));
         assert_eq!(fades(&[("a", 1, 1), ("d", 0, 1), ("a", 0, 1)], 0.1), Some((None, None)));
-        let speaker = Speaker { h_stops_s: 0.03, h_back_s: -0.01, ..speaker };
+        let speaker = Speaker { h_stops_s: Some(0.03), h_back_s: Some(-0.01), ..speaker };
         let between = |name: &str, before: &str| breaks(&speaker, &said(&[(before, 1, 1), (name, 0, 1), ("a", 0, 1)]), 1, 0.1).unwrap();
         assert_eq!(between("h\\", "a"), Breaks { voiced: Some(0.3), back_s: -0.01, ..Breaks::default() });
         assert_eq!(between("h", "s"), Breaks { stops_s: 0.01, back_s: -0.01, ..Breaks::default() });
