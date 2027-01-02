@@ -1,14 +1,15 @@
 /*
     A reed's laws about where its notes begin and which register holds them (registry/physics/equations.json:
     `reed-response-real` and `-imaginary`, `reed-threshold-breath`, `reed-flow-slope`, `-curvature` and `-cubic`,
-    `register-alone-pressure`, `register-hold`), the one Rust implementation every engine takes; each operation as
-    registry/equations.js computes it. Their sources and what each is are that file's; nothing here is a choice. */
+    `register-alone-pressure`, `register-hold`), the one implementation every engine takes. Their sources and what each
+    is are that file's; nothing here is a choice. */
 
 /*
     (The laws' own coefficients, as their formulas have them: the threshold's 1 + 2 Re D, the slope's 3 gamma - 1 over
     2 sqrt gamma, the curvature's 8 and the cubic's 16; a harmonic alone, 3 C P^2, what it leaves the register below,
     6 C P^2, and what feeds that one from it, 2 B P.) */
-use crate::arithmetic::{EIGHT, FOUR, SIX, SIXTEEN, THREE, TWO};
+use crate::arithmetic::{EIGHT, FOUR, ONE, SIX, SIXTEEN, THREE, TWO, ZERO};
+use crate::real::Real;
 
 /** Fundamental pressure divided by peak flow for q = mean + peak cos(t)
 and a loss k q |q|, with a different k on each half of the flow axis.
@@ -220,25 +221,25 @@ fn a_facing_holds_its_gap_where_its_law_meets_the_pressure_and_stiffens_past_its
 }
 
 /// Effective slit height in metres, including the discharge convention of the supplied width.
-pub fn opening(zeta: f64, rho: f64, closing: f64, zc: f64, width: f64) -> f64 {
+pub fn opening<N: Real>(zeta: N, rho: N, closing: N, zc: N, width: N) -> N {
     zeta * (rho * closing / TWO).sqrt() / (zc * width)
 }
 
 /// The dimensionless flow scale of a single reed at rest.
-pub fn zeta(zc: f64, opening: f64, width: f64, rho: f64, closing: f64) -> f64 {
-    zc * opening * width * (TWO / (rho * closing)).sqrt()
+pub fn zeta<N: Real>(zc: N, opening: N, width: N, rho: N, closing: N) -> N {
+    zc * opening * width * (N::cst(TWO) / (rho * closing)).sqrt()
 }
 
-pub fn lip_closing(closing: f64, opening: f64, rest: f64, lengthening: f64) -> f64 {
+pub fn lip_closing<N: Real>(closing: N, opening: N, rest: N, lengthening: N) -> N {
     closing * opening / (rest * lengthening.powi(FOUR as i32))
 }
 
 /**
     A reed's own response D = 1 / (1 + j q theta - theta^2) at `hz`, its resonance at `reed_hz`, `damping` the
     inverse of its quality -> (its real part, its imaginary part). */
-pub fn response(hz: f64, reed_hz: f64, damping: f64) -> (f64, f64) {
+pub fn response<N: Real>(hz: N, reed_hz: N, damping: N) -> (N, N) {
     let theta = hz / reed_hz;
-    let (re, im) = (1.0 - theta * theta, damping * theta);
+    let (re, im) = (N::cst(ONE) - theta * theta, damping * theta);
     let size = re * re + im * im;
     (re / size, -im / size)
 }
@@ -256,32 +257,32 @@ pub fn swept(hz: f64, compliance: f64, reed_hz: f64, damping: f64) -> (f64, f64)
 /**
     The breath, over the reed's closing pressure, at which a register begins: `conductance` the real part of what its
     reed drives there over the bore's characteristic admittance, `response` the real part of the reed's own response. */
-pub fn threshold_breath(conductance: f64, zeta: f64, response: f64) -> f64 {
+pub fn threshold_breath<N: Real>(conductance: N, zeta: N, response: N) -> N {
     let a = conductance / zeta;
-    let root = (a + (a * a + 1.0 + TWO * response).sqrt()) / (1.0 + TWO * response);
+    let root = (a + (a * a + ONE + response * TWO).sqrt()) / (response * TWO + ONE);
     root * root
 }
 
 /// The first coefficient of a reed's flow about its rest: what it gives a small pressure.
-pub fn flow_slope(zeta: f64, gamma: f64) -> f64 {
-    zeta * (THREE * gamma - 1.0) / (TWO * gamma.sqrt())
+pub fn flow_slope<N: Real>(zeta: N, gamma: N) -> N {
+    zeta * (gamma * THREE - ONE) / (gamma.sqrt() * TWO)
 }
 
 /// The second coefficient of a reed's flow about its rest.
-pub fn flow_curvature(zeta: f64, gamma: f64) -> f64 {
-    -zeta * (THREE * gamma + 1.0) / (EIGHT * gamma * gamma.sqrt())
+pub fn flow_curvature<N: Real>(zeta: N, gamma: N) -> N {
+    -zeta * (gamma * THREE + ONE) / (gamma * EIGHT * gamma.sqrt())
 }
 
 /// The third coefficient of a reed's flow about its rest.
-pub fn flow_cubic(zeta: f64, gamma: f64) -> f64 {
-    -zeta * (gamma + 1.0) / (SIXTEEN * gamma * gamma * gamma.sqrt())
+pub fn flow_cubic<N: Real>(zeta: N, gamma: N) -> N {
+    -zeta * (gamma + ONE) / (gamma * SIXTEEN * gamma * gamma.sqrt())
 }
 
 /**
     The size of a register's pressure where it sounds alone, over the reed's closing pressure: `taken` the real part
     of what its load takes less what its reed gives at its frequency; nothing where it does not grow. */
-pub fn alone_pressure(taken: f64, cubic: f64) -> f64 {
-    (taken / (THREE * cubic)).max(0.0).sqrt()
+pub fn alone_pressure<N: Real>(taken: N, cubic: N) -> N {
+    (taken / (cubic * THREE)).max(N::cst(ZERO)).sqrt()
 }
 
 /**
@@ -290,9 +291,9 @@ pub fn alone_pressure(taken: f64, cubic: f64) -> f64 {
     -- at half the sounding register's frequency, for the register an octave below it, which the reed's `curvature`
     feeds from the one sounding; at the other's own frequency with no curvature, for any other. It fails to hold where
     the other grows of itself (the real part negative) or is fed more than it loses. */
-pub fn hold(taken: f64, shifted: f64, curvature: f64, cubic: f64, pressure: f64) -> f64 {
-    let (re, fed) = (taken - SIX * cubic * pressure * pressure, TWO * curvature * pressure);
-    re - (fed * fed - shifted * shifted).max(0.0).sqrt()
+pub fn hold<N: Real>(taken: N, shifted: N, curvature: N, cubic: N, pressure: N) -> N {
+    let (re, fed) = (taken - cubic * SIX * pressure * pressure, curvature * TWO * pressure);
+    re - (fed * fed - shifted * shifted).max(N::cst(ZERO)).sqrt()
 }
 
 /**
@@ -320,19 +321,19 @@ pub fn tongue_force(gap: f64, speed: f64, stiffness: f64, loss: f64, stuck: bool
 /**
     A tongue's contact stiffness (N/m^exponent) over the reed's own (N/m), its opening at rest (m) the unit of length
     (physics/equations.json `tongue-stiffness-scaled`). */
-pub fn tongue_stiffness(stiffness: f64, opening: f64, exponent: f64, reed: f64) -> f64 { scaled_stiffness(stiffness, opening, exponent, reed) }
+pub fn tongue_stiffness<N: Real>(stiffness: N, opening: N, exponent: N, reed: N) -> N { scaled_stiffness(stiffness, opening, exponent, reed) }
 
-fn scaled_stiffness(stiffness: f64, opening: f64, exponent: f64, reed: f64) -> f64 { stiffness * opening.powf(exponent - 1.0) / reed }
+fn scaled_stiffness<N: Real>(stiffness: N, opening: N, exponent: N, reed: N) -> N { stiffness * opening.powf(exponent - 1.0) / reed }
 
 /**
     A tongue's contact damping (s/m) in the reed's units, its opening at rest the length and its pulsation the time
     (physics/equations.json `tongue-loss-scaled`). */
-pub fn tongue_loss(loss: f64, opening: f64, reed: f64, mass: f64) -> f64 { loss * opening * (reed / mass).sqrt() }
+pub fn tongue_loss<N: Real>(loss: N, opening: N, reed: N, mass: N) -> N { loss * opening * (reed / mass).sqrt() }
 
 /**
     Where a tongue pushed `push` (m) into a reed open `opening` (m) at rest holds its tip, over that opening
     (physics/equations.json `tongue-touch-share`). */
-pub fn tongue_touch(push: f64, opening: f64) -> f64 { 1.0 - push / opening }
+pub fn tongue_touch<N: Real>(push: N, opening: N) -> N { N::cst(ONE) - push / opening }
 
 /**
     Where the surface of a tongue stands that holds a reed's tip at `held` with no pressure across the reed, both over

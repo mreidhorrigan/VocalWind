@@ -60,9 +60,9 @@ pub fn open_unit64(word: u64) -> f64 {
 
 /** Box and Muller. The caller chooses the positive first draw and whether to keep the second deviate. */
 #[inline]
-pub fn normal_pair(u: f64, v: f64) -> (f64, f64) {
-    let radius = (-TWO * u.ln()).sqrt();
-    let angle = std::f64::consts::TAU * v;
+pub fn normal_pair<N: crate::real::Real>(u: N, v: N) -> (N, N) {
+    let radius = (u.ln() * -TWO).sqrt();
+    let angle = v * std::f64::consts::TAU;
     (radius * angle.cos(), radius * angle.sin())
 }
 

@@ -1,5 +1,7 @@
-/*! Scalars shared by the outside geometry and the impedance equations.
-The engine uses ordinary doubles. The fitter also carries derivatives. */
+/*! What a formula computes on: ordinary doubles in an engine, numbers that carry their derivatives in a fit, and names
+where the browser's copy of it is printed (view/browser/formulas.rs). */
+use crate::arithmetic::{ONE, PAIR, THREE};
+use std::f64::consts::{LN_2, LN_10};
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
 pub trait Real:
@@ -20,6 +22,7 @@ pub trait Real:
     fn value(self) -> f64;
     fn sqrt(self) -> Self;
     fn exp(self) -> Self;
+    fn ln(self) -> Self;
     fn ln_1p(self) -> Self;
     fn sin(self) -> Self;
     fn cos(self) -> Self;
@@ -27,6 +30,30 @@ pub trait Real:
     fn cosh(self) -> Self;
     fn recip(self) -> Self {
         Self::cst(1.0) / self
+    }
+    fn log2(self) -> Self {
+        self.ln() / LN_2
+    }
+    fn log10(self) -> Self {
+        self.ln() / LN_10
+    }
+    fn powf(self, power: Self) -> Self {
+        (self.ln() * power).exp()
+    }
+    fn cbrt(self) -> Self {
+        self.powf(Self::cst(ONE / THREE))
+    }
+    /** A whole power over nought, by the products a compiled one takes. */
+    fn powi(self, power: i32) -> Self {
+        let half = power / PAIR as i32;
+        match power % PAIR as i32 {
+            _ if half == 0 => self,
+            0 => (self * self).powi(half),
+            _ => (self * self).powi(half) * self,
+        }
+    }
+    fn max(self, other: Self) -> Self {
+        if self.value() < other.value() { other } else { self }
     }
 }
 
@@ -48,8 +75,36 @@ impl Real for f64 {
         f64::exp(self)
     }
     #[inline]
+    fn ln(self) -> f64 {
+        f64::ln(self)
+    }
+    #[inline]
     fn ln_1p(self) -> f64 {
         f64::ln_1p(self)
+    }
+    #[inline]
+    fn log2(self) -> f64 {
+        f64::log2(self)
+    }
+    #[inline]
+    fn log10(self) -> f64 {
+        f64::log10(self)
+    }
+    #[inline]
+    fn powf(self, power: f64) -> f64 {
+        f64::powf(self, power)
+    }
+    #[inline]
+    fn cbrt(self) -> f64 {
+        f64::cbrt(self)
+    }
+    #[inline]
+    fn powi(self, power: i32) -> f64 {
+        f64::powi(self, power)
+    }
+    #[inline]
+    fn max(self, other: f64) -> f64 {
+        f64::max(self, other)
     }
     #[inline]
     fn sin(self) -> f64 {

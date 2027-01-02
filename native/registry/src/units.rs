@@ -3,7 +3,9 @@
 include!(concat!(env!("OUT_DIR"), "/scales.rs"));
 
 /// Multiply amplitude by this ratio to apply the specified gain in dB.
-pub fn db_gain(db: f64) -> f64 { DECADE.powf(db / DB_AMPLITUDE) }
+pub fn db_gain<N: crate::real::Real>(db: N) -> N {
+    N::cst(DECADE).powf(db / DB_AMPLITUDE)
+}
 
 /// The octave's pitch classes by name, from C, a sharp written '#'.
 pub const PITCH_NAMES: [&str; SEMITONES_PER_OCTAVE as usize] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];

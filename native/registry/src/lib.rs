@@ -1,12 +1,9 @@
-// The registry's reader in Rust (registry/README.md; research/CONSOLIDATION_PLAN.md, 3), as registry/registry.js reads
-// it: every value an instrument, its player, the physics, a method or a test takes, each with where it came from. An
+// The registry's reader (registry/README.md), the one there is: what the browser reads is drawn from it (view/browser.rs).
+// Every value an instrument, its player, the physics, a method or a test takes, each with where it came from. An
 // object's or player's value is found on its node, else up its line through the graph of kinds (`is`: one kind, or
-// several in order; the line is native/wind-types' Tree's, the registry's graph in Rust); a `strings.*` rule is read
+// several in order; the line is native/wind-types' Tree's); a `strings.*` rule is read
 // with the asking node's own values; a derived value computed by its equation (equations.rs) from its inputs; a value
-// passed down by a law (`passes`) scaled to the asking node and said to be borrowed. Held by the registry's test to
-// registry.js on every value of every node, every setting, every measure of perception and every equation's checks
-// (test/registry.test.mjs). It takes the place of registry/registry.py and registry/equations.py, which are archived
-// once no Python reads them (research/CONSOLIDATION_PLAN.md, 5).
+// passed down by a law (`passes`) scaled to the asking node and said to be borrowed.
 // Its pure equations (air, pitch, reeds, room), its units (units, as public/shared/units.js names them) and its one splitmix64 (random) are had alone, with no dependency, by an engine that takes the crate without its
 // default feature `files` (Cargo.toml); they take the registry's own constants (`own`, written at this crate's build
 // from registry/physics/constants.json by build.rs).
@@ -96,8 +93,6 @@ pub mod view;
 pub mod dimensions;
 #[cfg(feature = "typed")]
 pub mod exchange;
-#[cfg(feature = "typed")]
-pub mod formula;
 #[cfg(feature = "typed")]
 pub mod quantity;
 #[cfg(all(feature = "files", feature = "typed"))]

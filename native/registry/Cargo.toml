@@ -1,8 +1,7 @@
 # The registry read in Rust (registry/README.md; research/CONSOLIDATION_PLAN.md, 3): every value an instrument, its
-# player, the physics, a method or a test takes, each with where it came from, read as registry/registry.js reads it,
-# and every registered equation implemented once, so that what is compiled takes the registry's values and formulae and
-# holds none of its own. In place of registry/registry.py and registry/equations.py, archived (28 November 2026). The
-# graph of kinds is native/wind-types' Tree until it moves here. No feature of serde_json's that reorders a map: the files' order is kept
+# player, the physics, a method or a test takes, each with where it came from, and every registered equation
+# implemented once, so that what is compiled takes the registry's values and formulae and holds none of its own. What
+# the browser reads is drawn from here (src/view/browser.rs). The graph of kinds is native/wind-types' Tree. No feature of serde_json's that reorders a map: the files' order is kept
 # by this crate's own JSON (src/json.rs), as the makers' digests need serde_json's own.
 [package]
 name = "musebots_registry"
