@@ -2,12 +2,11 @@
 player exposes only clocks, entropy, diagnostics and an empty environment.
 A VocalWind process also has in-memory files, input and a worker pool. */
 import {memoryLimits} from './wasm-memory.js';
-import VOCALWIND_AREA from '../../../registry/method/vocalwind.json' with {type:'json'};
-import {settingsIn} from '../../../registry/area.js';
+import {settingsOf} from '../../../registry/view/method/vocalwind.js';
 import TABLES from './vocalwind-wasi.json' with {type:'json'};
 import {NS_PER_MS} from '../../shared/units.js';
 // Its choices, the registry's (registry/method/vocalwind.json: vocalwind-wasi).
-export const VOCALWIND_WASI_SETTINGS=settingsIn(VOCALWIND_AREA,'vocalwind-wasi');
+export const VOCALWIND_WASI_SETTINGS=settingsOf('vocalwind-wasi');
 
 // WASI preview 1, by its names: what a call answers, a file's kind, what an opening asks, where a seek is from, the
 // descriptors a program begins with (its folder the one after them), a subscription's and an event's layout.

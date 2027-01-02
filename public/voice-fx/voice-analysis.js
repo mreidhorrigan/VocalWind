@@ -13,14 +13,13 @@
 //   f0Track       YIN (de Cheveigné and Kawahara 2002, doi:10.1121/1.1458024) on public/shared/estimation's kernel
 import {fftInPlace} from '../shared/grains/fft.js';
 import {yinFixedDifferences} from '../shared/estimation/yin-correlation.js';
-import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'json'};
-import {settingsIn} from '../../registry/area.js';
+import {settingsOf} from '../../registry/view/method/vocalwind.js';
 import TABLES from './voice-analysis.json' with {type:'json'};
 import {dbOfPower,powerOfDb,DB_AMPLITUDE as DB_PER_AMPLITUDE_DECADE} from '../shared/units.js';
 import {parabolicPeak} from '../shared/parabola.js';
 import {median as medianOf} from '../shared/order-statistics.js';
 // Its choices, the registry's (registry/method/vocalwind.json: voice-analysis).
-export const VOICE_ANALYSIS_SETTINGS=settingsIn(VOCALWIND_AREA,'voice-analysis');
+export const VOICE_ANALYSIS_SETTINGS=settingsOf('voice-analysis');
 
 // ---- units ----
 const RADIANS_PER_TURN=2*Math.PI;

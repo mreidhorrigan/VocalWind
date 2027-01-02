@@ -6,10 +6,9 @@
 //   singTransfer({hz, db}, {f0, seconds, sampleRate}) -> Float32Array; f0 a frequency, or a contour (f0Contour)
 //   f0Contour({points, vibratoHz, vibratoCents}) -> seconds => Hz: a sung line's pitch, for what corrects one
 import {CENTS_PER_OCTAVE,DB_AMPLITUDE as DB_PER_DECADE,DECADE} from '../shared/units.js';
-import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'json'};
-import {settingsIn} from '../../registry/area.js';
+import {settingsOf} from '../../registry/view/method/vocalwind.js';
 // Its choices, the registry's (registry/method/vocalwind.json: tract-spectra).
-export const TRACT_SPECTRA_SETTINGS=settingsIn(VOCALWIND_AREA,'tract-spectra');
+export const TRACT_SPECTRA_SETTINGS=settingsOf('tract-spectra');
 
 // A sung vowel's harmonics stop this far short of the Nyquist frequency (as a fraction of it), so the resampling and
 // shifting effects have room above them.

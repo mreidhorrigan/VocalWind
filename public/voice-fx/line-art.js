@@ -21,13 +21,11 @@ import {layoutWidth} from './text-measure.js';
 import {SHARED_WORDS,filled,wordsOf} from '../shared/drawn-words.js';
 import {placeLabel,segmentsOf} from './label-place.js';
 import {CENTS_PER_OCTAVE,CENTS_PER_SEMITONE as SEMITONE_CENTS,DEGREES_PER_RADIAN,DECADE,MIDI_A4 as A4_KEY} from '../shared/units.js';
-import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'json'};
-import {settingsIn,constantIn} from '../../registry/area.js';
+import {settingsOf} from '../../registry/view/method/vocalwind.js';
 import TABLES from './line-art.json' with {type:'json'};
 import {deepFrozen} from '../shared/frozen.js';
-import PHYSICS_CONSTANTS from '../../registry/physics/constants.json' with {type:'json'};
 // Its choices, the registry's (registry/method/vocalwind.json: line-art).
-export const LINE_ART_SETTINGS=settingsIn(VOCALWIND_AREA,'line-art');
+export const LINE_ART_SETTINGS=settingsOf('line-art');
 
 // ---- the page: 720 by 360 points, margins for the axes' labels ----
 const WIDTH=LINE_ART_SETTINGS.width;
@@ -140,9 +138,7 @@ const NOTE_NAMES=Object.freeze(['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb'
 // {hz} and {cm} stand for the number drawn there.
 export const LINE_ART_WORDS=Object.freeze({time:SHARED_WORDS.time,frequency:SHARED_WORDS.frequency,level:SHARED_WORDS.level,levelFromPeak:'level (dB re peak)',
   pitch:'pitch',cents:'cents from {hz} Hz',scaleBar:'{cm} cm',notes:NOTE_NAMES});
-// (A4: its 440 Hz the registry's physical constant, read by registry/area.js as VocalWind's public copy carries them --
-// scripts/lib/vocalwind-files.mjs; its key, 69, MIDI's, units.js's MIDI_A4.)
-const A4_HZ=constantIn(PHYSICS_CONSTANTS,'a4');
+const A4_HZ=LINE_ART_SETTINGS.a4;
 // The view reaches half a step beyond the highest and lowest steps the tracks come near.
 const HALF_STEP=LINE_ART_SETTINGS.halfStep;
 // The legend's sample line and its rows' pitch: under the plot's time or frequency axis, its entries side by side.

@@ -2,7 +2,7 @@
  "schema": "musebots.registry-methods/2",
  "about": "Process, build and checkout settings shared by the tools and standalone packages.",
  "layer": "computing",
- "standalone": "VocalWind uses scripts/lib/build-folder.mjs with this file and registry/area.js.",
+ "standalone": "VocalWind uses scripts/lib/build-folder.mjs with registry/view/method/command-line.js.",
  "methods": {
   "command-line": {
    "about": "Process status and scheduling shared by the tools.",

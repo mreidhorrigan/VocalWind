@@ -3,10 +3,9 @@ first window and the frame. Where cancellation dominates, remeasure
 directly. Retain float64 precision through the entire transform. */
 import {Fft} from '../grains/fft.js';
 import {DOUBLING} from '../units.js';
-import VOCALWIND_AREA from '../../../registry/method/vocalwind.json' with {type:'json'};
-import {settingsIn} from '../../../registry/area.js';
+import {settingsOf} from '../../../registry/view/method/vocalwind.js';
 // Its choices, the registry's (registry/method/vocalwind.json: yin-correlation).
-export const YIN_CORRELATION_SETTINGS=settingsIn(VOCALWIND_AREA,'yin-correlation');
+export const YIN_CORRELATION_SETTINGS=settingsOf('yin-correlation');
 const TRANSFORM=YIN_CORRELATION_SETTINGS.transform;
 export function yinFixedDifferences(samples,width,maxLag,{maxTransform=TRANSFORM.unasked}={}){
   if(!samples||!Number.isSafeInteger(samples.length)||!Number.isSafeInteger(width)||width<1||!Number.isSafeInteger(maxLag)||maxLag<0||width+maxLag>samples.length||

@@ -8,10 +8,9 @@
 //   placeLabel(text, {x, y, size, anchor, bold, segments, taken, bounds, reach, clear}) -> {x, y, box, moved, clear}
 //   distanceToBox(segment, box) -> how far a segment stands from a box: 0 where it touches or enters it
 import {textBox} from './text-measure.js';
-import VOCALWIND_AREA from '../../registry/method/vocalwind.json' with {type:'json'};
-import {settingsIn} from '../../registry/area.js';
+import {settingsOf} from '../../registry/view/method/vocalwind.js';
 // Its choices, the registry's (registry/method/vocalwind.json: label-place).
-export const LABEL_PLACE_SETTINGS=settingsIn(VOCALWIND_AREA,'label-place');
+export const LABEL_PLACE_SETTINGS=settingsOf('label-place');
 
 // The grid's step, and how far a label may move from its place, at most (points).
 const STEP=LABEL_PLACE_SETTINGS.step;
