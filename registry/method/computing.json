@@ -160,6 +160,14 @@
     "bits": {"value": 24, "unit": "bits", "kind": "setting", "reason": "ours: a hash's draw its word's top 24 bits over 2^24 -- multiplicative hashing's high bits, the well-mixed ones (D. E. Knuth 1998, The Art of Computer Programming 3, 6.4), as many as a float32's significand holds exactly (the draws line.js made so)"}
    }
   },
+  "pitch-tolerance": {
+   "about": "How near its pitch a note stands wherever one is tuned, fitted, locked or judged, on any instrument or voice. It is said here alone; a stopping rule finer than it says its share of it.",
+   "home": null,
+   "settings": {
+    "within": {"value": 1, "unit": "cents", "kind": "setting", "reason": "decided by the owner on 8 December 2026, and to be written in one place on 1 January 2027"},
+    "heard": {"derive": {"equation": "greatest", "inputs": {"values": "perception:pitch-difference-limen"}}, "unit": "cents", "kind": "setting", "reason": "two steady pitches no farther apart than this are heard as the same: a tone's difference limen, the greater of two groups of listeners'"}
+   }
+  },
   "rounding": {
    "about": "The precisions a value is said, shown and settled at (public/shared/rounding.js): each a number of decimal places, a value multiplied by ten to their power, rounded and divided again. Display and messages, never a measurement's own precision.",
    "home": "public/shared/rounding.js",

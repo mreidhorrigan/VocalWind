@@ -633,6 +633,7 @@ fn computing(registry: &Path, out: &Path) {
         ("arithmetic", "fineEpsilon", "FINE_EPSILON", "$compared"),
         ("arithmetic", "coarseEpsilon", "COARSE_EPSILON", "$compared"),
         ("arithmetic", "agmTolerance", "AGM_TOLERANCE", "1"),
+        ("pitch-tolerance", "within", "PITCH_CENTS", "cents"),
         ("random-source", "normalRadiusFloor", "NORMAL_RADIUS_FLOOR", "share"),
         ("fit-scheduler", "memoryShare", "FIT_MEMORY_SHARE", "share"),
     ] {

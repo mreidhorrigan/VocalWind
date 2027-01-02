@@ -775,7 +775,7 @@ mod tests {
             tract.calculate(&child.tract.shape(&v.name).unwrap());
             let hz = carry::resonances_fine(&tract.tube(), rules().vowels.top_hz);
             for k in 0..FORMANTS {
-                assert!((OCTAVE_CENTS * (hz[k] / v.tuned_hz[k]).log2()).abs() < 1.0, "/{}/'s resonance {k}: {} Hz, tuned to {}", v.name, hz[k], v.tuned_hz[k]);
+                assert!((OCTAVE_CENTS * (hz[k] / v.tuned_hz[k]).log2()).abs() < musebots_registry::computing::PITCH_CENTS, "/{}/'s resonance {k}: {} Hz, tuned to {}", v.name, hz[k], v.tuned_hz[k]);
                 assert!((v.goal_hz[k] / (v.adult_hz[k] * v.ratio[k]) - 1.0).abs() < 1e-9 && v.ratio[k] > 1.0);
                 assert!(v.cents[k].abs() <= carry::settings().tune.kept_within_cents);
             }
