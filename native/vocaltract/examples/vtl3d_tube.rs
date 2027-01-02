@@ -22,22 +22,14 @@ const GLOTTIS_SECTION_CM: f64 = 0.3;
 const GUESS_WIDTH_HZ: f64 = 50.0;
 const SAMPLING_RATE_HZ: f64 = 48000.0;
 
-/*
-    (the body's own tube for its static parts, then the pharynx and the mouth made one straight tube, its sections
-    circles; the velum, the fossae and the glottis shut)
-
-    (the engine's network for that still tube, as tl_model_apart lays it) */
-fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    assert!(args.len() >= 4, "usage: vtl3d_tube speaker LENGTH_CM AREA_CM2 GUESS_HZ[,GUESS_HZ...] [SWITCH...]");
-    let sp = Speaker::read(&args[0]).expect("speaker");
-    let length_cm: f64 = args[1].parse().expect("LENGTH_CM");
-    let area_cm2: f64 = args[2].parse().expect("AREA_CM2");
-    let guesses: Vec<f64> = args[3].split(',').map(|g| g.parse().expect("GUESS_HZ")).collect();
-    let switches: Vec<String> = args[4..].to_vec();
-
+/**
+    Each resonance near a guess (Hz), as its frequency and bandwidth where one is found, in a tube of `length_cm` and
+    `area_cm2` under the switches, and the rate (Hz) the engine steps it at. The body's own tube gives the static parts;
+    the pharynx and the mouth are made one straight tube, its sections circles; the velum, the fossae and the glottis
+    are shut; the network is laid as tl_model_apart lays it. */
+pub fn resonances(sp: &Speaker, length_cm: f64, area_cm2: f64, guesses: &[f64], switches: &[String], stepping: Stepping) -> (Vec<Option<(f64, f64)>>, f64) {
     let mut tract = sp.tract.clone();
-    let params = tract.shape(BODY_SHAPE).unwrap_or_else(|| panic!("no shape {BODY_SHAPE} in {}", args[0]));
+    let params = tract.shape(BODY_SHAPE).unwrap_or_else(|| panic!("the speaker has no shape {BODY_SHAPE}"));
     tract.calculate(&params);
     let mut t = Tube::new();
     t.set_from_tract(&tract.tube());
@@ -58,7 +50,7 @@ fn main() {
 
     let mut options = TdsModel::new().options;
     options.generate_noise_sources = false;
-    PassiveModel::layout_switches(&mut options, &switches);
+    PassiveModel::layout_switches(&mut options, switches);
     let (_, steps) = PassiveModel::for_speaker(&sp.tract, &sp.glottis, options);
     let rate = SAMPLING_RATE_HZ * steps as f64;
     let mut tds = TdsModel::new();
@@ -67,22 +59,27 @@ fn main() {
     let mut k = TubeCoefficients::default();
     tds.tube_coefficients(&mut k);
     let (mut model, _) = PassiveModel::for_speaker(&sp.tract, &sp.glottis, options);
-    model.take_switches(&switches);
+    model.take_switches(switches);
     model.set_rate(rate);
     model.set_glottis_sections(&glottis_lengths, &glottis_areas);
     model.set_pressure_source(0.0, 0);
     let network = model.network(&k);
+    let found = |&guess: &f64| network.resonance(Complex::resonance(guess, GUESS_WIDTH_HZ), stepping).map(|p| p.frequency_and_bandwidth());
+    (guesses.iter().map(found).collect(), rate)
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    assert!(args.len() >= 4, "usage: vtl3d_tube speaker LENGTH_CM AREA_CM2 GUESS_HZ[,GUESS_HZ...] [SWITCH...]");
+    let sp = Speaker::read(&args[0]).expect("speaker");
+    let length_cm: f64 = args[1].parse().expect("LENGTH_CM");
+    let area_cm2: f64 = args[2].parse().expect("AREA_CM2");
+    let guesses: Vec<f64> = args[3].split(',').map(|g| g.parse().expect("GUESS_HZ")).collect();
+    let switches = &args[4..];
+    let named = if switches.is_empty() { "the default".to_string() } else { switches.join(" ") };
     for (stepping, how) in [(Stepping::Continuous, "d/dt as s"), (Stepping::Stepped, "as stepped")] {
-        let found: Vec<String> = guesses
-            .iter()
-            .map(|&g| match network.resonance(Complex::resonance(g, GUESS_WIDTH_HZ), stepping) {
-                Some(p) => {
-                    let (f, b) = p.frequency_and_bandwidth();
-                    format!("{f:.2} ({b:.2})")
-                }
-                None => "none".to_string(),
-            })
-            .collect();
-        println!("vtl3d_tube: {} cm, {} cm2, {} ({how}, at {rate} Hz): {}", length_cm, area_cm2, if switches.is_empty() { "the default".to_string() } else { switches.join(" ") }, found.join(", "));
+        let (found, rate) = resonances(&sp, length_cm, area_cm2, &guesses, switches, stepping);
+        let said: Vec<String> = found.iter().map(|r| r.map_or("none".to_string(), |(f, b)| format!("{f:.2} ({b:.2})"))).collect();
+        println!("vtl3d_tube: {length_cm} cm, {area_cm2} cm2, {named} ({how}, at {rate} Hz): {}", said.join(", "));
     }
 }

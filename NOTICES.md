@@ -8,7 +8,7 @@ VocalWind is free software under the GNU General Public License, version 3 or (a
 - **VocalTractLab** (Peter Birkholz and others, TU Dresden; GPL-3.0-or-later). `native/vocaltract/` is a port of it to
   Rust, distributed under its licence: 2.3 from its backend, TUD-STKS/VocalTractLabBackend-dev at commit df30392 (API
   2.4.2), and 2.4 from VocalTractLab 2.4 (vocaltractlab.de, `VTL2.4.zip`, 5 December 2025). Its rules for gestural
-  scores (`languages/rules-2.3.json`, `rules-2.4.json`) and its German phones (`languages/phones.json`) are read from
+  scores (`languages/rules-2.3.json` (archived), `rules-2.4.json`) and its German phones (`languages/phones.json`) are read from
   its code.
 - **OpenWInD** (Inria; GPL-3.0-or-later). VocalFork's and VocalWind's tube is discretized as OpenWInD discretizes a
   duct, and takes its diffusive representation of the boundary layer's losses (`native/vocaltract/src/v24/passive.rs`).
