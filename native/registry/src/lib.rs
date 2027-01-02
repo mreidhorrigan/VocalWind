@@ -67,6 +67,8 @@ pub use reader::*;
 #[cfg(feature = "catalog")]
 pub mod add;
 #[cfg(feature = "catalog")]
+pub mod agreement;
+#[cfg(feature = "catalog")]
 pub mod biblio;
 #[cfg(feature = "catalog")]
 pub mod catalog;

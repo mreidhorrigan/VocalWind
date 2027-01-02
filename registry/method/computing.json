@@ -168,6 +168,19 @@
     "heard": {"derive": {"equation": "greatest", "inputs": {"values": "perception:pitch-difference-limen"}}, "unit": "cents", "kind": "setting", "reason": "two steady pitches no farther apart than this are heard as the same: a tone's difference limen, the greater of two groups of listeners'"}
    }
   },
+  "registry-agreement": {
+   "about": "When the ways the registry has one quantity disagree, and how finely they are adjusted together by least squares.",
+   "home": "native/registry/src/agreement.rs",
+   "settings": {
+    "farthest": {"value": 3, "unit": "1", "unitsInWords": "standard uncertainties", "kind": "setting", "reason": "ours: how far from what the others say one may lie. Chance alone puts one estimate in 370 farther"},
+    "least": {"value": 0.000001, "unit": "1", "kind": "setting", "reason": "ours: the least uncertainty an estimate is given, a share of it, so that two that state none can be weighed"},
+    "tail": {"value": 8, "unit": "1", "unitsInWords": "standard deviations", "kind": "setting", "reason": "ours: how far from their mean normal draws are followed when a range of them is turned into their spread"},
+    "step": {"value": 0.01, "unit": "1", "unitsInWords": "standard deviations", "kind": "setting", "reason": "ours: the steps they are followed in. The spread comes within a part in a thousand of Tippett's table"},
+    "settled": {"value": 0.001, "unit": "1", "kind": "setting", "reason": "ours: an equation's own error is found to this share of itself"},
+    "rounds": {"value": 20, "unit": "1", "kind": "setting", "reason": "ours: the most passes over the equations while their own errors move one another"}
+   },
+   "sources": ["jcgm-100-2008", "mohr-2025", "paule-mandel-1982", "tippett-1925"]
+  },
   "rounding": {
    "about": "The precisions a value is said, shown and settled at (public/shared/rounding.js): each a number of decimal places, a value multiplied by ten to their power, rounded and divided again. Display and messages, never a measurement's own precision.",
    "home": "public/shared/rounding.js",
